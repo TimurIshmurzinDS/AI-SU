@@ -1,0 +1,10 @@
+anthropic
+pydantic
+python-dotenv
+
+pandas
+openpyxl
+
+rdflib
+
+pytest
