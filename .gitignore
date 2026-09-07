@@ -67,3 +67,6 @@ qgis/projects/energy_kz.qgz.*.bak
 *.zip
 *.7z
 *.rar
+
+# Local hand-off bundles (source ZIP and offline Docker image archives)
+/transfer/

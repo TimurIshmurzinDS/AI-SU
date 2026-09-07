@@ -200,6 +200,162 @@ def _valid_http_iri(value: Any) -> bool:
     )
 
 
+STRUCTURED_OUTPUT_REPAIR_SYSTEM = """
+Ты исправляешь структурированный JSON для внутреннего pipeline AI-For-Energy.
+
+Верни ТОЛЬКО один валидный JSON object без Markdown fences, комментариев и
+пояснений. Сохрани смысл исходного запроса и соблюдай JSON contract из
+первоначальной system instruction. Не отвечай пользователю и не добавляй факты.
+""".strip()
+
+
+QUESTION_STOPWORDS = {
+    "and", "are", "for", "from", "how", "the", "what", "which", "with",
+    "как", "какие", "какой", "которая", "которые", "между", "они", "река",
+    "реке", "реки", "рекой", "связана", "связаны", "что", "это",
+}
+
+
+def _question_terms(question: str) -> list[str]:
+    """Return stable entity-oriented fallback terms without using an LLM."""
+    values = re.findall(
+        r"[^\W\d_][\w-]{2,}",
+        str(question or ""),
+        flags=re.UNICODE,
+    )
+    return _dedupe(
+        [
+            value
+            for value in values
+            if value.casefold() not in QUESTION_STOPWORDS
+        ]
+    )[:MAX_GRAPH_SEARCH_TERMS]
+
+
+def _fallback_chat_title(question: str) -> str:
+    words = str(question or "").strip().split()
+    title = " ".join(words[:7]).strip(" \t\r\n.,:;!?\"'")
+    return title[:120] or "Анализ данных"
+
+
+def _fallback_decision_demand(question: str) -> dict[str, Any]:
+    normalized = str(question or "").casefold()
+    graph_markers = (
+        "связ", "располож", "объект", "станц", "гидропост", "river",
+        "relationship", "located", "station",
+    )
+    dwh_markers = (
+        "динами", "тренд", "выработ", "тариф", "мощност", "значен", "год",
+        "месяц", "квартал", "time", "trend", "generation", "tariff",
+        "capacity", "value",
+    )
+    need_graph = any(marker in normalized for marker in graph_markers)
+    need_dwh = any(marker in normalized for marker in dwh_markers)
+    if not need_graph and not need_dwh:
+        need_graph = True
+        need_dwh = True
+
+    terms = _question_terms(question)
+    intent = (
+        "relationship_analysis"
+        if need_graph and not need_dwh
+        else "general_analysis"
+    )
+    return {
+        "chat_title": _fallback_chat_title(question),
+        "intent": intent,
+        "domain": ["hydrology", "hydropower"],
+        "entities": terms,
+        "metrics": [],
+        "time_constraints": {
+            "start": None,
+            "end": None,
+            "granularity": None,
+        },
+        "dwh_search_terms": terms if need_dwh else [],
+        "graph_search_terms": terms if need_graph else [],
+        "need_dwh": need_dwh,
+        "need_graph": need_graph,
+        "analysis_tasks": [intent],
+        "notes": "Deterministic fallback used after malformed planner JSON.",
+    }
+
+
+def _fallback_retrieval_plan(
+    question: str,
+    demand: dict[str, Any],
+) -> dict[str, Any]:
+    graph_terms = _dedupe(
+        [str(value) for value in demand.get("entities", [])]
+        + [str(value) for value in demand.get("graph_search_terms", [])]
+        + _question_terms(question)
+    )[:MAX_GRAPH_SEARCH_TERMS]
+    return {
+        "selected_datasets": [],
+        "sql_queries": [],
+        "graph_search_terms": graph_terms,
+        "sparql_queries": [],
+        "retrieval_notes": (
+            "Deterministic safe fallback used after malformed retrieval-plan "
+            "JSON; graph search/neighborhood retrieval remains enabled."
+        ),
+    }
+
+
+def _parse_plan_with_repair(
+    *,
+    runtime: Any,
+    raw: str,
+    initial_meta: dict[str, Any],
+    original_system: str,
+    original_user: str,
+    max_tokens: int,
+    fallback: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Parse planner JSON, perform one bounded repair, then fail safely."""
+    try:
+        return _extract_json_object(raw), {
+            **initial_meta,
+            "structured_output": {"status": "valid"},
+        }
+    except (ValueError, json.JSONDecodeError) as initial_exc:
+        repair_user = (
+            "ORIGINAL INPUT:\n"
+            + original_user
+            + "\n\nINVALID RESPONSE:\n"
+            + str(raw or "")[:12000]
+            + "\n\nReturn a corrected JSON object only."
+        )
+        try:
+            repaired_raw, repair_meta = runtime.invoke(
+                system=(
+                    original_system
+                    + "\n\n"
+                    + STRUCTURED_OUTPUT_REPAIR_SYSTEM
+                ),
+                user=repair_user,
+                max_tokens=max_tokens,
+            )
+            parsed = _extract_json_object(repaired_raw)
+            return parsed, {
+                **initial_meta,
+                "structured_output": {
+                    "status": "repaired",
+                    "initial_error": type(initial_exc).__name__,
+                    "repair": repair_meta,
+                },
+            }
+        except Exception as repair_exc:
+            return fallback, {
+                **initial_meta,
+                "structured_output": {
+                    "status": "deterministic_fallback",
+                    "initial_error": type(initial_exc).__name__,
+                    "repair_error": type(repair_exc).__name__,
+                },
+            }
+
+
 @dataclass
 class AnthropicRuntime:
     model: str
@@ -519,17 +675,24 @@ JSON CONTRACT:
         self,
         question: str,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
+        user_text = (
+            "USER QUESTION:\n"
+            + question
+        )
         raw, meta = self.runtime.invoke(
             system=self.SYSTEM,
-            user=(
-                "USER QUESTION:\n"
-                + question
-            ),
+            user=user_text,
             max_tokens=1600,
         )
 
-        plan = _extract_json_object(
-            raw
+        plan, meta = _parse_plan_with_repair(
+            runtime=self.runtime,
+            raw=raw,
+            initial_meta=meta,
+            original_system=self.SYSTEM,
+            original_user=user_text,
+            max_tokens=1600,
+            fallback=_fallback_decision_demand(question),
         )
 
         plan.setdefault(
@@ -709,18 +872,26 @@ SPECIAL HYDROPOWER GENERATION RULE:
             ),
         }
 
+        original_user = json.dumps(
+            payload,
+            ensure_ascii=False,
+            default=_json_default,
+        )
+
         raw, meta = self.runtime.invoke(
             system=self.SYSTEM,
-            user=json.dumps(
-                payload,
-                ensure_ascii=False,
-                default=_json_default,
-            ),
+            user=original_user,
             max_tokens=3200,
         )
 
-        plan = _extract_json_object(
-            raw
+        plan, meta = _parse_plan_with_repair(
+            runtime=self.runtime,
+            raw=raw,
+            initial_meta=meta,
+            original_system=self.SYSTEM,
+            original_user=original_user,
+            max_tokens=3200,
+            fallback=_fallback_retrieval_plan(question, demand),
         )
 
         plan.setdefault(
