@@ -17,14 +17,16 @@ AI-FOR-ENERGY — ПЕРЕДАЧА И ЗАПУСК ПРОЕКТА ЧЕРЕЗ DOC
 
 Необязательные файлы для компьютера без доступа к Docker Hub:
 
-3) AI-For-Energy-docker-core-images.tar
-   PostgreSQL 16/17, GraphDB 11.4.3 и nginx:alpine.
+3) AI-For-Energy-docker-core-images.zip
+   Содержит AI-For-Energy-docker-core-images.tar с PostgreSQL 16/17,
+   GraphDB 11.4.3 и nginx:alpine.
 
-4) AI-For-Energy-docker-qgis-image.tar
-   QGIS Server 3.44.14. Этот архив большой и нужен только для офлайн-запуска.
+4) AI-For-Energy-docker-qgis-image.zip
+   Содержит AI-For-Energy-docker-qgis-image.tar с QGIS Server 3.44.14.
+   Этот архив большой и нужен только для офлайн-запуска.
 
-Docker TAR не нужно распаковывать обычным архиватором: их загружает команда
-docker load.
+Внешние ZIP нужно распаковать. Полученные Docker TAR не нужно распаковывать
+обычным архиватором: их загружает команда docker load.
 
 
 ======================================================================
@@ -72,7 +74,15 @@ docker pull qgis/qgis-server:3.44.14-noble
 
 Вариант B — компьютер работает без интернета.
 
-Скопировать оба TAR рядом с проектом и выполнить:
+Распаковать оба ZIP рядом с проектом:
+
+Expand-Archive .\AI-For-Energy-docker-core-images.zip `
+  -DestinationPath . -Force
+
+Expand-Archive .\AI-For-Energy-docker-qgis-image.zip `
+  -DestinationPath . -Force
+
+Загрузить полученные TAR в Docker:
 
 docker load -i .\AI-For-Energy-docker-core-images.tar
 docker load -i .\AI-For-Energy-docker-qgis-image.tar
@@ -297,8 +307,7 @@ docker ps -a. Не удалять volumes, если в них находятся
 Если рядом находится SHA256SUMS.txt, сравнить hashes:
 
 Get-FileHash .\AI-For-Energy-source.zip -Algorithm SHA256
-Get-FileHash .\AI-For-Energy-docker-core-images.tar -Algorithm SHA256
-Get-FileHash .\AI-For-Energy-docker-qgis-image.tar -Algorithm SHA256
+Get-FileHash .\AI-For-Energy-docker-core-images.zip -Algorithm SHA256
+Get-FileHash .\AI-For-Energy-docker-qgis-image.zip -Algorithm SHA256
 
 Значения должны совпасть с SHA256SUMS.txt.
-
