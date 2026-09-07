@@ -1,0 +1,88 @@
+# =========================
+# Python
+# =========================
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# =========================
+# IDE / OS
+# =========================
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local secrets (examples remain version-controlled)
+.env
+.env.*
+!.env.example
+!.env.*.example
+.test-tmp/
+
+# =========================
+# DATA / RUNTIME STORAGE
+# Не грузим данные в GitHub
+# =========================
+/storage/
+
+# PostgreSQL local volumes
+pgdata/
+postgres-data/
+postgres_data/
+
+# GraphDB runtime database
+graphdb-data/
+graphdb_data/
+graphdb-home/
+
+# =========================
+# Logs / runtime reports
+# =========================
+logs/
+*.log
+
+# =========================
+# Temporary files / backups
+# =========================
+*.tmp
+*.bak
+*.before_*
+.tmp_*
+
+# =========================
+# Archives
+# =========================
+*.zip
+*.7z
+*.rar
+
+# =========================
+# Python build artifacts
+# =========================
+build/
+dist/
+*.egg-info/
+
+# =========================
+# ROOT-LEVEL SOURCE DATA
+# Code and configuration stay tracked; local input datasets do not.
+# =========================
+/*.pdf
+/*.csv
+/*.xls
+/*.xlsx
+/*.xlsm
+/*.ttl
+/*.pie
+/gem_ght_page.html
+/gem-download-form.bundle.js
+/aiforenergy_data_export/graphdb/
+/aiforenergy_data_export/postgres/*.dump
+/aiforenergy_data_export/manifest.json
+/aiforenergy_data_export.zip
+/tessdata/

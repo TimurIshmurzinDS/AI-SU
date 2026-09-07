@@ -1,0 +1,720 @@
+from __future__ import annotations
+
+from typing import Any
+
+from .retrieval import run_readonly_sql
+
+
+class EvidenceValidator:
+    """
+    Deterministic grounding between retrieval and final synthesis.
+
+    Core rules:
+    - preserve raw source semantics;
+    - use normalized generation only for cross-period trend analysis;
+    - never invent physical units;
+    - treat registry workforce columns as JOBS / WORKPLACES, not verified
+      employee headcount;
+    - use deterministic database correlations instead of qualitative guesses.
+    """
+
+    GENERATION_TOKENS = (
+        "generation",
+        "hydropower",
+        "hydroelectric",
+        "выработка",
+        "гидроэнерг",
+        "гэс",
+        "production",
+    )
+
+    REGISTRY_TOKENS = (
+        "tariff",
+        "тариф",
+        "price",
+        "цена",
+        "workforce",
+        "employee",
+        "staff",
+        "personnel",
+        "персонал",
+        "сотруд",
+        "работник",
+        "рабоч",
+        "женщ",
+        "мужч",
+        "gender",
+        "пол ",
+    )
+
+    ECOLOGY_TOKENS = (
+        "ecology",
+        "environment",
+        "environmental",
+        "эколог",
+        "окружающей сред",
+        "биоразнообраз",
+        "качество воды",
+        "ecosystem",
+    )
+
+    @classmethod
+    def _combined_text(
+        cls,
+        question: str,
+        demand: dict[str, Any],
+    ) -> str:
+        return " ".join(
+            [
+                str(question or ""),
+                " ".join(
+                    str(x)
+                    for x in demand.get(
+                        "domain",
+                        [],
+                    )
+                ),
+                " ".join(
+                    str(x)
+                    for x in demand.get(
+                        "metrics",
+                        [],
+                    )
+                ),
+                " ".join(
+                    str(x)
+                    for x in demand.get(
+                        "analysis_tasks",
+                        [],
+                    )
+                ),
+            ]
+        ).lower()
+
+    @classmethod
+    def _is_generation_question(
+        cls,
+        question: str,
+        demand: dict[str, Any],
+    ) -> bool:
+        text_value = cls._combined_text(
+            question,
+            demand,
+        )
+
+        return any(
+            token in text_value
+            for token in cls.GENERATION_TOKENS
+        )
+
+    @classmethod
+    def _is_registry_question(
+        cls,
+        question: str,
+        demand: dict[str, Any],
+    ) -> bool:
+        text_value = cls._combined_text(
+            question,
+            demand,
+        )
+
+        return any(
+            token in text_value
+            for token in cls.REGISTRY_TOKENS
+        )
+
+    @classmethod
+    def _is_ecology_question(
+        cls,
+        question: str,
+        demand: dict[str, Any],
+    ) -> bool:
+        text_value = cls._combined_text(
+            question,
+            demand,
+        )
+
+        return any(
+            token in text_value
+            for token in cls.ECOLOGY_TOKENS
+        )
+
+    @staticmethod
+    def _rows(
+        result: dict[str, Any],
+    ) -> list[dict[str, Any]]:
+        rows = result.get(
+            "rows",
+            [],
+        )
+        return (
+            rows
+            if isinstance(
+                rows,
+                list,
+            )
+            else []
+        )
+
+    def _validate_generation(
+        self,
+        validation: dict[str, Any],
+    ) -> None:
+        scale_audit = run_readonly_sql(
+            """
+            SELECT
+                year,
+                quarter,
+                row_count,
+                median_raw_value,
+                matched_station_count,
+                median_log10_ratio,
+                p25_log10_ratio,
+                p75_log10_ratio,
+                detected_scale_shift_log10,
+                cumulative_raw_scale_log10,
+                normalization_factor,
+                scale_shift_confidence,
+                normalization_status
+            FROM vw_hydropower_generation_scale_audit
+            ORDER BY year, quarter
+            """,
+            limit=100,
+        )
+
+        annual = run_readonly_sql(
+            """
+            SELECT
+                year,
+                COUNT(*) AS row_count,
+                COUNT(DISTINCT station_entity_id)
+                    AS station_count,
+                COUNT(DISTINCT quarter)
+                    AS quarter_count,
+                SUM(generation_value)
+                    AS raw_generation_sum,
+                SUM(generation_value_normalized)
+                    AS normalized_generation_sum,
+                MIN(generation_value_normalized)
+                    AS min_normalized_value,
+                MAX(generation_value_normalized)
+                    AS max_normalized_value,
+                COUNT(*) FILTER (
+                    WHERE generation_normalization_status
+                        = 'INFERRED_SCALE_CORRECTION'
+                ) AS corrected_row_count
+            FROM vw_hydropower_generation_normalized
+            GROUP BY year
+            ORDER BY year
+            """,
+            limit=100,
+        )
+
+        quarterly = run_readonly_sql(
+            """
+            SELECT
+                year,
+                quarter,
+                COUNT(*) AS row_count,
+                COUNT(DISTINCT station_entity_id)
+                    AS station_count,
+                SUM(generation_value)
+                    AS raw_generation_sum,
+                SUM(generation_value_normalized)
+                    AS normalized_generation_sum,
+                MIN(generation_normalization_factor)
+                    AS normalization_factor,
+                MAX(generation_normalization_confidence)
+                    AS normalization_confidence
+            FROM vw_hydropower_generation_normalized
+            GROUP BY year, quarter
+            ORDER BY year, quarter
+            """,
+            limit=100,
+        )
+
+        unit_status = run_readonly_sql(
+            """
+            SELECT
+                generation_unit,
+                unit_status,
+                COUNT(*) AS row_count
+            FROM fact_hydropower_generation_quarterly
+            GROUP BY
+                generation_unit,
+                unit_status
+            ORDER BY row_count DESC
+            """,
+            limit=100,
+        )
+
+        join_check = run_readonly_sql(
+            """
+            SELECT
+                COUNT(*) AS joined_rows,
+                COUNT(DISTINCT g.station_entity_id)
+                    AS matched_generation_facilities,
+                COUNT(DISTINCT f.entity_id)
+                    AS matched_dimension_facilities
+            FROM fact_hydropower_generation_quarterly g
+            JOIN dim_energy_facility f
+              ON g.station_entity_id = f.entity_id
+            """,
+            limit=10,
+        )
+
+        validation["scale_audit"] = (
+            scale_audit
+        )
+        validation["annual_normalized"] = (
+            annual
+        )
+        validation["quarterly_normalized"] = (
+            quarterly
+        )
+        validation["unit_status"] = (
+            unit_status
+        )
+        validation[
+            "generation_facility_join_check"
+        ] = join_check
+
+        detected_shifts = [
+            row
+            for row in self._rows(
+                scale_audit
+            )
+            if abs(
+                float(
+                    row.get(
+                        "detected_scale_shift_log10"
+                    )
+                    or 0.0
+                )
+            )
+            >= 2.5
+        ]
+
+        unknown_units = any(
+            (
+                row.get(
+                    "generation_unit"
+                )
+                is None
+                or str(
+                    row.get(
+                        "unit_status"
+                    )
+                    or ""
+                ).upper()
+                == "UNSPECIFIED_IN_SOURCE"
+            )
+            for row in self._rows(
+                unit_status
+            )
+        )
+
+        validation[
+            "detected_scale_shift_periods"
+        ] = detected_shifts
+
+        if unknown_units:
+            validation[
+                "warnings"
+            ].append(
+                {
+                    "code": (
+                        "PHYSICAL_UNIT_UNKNOWN"
+                    ),
+                    "message": (
+                        "generation_value has no source-backed "
+                        "physical unit. Never label raw or "
+                        "normalized values as kWh/MWh/GWh."
+                    ),
+                }
+            )
+
+        if detected_shifts:
+            validation[
+                "warnings"
+            ].append(
+                {
+                    "code": (
+                        "CROSS_PERIOD_SCALE_SHIFT_DETECTED"
+                    ),
+                    "message": (
+                        "A synchronized ~10^3 scale shift was "
+                        "detected across matched stations. Use "
+                        "generation_value_normalized for trends; "
+                        "the correction is inferred, not a "
+                        "verified unit conversion."
+                    ),
+                }
+            )
+
+        validation[
+            "rules"
+        ].extend(
+            [
+                {
+                    "code": (
+                        "USE_NORMALIZED_FOR_TREND"
+                    ),
+                    "rule": (
+                        "For hydropower trend/comparison, use "
+                        "normalized_generation_sum or "
+                        "generation_value_normalized."
+                    ),
+                },
+                {
+                    "code": (
+                        "NO_PHYSICAL_UNIT_LABEL"
+                    ),
+                    "rule": (
+                        "Until the source unit is verified, "
+                        "describe generation as normalized "
+                        "source-scale/reference-scale values; "
+                        "never GWh/MWh/kWh."
+                    ),
+                },
+                {
+                    "code": (
+                        "NO_FULL_YEAR_YOY_FOR_PARTIAL_YEAR"
+                    ),
+                    "rule": (
+                        "Do not compare a year with "
+                        "quarter_count < 4 against a complete "
+                        "prior year as annual YoY growth."
+                    ),
+                },
+                {
+                    "code": (
+                        "JOIN_BY_CANONICAL_ENTITY_ID"
+                    ),
+                    "rule": (
+                        "Join generation to facility data by "
+                        "station_entity_id = entity_id."
+                    ),
+                },
+                {
+                    "code": (
+                        "NO_CAPACITY_FACTOR_WITH_UNKNOWN_UNIT"
+                    ),
+                    "rule": (
+                        "Do not calculate capacity factor or "
+                        "physical impossibility while the "
+                        "generation energy unit is unknown."
+                    ),
+                },
+            ]
+        )
+
+    def _validate_registry(
+        self,
+        validation: dict[str, Any],
+    ) -> None:
+        summary = run_readonly_sql(
+            """
+            SELECT *
+            FROM vw_hydropower_registry_correlation_summary
+            """,
+            limit=10,
+        )
+
+        stations = run_readonly_sql(
+            """
+            SELECT
+                station_entity_id,
+                station_name,
+                female_job_count,
+                male_job_count,
+                total_job_count,
+                female_job_share,
+                tariff_value_raw,
+                tariff_source_unit,
+                tariff_source_unit_status,
+                tariff_market_context_unit,
+                tariff_market_context_status,
+                avg_generation_normalized,
+                generation_observations,
+                workforce_quality_flags
+            FROM vw_hydropower_registry_station_analysis
+            ORDER BY station_name
+            """,
+            limit=100,
+        )
+
+        validation[
+            "registry_analysis_summary"
+        ] = summary
+        validation[
+            "registry_station_analysis"
+        ] = stations
+
+        summary_rows = self._rows(
+            summary
+        )
+        row = (
+            summary_rows[0]
+            if summary_rows
+            else {}
+        )
+
+        validation[
+            "registry_semantics"
+        ] = {
+            "workforce_source_columns": [
+                "Женские рабочие места",
+                "Мужские рабочие места",
+            ],
+            "workforce_meaning": (
+                "jobs/workplaces in source; NOT verified "
+                "current employee headcount"
+            ),
+            "tariff_source_column": (
+                "Тариф"
+            ),
+            "tariff_source_unit": None,
+            "tariff_market_context_unit": (
+                "KZT/kWh"
+            ),
+            "tariff_market_context_status": (
+                "EXTERNAL_OFFICIAL_MARKET_CONTEXT_"
+                "NOT_SOURCE_HEADER"
+            ),
+        }
+
+        validation[
+            "warnings"
+        ].extend(
+            [
+                {
+                    "code": (
+                        "TARIFF_SOURCE_UNIT_UNSPECIFIED"
+                    ),
+                    "message": (
+                        "The workbook column is only 'Тариф'. "
+                        "The source header does not specify "
+                        "currency/unit. Kazakhstan official RES "
+                        "market materials publish tariff/auction "
+                        "prices in KZT/kWh, so KZT/kWh may be "
+                        "reported only as external market context, "
+                        "not as a source-verified workbook unit."
+                    ),
+                },
+                {
+                    "code": (
+                        "WORKFORCE_IS_JOBS_NOT_EMPLOYEE_HEADCOUNT"
+                    ),
+                    "message": (
+                        "Source columns are 'Женские рабочие места' "
+                        "and 'Мужские рабочие места'. Treat them as "
+                        "female/male jobs or workplaces, not as a "
+                        "verified count of current employees."
+                    ),
+                },
+            ]
+        )
+
+        validation[
+            "rules"
+        ].extend(
+            [
+                {
+                    "code": (
+                        "NO_TARIFF_RUBLES_OR_THOUSANDS"
+                    ),
+                    "rule": (
+                        "Never describe registry tariff values as "
+                        "rubles or thousands. Raw values are about "
+                        "13-45 in the workbook. If unit context is "
+                        "needed, say official Kazakhstan RES market "
+                        "tariffs are expressed in KZT/kWh while this "
+                        "workbook header itself omits the unit."
+                    ),
+                },
+                {
+                    "code": (
+                        "WORKFORCE_SOURCE_SEMANTICS"
+                    ),
+                    "rule": (
+                        "Use 'рабочие места' / jobs / workplaces. "
+                        "Do not rewrite these source fields as "
+                        "'employees', 'staff headcount' or a proven "
+                        "gender composition of actual employees."
+                    ),
+                },
+                {
+                    "code": (
+                        "USE_DETERMINISTIC_CORRELATION"
+                    ),
+                    "rule": (
+                        "For tariff/workforce correlation claims, "
+                        "use only the coefficients from "
+                        "vw_hydropower_registry_correlation_summary. "
+                        "Do not infer correlation direction by "
+                        "looking at a few rows."
+                    ),
+                },
+                {
+                    "code": (
+                        "PREVIEW_IS_NOT_DATA_COVERAGE"
+                    ),
+                    "rule": (
+                        "A five-row preview is not evidence that "
+                        "only five stations have data. Use the "
+                        "deterministic row counts in validation."
+                    ),
+                },
+                {
+                    "code": (
+                        "NO_CAUSALITY_FROM_CORRELATION"
+                    ),
+                    "rule": (
+                        "Correlation does not establish that tariff, "
+                        "job count or gender composition causes "
+                        "generation changes."
+                    ),
+                },
+            ]
+        )
+
+        # Put the key numbers in a compact deterministic object so the final
+        # model cannot confuse a preview with complete coverage.
+        validation[
+            "registry_verified_counts"
+        ] = {
+            "workforce_station_count": (
+                row.get(
+                    "workforce_station_count"
+                )
+            ),
+            "total_job_count": (
+                row.get(
+                    "total_job_count"
+                )
+            ),
+            "female_job_count": (
+                row.get(
+                    "female_job_count"
+                )
+            ),
+            "male_job_count": (
+                row.get(
+                    "male_job_count"
+                )
+            ),
+            "min_job_count_per_station": (
+                row.get(
+                    "min_job_count_per_station"
+                )
+            ),
+            "max_job_count_per_station": (
+                row.get(
+                    "max_job_count_per_station"
+                )
+            ),
+            "tariff_generation_pearson": (
+                row.get(
+                    "tariff_generation_pearson"
+                )
+            ),
+            "tariff_generation_spearman": (
+                row.get(
+                    "tariff_generation_spearman"
+                )
+            ),
+            "jobs_generation_pearson": (
+                row.get(
+                    "jobs_generation_pearson"
+                )
+            ),
+            "female_share_generation_pearson": (
+                row.get(
+                    "female_share_generation_pearson"
+                )
+            ),
+        }
+
+    def validate(
+        self,
+        *,
+        question: str,
+        demand: dict[str, Any],
+        evidence: dict[str, Any],
+    ) -> dict[str, Any]:
+        validation: dict[str, Any] = {
+            "status": "ok",
+            "rules": [],
+            "warnings": [],
+        }
+
+        needs_generation = (
+            self._is_generation_question(
+                question,
+                demand,
+            )
+        )
+        needs_registry = (
+            self._is_registry_question(
+                question,
+                demand,
+            )
+        )
+        needs_ecology = (
+            self._is_ecology_question(
+                question,
+                demand,
+            )
+        )
+
+        scopes = []
+
+        if needs_generation:
+            scopes.append(
+                "hydropower_generation"
+            )
+            self._validate_generation(
+                validation
+            )
+
+        if needs_registry:
+            scopes.append(
+                "hydropower_registry"
+            )
+            self._validate_registry(
+                validation
+            )
+
+        if needs_ecology:
+            scopes.append(
+                "ecology"
+            )
+            validation[
+                "rules"
+            ].append(
+                {
+                    "code": (
+                        "ECOLOGY_EVIDENCE_BOUNDARY"
+                    ),
+                    "rule": (
+                        "If direct ecology/environment observations "
+                        "or document evidence are absent, say that "
+                        "the PLATFORM lacks direct ecological "
+                        "evidence. Do not present generic literature "
+                        "knowledge as if it came from DWH/GraphDB."
+                    ),
+                }
+            )
+
+        validation[
+            "scope"
+        ] = (
+            "+".join(
+                scopes
+            )
+            if scopes
+            else "not_applicable"
+        )
+
+        return validation

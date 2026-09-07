@@ -7,8 +7,11 @@ import {
 } from "lucide-react";
 
 import {
-  FormEvent,
   useState,
+} from "react";
+
+import type {
+  FormEvent,
 } from "react";
 
 import {
@@ -16,26 +19,55 @@ import {
   useNavigate,
 } from "react-router-dom";
 
-import ThemeToggle from "../components/ThemeToggle";
+import {
+  useTranslation,
+} from "react-i18next";
 
-const API_URL = "http://localhost:8000";
+import ThemeToggle from "../components/ThemeToggle";
+import LanguageSwitcher from "../components/LanguageSwitcher";
+
+
+const API_URL =
+  "http://localhost:8000";
+
 
 export default function Register() {
-  const navigate = useNavigate();
+  const navigate =
+    useNavigate();
 
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] =
-    useState("");
+  const {
+    t,
+  } = useTranslation();
 
-  const [loading, setLoading] =
-    useState(false);
+  const [
+    fullName,
+    setFullName,
+  ] = useState("");
 
-  const [error, setError] =
-    useState("");
+  const [
+    email,
+    setEmail,
+  ] = useState("");
+
+  const [
+    password,
+    setPassword,
+  ] = useState("");
+
+  const [
+    loading,
+    setLoading,
+  ] = useState(false);
+
+  const [
+    error,
+    setError,
+  ] = useState("");
+
 
   async function handleSubmit(
-    event: FormEvent
+    event:
+      FormEvent<HTMLFormElement>
   ) {
     event.preventDefault();
 
@@ -46,7 +78,9 @@ export default function Register() {
       !password.trim()
     ) {
       setError(
-        "Введите email и пароль."
+        t(
+          "auth.register.required"
+        )
       );
 
       return;
@@ -55,24 +89,27 @@ export default function Register() {
     setLoading(true);
 
     try {
-      const response = await fetch(
-        `${API_URL}/api/auth/register`,
-        {
-          method: "POST",
+      const response =
+        await fetch(
+          `${API_URL}/api/auth/register`,
+          {
+            method: "POST",
 
-          headers: {
-            "Content-Type":
-              "application/json",
-          },
+            headers: {
+              "Content-Type":
+                "application/json",
+            },
 
-          body: JSON.stringify({
-            email,
-            password,
-            full_name:
-              fullName.trim() || null,
-          }),
-        }
-      );
+            body:
+              JSON.stringify({
+                email,
+                password,
+                full_name:
+                  fullName.trim() ||
+                  null,
+              }),
+          }
+        );
 
       if (!response.ok) {
         const data =
@@ -80,90 +117,150 @@ export default function Register() {
 
         throw new Error(
           data.detail ||
-            "Не удалось зарегистрироваться."
+            t(
+              "auth.register.error"
+            )
         );
       }
 
       navigate("/login");
     } catch (err) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError(
-          "Ошибка регистрации."
-        );
-      }
+      setError(
+        err instanceof Error
+          ? err.message
+          : t(
+              "auth.register.error"
+            )
+      );
     } finally {
       setLoading(false);
     }
   }
 
+
   return (
     <div className="login-page">
-      <div className="login-theme-toggle">
+
+      <div
+        className="login-theme-toggle"
+        style={{
+          display: "flex",
+          gap: 8,
+          alignItems: "center",
+        }}
+      >
+        <LanguageSwitcher compact />
         <ThemeToggle />
       </div>
 
-      <section className="login-brand-panel">
-        <div className="login-brand-content">
+
+      <section
+        className="login-brand-panel"
+      >
+
+        <div
+          className="login-brand-content"
+        >
+
           <div className="login-logo">
-            <div className="login-logo-icon">
+            <div
+              className="login-logo-icon"
+            >
               <Zap size={25} />
             </div>
 
             <div>
-              <div className="login-logo-title">
+              <div
+                className="login-logo-title"
+              >
                 AI Energy KZ
               </div>
 
-              <div className="login-logo-subtitle">
+              <div
+                className="login-logo-subtitle"
+              >
                 Intelligent Energy Platform
               </div>
             </div>
           </div>
 
+
           <div className="login-hero">
+
             <div className="page-eyebrow">
-              ACCOUNT CREATION
+              {t(
+                "auth.register.eyebrow"
+              )}
             </div>
 
             <h1>
-              Создание учетной записи
+              {t(
+                "auth.register.title"
+              )}
             </h1>
 
             <p>
-              Получите доступ к Energy Data Lake,
-              ИИ-агентам, аналитике и будущей
-              платформе автоматизации процессов.
+              {t(
+                "auth.register.description"
+              )}
             </p>
+
           </div>
+
         </div>
+
       </section>
 
-      <section className="login-form-side">
-        <div className="login-form-wrapper">
-          <div className="login-form-heading">
-            <div className="login-form-icon">
-              <UserRound size={21} />
+
+      <section
+        className="login-form-side"
+      >
+
+        <div
+          className="login-form-wrapper"
+        >
+
+          <div
+            className="login-form-heading"
+          >
+            <div
+              className="login-form-icon"
+            >
+              <UserRound
+                size={21}
+              />
             </div>
 
-            <h2>Регистрация</h2>
+            <h2>
+              {t(
+                "auth.register.formTitle"
+              )}
+            </h2>
 
             <p>
-              Создайте учетную запись
-              AI Energy KZ.
+              {t(
+                "auth.register.formDescription"
+              )}
             </p>
           </div>
+
 
           <form
             className="login-form"
             onSubmit={handleSubmit}
           >
+
             <label>
-              <span>Full name</span>
+              <span>
+                {t(
+                  "auth.register.fullName"
+                )}
+              </span>
 
               <div className="login-input">
-                <UserRound size={17} />
+                <UserRound
+                  size={17}
+                />
 
                 <input
                   value={fullName}
@@ -172,13 +269,20 @@ export default function Register() {
                       event.target.value
                     )
                   }
-                  placeholder="Имя пользователя"
+                  placeholder={t(
+                    "auth.register.fullNamePlaceholder"
+                  )}
                 />
               </div>
             </label>
 
+
             <label>
-              <span>Email</span>
+              <span>
+                {t(
+                  "auth.register.email"
+                )}
+              </span>
 
               <div className="login-input">
                 <Mail size={17} />
@@ -196,11 +300,18 @@ export default function Register() {
               </div>
             </label>
 
+
             <label>
-              <span>Password</span>
+              <span>
+                {t(
+                  "auth.register.password"
+                )}
+              </span>
 
               <div className="login-input">
-                <LockKeyhole size={17} />
+                <LockKeyhole
+                  size={17}
+                />
 
                 <input
                   type="password"
@@ -210,10 +321,13 @@ export default function Register() {
                       event.target.value
                     )
                   }
-                  placeholder="Минимум 8 символов"
+                  placeholder={t(
+                    "auth.register.passwordPlaceholder"
+                  )}
                 />
               </div>
             </label>
+
 
             {error && (
               <div className="login-error">
@@ -221,30 +335,48 @@ export default function Register() {
               </div>
             )}
 
+
             <button
               type="submit"
               className="login-submit"
               disabled={loading}
             >
               {loading
-                ? "Создание..."
-                : "Создать аккаунт"}
+                ? t(
+                    "auth.register.submitting"
+                  )
+                : t(
+                    "auth.register.submit"
+                  )}
 
               {!loading && (
-                <ArrowRight size={17} />
+                <ArrowRight
+                  size={17}
+                />
               )}
             </button>
+
           </form>
 
-          <div className="register-login-link">
-            Уже есть аккаунт?{" "}
+
+          <div
+            className="register-login-link"
+          >
+            {t(
+              "auth.register.haveAccount"
+            )}{" "}
 
             <Link to="/login">
-              Войти
+              {t(
+                "auth.register.login"
+              )}
             </Link>
           </div>
+
         </div>
+
       </section>
+
     </div>
   );
 }

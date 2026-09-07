@@ -21,3 +21,49 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Local build and maintenance artifacts
+*.bak
+*.backup
+*.tmp
+.cleanup-backups/
+.test-tmp/
+_pytest*_tmp*/
+frontend/dist/
+
+# QGIS publication snapshots are generated from the parser source of truth
+qgis/data/generated/*
+!qgis/data/generated/.gitkeep
+qgis/projects/energy_kz.qgz
+qgis/projects/energy_kz.qgz.*.bak
+
+# Local datasets and generated Data Lake layers
+# Keep the directory layout, but do not publish source files or runtime data.
+/storage/
+/backend/data/source/
+/backend/data/incoming/*
+!/backend/data/incoming/.gitkeep
+/backend/data/processed/*
+!/backend/data/processed/.gitkeep
+
+# GraphDB import payloads are derived/local data; rules and config stay tracked.
+/graphdb/import/
+
+# Local database volumes and dumps
+**/pgdata/
+**/postgres-data/
+**/postgres_data/
+**/graphdb-data/
+**/graphdb_data/
+**/graphdb-home/
+*.dump
+*.sql.gz
+
+# Local data exports and archives. Keep restore docs/scripts and schema files.
+**/aiforenergy_data_export/graphdb/
+**/aiforenergy_data_export/postgres/*.dump
+**/aiforenergy_data_export/manifest.json
+**/aiforenergy_data_export.zip
+*.zip
+*.7z
+*.rar

@@ -1,0 +1,259 @@
+"""Export current real map features as read-only GeoJSON QGIS snapshots."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import time
+import sys
+import tempfile
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from backend.analytics.map_service import map_features  # noqa: E402
+
+
+CATEGORIES = ("hpp", "station", "reservoir", "river", "lake", "other")
+DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "qgis" / "data" / "generated"
+MAX_PROPERTY_STRING_LENGTH = 4096
+
+# Source rows can contain credentials, free-form documents, or other fields not
+# intended for publication.  Only these known, scalar attributes may leave the
+# application data layer in a generated GeoJSON snapshot.
+SAFE_DETAIL_PROPERTIES = {
+    "basin",
+    "canonical_name",
+    "capacity_mw",
+    "commissioning_year",
+    "country",
+    "district",
+    "entity_id",
+    "entity_name",
+    "facility_id",
+    "facility_name",
+    "facility_type",
+    "feature_type",
+    "gem_location_id",
+    "hydropower_type",
+    "installed_capacity_mw",
+    "lake_name",
+    "latitude",
+    "location_wkt",
+    "longitude",
+    "name",
+    "object_id",
+    "object_type",
+    "owner",
+    "project_name",
+    "region",
+    "reservoir_name",
+    "river",
+    "river_name",
+    "station_id",
+    "station_name",
+    "station_type",
+    "status",
+    "technology_name",
+    "technology_type",
+    "title",
+    "type",
+}
+
+CORE_PROPERTIES = (
+    "id",
+    "label",
+    "type",
+    "category",
+    "category_label",
+    "source",
+    "source_kind",
+    "dataset",
+    "dataset_label",
+    "iri",
+)
+
+
+def _safe_scalar(value: Any) -> str | int | float | bool | None:
+    if value is None or isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, str) and len(value) <= MAX_PROPERTY_STRING_LENGTH:
+        return value
+    return None
+
+
+def _coordinate(feature: Mapping[str, Any]) -> tuple[float, float] | None:
+    try:
+        lat = float(feature.get("lat"))
+        lon = float(feature.get("lon"))
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(lat) or not math.isfinite(lon):
+        return None
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return None
+    return lon, lat
+
+
+def _published_properties(feature: Mapping[str, Any], category: str) -> dict[str, Any]:
+    properties: dict[str, Any] = {}
+    for key in CORE_PROPERTIES:
+        value = category if key == "category" else feature.get(key)
+        safe_value = _safe_scalar(value)
+        if safe_value is not None:
+            properties[key] = safe_value
+
+    raw_details = feature.get("properties")
+    if isinstance(raw_details, Sequence) and not isinstance(raw_details, (str, bytes)):
+        for item in raw_details:
+            if not isinstance(item, Mapping):
+                continue
+            raw_key = item.get("key")
+            if not isinstance(raw_key, str):
+                continue
+            key = raw_key.strip().casefold()
+            if key not in SAFE_DETAIL_PROPERTIES or key in properties:
+                continue
+            value = _safe_scalar(item.get("value"))
+            if value is not None:
+                properties[key] = value
+
+    return properties
+
+
+def build_collections(payload: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """Convert a map-service payload to six WGS84 point collections."""
+
+    collections = {
+        category: {"type": "FeatureCollection", "features": []}
+        for category in CATEGORIES
+    }
+    raw_features = payload.get("features", [])
+    if not isinstance(raw_features, Sequence) or isinstance(raw_features, (str, bytes)):
+        raise ValueError("Map service returned an invalid features payload.")
+
+    for feature in raw_features:
+        if not isinstance(feature, Mapping):
+            continue
+        coordinate = _coordinate(feature)
+        if coordinate is None:
+            continue
+        raw_category = feature.get("category")
+        category = raw_category if raw_category in CATEGORIES else "other"
+        geojson_feature: dict[str, Any] = {
+            "type": "Feature",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [coordinate[0], coordinate[1]],
+            },
+            "properties": _published_properties(feature, category),
+        }
+        feature_id = _safe_scalar(feature.get("id"))
+        if feature_id is not None:
+            geojson_feature["id"] = feature_id
+        collections[category]["features"].append(geojson_feature)
+
+    return collections
+
+
+def _atomic_json_write(path: Path, document: Mapping[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="\n",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            temporary_path = Path(handle.name)
+            json.dump(
+                document,
+                handle,
+                ensure_ascii=False,
+                allow_nan=False,
+                indent=2,
+            )
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        for attempt in range(3):
+            try:
+                os.replace(temporary_path, path)
+                temporary_path = None
+                break
+            except PermissionError:
+                if attempt == 2:
+                    # Docker Desktop can hold a Windows bind-mounted GeoJSON
+                    # open and reject directory-entry replacement while still
+                    # allowing the existing file to be updated. Keep the temp
+                    # file until its fully flushed contents are copied.
+                    path.write_bytes(temporary_path.read_bytes())
+                    temporary_path.unlink(missing_ok=True)
+                    temporary_path = None
+                    break
+                time.sleep(0.1)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+
+
+def export_layers(
+    *,
+    output_dir: str | Path = DEFAULT_OUTPUT_DIR,
+    limit: int = 7000,
+    feature_provider: Callable[..., Mapping[str, Any]] | None = None,
+) -> dict[str, int]:
+    """Fetch map features and atomically publish one file per category."""
+
+    provider = feature_provider or map_features
+    payload = provider(limit=limit)
+    if not isinstance(payload, Mapping):
+        raise ValueError("Map service returned an invalid payload.")
+
+    collections = build_collections(payload)
+    destination = Path(output_dir)
+    counts: dict[str, int] = {}
+    for category in CATEGORIES:
+        collection = collections[category]
+        _atomic_json_write(destination / f"{category}.geojson", collection)
+        counts[category] = len(collection["features"])
+    return counts
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Export real DWH/GraphDB map points for QGIS Server.",
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=DEFAULT_OUTPUT_DIR,
+        help="Destination directory (default: qgis/data/generated).",
+    )
+    parser.add_argument("--limit", type=int, default=7000)
+    arguments = parser.parse_args(argv)
+    if arguments.limit < 1 or arguments.limit > 10_000:
+        parser.error("--limit must be between 1 and 10000")
+
+    counts = export_layers(output_dir=arguments.output_dir, limit=arguments.limit)
+    print(json.dumps({"output_dir": str(arguments.output_dir), "counts": counts}))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

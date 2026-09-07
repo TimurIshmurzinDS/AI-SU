@@ -29,12 +29,12 @@ class Settings:
 
     graphdb_url = os.getenv(
         "GRAPHDB_URL",
-        "http://localhost:7200",
+        "http://localhost:7201",
     )
 
     graphdb_repository = os.getenv(
         "GRAPHDB_REPOSITORY",
-        "energy-water",
+        "hydro-kg",
     )
 
     graphdb_user = os.getenv(

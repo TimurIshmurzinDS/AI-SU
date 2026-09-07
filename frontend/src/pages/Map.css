@@ -1,0 +1,826 @@
+.energy-map-page {
+  padding: 22px;
+}
+
+.energy-map-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  margin-bottom: 16px;
+}
+
+.energy-map-kicker {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .16em;
+  opacity: .5;
+}
+
+.energy-map-header h1 {
+  margin: 4px 0;
+  font-size: 28px;
+}
+
+.energy-map-header p {
+  max-width: 760px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  opacity: .58;
+}
+
+.energy-map-summary {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: 7px;
+}
+
+.energy-map-summary > div {
+  min-width: 82px;
+  padding: 9px 11px;
+  border: 1px solid rgba(127,127,127,.18);
+  border-radius: 10px;
+  background: rgba(127,127,127,.035);
+}
+
+.energy-map-summary span,
+.energy-map-summary strong {
+  display: block;
+}
+
+.energy-map-summary span {
+  font-size: 8px;
+  opacity: .5;
+}
+
+.energy-map-summary strong {
+  margin-top: 3px;
+  font-size: 17px;
+}
+
+.energy-map-error,
+.energy-map-warning {
+  margin-bottom: 10px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  font-size: 10px;
+}
+
+.energy-map-error {
+  border: 1px solid rgba(220,50,50,.35);
+  background: rgba(220,50,50,.06);
+}
+
+.energy-map-warning {
+  border: 1px solid rgba(234,179,8,.3);
+  background: rgba(234,179,8,.07);
+}
+
+.energy-map-toolbar {
+  position: relative;
+  z-index: 500;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.energy-map-search {
+  position: relative;
+  flex: 1;
+  max-width: 580px;
+}
+
+.energy-map-search > span {
+  position: absolute;
+  left: 12px;
+  top: 9px;
+  z-index: 2;
+  opacity: .5;
+}
+
+.energy-map-search > input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 38px;
+  border: 1px solid rgba(127,127,127,.2);
+  border-radius: 10px;
+  background: var(--background,#fff);
+  color: inherit;
+  outline: none;
+}
+
+.energy-map-search > button {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.energy-map-search-results {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  right: 0;
+  max-height: 360px;
+  overflow-y: auto;
+  border: 1px solid rgba(127,127,127,.18);
+  border-radius: 10px;
+  background: var(--background,#fff);
+  box-shadow: 0 16px 50px rgba(0,0,0,.16);
+}
+
+.energy-map-search-results > button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 10px minmax(0,1fr);
+  gap: 9px;
+  align-items: center;
+  padding: 9px 11px;
+  border: 0;
+  border-bottom: 1px solid rgba(127,127,127,.09);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.energy-map-search-results > button:hover {
+  background: rgba(37,99,235,.07);
+}
+
+.energy-map-search-results i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.energy-map-search-results strong,
+.energy-map-search-results span {
+  display: block;
+}
+
+.energy-map-search-results strong {
+  font-size: 10px;
+}
+
+.energy-map-search-results span {
+  margin-top: 2px;
+  font-size: 8px;
+  opacity: .48;
+}
+
+.energy-map-filters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.energy-map-filters button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 8px;
+  border: 1px solid rgba(127,127,127,.16);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font-size: 8px;
+  cursor: pointer;
+  opacity: .5;
+}
+
+.energy-map-filters button.active {
+  opacity: 1;
+  background: rgba(127,127,127,.045);
+}
+
+.energy-map-filters i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.energy-map-filters span {
+  opacity: .5;
+}
+
+.energy-map-workspace {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 370px;
+  height: min(760px, calc(100vh - 245px));
+  min-height: 590px;
+  border: 1px solid rgba(127,127,127,.18);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.energy-map-canvas {
+  position: relative;
+  min-width: 0;
+  background: #e5e7eb;
+}
+
+.leaflet-map {
+  width: 100%;
+  height: 100%;
+}
+
+.energy-map-loading {
+  position: absolute;
+  z-index: 700;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.92);
+  color: #111827;
+  font-size: 9px;
+  box-shadow: 0 7px 24px rgba(0,0,0,.13);
+}
+
+.energy-object-panel {
+  padding: 14px;
+  overflow-y: auto;
+  border-left: 1px solid rgba(127,127,127,.16);
+  background: var(--background,#fff);
+}
+
+.energy-object-empty {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  text-align: center;
+  padding: 25px;
+}
+
+.energy-object-empty > span {
+  font-size: 38px;
+  opacity: .35;
+}
+
+.energy-object-empty strong {
+  margin-top: 7px;
+  font-size: 13px;
+}
+
+.energy-object-empty p {
+  max-width: 270px;
+  margin: 5px 0 0;
+  font-size: 9px;
+  line-height: 1.5;
+  opacity: .48;
+}
+
+.energy-object-head {
+  display: grid;
+  grid-template-columns: 12px minmax(0,1fr);
+  gap: 10px;
+  align-items: start;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(127,127,127,.12);
+}
+
+.energy-object-dot {
+  width: 10px;
+  height: 10px;
+  margin-top: 7px;
+  border-radius: 50%;
+}
+
+.energy-object-head span {
+  font-size: 8px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  opacity: .48;
+}
+
+.energy-object-head h2 {
+  margin: 3px 0 0;
+  font-size: 18px;
+}
+
+.energy-object-head p {
+  margin: 2px 0 0;
+  font-size: 9px;
+  opacity: .48;
+}
+
+.energy-object-meta {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 5px;
+  margin: 10px 0 14px;
+}
+
+.energy-object-meta > div {
+  padding: 8px 9px;
+  border-radius: 8px;
+  background: rgba(127,127,127,.05);
+}
+
+.energy-object-meta span,
+.energy-object-meta strong {
+  display: block;
+}
+
+.energy-object-meta span {
+  font-size: 7px;
+  opacity: .45;
+}
+
+.energy-object-meta strong {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+  font-size: 9px;
+}
+
+.energy-object-section-title {
+  margin: 13px 0 7px;
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  opacity: .6;
+}
+
+.energy-object-table-wrap {
+  overflow-x: auto;
+}
+
+.energy-object-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9px;
+}
+
+.energy-object-table th,
+.energy-object-table td {
+  padding: 7px 5px;
+  border-bottom: 1px solid rgba(127,127,127,.1);
+  text-align: left;
+  vertical-align: top;
+}
+
+.energy-object-table th {
+  width: 42%;
+  font-weight: 400;
+}
+
+.energy-object-table th strong,
+.energy-object-table th small {
+  display: block;
+}
+
+.energy-object-table th strong {
+  font-size: 8px;
+}
+
+.energy-object-table th small {
+  margin-top: 2px;
+  font-size: 6px;
+  opacity: .38;
+}
+
+.energy-object-table td {
+  overflow-wrap: anywhere;
+  font-size: 8px;
+}
+
+.energy-object-links {
+  display: grid;
+  gap: 5px;
+}
+
+.energy-object-links > div {
+  padding: 7px 8px;
+  border: 1px solid rgba(127,127,127,.12);
+  border-radius: 7px;
+}
+
+.energy-object-links strong,
+.energy-object-links span {
+  display: block;
+}
+
+.energy-object-links strong {
+  font-size: 8px;
+}
+
+.energy-object-links span {
+  margin-top: 2px;
+  font-size: 7px;
+  opacity: .45;
+}
+
+.leaflet-tooltip {
+  font-size: 10px;
+}
+
+@media (max-width: 1100px) {
+  .energy-map-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .energy-map-summary {
+    grid-template-columns: repeat(4,1fr);
+    width: 100%;
+  }
+
+  .energy-map-toolbar {
+    flex-direction: column;
+  }
+
+  .energy-map-search {
+    max-width: none;
+    width: 100%;
+  }
+
+  .energy-map-filters {
+    justify-content: flex-start;
+  }
+
+  .energy-map-workspace {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+
+  .energy-map-canvas {
+    height: 560px;
+  }
+
+  .energy-object-panel {
+    max-height: 620px;
+    border-left: 0;
+    border-top: 1px solid rgba(127,127,127,.16);
+  }
+}
+
+/* MAP MULTISELECT FIX */
+.energy-map-layer-selector {
+  min-width: 440px;
+  padding: 9px;
+  border: 1px solid rgba(127,127,127,.16);
+  border-radius: 10px;
+  background: var(--background,#fff);
+}
+
+.energy-map-layer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 7px;
+}
+
+.energy-map-layer-head strong,
+.energy-map-layer-head span {
+  display: block;
+}
+
+.energy-map-layer-head strong {
+  font-size: 9px;
+}
+
+.energy-map-layer-head span {
+  margin-top: 2px;
+  font-size: 7px;
+  opacity: .5;
+}
+
+.energy-map-layer-actions {
+  display: flex;
+  gap: 5px;
+}
+
+.energy-map-layer-actions button {
+  padding: 5px 8px;
+  border: 1px solid rgba(127,127,127,.16);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 7px;
+  cursor: pointer;
+}
+
+.energy-map-layer-selector .energy-map-filters {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 5px;
+  justify-content: initial;
+}
+
+.energy-map-layer-selector .energy-map-filters label {
+  display: grid;
+  grid-template-columns: 14px 8px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid rgba(127,127,127,.12);
+  border-radius: 7px;
+  background: transparent;
+  cursor: pointer;
+  opacity: .55;
+}
+
+.energy-map-layer-selector .energy-map-filters label.active {
+  opacity: 1;
+  border-color: rgba(37,99,235,.28);
+  background: rgba(37,99,235,.055);
+}
+
+.energy-map-layer-selector .energy-map-filters input {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: #2563eb;
+}
+
+.energy-map-layer-selector .energy-map-filters i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.energy-map-layer-selector .energy-map-filter-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 7px;
+  opacity: 1;
+}
+
+.energy-map-layer-selector .energy-map-filters b {
+  font-size: 7px;
+  opacity: .5;
+}
+
+@media (max-width: 1100px) {
+  .energy-map-layer-selector {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 720px) {
+  .energy-map-layer-selector .energy-map-filters {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}
+
+/* V25 GIS SATELLITE MODE */
+
+.energy-map-canvas {
+  isolation: isolate;
+}
+
+.energy-map-gis-controls {
+  position: absolute;
+  z-index: 650;
+  top: 14px;
+  left: 14px;
+  width: min(360px, calc(100% - 28px));
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, .2);
+  border-radius: 12px;
+  background: rgba(10, 19, 28, .86);
+  color: #f8fafc;
+  box-shadow: 0 16px 42px rgba(0, 0, 0, .22);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.energy-map-gis-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.energy-map-gis-title span,
+.energy-map-gis-title strong {
+  display: block;
+}
+
+.energy-map-gis-title span {
+  margin-bottom: 2px;
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: .16em;
+  opacity: .48;
+}
+
+.energy-map-gis-title strong {
+  font-size: 10px;
+}
+
+.energy-map-gis-title > b {
+  padding: 4px 7px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, .07);
+  font-size: 7px;
+  letter-spacing: .08em;
+}
+
+.energy-map-basemap-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.energy-map-basemap-buttons > button {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  padding: 7px;
+  border: 1px solid rgba(255, 255, 255, .11);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .045);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.energy-map-basemap-buttons > button.active {
+  border-color: rgba(96, 165, 250, .72);
+  background:
+    linear-gradient(
+      135deg,
+      rgba(37, 99, 235, .34),
+      rgba(14, 165, 233, .16)
+    );
+}
+
+.energy-map-basemap-buttons strong,
+.energy-map-basemap-buttons small {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.energy-map-basemap-buttons strong {
+  font-size: 8px;
+}
+
+.energy-map-basemap-buttons small {
+  margin-top: 2px;
+  font-size: 6px;
+  opacity: .5;
+}
+
+.gis-icon {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.gis-icon.street {
+  background: rgba(148, 163, 184, .18);
+}
+
+.gis-icon.satellite {
+  background:
+    radial-gradient(
+      circle at 35% 32%,
+      rgba(134, 239, 172, .82),
+      rgba(21, 128, 61, .62) 34%,
+      rgba(15, 23, 42, .8) 78%
+    );
+}
+
+.gis-icon.hybrid {
+  background:
+    linear-gradient(
+      135deg,
+      rgba(16, 185, 129, .38),
+      rgba(59, 130, 246, .42)
+    );
+}
+
+.energy-map-qgis-toggle {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, .09);
+}
+
+.energy-map-qgis-toggle label {
+  display: grid;
+  grid-template-columns: 14px 25px minmax(0, 1fr);
+  gap: 7px;
+  align-items: center;
+  padding: 5px 6px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.energy-map-qgis-toggle label.disabled {
+  cursor: default;
+  opacity: .45;
+}
+
+.energy-map-qgis-toggle input {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+}
+
+.qgis-mark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: rgba(147, 197, 114, .18);
+  color: #b9e38a;
+  font-size: 9px;
+  font-weight: 900;
+}
+
+.energy-map-qgis-toggle strong,
+.energy-map-qgis-toggle small {
+  display: block;
+}
+
+.energy-map-qgis-toggle strong {
+  font-size: 8px;
+}
+
+.energy-map-qgis-toggle small {
+  margin-top: 1px;
+  font-size: 6px;
+  opacity: .52;
+}
+
+.energy-map-coordinate-readout {
+  position: absolute;
+  z-index: 650;
+  right: 13px;
+  bottom: 12px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 160px;
+  padding: 6px 8px;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 7px;
+  background: rgba(10, 19, 28, .78);
+  color: #f8fafc;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .16);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.energy-map-coordinate-readout span {
+  font-size: 6px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  opacity: .48;
+}
+
+.energy-map-coordinate-readout strong {
+  margin-left: auto;
+  font-size: 7px;
+  font-variant-numeric: tabular-nums;
+}
+
+.leaflet-marker-pane,
+.leaflet-tooltip-pane {
+  z-index: 660 !important;
+}
+
+@media (max-width: 760px) {
+  .energy-map-gis-controls {
+    top: 8px;
+    left: 8px;
+    width: min(330px, calc(100% - 16px));
+  }
+
+  .energy-map-basemap-buttons {
+    grid-template-columns: 1fr;
+  }
+}

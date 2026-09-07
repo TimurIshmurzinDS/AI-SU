@@ -1,7 +1,7 @@
 import os
 
 from dotenv import load_dotenv
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 
@@ -29,6 +29,21 @@ SessionLocal = sessionmaker(
 
 class Base(DeclarativeBase):
     pass
+
+
+def apply_safe_migrations() -> None:
+    """Apply additive, data-preserving schema updates for the local MVP."""
+
+    if engine.dialect.name != "postgresql":
+        return
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "ALTER TABLE users "
+                "ADD COLUMN IF NOT EXISTS updated_at "
+                "TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+            )
+        )
 
 
 def get_db():

@@ -1,0 +1,100 @@
+{
+  "sheet": "Data",
+  "header_row": 1,
+
+  "filters": [
+    {
+      "column": "Country/Area 1",
+      "operator": "equals",
+      "value": "Kazakhstan",
+      "case_sensitive": false
+    },
+    {
+      "column": "State/Province 1",
+      "operator": "in",
+      "value": [
+        "Almaty Region",
+        "Almaty oblast",
+        "Almaty Oblast",
+        "Almaty Province",
+
+        "Zhambyl Region",
+        "Jambyl Region",
+        "Zhambyl oblast",
+        "Jambyl oblast",
+
+        "Karaganda Region",
+        "Karagandy Region",
+        "Karaganda oblast",
+        "Karagandy oblast"
+      ],
+      "case_sensitive": false
+    }
+  ],
+
+  "drop_empty_rows": true,
+  "drop_empty_columns": true,
+
+  "normalize_strings": true,
+  "normalize_numbers": true,
+  "normalize_dates": false,
+
+  "add_provenance": true,
+
+  "value_maps": [
+    {
+      "column": "State/Province 1",
+      "output_column": "__canonical_region",
+      "case_sensitive": false,
+      "keep_unmapped": true,
+      "mapping": {
+        "Almaty Region": "Almaty",
+        "Almaty oblast": "Almaty",
+        "Almaty Oblast": "Almaty",
+        "Almaty Province": "Almaty",
+
+        "Zhambyl Region": "Zhambyl",
+        "Jambyl Region": "Zhambyl",
+        "Zhambyl oblast": "Zhambyl",
+        "Jambyl oblast": "Zhambyl",
+
+        "Karaganda Region": "Karaganda",
+        "Karagandy Region": "Karaganda",
+        "Karaganda oblast": "Karaganda",
+        "Karagandy oblast": "Karaganda"
+      }
+    }
+  ],
+
+  "freshness_rules": [
+    {
+      "column": "Date Last Researched",
+      "cutoff_date": "2024-01-01",
+      "output_column": "__freshness_status",
+      "current_label": "current",
+      "stale_label": "stale",
+      "unknown_label": "unknown"
+    }
+  ],
+
+  "coordinate_rules": [
+    {
+      "latitude_column": "Latitude",
+      "longitude_column": "Longitude",
+      "output_column": "__coordinates_valid",
+
+      "min_latitude": -90.0,
+      "max_latitude": 90.0,
+      "min_longitude": -180.0,
+      "max_longitude": 180.0,
+
+      "project_min_latitude": 40.0,
+      "project_max_latitude": 50.0,
+      "project_min_longitude": 65.0,
+      "project_max_longitude": 82.0,
+      "project_flag_column": "__coordinates_in_project_bbox"
+    }
+  ],
+
+  "output_name": "hydropower_three_regions"
+}

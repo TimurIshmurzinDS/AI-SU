@@ -1,0 +1,18 @@
+{
+  "scope_name": "Ili-Balkhash Basin — Kazakhstan",
+  "country": "Kazakhstan",
+  "full_regions": [
+    "Almaty Region",
+    "Jetisu Region"
+  ],
+  "partial_region": "Jambyl Region",
+  "jambyl_allowed_districts": [
+    "Moiynkum District",
+    "Korday District",
+    "Shu District"
+  ],
+  "jambyl_allowed_rivers": [],
+  "jambyl_allowed_facilities": [],
+  "jambyl_allowed_settlements": [],
+  "note": "Kazakhstan-only Ili-Balkhash basin scope. Jambyl is accepted only for Moiynkum, Korday and Shu districts, unless an explicit source-backed override is added."
+}

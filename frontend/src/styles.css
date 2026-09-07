@@ -2712,3 +2712,1055 @@ input {
     display: none;
   }
 }
+
+
+/* =========================================================
+   LANGUAGE SWITCHER
+   ========================================================= */
+
+.language-switcher {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.language-button {
+  padding: 7px 10px;
+
+  border: 1px solid var(--border);
+  border-radius: 7px;
+
+  color: var(--text-muted);
+  background: var(--surface);
+
+  font-size: 9px;
+
+  cursor: pointer;
+}
+
+.language-button:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.language-button-active {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+
+.language-switcher-compact {
+  height: 34px;
+
+  display: flex;
+  align-items: center;
+  gap: 5px;
+
+  padding: 0 7px;
+
+  border: 1px solid var(--border);
+  border-radius: 8px;
+
+  color: var(--text-muted);
+  background: var(--surface-2);
+}
+
+.language-switcher-compact select {
+  border: none;
+  outline: none;
+
+  color: var(--text);
+  background: transparent;
+
+  font-size: 9px;
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+.language-switcher-compact option {
+  color: var(--text);
+  background: var(--surface);
+}
+
+
+.settings-success {
+  margin-bottom: 16px;
+  padding: 12px;
+
+  border: 1px solid var(--border);
+  border-radius: 8px;
+
+  color: var(--accent);
+  background: var(--accent-soft);
+
+  font-size: 10px;
+}
+
+/* =========================================================
+   LANGUAGE SEGMENTED SWITCH
+   ========================================================= */
+
+.language-segment {
+  display: inline-flex;
+  align-items: center;
+
+  padding: 3px;
+
+  border: 1px solid var(--border);
+  border-radius: 9px;
+
+  background: var(--surface-2);
+}
+
+.language-segment-button {
+  min-width: 36px;
+  height: 29px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 0 9px;
+
+  border: 0;
+  border-radius: 6px;
+
+  background: transparent;
+  color: var(--text-muted);
+
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+
+  cursor: pointer;
+
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.language-segment-button:hover {
+  color: var(--text);
+  background: var(--surface-3);
+}
+
+.language-segment-button-active {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.language-segment-button:disabled {
+  cursor: default;
+}
+
+.language-segment-compact {
+  height: 34px;
+  box-sizing: border-box;
+}
+
+.language-segment-compact
+.language-segment-button {
+  min-width: 31px;
+  height: 26px;
+  padding: 0 6px;
+}
+
+/* ============================================================
+   V8 universal light/dark theme normalization
+   ============================================================ */
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --app-page-bg: #f4f7fb;
+  --app-surface: #ffffff;
+  --app-surface-soft: #f7f9fc;
+  --app-surface-strong: #eef2f7;
+  --app-input: #ffffff;
+  --app-text: #172033;
+  --app-muted: #667085;
+  --app-border: rgba(15, 23, 42, 0.14);
+  --app-border-soft: rgba(15, 23, 42, 0.09);
+  --app-link: #315fce;
+
+  --background: var(--app-page-bg);
+  --card: var(--app-surface);
+  --panel: var(--app-surface);
+  --foreground: var(--app-text);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --app-page-bg: #0d1118;
+  --app-surface: #141a23;
+  --app-surface-soft: #181f2a;
+  --app-surface-strong: #202938;
+  --app-input: #111720;
+  --app-text: #edf2f7;
+  --app-muted: #9aa6b2;
+  --app-border: rgba(255, 255, 255, 0.14);
+  --app-border-soft: rgba(255, 255, 255, 0.085);
+  --app-link: #83a7ff;
+
+  --background: var(--app-page-bg);
+  --card: var(--app-surface);
+  --panel: var(--app-surface);
+  --foreground: var(--app-text);
+}
+
+html,
+body,
+#root {
+  background: var(--app-page-bg) !important;
+  color: var(--app-text) !important;
+}
+
+body {
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+/* Main application surfaces */
+.app-layout,
+.app-main,
+.app-content,
+.main-content,
+.page-content,
+.dashboard-page,
+.eda-dashboard-page {
+  background-color: var(--app-page-bg);
+  color: var(--app-text);
+}
+
+/* Generic cards/panels including Settings. */
+.panel,
+.settings-card {
+  background: var(--app-surface) !important;
+  color: var(--app-text) !important;
+  border-color: var(--app-border) !important;
+}
+
+.settings-card-header,
+.settings-row {
+  color: var(--app-text) !important;
+  border-color: var(--app-border-soft) !important;
+}
+
+.settings-card-header p,
+.settings-row span,
+.page-heading p,
+.page-eyebrow {
+  color: var(--app-muted) !important;
+}
+
+.settings-icon,
+.settings-status,
+.environment-badge {
+  background: var(--app-surface-strong) !important;
+  color: var(--app-text) !important;
+  border-color: var(--app-border) !important;
+}
+
+.settings-select,
+.settings-card input:not([type="checkbox"]),
+.settings-card textarea {
+  background: var(--app-input) !important;
+  color: var(--app-text) !important;
+  border-color: var(--app-border) !important;
+}
+
+.settings-select option,
+select option {
+  background: var(--app-surface);
+  color: var(--app-text);
+}
+
+.settings-success {
+  background:
+    color-mix(
+      in srgb,
+      #2f9e65 13%,
+      var(--app-surface)
+    ) !important;
+  color: var(--app-text) !important;
+  border-color:
+    color-mix(
+      in srgb,
+      #2f9e65 45%,
+      var(--app-border)
+    ) !important;
+}
+
+.secondary-button {
+  background: var(--app-surface-soft) !important;
+  color: var(--app-text) !important;
+  border-color: var(--app-border) !important;
+}
+
+input,
+select,
+textarea {
+  accent-color: #4f7cff;
+}
+
+/* Keep native scrollbars and form controls coherent with current theme. */
+:root[data-theme="light"] input,
+:root[data-theme="light"] select,
+:root[data-theme="light"] textarea {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] select,
+:root[data-theme="dark"] textarea {
+  color-scheme: dark;
+}
+
+/* V11 MINIMAL HYDRO DESIGN SYSTEM */
+:root {
+  --hydro-bg: #f4f7f5;
+  --hydro-surface: rgba(249, 251, 250, .90);
+  --hydro-surface-solid: #f9fbfa;
+  --hydro-muted-surface: rgba(235, 241, 238, .82);
+  --hydro-ink: #17211d;
+  --hydro-muted: #66736d;
+  --hydro-line: #aebbb5;
+  --hydro-water: #4a8b8d;
+  --hydro-water-line: #79aeb0;
+  --hydro-energy: #a27a34;
+  --hydro-border: rgba(23, 33, 29, .12);
+  --hydro-border-strong: rgba(23, 33, 29, .20);
+  --hydro-radius: 10px;
+  --app-page-bg: var(--hydro-bg);
+  --app-surface: var(--hydro-surface);
+  --app-surface-soft: var(--hydro-muted-surface);
+  --app-surface-strong: rgba(224, 232, 228, .92);
+  --app-input: rgba(250, 252, 251, .94);
+  --app-text: var(--hydro-ink);
+  --app-muted: var(--hydro-muted);
+  --app-border: var(--hydro-border);
+  --app-border-soft: rgba(23, 33, 29, .08);
+  --app-link: #356f70;
+  --background: var(--hydro-bg);
+  --foreground: var(--hydro-ink);
+  --card: var(--hydro-surface);
+  --panel: var(--hydro-surface);
+}
+
+:root[data-theme="dark"] {
+  --hydro-bg: #111714;
+  --hydro-surface: rgba(20, 28, 24, .91);
+  --hydro-surface-solid: #151d19;
+  --hydro-muted-surface: rgba(29, 40, 35, .82);
+  --hydro-ink: #e4ebe7;
+  --hydro-muted: #98a59f;
+  --hydro-line: #53615a;
+  --hydro-water: #488183;
+  --hydro-water-line: #6b9c9e;
+  --hydro-energy: #b5904a;
+  --hydro-border: rgba(228, 235, 231, .11);
+  --hydro-border-strong: rgba(228, 235, 231, .18);
+  --app-page-bg: var(--hydro-bg);
+  --app-surface: var(--hydro-surface);
+  --app-surface-soft: var(--hydro-muted-surface);
+  --app-surface-strong: rgba(34, 46, 40, .92);
+  --app-input: rgba(22, 31, 27, .95);
+  --app-text: var(--hydro-ink);
+  --app-muted: var(--hydro-muted);
+  --app-border: var(--hydro-border);
+  --app-border-soft: rgba(228, 235, 231, .07);
+  --app-link: #74a9aa;
+  --background: var(--hydro-bg);
+  --foreground: var(--hydro-ink);
+  --card: var(--hydro-surface);
+  --panel: var(--hydro-surface);
+}
+
+html, body, #root { min-height: 100%; }
+html, body { background: var(--hydro-bg) !important; }
+body {
+  margin: 0;
+  color: var(--hydro-ink);
+  font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  text-rendering: geometricPrecision;
+}
+
+#root { position: relative; isolation: isolate; }
+.app-layout,
+.app-shell,
+.app-main,
+.main-content,
+.page-content { position: relative; z-index: 1; }
+
+/* restrained cards instead of glowing AI panels */
+:where(.panel,.card,.settings-card,.profile-card,.analytics-card,.lake-card,.aw-shell,.aw-report-message,.aw-drawer-card) {
+  border: 1px solid var(--hydro-border) !important;
+  border-radius: var(--hydro-radius) !important;
+  box-shadow: none !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+:where(input,textarea,select) {
+  border-radius: 8px !important;
+  border-color: var(--hydro-border) !important;
+  box-shadow: none !important;
+}
+
+:where(input,textarea,select):focus {
+  outline: none !important;
+  border-color: color-mix(in srgb, var(--hydro-water) 66%, var(--hydro-border)) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--hydro-water) 12%, transparent) !important;
+}
+
+:where(button,.button,.primary-button,.secondary-button) {
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  transition: background-color .14s ease, border-color .14s ease, color .14s ease, transform .14s ease;
+}
+:where(button,.button,.primary-button,.secondary-button):active { transform: translateY(1px); }
+
+/* remove typical AI-product gradients/glows */
+:where(.hero,.login-visual,.register-visual,.dashboard-hero,.agent-hero) {
+  background-image: none !important;
+}
+
+:where(.sidebar,.app-sidebar,.layout-sidebar,.navigation-sidebar) {
+  background: color-mix(in srgb, var(--hydro-surface-solid) 88%, transparent) !important;
+  border-right: 1px solid var(--hydro-border) !important;
+  box-shadow: none !important;
+}
+
+:where(.sidebar,.app-sidebar,.layout-sidebar,.navigation-sidebar) :where(a,button) {
+  border-radius: 7px !important;
+}
+
+:where(.sidebar,.app-sidebar,.layout-sidebar,.navigation-sidebar) a.active {
+  background: color-mix(in srgb, var(--hydro-water) 10%, transparent) !important;
+  color: var(--hydro-ink) !important;
+  box-shadow: inset 2px 0 0 var(--hydro-water) !important;
+}
+
+:where(.topbar,.app-header,.header-bar,.main-header) {
+  background: color-mix(in srgb, var(--hydro-surface-solid) 86%, transparent) !important;
+  border-bottom: 1px solid var(--hydro-border) !important;
+  box-shadow: none !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+h1,h2,h3 { color: var(--hydro-ink); letter-spacing: -.025em; }
+h1 { font-weight: 650; }
+h2,h3 { font-weight: 620; }
+small,.muted,.subtitle,.description,.eyebrow { color: var(--hydro-muted); }
+
+th {
+  color: var(--hydro-muted);
+  font-size: .76rem;
+  font-weight: 650;
+  letter-spacing: .035em;
+  text-transform: uppercase;
+}
+td,th { border-bottom-color: var(--hydro-border) !important; }
+
+.analytics-page,
+.eda-dashboard-page,
+.lake-page,
+.aw-page,
+.settings-page,
+.profile-page { background: transparent !important; }
+
+:where(.primary-button,.login-submit,.aw-send) {
+  background: var(--hydro-ink) !important;
+  color: var(--hydro-bg) !important;
+  border: 1px solid var(--hydro-ink) !important;
+}
+
+:where(.secondary-button,.aw-icon-button,.aw-thread-action) {
+  box-shadow: none !important;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--hydro-line) 50%, transparent) transparent;
+}
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--hydro-line) 46%, transparent);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-track { background: transparent; }
+
+/* V14 GLOBAL ENERGY THEME */
+:root {
+  --energy-bg-0: #edf7f8;
+  --energy-bg-1: #dceff1;
+  --energy-bg-2: #eef5ed;
+  --energy-line-soft: rgba(28, 43, 37, 0.06);
+  --energy-river: rgba(64, 160, 214, 0.12);
+  --energy-glow: rgba(255, 210, 84, 0.09);
+}
+
+:root[data-theme="dark"] {
+  --energy-bg-0: #0e1512;
+  --energy-bg-1: #13201c;
+  --energy-bg-2: #101916;
+  --energy-line-soft: rgba(228, 236, 232, 0.05);
+  --energy-river: rgba(61, 141, 191, 0.14);
+  --energy-glow: rgba(255, 210, 84, 0.06);
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  background:
+    radial-gradient(circle at 16% 18%, var(--energy-river), transparent 26%),
+    radial-gradient(circle at 84% 22%, var(--energy-glow), transparent 22%),
+    linear-gradient(180deg, var(--energy-bg-0), var(--energy-bg-1) 52%, var(--energy-bg-2));
+  background-attachment: fixed;
+  position: relative;
+  overflow-x: hidden;
+}
+
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+body::before {
+  opacity: 0.8;
+  background:
+    linear-gradient(120deg, transparent 0 38%, var(--energy-line-soft) 39%, transparent 40%),
+    linear-gradient(160deg, transparent 0 62%, var(--energy-line-soft) 63%, transparent 64%);
+  background-size: 280px 280px, 360px 360px;
+}
+
+body::after {
+  inset: auto -8% 6% -8%;
+  height: 180px;
+  opacity: 0.65;
+  background:
+    radial-gradient(120% 100% at 10% 65%, rgba(66, 169, 224, 0.10), transparent 48%),
+    radial-gradient(120% 100% at 35% 70%, rgba(66, 169, 224, 0.08), transparent 46%),
+    radial-gradient(120% 100% at 60% 72%, rgba(66, 169, 224, 0.09), transparent 48%),
+    radial-gradient(120% 100% at 85% 75%, rgba(66, 169, 224, 0.08), transparent 45%);
+  filter: blur(16px);
+  animation: site-river-drift-v14 14s ease-in-out infinite alternate;
+}
+
+#root,
+.app-shell,
+.layout-shell,
+.page-shell,
+.app-layout,
+main {
+  position: relative;
+  z-index: 1;
+}
+
+.panel,
+.card,
+.workspace-card,
+.analytics-card,
+.data-lake-card,
+.settings-card {
+  backdrop-filter: blur(8px);
+}
+
+@keyframes site-river-drift-v14 {
+  from { transform: translateX(-1.5%); }
+  to { transform: translateX(2.5%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::after {
+    animation: none !important;
+  }
+}
+
+/* V15 GLOBAL ENERGY CORPORATE STYLE */
+:root {
+  --energy-page: #eef6f7;
+  --energy-page-deep: #e4f0f1;
+  --energy-surface: rgba(255,255,255,.90);
+  --energy-surface-solid: #ffffff;
+  --energy-ink: #10272d;
+  --energy-muted: #6a7877;
+  --energy-border: rgba(16,39,45,.10);
+  --energy-navy: #0a3342;
+  --energy-blue: #2d8cc3;
+  --energy-cyan: #2aa5aa;
+  --energy-amber: #f2a900;
+  --energy-green: #4f9d6a;
+
+  --app-page-bg: transparent;
+  --app-surface: var(--energy-surface);
+  --app-surface-soft: rgba(236,245,245,.90);
+  --app-surface-strong: #e1edef;
+  --app-input: #ffffff;
+  --app-text: var(--energy-ink);
+  --app-muted: var(--energy-muted);
+  --app-border: var(--energy-border);
+  --app-link: #1e789e;
+}
+
+:root[data-theme="dark"] {
+  --energy-page: #0d1718;
+  --energy-page-deep: #112021;
+  --energy-surface: rgba(20,31,31,.92);
+  --energy-surface-solid: #152020;
+  --energy-ink: #e8efed;
+  --energy-muted: #99a7a4;
+  --energy-border: rgba(232,239,237,.10);
+  --energy-navy: #071d26;
+  --energy-blue: #55a7cf;
+  --energy-cyan: #59b8ba;
+  --energy-amber: #f2b432;
+  --energy-green: #6db783;
+
+  --app-page-bg: transparent;
+  --app-surface: var(--energy-surface);
+  --app-surface-soft: rgba(26,40,39,.94);
+  --app-surface-strong: #203130;
+  --app-input: #172323;
+  --app-text: var(--energy-ink);
+  --app-muted: var(--energy-muted);
+  --app-border: var(--energy-border);
+  --app-link: #72b9d8;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  color: var(--energy-ink);
+  background:
+    radial-gradient(circle at 8% 12%, rgba(46,153,202,.13), transparent 27%),
+    radial-gradient(circle at 92% 9%, rgba(242,169,0,.08), transparent 22%),
+    linear-gradient(180deg, var(--energy-page), var(--energy-page-deep));
+  background-attachment: fixed;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: .55;
+  background:
+    linear-gradient(115deg, transparent 0 39%, rgba(15,91,108,.045) 40%, transparent 41%),
+    linear-gradient(160deg, transparent 0 68%, rgba(15,91,108,.035) 69%, transparent 70%);
+  background-size: 330px 330px, 430px 430px;
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  left: -8%;
+  right: -8%;
+  bottom: -50px;
+  height: 220px;
+  z-index: 0;
+  pointer-events: none;
+  opacity: .58;
+  background:
+    radial-gradient(100% 110% at 12% 60%, rgba(47,154,206,.12), transparent 50%),
+    radial-gradient(100% 110% at 38% 72%, rgba(47,154,206,.09), transparent 48%),
+    radial-gradient(100% 110% at 68% 67%, rgba(47,154,206,.10), transparent 49%),
+    radial-gradient(100% 110% at 92% 78%, rgba(47,154,206,.08), transparent 47%);
+  filter: blur(18px);
+  animation: energy-background-water-v15 16s ease-in-out infinite alternate;
+}
+
+#root,
+.app-layout,
+.app-shell,
+.layout-shell,
+main,
+.main-content,
+.page-content,
+.app-main {
+  position: relative;
+  z-index: 1;
+}
+
+.app-layout,
+.app-shell,
+.layout-shell,
+.app-main,
+.main-content,
+.page-content {
+  background: transparent !important;
+}
+
+/* Old decorative V11 layer is hidden: V15 owns the site background. */
+.hydro-backdrop {
+  display: none !important;
+}
+
+/* Dark energy navigation rail. */
+.sidebar,
+.app-sidebar,
+.layout-sidebar,
+.navigation-sidebar {
+  background: linear-gradient(180deg, #0a3342, #092934) !important;
+  border-right: 0 !important;
+  box-shadow: 8px 0 30px rgba(5,42,53,.10) !important;
+}
+
+.sidebar a,
+.sidebar button,
+.app-sidebar a,
+.app-sidebar button,
+.layout-sidebar a,
+.layout-sidebar button,
+.navigation-sidebar a,
+.navigation-sidebar button {
+  color: rgba(255,255,255,.68) !important;
+}
+
+.sidebar a:hover,
+.app-sidebar a:hover,
+.layout-sidebar a:hover,
+.navigation-sidebar a:hover {
+  color: #fff !important;
+  background: rgba(255,255,255,.08) !important;
+}
+
+.sidebar a.active,
+.app-sidebar a.active,
+.layout-sidebar a.active,
+.navigation-sidebar a.active {
+  color: #fff !important;
+  background: rgba(47,169,178,.18) !important;
+  box-shadow: inset 3px 0 0 #f2a900 !important;
+}
+
+/* Bright corporate header like the references. */
+.topbar,
+.app-header,
+.header-bar,
+.main-header {
+  background: rgba(255,255,255,.88) !important;
+  border-bottom: 1px solid var(--energy-border) !important;
+  box-shadow: 0 5px 22px rgba(9,54,64,.045) !important;
+  backdrop-filter: blur(14px);
+}
+
+:root[data-theme="dark"] .topbar,
+:root[data-theme="dark"] .app-header,
+:root[data-theme="dark"] .header-bar,
+:root[data-theme="dark"] .main-header {
+  background: rgba(15,25,25,.88) !important;
+}
+
+/* Site-wide surfaces: cleaner, less AI-like. */
+.panel,
+.card,
+.settings-card,
+.analytics-card,
+.lake-card,
+.aw-shell,
+.aw-report-message,
+.aw-drawer-card {
+  border: 1px solid var(--energy-border) !important;
+  border-radius: 14px !important;
+  background: var(--energy-surface) !important;
+  box-shadow: 0 10px 30px rgba(10,55,65,.045) !important;
+}
+
+button,
+.button,
+.primary-button,
+.secondary-button,
+input,
+textarea,
+select {
+  border-radius: 8px !important;
+}
+
+.primary-button {
+  background: var(--energy-navy) !important;
+  color: #fff !important;
+  border-color: var(--energy-navy) !important;
+  box-shadow: none !important;
+}
+
+.secondary-button {
+  background: var(--energy-surface-solid) !important;
+  color: var(--energy-ink) !important;
+  border-color: var(--energy-border) !important;
+  box-shadow: none !important;
+}
+
+input,
+textarea,
+select {
+  background: var(--app-input) !important;
+  color: var(--energy-ink) !important;
+  border-color: var(--energy-border) !important;
+  box-shadow: none !important;
+}
+
+h1,
+h2,
+h3 {
+  color: var(--energy-ink);
+}
+
+.page-eyebrow {
+  color: var(--energy-blue) !important;
+}
+
+@keyframes energy-background-water-v15 {
+  from { transform: translateX(-2%); }
+  to { transform: translateX(2.5%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::after {
+    animation: none !important;
+  }
+}
+
+/* V16 CORPORATE ENERGY FINISH */
+:root {
+  --v16-electric-blue: #168bc3;
+  --v16-hydro-blue: #48b7e5;
+  --v16-energy-amber: #f2ad24;
+  --v16-energy-navy: #082f43;
+  --v16-green: #28a77a;
+}
+
+body {
+  background:
+    radial-gradient(circle at 8% 18%, rgba(72,183,229,.12), transparent 24%),
+    radial-gradient(circle at 88% 12%, rgba(242,173,36,.07), transparent 19%),
+    linear-gradient(180deg, #f6fbfc 0%, #eef7f9 48%, #f8fbfa 100%) !important;
+}
+
+:root[data-theme="dark"] body {
+  background:
+    radial-gradient(circle at 8% 18%, rgba(72,183,229,.10), transparent 24%),
+    radial-gradient(circle at 88% 12%, rgba(242,173,36,.05), transparent 19%),
+    linear-gradient(180deg, #0b1518 0%, #0d1b1f 48%, #0b1518 100%) !important;
+}
+
+.sidebar,
+.app-sidebar,
+.layout-sidebar,
+.navigation-sidebar {
+  background:
+    linear-gradient(180deg, #07364b 0%, #062b3b 58%, #052632 100%) !important;
+}
+
+.sidebar::after,
+.app-sidebar::after,
+.layout-sidebar::after,
+.navigation-sidebar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 170px;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(30,149,194,.08));
+}
+
+.panel,
+.card,
+.settings-card,
+.energy-module-card-v15,
+.energy-status-grid-v15,
+.aw-report-message {
+  box-shadow:
+    0 1px 2px rgba(6,44,56,.025),
+    0 12px 30px rgba(6,44,56,.045) !important;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: rgba(22,139,195,.55) !important;
+  box-shadow: 0 0 0 3px rgba(22,139,195,.10) !important;
+}
+
+/* V17 UI BUG FIXES */
+.theme-toggle {
+  width: 38px;
+  height: 38px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0 !important;
+  border: 1px solid var(--app-border, rgba(16,39,45,.12)) !important;
+  border-radius: 9px !important;
+  background: var(--app-surface, rgba(255,255,255,.86)) !important;
+  color: var(--app-text, #10272d) !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+
+:root[data-theme="dark"] .theme-toggle {
+  background: rgba(20,28,24,.90) !important;
+  color: #eef4f1 !important;
+  border-color: rgba(238,244,241,.12) !important;
+}
+
+.user-menu-v17 {
+  position: relative;
+  z-index: 120;
+}
+
+.user-menu-trigger {
+  display: grid !important;
+  grid-template-columns: 30px minmax(0,auto) 16px;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 5px 8px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--app-text, #10272d) !important;
+  cursor: pointer;
+}
+
+.user-menu-trigger:hover {
+  border-color: var(--app-border, rgba(16,39,45,.10)) !important;
+  background: rgba(22,139,195,.05) !important;
+}
+
+.user-menu-avatar {
+  width: 29px;
+  height: 29px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(29,167,137,.12);
+  color: #138261;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .02em;
+}
+
+.user-menu-copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  text-align: left;
+}
+
+.user-menu-copy strong {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 650;
+  color: inherit;
+}
+
+.user-menu-copy small {
+  color: var(--app-muted, #73817b);
+  font-size: 9px;
+}
+
+.user-menu-chevron {
+  transition: transform 140ms ease;
+}
+
+.user-menu-chevron.open {
+  transform: rotate(180deg);
+}
+
+.user-menu-dropdown {
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  width: 190px;
+  padding: 6px;
+  border: 1px solid var(--app-border, rgba(16,39,45,.10));
+  border-radius: 11px;
+  background: var(--app-surface, #fff);
+  box-shadow: 0 18px 42px rgba(7,37,47,.14);
+  z-index: 200;
+}
+
+.user-menu-dropdown button {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 9px !important;
+  display: flex !important;
+  align-items: center;
+  gap: 9px;
+  border: 0 !important;
+  border-radius: 7px !important;
+  background: transparent !important;
+  color: var(--app-text, #10272d) !important;
+  text-align: left;
+  cursor: pointer;
+}
+
+.user-menu-dropdown button:hover {
+  background: rgba(22,139,195,.07) !important;
+}
+
+.user-menu-divider {
+  height: 1px;
+  margin: 5px 3px;
+  background: var(--app-border, rgba(16,39,45,.10));
+}
+
+.user-menu-dropdown .user-menu-logout {
+  color: #a64e45 !important;
+}
+
+:root[data-theme="dark"] .user-menu-dropdown {
+  background: #151e1a;
+  border-color: rgba(235,242,238,.10);
+}
+
+/* Selected dataset rows stay readable. No white-on-white highlight. */
+.catalog-groups button.active,
+.catalog-sidebar .catalog-groups button.active,
+.lake-catalog-list button.active,
+.eda-dataset-button.active {
+  background: transparent !important;
+  color: inherit !important;
+  border-color: transparent !important;
+  box-shadow: inset 3px 0 0 #168bc3 !important;
+}
+
+.catalog-groups button.active:hover,
+.lake-catalog-list button.active:hover,
+.eda-dataset-button.active:hover {
+  background: rgba(22,139,195,.055) !important;
+}
+
+.catalog-groups button.active strong,
+.catalog-groups button.active span,
+.catalog-groups button.active small,
+.lake-catalog-list button.active strong,
+.lake-catalog-list button.active span,
+.lake-catalog-list button.active small,
+.eda-dataset-button.active span,
+.eda-dataset-button.active small {
+  color: inherit !important;
+}

@@ -1,0 +1,51 @@
+# Unified development environment for AI-For-Energy
+# Main backend
+-r backend/requirements.txt
+
+# Parser / data platform
+-r AI-For-Energy-parser/requirements.txt
+-r AI-For-Energy-parser/requirements-dwh.txt
+-r AI-For-Energy-parser/requirements-graph.txt
+
+# Backend / API / auth
+fastapi
+uvicorn[standard]
+SQLAlchemy>=2.0
+psycopg[binary]>=3.1
+pydantic>=2
+pydantic-settings
+python-dotenv
+requests
+httpx
+PyJWT>=2.8
+cryptography
+passlib
+bcrypt
+python-multipart
+
+# Claude / LLM
+anthropic
+
+# EDA / analytics
+pandas
+numpy
+scipy
+scikit-learn
+matplotlib
+openpyxl
+pyarrow
+
+# GIS
+geopandas
+shapely
+pyproj
+fiona
+
+# Parsing / documents
+beautifulsoup4
+lxml
+html5lib
+pypdf
+python-docx
+pillow
+charset-normalizer

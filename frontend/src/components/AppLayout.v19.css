@@ -1,0 +1,7 @@
+
+/* V19 sidebar active route: subtle, dark, readable. */
+.sidebar a[aria-current="page"],.app-sidebar a[aria-current="page"],.layout-sidebar a[aria-current="page"],.navigation-sidebar a[aria-current="page"],.sidebar a.active,.app-sidebar a.active,.layout-sidebar a.active,.navigation-sidebar a.active{background:rgba(36,177,154,.10)!important;color:#f2fffc!important;border-color:transparent!important;box-shadow:inset 3px 0 0 #44d4b3!important;opacity:1!important}
+.sidebar a[aria-current="page"] *,.app-sidebar a[aria-current="page"] *,.layout-sidebar a[aria-current="page"] *,.navigation-sidebar a[aria-current="page"] *,.sidebar a.active *,.app-sidebar a.active *,.layout-sidebar a.active *,.navigation-sidebar a.active *{color:inherit!important;opacity:1!important}
+.sidebar a[aria-current="page"] svg,.app-sidebar a[aria-current="page"] svg,.layout-sidebar a[aria-current="page"] svg,.navigation-sidebar a[aria-current="page"] svg{color:currentColor!important;stroke:currentColor!important}
+.sidebar nav a,.app-sidebar nav a,.layout-sidebar nav a,.navigation-sidebar nav a{border:1px solid transparent!important}.sidebar nav a:hover,.app-sidebar nav a:hover,.layout-sidebar nav a:hover,.navigation-sidebar nav a:hover{background:rgba(255,255,255,.065)!important;color:#fff!important}
+.topbar,.app-header,.header-bar,.main-header{overflow:visible!important}

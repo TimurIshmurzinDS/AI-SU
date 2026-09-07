@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
+
+import { useAuth } from "../auth/AuthContext";
 
 interface ProtectedRouteProps {
   children: ReactNode;
@@ -8,11 +10,31 @@ interface ProtectedRouteProps {
 export default function ProtectedRoute({
   children,
 }: ProtectedRouteProps) {
-  const authenticated =
-    localStorage.getItem("authenticated") === "true";
+  const {
+    loading,
+    isAuthenticated,
+  } = useAuth();
 
-  if (!authenticated) {
-    return <Navigate to="/login" replace />;
+  const location = useLocation();
+
+  if (loading) {
+    return (
+      <div className="auth-loading">
+        Загрузка...
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{
+          from: location.pathname,
+        }}
+      />
+    );
   }
 
   return <>{children}</>;

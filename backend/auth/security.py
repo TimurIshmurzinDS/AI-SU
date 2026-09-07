@@ -13,8 +13,11 @@ load_dotenv()
 
 JWT_SECRET_KEY = os.getenv(
     "JWT_SECRET_KEY",
-    "dev-secret-change-me",
+    "",
 )
+
+if not JWT_SECRET_KEY:
+    raise RuntimeError("JWT_SECRET_KEY is not configured")
 
 JWT_ALGORITHM = os.getenv(
     "JWT_ALGORITHM",

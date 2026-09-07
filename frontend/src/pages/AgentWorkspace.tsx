@@ -1,0 +1,2853 @@
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import type {
+  ReactNode,
+} from "react";
+import {
+  useTranslation,
+} from "react-i18next";
+
+import {
+  agentHubApi,
+  type AgentReport,
+  type AgentStatus,
+  type AgentThread,
+} from "../api/agentHub";
+
+import "./AgentWorkspace.css";
+
+
+type AgentMode =
+  | "decision"
+  | "data_digest";
+
+type ReportFilter =
+  | "all"
+  | "decision"
+  | "data_digest";
+
+interface PendingMessage {
+  type: AgentMode;
+  question: string;
+}
+
+
+const AGENT_WORKSPACE_I18N = {
+  ru: {
+    eyebrowAgents: "AI Agents",
+    chats: "Чаты",
+    newChat: "+ Новый",
+    reportsCount: "{{count}} отчет(ов)",
+    deleteChatTitle: "Удалить чат, сохранив отчеты",
+    chatDeleteHint: "Удаление чата не удаляет сохраненные отчеты.",
+    currentChat: "Текущий чат",
+    newChatTitle: "Новый чат",
+    decisionAgent: "Decision Agent",
+    dataDigest: "Data Digest",
+    close: "Закрыть",
+    copyMarkdown: "Копировать Markdown",
+    openChat: "Открыть чат",
+    deleteReport: "Удалить отчет",
+    request: "Запрос",
+    technicalSources: "Технические источники",
+    startAnalysis: "Начните новый анализ",
+    startAnalysisDescription:
+      "Decision Agent использует DWH RAG + GraphRAG и детерминированную валидацию evidence. Сводки Data Digest сохраняются в эту же историю.",
+    openSeparately: "Открыть отдельно",
+    collapse: "Свернуть",
+    expand: "Развернуть",
+    reportReady: "Отчет сформирован.",
+    digestRequest: "Сформировать сводку по данным",
+    decisionThinking:
+      "Собираю evidence из DWH и GraphDB и формирую отчет…",
+    digestThinking:
+      "Считаю состояние данных и формирую сводку…",
+    decisionPlaceholder:
+      "Спросите Decision Agent о данных, динамике, рисках, объектах или связях…",
+    sendHint: "Enter — отправить, Shift+Enter — новая строка",
+    send: "Отправить",
+    analyzing: "Анализ…",
+    digestDescription:
+      "Backend сначала считает DWH/GraphDB статистику; локальная модель только оформляет выжимку.",
+    createDigest: "Создать сводку",
+    digestCreating: "Формирование…",
+    independentHistory: "Независимая история",
+    reports: "Отчеты",
+    refresh: "Обновить",
+    searchReports: "Поиск отчетов…",
+    filterAll: "Все",
+    filterDecision: "Решения",
+    filterData: "Данные",
+    decisionShort: "Decision",
+    digestShort: "Digest",
+    open: "Открыть",
+    delete: "Удалить",
+    noSummary: "Без краткой сводки",
+    nothingFound: "Ничего не найдено.",
+    confirmDeleteChat:
+      "Удалить этот чат? Отчеты из него останутся в библиотеке отчетов.",
+    confirmDeleteReport:
+      "Удалить этот отчет? Он исчезнет и из чата, и из библиотеки отчетов.",
+    dataSummaryChat: "Сводка данных",
+    copyFailed: "Не удалось скопировать отчет.",
+    renameChat: "Переименовать чат",
+    renameChatPrompt: "Новое название чата",
+  },
+  kk: {
+    eyebrowAgents: "AI Agents",
+    chats: "Чаттар",
+    newChat: "+ Жаңа",
+    reportsCount: "{{count}} есеп",
+    deleteChatTitle: "Есептерді сақтап, чатты жою",
+    chatDeleteHint: "Чатты жою сақталған есептерді жоймайды.",
+    currentChat: "Ағымдағы чат",
+    newChatTitle: "Жаңа чат",
+    decisionAgent: "Decision Agent",
+    dataDigest: "Data Digest",
+    close: "Жабу",
+    copyMarkdown: "Markdown көшіру",
+    openChat: "Чатты ашу",
+    deleteReport: "Есепті жою",
+    request: "Сұрау",
+    technicalSources: "Техникалық дереккөздер",
+    startAnalysis: "Жаңа талдауды бастаңыз",
+    startAnalysisDescription:
+      "Decision Agent DWH RAG + GraphRAG және evidence-ті детерминирленген тексеруді қолданады. Data Digest қорытындылары осы тарихта сақталады.",
+    openSeparately: "Бөлек ашу",
+    collapse: "Жию",
+    expand: "Ашу",
+    reportReady: "Есеп дайын.",
+    digestRequest: "Деректер бойынша қорытынды жасау",
+    decisionThinking:
+      "DWH және GraphDB-ден evidence жинап, есеп дайындап жатырмын…",
+    digestThinking:
+      "Деректер күйін есептеп, қорытынды дайындап жатырмын…",
+    decisionPlaceholder:
+      "Decision Agent-тен деректер, динамика, тәуекелдер, нысандар немесе байланыстар туралы сұраңыз…",
+    sendHint: "Enter — жіберу, Shift+Enter — жаңа жол",
+    send: "Жіберу",
+    analyzing: "Талдау…",
+    digestDescription:
+      "Backend алдымен DWH/GraphDB статистикасын есептейді; жергілікті модель тек мәтіндік қорытынды жасайды.",
+    createDigest: "Қорытынды жасау",
+    digestCreating: "Жасалуда…",
+    independentHistory: "Тәуелсіз тарих",
+    reports: "Есептер",
+    refresh: "Жаңарту",
+    searchReports: "Есептерден іздеу…",
+    filterAll: "Барлығы",
+    filterDecision: "Шешімдер",
+    filterData: "Деректер",
+    decisionShort: "Decision",
+    digestShort: "Digest",
+    open: "Ашу",
+    delete: "Жою",
+    noSummary: "Қысқаша мазмұн жоқ",
+    nothingFound: "Ештеңе табылмады.",
+    confirmDeleteChat:
+      "Бұл чатты жою керек пе? Оның есептері есептер кітапханасында қалады.",
+    confirmDeleteReport:
+      "Бұл есепті жою керек пе? Ол чаттан да, есептер кітапханасынан да жойылады.",
+    dataSummaryChat: "Деректер қорытындысы",
+    copyFailed: "Есепті көшіру мүмкін болмады.",
+    renameChat: "Чат атауын өзгерту",
+    renameChatPrompt: "Чаттың жаңа атауы",
+  },
+  en: {
+    eyebrowAgents: "AI Agents",
+    chats: "Chats",
+    newChat: "+ New",
+    reportsCount: "{{count}} report(s)",
+    deleteChatTitle: "Delete chat and keep reports",
+    chatDeleteHint: "Deleting a chat does not delete saved reports.",
+    currentChat: "Current chat",
+    newChatTitle: "New chat",
+    decisionAgent: "Decision Agent",
+    dataDigest: "Data Digest",
+    close: "Close",
+    copyMarkdown: "Copy Markdown",
+    openChat: "Open chat",
+    deleteReport: "Delete report",
+    request: "Request",
+    technicalSources: "Technical sources",
+    startAnalysis: "Start a new analysis",
+    startAnalysisDescription:
+      "Decision Agent uses DWH RAG + GraphRAG with deterministic evidence validation. Data Digest summaries are stored in the same history.",
+    openSeparately: "Open separately",
+    collapse: "Collapse",
+    expand: "Expand",
+    reportReady: "Report generated.",
+    digestRequest: "Create a data digest",
+    decisionThinking:
+      "Collecting evidence from DWH and GraphDB and preparing the report…",
+    digestThinking:
+      "Calculating data status and preparing the digest…",
+    decisionPlaceholder:
+      "Ask Decision Agent about data, trends, risks, entities, or relationships…",
+    sendHint: "Enter — send, Shift+Enter — new line",
+    send: "Send",
+    analyzing: "Analyzing…",
+    digestDescription:
+      "The backend calculates DWH/GraphDB statistics first; the local model only writes the narrative digest.",
+    createDigest: "Create digest",
+    digestCreating: "Creating…",
+    independentHistory: "Independent history",
+    reports: "Reports",
+    refresh: "Refresh",
+    searchReports: "Search reports…",
+    filterAll: "All",
+    filterDecision: "Decisions",
+    filterData: "Data",
+    decisionShort: "Decision",
+    digestShort: "Digest",
+    open: "Open",
+    delete: "Delete",
+    noSummary: "No summary",
+    nothingFound: "Nothing found.",
+    confirmDeleteChat:
+      "Delete this chat? Its reports will remain in the report library.",
+    confirmDeleteReport:
+      "Delete this report? It will disappear from both the chat and the report library.",
+    dataSummaryChat: "Data digest",
+    copyFailed: "Could not copy the report.",
+    renameChat: "Rename chat",
+    renameChatPrompt: "New chat title",
+  },
+} as const;
+
+
+function ensureWorkspaceTranslations(
+  i18n: ReturnType<
+    typeof useTranslation
+  >["i18n"],
+) {
+  (
+    Object.entries(
+      AGENT_WORKSPACE_I18N,
+    ) as [
+      keyof typeof AGENT_WORKSPACE_I18N,
+      typeof AGENT_WORKSPACE_I18N.ru,
+    ][]
+  ).forEach(
+    ([
+      language,
+      bundle,
+    ]) => {
+      if (
+        !i18n.hasResourceBundle(
+          language,
+          "translation",
+        )
+      ) {
+        i18n.addResourceBundle(
+          language,
+          "translation",
+          {
+            agentWorkspace:
+              bundle,
+          },
+          true,
+          true,
+        );
+        return;
+      }
+
+      i18n.addResourceBundle(
+        language,
+        "translation",
+        {
+          agentWorkspace:
+            bundle,
+        },
+        true,
+        true,
+      );
+    },
+  );
+}
+
+
+function formatDate(
+  value:
+    | string
+    | null
+    | undefined,
+  language: string,
+  short = false,
+) {
+  if (!value) {
+    return "—";
+  }
+
+  const date =
+    new Date(value);
+
+  if (
+    Number.isNaN(
+      date.getTime(),
+    )
+  ) {
+    return value;
+  }
+
+  const locale =
+    language.startsWith("kk")
+      ? "kk-KZ"
+      : language.startsWith("en")
+        ? "en-US"
+        : "ru-RU";
+
+  return date.toLocaleString(
+    locale,
+    short
+      ? {
+          day: "2-digit",
+          month: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+        }
+      : {
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        },
+  );
+}
+
+
+function normalizeMarkdown(
+  value: string,
+) {
+  return (value || "")
+    .replace(
+      /^\\(#{1,6}\s)/gm,
+      "$1",
+    )
+    .replace(
+      /\\\*\*/g,
+      "**",
+    )
+    .replace(
+      /\\`/g,
+      "`",
+    );
+}
+
+
+function inlineNodes(
+  value: string,
+  keyPrefix: string,
+): ReactNode[] {
+  const tokens =
+    value.split(
+      /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g,
+    );
+
+  return tokens.map(
+    (
+      token,
+      index,
+    ) => {
+      const key =
+        `${keyPrefix}-${index}`;
+
+      if (
+        token.startsWith("**")
+        && token.endsWith("**")
+      ) {
+        return (
+          <strong key={key}>
+            {token.slice(2, -2)}
+          </strong>
+        );
+      }
+
+      if (
+        token.startsWith("`")
+        && token.endsWith("`")
+      ) {
+        return (
+          <code key={key}>
+            {token.slice(1, -1)}
+          </code>
+        );
+      }
+
+      const link =
+        token.match(
+          /^\[([^\]]+)\]\(([^)]+)\)$/,
+        );
+
+      if (link) {
+        return (
+          <a
+            key={key}
+            href={link[2]}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {link[1]}
+          </a>
+        );
+      }
+
+      return (
+        <Fragment key={key}>
+          {token}
+        </Fragment>
+      );
+    },
+  );
+}
+
+
+function isTableDivider(
+  line: string,
+) {
+  const cells =
+    line
+      .trim()
+      .replace(/^\|/, "")
+      .replace(/\|$/, "")
+      .split("|")
+      .map(
+        (cell) =>
+          cell.trim(),
+      );
+
+  return (
+    cells.length > 0
+    && cells.every(
+      (cell) =>
+        /^:?-{3,}:?$/.test(
+          cell,
+        ),
+    )
+  );
+}
+
+
+function tableCells(
+  line: string,
+) {
+  return line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map(
+      (cell) =>
+        cell.trim(),
+    );
+}
+
+
+function MarkdownReport({
+  markdown,
+}: {
+  markdown: string;
+}) {
+  const lines =
+    normalizeMarkdown(
+      markdown,
+    )
+      .replace(
+        /\r\n?/g,
+        "\n",
+      )
+      .split("\n");
+
+  const output:
+    ReactNode[] = [];
+
+  let i = 0;
+
+  while (
+    i < lines.length
+  ) {
+    const line =
+      lines[i];
+
+    if (
+      !line.trim()
+    ) {
+      i += 1;
+      continue;
+    }
+
+    if (
+      line.trim().startsWith(
+        "```",
+      )
+    ) {
+      const language =
+        line
+          .trim()
+          .slice(3)
+          .trim();
+
+      const body:
+        string[] = [];
+
+      i += 1;
+
+      while (
+        i < lines.length
+        && !lines[i]
+          .trim()
+          .startsWith(
+            "```",
+          )
+      ) {
+        body.push(
+          lines[i],
+        );
+        i += 1;
+      }
+
+      if (
+        i < lines.length
+      ) {
+        i += 1;
+      }
+
+      output.push(
+        <pre
+          key={
+            `code-${i}`
+          }
+          data-language={
+            language || undefined
+          }
+        >
+          <code>
+            {body.join("\n")}
+          </code>
+        </pre>,
+      );
+      continue;
+    }
+
+    const heading =
+      line.match(
+        /^(#{1,6})\s+(.+)$/,
+      );
+
+    if (heading) {
+      const level =
+        Math.min(
+          3,
+          heading[1].length,
+        );
+
+      const content =
+        inlineNodes(
+          heading[2],
+          `h-${i}`,
+        );
+
+      output.push(
+        level === 1
+          ? (
+            <h1 key={`h-${i}`}>
+              {content}
+            </h1>
+          )
+          : level === 2
+            ? (
+              <h2 key={`h-${i}`}>
+                {content}
+              </h2>
+            )
+            : (
+              <h3 key={`h-${i}`}>
+                {content}
+              </h3>
+            ),
+      );
+
+      i += 1;
+      continue;
+    }
+
+    if (
+      i + 1
+      < lines.length
+      && line.includes("|")
+      && isTableDivider(
+        lines[i + 1],
+      )
+    ) {
+      const header =
+        tableCells(
+          line,
+        );
+
+      const rows:
+        string[][] = [];
+
+      i += 2;
+
+      while (
+        i < lines.length
+        && lines[i]
+          .trim()
+          .includes("|")
+        && lines[i].trim()
+      ) {
+        rows.push(
+          tableCells(
+            lines[i],
+          ),
+        );
+        i += 1;
+      }
+
+      output.push(
+        <div
+          className="aw-table-wrap"
+          key={
+            `table-${i}`
+          }
+        >
+          <table>
+            <thead>
+              <tr>
+                {header.map(
+                  (
+                    cell,
+                    index,
+                  ) => (
+                    <th
+                      key={
+                        `th-${index}`
+                      }
+                    >
+                      {inlineNodes(
+                        cell,
+                        `th-${index}`,
+                      )}
+                    </th>
+                  ),
+                )}
+              </tr>
+            </thead>
+
+            <tbody>
+              {rows.map(
+                (
+                  row,
+                  rowIndex,
+                ) => (
+                  <tr
+                    key={
+                      `tr-${rowIndex}`
+                    }
+                  >
+                    {header.map(
+                      (
+                        _,
+                        cellIndex,
+                      ) => (
+                        <td
+                          key={
+                            `td-${rowIndex}-${cellIndex}`
+                          }
+                        >
+                          {inlineNodes(
+                            row[
+                              cellIndex
+                            ] || "",
+                            `td-${rowIndex}-${cellIndex}`,
+                          )}
+                        </td>
+                      ),
+                    )}
+                  </tr>
+                ),
+              )}
+            </tbody>
+          </table>
+        </div>,
+      );
+      continue;
+    }
+
+    if (
+      /^[-*]\s+/.test(
+        line.trim(),
+      )
+    ) {
+      const items:
+        string[] = [];
+
+      while (
+        i < lines.length
+        && /^[-*]\s+/.test(
+          lines[i].trim(),
+        )
+      ) {
+        items.push(
+          lines[i]
+            .trim()
+            .replace(
+              /^[-*]\s+/,
+              "",
+            ),
+        );
+        i += 1;
+      }
+
+      output.push(
+        <ul
+          key={`ul-${i}`}
+        >
+          {items.map(
+            (
+              item,
+              index,
+            ) => (
+              <li
+                key={
+                  `li-${index}`
+                }
+              >
+                {inlineNodes(
+                  item,
+                  `li-${index}`,
+                )}
+              </li>
+            ),
+          )}
+        </ul>,
+      );
+      continue;
+    }
+
+    if (
+      /^\d+\.\s+/.test(
+        line.trim(),
+      )
+    ) {
+      const items:
+        string[] = [];
+
+      while (
+        i < lines.length
+        && /^\d+\.\s+/.test(
+          lines[i].trim(),
+        )
+      ) {
+        items.push(
+          lines[i]
+            .trim()
+            .replace(
+              /^\d+\.\s+/,
+              "",
+            ),
+        );
+        i += 1;
+      }
+
+      output.push(
+        <ol
+          key={`ol-${i}`}
+        >
+          {items.map(
+            (
+              item,
+              index,
+            ) => (
+              <li
+                key={
+                  `oli-${index}`
+                }
+              >
+                {inlineNodes(
+                  item,
+                  `oli-${index}`,
+                )}
+              </li>
+            ),
+          )}
+        </ol>,
+      );
+      continue;
+    }
+
+    if (
+      line.trim()
+        .startsWith(">")
+    ) {
+      const body:
+        string[] = [];
+
+      while (
+        i < lines.length
+        && lines[i]
+          .trim()
+          .startsWith(">")
+      ) {
+        body.push(
+          lines[i]
+            .trim()
+            .replace(
+              /^>\s?/,
+              "",
+            ),
+        );
+        i += 1;
+      }
+
+      output.push(
+        <blockquote
+          key={
+            `quote-${i}`
+          }
+        >
+          {inlineNodes(
+            body.join(" "),
+            `quote-${i}`,
+          )}
+        </blockquote>,
+      );
+      continue;
+    }
+
+    if (
+      /^---+$/.test(
+        line.trim(),
+      )
+    ) {
+      output.push(
+        <hr
+          key={`hr-${i}`}
+        />,
+      );
+      i += 1;
+      continue;
+    }
+
+    const paragraph:
+      string[] = [
+        line.trim(),
+      ];
+
+    i += 1;
+
+    while (
+      i < lines.length
+      && lines[i].trim()
+      && !/^(#{1,6})\s+/.test(
+        lines[i],
+      )
+      && !/^[-*]\s+/.test(
+        lines[i].trim(),
+      )
+      && !/^\d+\.\s+/.test(
+        lines[i].trim(),
+      )
+      && !lines[i]
+        .trim()
+        .startsWith(
+          "```",
+        )
+      && !lines[i]
+        .trim()
+        .startsWith(">")
+      && !(
+        i + 1
+        < lines.length
+        && lines[i].includes("|")
+        && isTableDivider(
+          lines[i + 1],
+        )
+      )
+    ) {
+      paragraph.push(
+        lines[i].trim(),
+      );
+      i += 1;
+    }
+
+    output.push(
+      <p
+        key={`p-${i}`}
+      >
+        {inlineNodes(
+          paragraph.join(" "),
+          `p-${i}`,
+        )}
+      </p>,
+    );
+  }
+
+  return (
+    <div className="aw-markdown">
+      {output}
+    </div>
+  );
+}
+
+
+function reportQuestion(
+  report: AgentReport,
+  digestFallback: string,
+) {
+  const content =
+    report.content_json || {};
+
+  const question =
+    content["question"];
+
+  if (
+    typeof question
+      === "string"
+    && question.trim()
+  ) {
+    return question.trim();
+  }
+
+  if (
+    report.report_type
+      === "data_digest"
+  ) {
+    return digestFallback;
+  }
+
+  return null;
+}
+
+
+function ReportDrawer({
+  report,
+  threads,
+  onClose,
+  onDelete,
+  onGoToThread,
+}: {
+  report: AgentReport;
+  threads: AgentThread[];
+  onClose: () => void;
+  onDelete: (
+    report: AgentReport,
+  ) => void;
+  onGoToThread: (
+    threadId: number,
+  ) => void;
+}) {
+  const {
+    t,
+    i18n,
+  } = useTranslation();
+
+  ensureWorkspaceTranslations(
+    i18n,
+  );
+
+  const tr =
+    (key: string, options?: Record<string, unknown>) =>
+      t(
+        `agentWorkspace.${key}`,
+        options,
+      );
+
+  const question =
+    reportQuestion(
+      report,
+      tr("digestRequest"),
+    );
+
+  const threadExists =
+    report.thread_id != null
+    && threads.some(
+      (item) =>
+        item.id
+        === report.thread_id,
+    );
+
+  const label =
+    report.report_type
+      === "decision"
+      ? tr(
+          "decisionAgent",
+        )
+      : tr(
+          "dataDigest",
+        );
+
+  async function copyReport() {
+    try {
+      await navigator.clipboard
+        .writeText(
+          report.content_markdown,
+        );
+    } catch {
+      window.alert(
+        tr("copyFailed"),
+      );
+    }
+  }
+
+  return (
+    <div
+      className="aw-drawer-backdrop"
+      onMouseDown={onClose}
+    >
+      <aside
+        className="aw-drawer"
+        onMouseDown={(event) =>
+          event.stopPropagation()
+        }
+      >
+        <header className="aw-drawer-header">
+          <div>
+            <div className="aw-eyebrow">
+              {label}
+              {" · "}
+              {report.provider}
+              {report.model
+                ? ` · ${report.model}`
+                : ""}
+            </div>
+
+            <h2>
+              {report.title}
+            </h2>
+
+            <div className="aw-meta">
+              {formatDate(
+                report.generated_at,
+                i18n.resolvedLanguage
+                  || i18n.language,
+              )}
+              {" · "}
+              {report.status}
+            </div>
+          </div>
+
+          <button
+            className="aw-icon-button"
+            onClick={onClose}
+            title={
+              tr("close")
+            }
+            type="button"
+          >
+            ×
+          </button>
+        </header>
+
+        <div className="aw-drawer-actions">
+          <button
+            className="aw-button"
+            onClick={() =>
+              void copyReport()
+            }
+            type="button"
+          >
+            {tr(
+              "copyMarkdown",
+            )}
+          </button>
+
+          {threadExists
+            && report.thread_id
+              != null
+            && (
+              <button
+                className="aw-button"
+                onClick={() =>
+                  onGoToThread(
+                    report.thread_id!,
+                  )
+                }
+                type="button"
+              >
+                {tr(
+                  "openChat",
+                )}
+              </button>
+            )}
+
+          <button
+            className="aw-button aw-button-danger"
+            onClick={() =>
+              onDelete(report)
+            }
+            type="button"
+          >
+            {tr(
+              "deleteReport",
+            )}
+          </button>
+        </div>
+
+        <div className="aw-drawer-scroll">
+          {question && (
+            <section className="aw-report-question">
+              <div className="aw-eyebrow">
+                {tr(
+                  "request",
+                )}
+              </div>
+              <div>
+                {question}
+              </div>
+            </section>
+          )}
+
+          <MarkdownReport
+            markdown={
+              report.content_markdown
+            }
+          />
+
+          {report.source_refs_json
+            ?.length > 0
+            && (
+            <details className="aw-sources">
+              <summary>
+                {tr(
+                  "technicalSources",
+                )}
+              </summary>
+              <pre>
+                {JSON.stringify(
+                  report.source_refs_json,
+                  null,
+                  2,
+                )}
+              </pre>
+            </details>
+          )}
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+
+export default function AgentWorkspace() {
+  const {
+    t,
+    i18n,
+  } = useTranslation();
+
+  ensureWorkspaceTranslations(
+    i18n,
+  );
+
+  const tr =
+    (
+      key: string,
+      options?: Record<string, unknown>,
+    ) =>
+      t(
+        `agentWorkspace.${key}`,
+        options,
+      );
+
+  const language =
+    i18n.resolvedLanguage
+    || i18n.language;
+
+  const [
+    status,
+    setStatus,
+  ] = useState<
+    AgentStatus | null
+  >(null);
+
+  const [
+    threads,
+    setThreads,
+  ] = useState<
+    AgentThread[]
+  >([]);
+
+  const [
+    currentThreadId,
+    setCurrentThreadId,
+  ] = useState<
+    number | null
+  >(null);
+
+  const [
+    messages,
+    setMessages,
+  ] = useState<
+    AgentReport[]
+  >([]);
+
+  const [
+    allReports,
+    setAllReports,
+  ] = useState<
+    AgentReport[]
+  >([]);
+
+  const [
+    activeAgent,
+    setActiveAgent,
+  ] = useState<AgentMode>(
+    "decision",
+  );
+
+  const [
+    reportFilter,
+    setReportFilter,
+  ] = useState<ReportFilter>(
+    "all",
+  );
+
+  const [
+    reportSearch,
+    setReportSearch,
+  ] = useState("");
+
+  const [
+    question,
+    setQuestion,
+  ] = useState("");
+
+  const [
+    loading,
+    setLoading,
+  ] = useState(false);
+
+  const [
+    pending,
+    setPending,
+  ] = useState<
+    PendingMessage | null
+  >(null);
+
+  const [
+    error,
+    setError,
+  ] = useState("");
+
+  const [
+    selectedReport,
+    setSelectedReport,
+  ] = useState<
+    AgentReport | null
+  >(null);
+
+  const [
+    expanded,
+    setExpanded,
+  ] = useState<
+    Set<number>
+  >(
+    new Set(),
+  );
+
+  const awViewportRefV23 =
+    useRef<HTMLDivElement | null>(
+      null,
+    );
+
+  const chatBottomRef =
+    useRef<HTMLDivElement | null>(
+      null,
+    );
+
+  const chatRef =
+    useRef<HTMLElement | null>(
+      null,
+    );
+
+  const composerRef =
+    useRef<HTMLElement | null>(
+      null,
+    );
+
+  useEffect(() => {
+    const page = awViewportRefV23.current;
+
+    if (!page) {
+      return;
+    }
+
+    let frame = 0;
+
+    const syncWorkspaceHeightV23 = () => {
+      cancelAnimationFrame(frame);
+
+      frame = requestAnimationFrame(() => {
+        const rect = page.getBoundingClientRect();
+        const viewportHeight =
+          window.visualViewport?.height ?? window.innerHeight;
+        const available = Math.max(
+          420,
+          Math.floor(
+            viewportHeight - Math.max(0, rect.top) - 6,
+          ),
+        );
+
+        page.style.setProperty(
+          "--aw-live-height",
+          `${available}px`,
+        );
+      });
+    };
+
+    syncWorkspaceHeightV23();
+    window.addEventListener("resize", syncWorkspaceHeightV23);
+    window.visualViewport?.addEventListener(
+      "resize",
+      syncWorkspaceHeightV23,
+    );
+
+    const observer = new ResizeObserver(syncWorkspaceHeightV23);
+
+    if (page.parentElement) {
+      observer.observe(page.parentElement);
+    }
+
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("resize", syncWorkspaceHeightV23);
+      window.visualViewport?.removeEventListener(
+        "resize",
+        syncWorkspaceHeightV23,
+      );
+    };
+  }, []);
+
+
+  async function loadReports() {
+    const items =
+      await agentHubApi.reports();
+
+    setAllReports(items);
+
+    if (selectedReport) {
+      const fresh =
+        items.find(
+          (item) =>
+            item.id
+            === selectedReport.id,
+        );
+
+      if (fresh) {
+        setSelectedReport(
+          fresh,
+        );
+      }
+    }
+
+    return items;
+  }
+
+
+  async function loadThread(
+    threadId: number,
+  ) {
+    const items =
+      await agentHubApi.threadReports(
+        threadId,
+      );
+
+    setMessages(items);
+
+    if (items.length) {
+      setExpanded(
+        new Set([
+          items[
+            items.length - 1
+          ].id,
+        ]),
+      );
+    } else {
+      setExpanded(
+        new Set(),
+      );
+    }
+  }
+
+
+  async function refreshThreads() {
+    const items =
+      await agentHubApi.threads();
+
+    setThreads(items);
+
+    return items;
+  }
+
+
+  async function ensureInitialThread(
+    existing: AgentThread[],
+  ) {
+    if (existing.length) {
+      return existing[0];
+    }
+
+    return agentHubApi
+      .createThread(
+        tr(
+          "newChatTitle",
+        ),
+      );
+  }
+
+
+  async function bootstrap() {
+    setError("");
+
+    try {
+      const [
+        statusValue,
+        threadValues,
+        reportValues,
+      ] = await Promise.all([
+        agentHubApi.status(),
+        agentHubApi.threads(),
+        agentHubApi.reports(),
+      ]);
+
+      setStatus(
+        statusValue,
+      );
+      setAllReports(
+        reportValues,
+      );
+
+      const selected =
+        await ensureInitialThread(
+          threadValues,
+        );
+
+      const finalThreads =
+        threadValues.length
+          ? threadValues
+          : [selected];
+
+      setThreads(
+        finalThreads,
+      );
+      setCurrentThreadId(
+        selected.id,
+      );
+
+      await loadThread(
+        selected.id,
+      );
+
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : String(cause),
+      );
+    }
+  }
+
+
+  useEffect(() => {
+    void bootstrap();
+  }, []);
+
+
+  useEffect(() => {
+    chatBottomRef.current
+      ?.scrollIntoView({
+        behavior: "smooth",
+        block: "end",
+      });
+  }, [
+    messages,
+    pending,
+  ]);
+
+
+  useEffect(() => {
+    const chat =
+      chatRef.current;
+
+    const composer =
+      composerRef.current;
+
+    if (
+      !chat
+      || !composer
+    ) {
+      return;
+    }
+
+    const syncComposerHeight =
+      () => {
+        const height =
+          Math.ceil(
+            composer
+              .getBoundingClientRect()
+              .height,
+          );
+
+        chat.style.setProperty(
+          "--aw-composer-height",
+          `${height}px`,
+        );
+      };
+
+    syncComposerHeight();
+
+    const observer =
+      new ResizeObserver(
+        syncComposerHeight,
+      );
+
+    observer.observe(
+      composer,
+    );
+
+    window.addEventListener(
+      "resize",
+      syncComposerHeight,
+    );
+
+    return () => {
+      observer.disconnect();
+
+      window.removeEventListener(
+        "resize",
+        syncComposerHeight,
+      );
+    };
+  }, [
+    activeAgent,
+    language,
+  ]);
+
+
+  const currentThread =
+    useMemo(
+      () =>
+        threads.find(
+          (item) =>
+            item.id
+            === currentThreadId,
+        ) || null,
+      [
+        threads,
+        currentThreadId,
+      ],
+    );
+
+
+  const visibleReports =
+    useMemo(
+      () => {
+        const query =
+          reportSearch
+            .trim()
+            .toLowerCase();
+
+        return allReports.filter(
+          (item) => {
+            if (
+              reportFilter
+                !== "all"
+              && item.report_type
+                !== reportFilter
+            ) {
+              return false;
+            }
+
+            if (!query) {
+              return true;
+            }
+
+            const q =
+              reportQuestion(
+                item,
+                tr(
+                  "digestRequest",
+                ),
+              )
+              || "";
+
+            const haystack = [
+              item.title,
+              item.summary || "",
+              q,
+              item.agent_name,
+              item.provider,
+              item.model || "",
+            ]
+              .join(" ")
+              .toLowerCase();
+
+            return haystack.includes(
+              query,
+            );
+          },
+        );
+      },
+      [
+        allReports,
+        reportFilter,
+        reportSearch,
+        language,
+      ],
+    );
+
+
+  async function selectThread(
+    threadId: number,
+  ) {
+    setCurrentThreadId(
+      threadId,
+    );
+    setError("");
+
+    try {
+      await loadThread(
+        threadId,
+      );
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : String(cause),
+      );
+    }
+  }
+
+
+  async function newThread() {
+    if (loading) {
+      return;
+    }
+
+    setError("");
+
+    try {
+      const created =
+        await agentHubApi.createThread(
+          tr(
+            "newChatTitle",
+          ),
+        );
+
+      setThreads(
+        (items) => [
+          created,
+          ...items,
+        ],
+      );
+
+      setCurrentThreadId(
+        created.id,
+      );
+      setMessages([]);
+      setQuestion("");
+      setPending(null);
+      setExpanded(
+        new Set(),
+      );
+      setActiveAgent(
+        "decision",
+      );
+
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : String(cause),
+      );
+    }
+  }
+
+
+  async function renameThread(
+    event:
+      React.MouseEvent,
+    thread: AgentThread,
+  ) {
+    event.stopPropagation();
+
+    const nextTitle =
+      window.prompt(
+        tr(
+          "renameChatPrompt",
+        ),
+        thread.title,
+      );
+
+    if (
+      nextTitle == null
+    ) {
+      return;
+    }
+
+    const normalized =
+      nextTitle
+        .trim()
+        .replace(
+          /\s+/g,
+          " ",
+        );
+
+    if (
+      !normalized
+      || normalized
+        === thread.title
+    ) {
+      return;
+    }
+
+    try {
+      const updated =
+        await agentHubApi
+          .renameThread(
+            thread.id,
+            normalized,
+          );
+
+      setThreads(
+        (items) =>
+          items.map(
+            (item) =>
+              item.id
+                === updated.id
+                ? {
+                    ...item,
+                    ...updated,
+                  }
+                : item,
+          ),
+      );
+
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : String(cause),
+      );
+    }
+  }
+
+
+  async function removeThread(
+    event:
+      React.MouseEvent,
+    thread: AgentThread,
+  ) {
+    event.stopPropagation();
+
+    if (
+      !window.confirm(
+        tr(
+          "confirmDeleteChat",
+        ),
+      )
+    ) {
+      return;
+    }
+
+    try {
+      await agentHubApi.deleteThread(
+        thread.id,
+      );
+
+      const remaining =
+        await refreshThreads();
+
+      if (
+        currentThreadId
+        === thread.id
+      ) {
+        if (remaining.length) {
+          setCurrentThreadId(
+            remaining[0].id,
+          );
+          await loadThread(
+            remaining[0].id,
+          );
+        } else {
+          const created =
+            await agentHubApi.createThread(
+              tr(
+                "newChatTitle",
+              ),
+            );
+
+          setThreads([
+            created,
+          ]);
+          setCurrentThreadId(
+            created.id,
+          );
+          setMessages([]);
+        }
+      }
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : String(cause),
+      );
+    }
+  }
+
+
+  async function refreshAfterRun(
+    threadId: number,
+  ) {
+    const [
+      threadValues,
+      reportValues,
+      messageValues,
+    ] = await Promise.all([
+      agentHubApi.threads(),
+      agentHubApi.reports(),
+      agentHubApi.threadReports(
+        threadId,
+      ),
+    ]);
+
+    setThreads(
+      threadValues,
+    );
+    setAllReports(
+      reportValues,
+    );
+    setMessages(
+      messageValues,
+    );
+
+    if (messageValues.length) {
+      setExpanded(
+        new Set([
+          messageValues[
+            messageValues.length - 1
+          ].id,
+        ]),
+      );
+    }
+  }
+
+
+  async function sendDecision() {
+    const value =
+      question.trim();
+
+    if (
+      loading
+      || value.length < 3
+    ) {
+      return;
+    }
+
+    let threadId =
+      currentThreadId;
+
+    if (
+      threadId == null
+    ) {
+      const created =
+        await agentHubApi.createThread(
+          tr(
+            "newChatTitle",
+          ),
+        );
+
+      threadId =
+        created.id;
+      setCurrentThreadId(
+        threadId,
+      );
+      setThreads(
+        (items) => [
+          created,
+          ...items,
+        ],
+      );
+    }
+
+    setQuestion("");
+    setPending({
+      type: "decision",
+      question: value,
+    });
+    setLoading(true);
+    setError("");
+
+    try {
+      await agentHubApi.decision(
+        value,
+        threadId,
+      );
+
+      await refreshAfterRun(
+        threadId,
+      );
+
+    } catch (cause) {
+      try {
+        await refreshAfterRun(
+          threadId,
+        );
+      } catch {
+        // A provider error may happen before refresh is possible.
+      }
+
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : String(cause),
+      );
+
+    } finally {
+      setPending(null);
+      setLoading(false);
+    }
+  }
+
+
+  async function createDigest() {
+    if (loading) {
+      return;
+    }
+
+    let threadId =
+      currentThreadId;
+
+    if (
+      threadId == null
+    ) {
+      const created =
+        await agentHubApi.createThread(
+          tr(
+            "dataSummaryChat",
+          ),
+        );
+
+      threadId =
+        created.id;
+      setCurrentThreadId(
+        threadId,
+      );
+      setThreads(
+        (items) => [
+          created,
+          ...items,
+        ],
+      );
+    }
+
+    setPending({
+      type: "data_digest",
+      question:
+        tr(
+          "digestRequest",
+        ),
+    });
+    setLoading(true);
+    setError("");
+
+    try {
+      await agentHubApi.digest(
+        threadId,
+      );
+
+      await refreshAfterRun(
+        threadId,
+      );
+
+    } catch (cause) {
+      try {
+        await refreshAfterRun(
+          threadId,
+        );
+      } catch {
+        // no-op
+      }
+
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : String(cause),
+      );
+
+    } finally {
+      setPending(null);
+      setLoading(false);
+    }
+  }
+
+
+  async function removeReport(
+    report: AgentReport,
+  ) {
+    if (
+      !window.confirm(
+        tr(
+          "confirmDeleteReport",
+        ),
+      )
+    ) {
+      return;
+    }
+
+    try {
+      await agentHubApi.deleteReport(
+        report.id,
+      );
+
+      if (
+        selectedReport?.id
+        === report.id
+      ) {
+        setSelectedReport(
+          null,
+        );
+      }
+
+      await loadReports();
+
+      if (
+        currentThreadId != null
+      ) {
+        await loadThread(
+          currentThreadId,
+        );
+      }
+
+      await refreshThreads();
+
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : String(cause),
+      );
+    }
+  }
+
+
+  function toggleExpanded(
+    reportId: number,
+  ) {
+    setExpanded(
+      (previous) => {
+        const next =
+          new Set(previous);
+
+        if (
+          next.has(reportId)
+        ) {
+          next.delete(
+            reportId,
+          );
+        } else {
+          next.add(
+            reportId,
+          );
+        }
+
+        return next;
+      },
+    );
+  }
+
+
+  function handleKeyDown(
+    event:
+      React.KeyboardEvent<HTMLTextAreaElement>,
+  ) {
+    if (
+      event.key === "Enter"
+      && !event.shiftKey
+    ) {
+      event.preventDefault();
+      void sendDecision();
+    }
+  }
+
+
+  function goToReportThread(
+    threadId: number,
+  ) {
+    setSelectedReport(
+      null,
+    );
+
+    void selectThread(
+      threadId,
+    );
+  }
+
+
+  return (
+    <div
+      className="aw-page"
+      ref={awViewportRefV23}
+    >
+      <div className="aw-shell">
+        <aside className="aw-threads">
+          <div className="aw-sidebar-header">
+            <div>
+              <div className="aw-eyebrow">
+                {tr(
+                  "eyebrowAgents",
+                )}
+              </div>
+              <strong>
+                {tr(
+                  "chats",
+                )}
+              </strong>
+            </div>
+
+            <button
+              className="aw-new-chat"
+              onClick={() =>
+                void newThread()
+              }
+              disabled={loading}
+              type="button"
+            >
+              {tr(
+                "newChat",
+              )}
+            </button>
+          </div>
+
+          <div className="aw-thread-list">
+            {threads.map(
+              (thread) => (
+                <div
+                  key={
+                    thread.id
+                  }
+                  className={
+                    "aw-thread-row"
+                    + (
+                      currentThreadId
+                        === thread.id
+                        ? " active"
+                        : ""
+                    )
+                  }
+                >
+                  <button
+                    className="aw-thread-select"
+                    onClick={() =>
+                      void selectThread(
+                        thread.id,
+                      )
+                    }
+                    type="button"
+                  >
+                    <span className="aw-thread-main">
+                      <span className="aw-thread-title">
+                        {thread.title}
+                      </span>
+
+                      <span className="aw-thread-meta">
+                        {tr(
+                          "reportsCount",
+                          {
+                            count:
+                              thread.report_count
+                              || 0,
+                          },
+                        )}
+                        {" · "}
+                        {formatDate(
+                          thread.last_report_at
+                            || thread.updated_at,
+                          language,
+                          true,
+                        )}
+                      </span>
+                    </span>
+                  </button>
+
+                  <div className="aw-thread-actions">
+                    <button
+                      className="aw-thread-action"
+                      title={
+                        tr(
+                          "renameChat",
+                        )
+                      }
+                      onClick={(event) =>
+                        void renameThread(
+                          event,
+                          thread,
+                        )
+                      }
+                      type="button"
+                    >
+                      ✎
+                    </button>
+
+                    <button
+                      className="aw-thread-action aw-thread-action-danger"
+                      title={
+                        tr(
+                          "deleteChatTitle",
+                        )
+                      }
+                      onClick={(event) =>
+                        void removeThread(
+                          event,
+                          thread,
+                        )
+                      }
+                      type="button"
+                    >
+                      ×
+                    </button>
+                  </div>
+                </div>
+              ),
+            )}
+          </div>
+
+          <div className="aw-sidebar-note">
+            {tr(
+              "chatDeleteHint",
+            )}
+          </div>
+        </aside>
+
+
+        <main
+          className="aw-chat"
+          ref={chatRef}
+        >
+          <header className="aw-chat-header">
+            <div className="aw-chat-heading">
+              <div className="aw-eyebrow">
+                {currentThread
+                  ? tr(
+                      "currentChat",
+                    )
+                  : tr(
+                      "eyebrowAgents",
+                    )}
+              </div>
+
+              <div className="aw-chat-title-row">
+                <h1>
+                  {currentThread
+                    ?.title
+                    || tr(
+                      "newChatTitle",
+                    )}
+                </h1>
+
+                {currentThread && (
+                  <button
+                    className="aw-title-edit"
+                    type="button"
+                    title={
+                      tr(
+                        "renameChat",
+                      )
+                    }
+                    onClick={(event) =>
+                      void renameThread(
+                        event,
+                        currentThread,
+                      )
+                    }
+                  >
+                    ✎
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="aw-agent-tabs">
+              <button
+                className={
+                  "aw-agent-tab"
+                  + (
+                    activeAgent
+                      === "decision"
+                      ? " active"
+                      : ""
+                  )
+                }
+                onClick={() =>
+                  setActiveAgent(
+                    "decision",
+                  )
+                }
+                type="button"
+              >
+                {tr(
+                  "decisionAgent",
+                )}
+                <span
+                  className={
+                    "aw-status-dot "
+                    + (
+                      status
+                        ?.decision_agent
+                        .configured
+                        ? "online"
+                        : "offline"
+                    )
+                  }
+                />
+              </button>
+
+              <button
+                className={
+                  "aw-agent-tab"
+                  + (
+                    activeAgent
+                      === "data_digest"
+                      ? " active"
+                      : ""
+                  )
+                }
+                onClick={() =>
+                  setActiveAgent(
+                    "data_digest",
+                  )
+                }
+                type="button"
+              >
+                {tr(
+                  "dataDigest",
+                )}
+                <span
+                  className={
+                    "aw-status-dot "
+                    + (
+                      status
+                        ?.data_digest_agent
+                        .reachable
+                        ? "online"
+                        : "warning"
+                    )
+                  }
+                />
+              </button>
+            </div>
+          </header>
+
+
+          {error && (
+            <div className="aw-error">
+              {error}
+            </div>
+          )}
+
+
+          <section className="aw-chat-scroll">
+            {!messages.length
+              && !pending
+              && (
+              <div className="aw-empty-chat">
+                <div className="aw-empty-title">
+                  {tr(
+                    "startAnalysis",
+                  )}
+                </div>
+
+                <p>
+                  {tr(
+                    "startAnalysisDescription",
+                  )}
+                </p>
+              </div>
+            )}
+
+            {messages.map(
+              (report) => {
+                const q =
+                  reportQuestion(
+                    report,
+                    tr(
+                      "digestRequest",
+                    ),
+                  );
+
+                const isOpen =
+                  expanded.has(
+                    report.id,
+                  );
+
+                const label =
+                  report.report_type
+                    === "decision"
+                    ? tr(
+                        "decisionAgent",
+                      )
+                    : tr(
+                        "dataDigest",
+                      );
+
+                return (
+                  <div
+                    key={
+                      report.id
+                    }
+                    className="aw-turn"
+                  >
+                    {q && (
+                      <div className="aw-user-row">
+                        <div className="aw-user-bubble">
+                          {q}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="aw-assistant-row">
+                      <article className="aw-report-message">
+                        <header className="aw-report-message-header">
+                          <div>
+                            <div className="aw-eyebrow">
+                              {label}
+                              {" · "}
+                              {report.provider}
+                            </div>
+
+                            <div className="aw-report-message-title">
+                              {report.title}
+                            </div>
+
+                            <div className="aw-meta">
+                              {formatDate(
+                                report.generated_at,
+                                language,
+                              )}
+                              {" · "}
+                              {report.status}
+                            </div>
+                          </div>
+
+                          <div className="aw-inline-actions">
+                            <button
+                              className="aw-text-button"
+                              onClick={() =>
+                                setSelectedReport(
+                                  report,
+                                )
+                              }
+                              type="button"
+                            >
+                              {tr(
+                                "openSeparately",
+                              )}
+                            </button>
+
+                            <button
+                              className="aw-text-button"
+                              onClick={() =>
+                                toggleExpanded(
+                                  report.id,
+                                )
+                              }
+                              type="button"
+                            >
+                              {isOpen
+                                ? tr(
+                                    "collapse",
+                                  )
+                                : tr(
+                                    "expand",
+                                  )}
+                            </button>
+                          </div>
+                        </header>
+
+                        {isOpen ? (
+                          <MarkdownReport
+                            markdown={
+                              report
+                                .content_markdown
+                            }
+                          />
+                        ) : (
+                          <div className="aw-report-summary">
+                            {report.summary
+                              || tr(
+                                "reportReady",
+                              )}
+                          </div>
+                        )}
+                      </article>
+                    </div>
+                  </div>
+                );
+              },
+            )}
+
+
+            {pending && (
+              <div className="aw-turn">
+                <div className="aw-user-row">
+                  <div className="aw-user-bubble">
+                    {pending.question}
+                  </div>
+                </div>
+
+                <div className="aw-assistant-row">
+                  <div className="aw-thinking">
+                    <span className="aw-thinking-dot" />
+                    <span className="aw-thinking-dot" />
+                    <span className="aw-thinking-dot" />
+
+                    <span>
+                      {pending.type
+                        === "decision"
+                        ? tr(
+                            "decisionThinking",
+                          )
+                        : tr(
+                            "digestThinking",
+                          )}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div
+              ref={
+                chatBottomRef
+              }
+            />
+          </section>
+
+
+          <footer
+            className="aw-composer"
+            ref={composerRef}
+          >
+            {activeAgent
+              === "decision"
+              ? (
+                <>
+                  <textarea
+                    value={
+                      question
+                    }
+                    onChange={
+                      (event) =>
+                        setQuestion(
+                          event
+                            .target
+                            .value,
+                        )
+                    }
+                    onKeyDown={
+                      handleKeyDown
+                    }
+                    placeholder={
+                      tr(
+                        "decisionPlaceholder",
+                      )
+                    }
+                    rows={3}
+                    disabled={
+                      loading
+                    }
+                  />
+
+                  <div className="aw-composer-footer">
+                    <span>
+                      {tr(
+                        "sendHint",
+                      )}
+                    </span>
+
+                    <button
+                      className="aw-primary-button"
+                      onClick={() =>
+                        void sendDecision()
+                      }
+                      disabled={
+                        loading
+                        || question
+                          .trim()
+                          .length
+                          < 3
+                      }
+                      type="button"
+                    >
+                      {loading
+                        ? tr(
+                            "analyzing",
+                          )
+                        : tr(
+                            "send",
+                          )}
+                    </button>
+                  </div>
+                </>
+              )
+              : (
+                <div className="aw-digest-composer">
+                  <div>
+                    <strong>
+                      {tr(
+                        "dataDigest",
+                      )}
+                    </strong>
+                    <div className="aw-muted">
+                      {tr(
+                        "digestDescription",
+                      )}
+                    </div>
+                  </div>
+
+                  <button
+                    className="aw-primary-button"
+                    onClick={() =>
+                      void createDigest()
+                    }
+                    disabled={
+                      loading
+                    }
+                    type="button"
+                  >
+                    {loading
+                      ? tr(
+                          "digestCreating",
+                        )
+                      : tr(
+                          "createDigest",
+                        )}
+                  </button>
+                </div>
+              )}
+          </footer>
+        </main>
+
+
+        <aside className="aw-library">
+          <div className="aw-sidebar-header aw-library-header">
+            <div>
+              <div className="aw-eyebrow">
+                {tr(
+                  "independentHistory",
+                )}
+              </div>
+              <strong>
+                {tr(
+                  "reports",
+                )}
+              </strong>
+            </div>
+
+            <button
+              className="aw-icon-button"
+              onClick={() =>
+                void loadReports()
+              }
+              type="button"
+              title={
+                tr(
+                  "refresh",
+                )
+              }
+            >
+              ↻
+            </button>
+          </div>
+
+          <div className="aw-library-controls">
+            <input
+              value={
+                reportSearch
+              }
+              onChange={
+                (event) =>
+                  setReportSearch(
+                    event.target.value,
+                  )
+              }
+              placeholder={
+                tr(
+                  "searchReports",
+                )
+              }
+            />
+
+            <div className="aw-filter-tabs">
+              {(
+                [
+                  [
+                    "all",
+                    tr(
+                      "filterAll",
+                    ),
+                  ],
+                  [
+                    "decision",
+                    tr(
+                      "filterDecision",
+                    ),
+                  ],
+                  [
+                    "data_digest",
+                    tr(
+                      "filterData",
+                    ),
+                  ],
+                ] as [
+                  ReportFilter,
+                  string,
+                ][]
+              ).map(
+                ([
+                  key,
+                  label,
+                ]) => (
+                  <button
+                    key={key}
+                    className={
+                      reportFilter
+                        === key
+                        ? "active"
+                        : ""
+                    }
+                    onClick={() =>
+                      setReportFilter(
+                        key,
+                      )
+                    }
+                    type="button"
+                  >
+                    {label}
+                  </button>
+                ),
+              )}
+            </div>
+          </div>
+
+          <div className="aw-report-list">
+            {visibleReports.map(
+              (report) => (
+                <button
+                  key={
+                    report.id
+                  }
+                  className="aw-report-list-item"
+                  onClick={() =>
+                    setSelectedReport(
+                      report,
+                    )
+                  }
+                  type="button"
+                >
+                  <span className="aw-report-list-top">
+                    <span className="aw-report-kind">
+                      {report.report_type
+                        === "decision"
+                        ? tr(
+                            "decisionShort",
+                          )
+                        : tr(
+                            "digestShort",
+                          )}
+                    </span>
+
+                    <span className="aw-report-list-date">
+                      {formatDate(
+                        report.generated_at,
+                        language,
+                        true,
+                      )}
+                    </span>
+                  </span>
+
+                  <span className="aw-report-list-title">
+                    {report.title}
+                  </span>
+
+                  <span className="aw-report-list-summary">
+                    {report.summary
+                      || tr(
+                        "noSummary",
+                      )}
+                  </span>
+
+                  <span className="aw-report-list-actions">
+                    <span>
+                      {tr(
+                        "open",
+                      )}
+                    </span>
+
+                    <span
+                      className="aw-report-delete"
+                      role="button"
+                      tabIndex={0}
+                      onClick={
+                        (event) => {
+                          event
+                            .stopPropagation();
+
+                          void removeReport(
+                            report,
+                          );
+                        }
+                      }
+                    >
+                      {tr(
+                        "delete",
+                      )}
+                    </span>
+                  </span>
+                </button>
+              ),
+            )}
+
+            {!visibleReports.length && (
+              <div className="aw-empty-library">
+                {tr(
+                  "nothingFound",
+                )}
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
+
+
+      {selectedReport && (
+        <ReportDrawer
+          report={
+            selectedReport
+          }
+          threads={
+            threads
+          }
+          onClose={() =>
+            setSelectedReport(
+              null,
+            )
+          }
+          onDelete={
+            removeReport
+          }
+          onGoToThread={
+            goToReportThread
+          }
+        />
+      )}
+    </div>
+  );
+}

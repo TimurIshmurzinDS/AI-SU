@@ -1,31 +1,387 @@
 import {
   Bell,
   Database,
+  Bot,
+  LoaderCircle,
   LockKeyhole,
   Monitor,
   Palette,
+  Save,
   Settings as SettingsIcon,
 } from "lucide-react";
 
-import ThemeToggle from "../components/ThemeToggle";
+import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import "./Settings.css";
+import {
+  getSettings,
+  getCredentials,
+  getLlmCatalog,
+  getLlmPreference,
+  updateLlmPreference,
+  changePassword,
+  updateSettings,
+} from "../api/account";
+
+import type {
+  UserSettings,
+  Credential,
+} from "../api/account";
+
+import type {
+  AppLanguage,
+} from "../i18n";
 
 export default function Settings() {
+  const { t, i18n } = useTranslation();
+
+  const [settings, setSettings] =
+    useState<UserSettings | null>(null);
+
+  const [loading, setLoading] =
+    useState(true);
+
+  const [saving, setSaving] =
+    useState(false);
+
+  const [error, setError] =
+    useState("");
+
+  const [success, setSuccess] =
+    useState("");
+
+  const [passwords, setPasswords] = useState({ current: "", next: "" });
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
+  const [credentials, setCredentials] = useState<Credential[]>([]);
+  const [llm, setLlm] = useState<{
+    provider: "anthropic" | "openai" | "ollama";
+    credential_id: number | null;
+    model: string;
+  }>({ provider: "anthropic", credential_id: null, model: "" });
+  const [models, setModels] = useState<string[]>([]);
+  const [loadingModels, setLoadingModels] = useState(false);
+
+  const applyTheme = useCallback(
+    (theme: "light" | "dark") => {
+      document.documentElement.setAttribute(
+        "data-theme",
+        theme
+      );
+
+      localStorage.setItem(
+        "theme",
+        theme
+      );
+    },
+    []
+  );
+
+  const loadSettings = useCallback(
+    async () => {
+      setLoading(true);
+      setError("");
+
+      try {
+        const [data, credentialItems, preference] = await Promise.all([
+          getSettings(), getCredentials(), getLlmPreference(),
+        ]);
+        setCredentials(credentialItems);
+        if (preference) {
+          setLlm({
+            provider: preference.provider,
+            credential_id: preference.credential_id,
+            model: preference.model,
+          });
+        }
+
+        const domThemeV23 =
+          document.documentElement
+            .getAttribute("data-theme");
+
+        const storedThemeV23 =
+          localStorage.getItem("theme");
+
+        const uiThemeV23: "light" | "dark" =
+          domThemeV23 === "light" || domThemeV23 === "dark"
+            ? domThemeV23
+            : storedThemeV23 === "light" || storedThemeV23 === "dark"
+              ? storedThemeV23
+              : data.theme;
+
+        setSettings({
+          ...data,
+          theme: uiThemeV23,
+        });
+
+        if (
+          domThemeV23 !== "light"
+          && domThemeV23 !== "dark"
+        ) {
+          applyTheme(uiThemeV23);
+        }
+
+        await i18n.changeLanguage(
+          data.language
+        );
+      } catch {
+        setError(
+          t("settings.loadError")
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [
+      applyTheme,
+      i18n,
+      t,
+    ]
+  );
+
+  useEffect(() => {
+    void loadSettings();
+  }, [loadSettings]);
+
+  async function saveChanges() {
+    if (!settings) {
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      const updated =
+        await updateSettings(settings);
+
+      if (llm.model) {
+        await updateLlmPreference(llm);
+      }
+
+      setSettings(updated);
+
+      applyTheme(updated.theme);
+
+      await i18n.changeLanguage(
+        updated.language
+      );
+
+      localStorage.setItem(
+        "language",
+        updated.language
+      );
+
+      setSuccess(
+        t("settings.saved")
+      );
+    } catch {
+      setError(
+        t("settings.saveError")
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function loadModels() {
+    setLoadingModels(true);
+    setError("");
+    try {
+      const catalog = await getLlmCatalog(llm.provider, llm.credential_id);
+      setModels(catalog.models.map((item) => item.id));
+      if (catalog.error) setError(catalog.error);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Не удалось получить модели");
+    } finally {
+      setLoadingModels(false);
+    }
+  }
+
+  async function submitPasswordChange() {
+    setError("");
+    setSuccess("");
+    try {
+      await changePassword(passwords.current, passwords.next);
+      setPasswords({ current: "", next: "" });
+      setShowPasswordForm(false);
+      setSuccess("Пароль изменён");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Не удалось изменить пароль");
+    }
+  }
+
+  function updateLocalSetting<
+    K extends keyof UserSettings
+  >(
+    key: K,
+    value: UserSettings[K]
+  ) {
+    setSettings((current) => {
+      if (!current) {
+        return current;
+      }
+
+      return {
+        ...current,
+        [key]: value,
+      };
+    });
+  }
+
+
+  async function changeThemeV23(
+    theme: "light" | "dark"
+  ) {
+    updateLocalSetting(
+      "theme",
+      theme
+    );
+
+    applyTheme(theme);
+    setError("");
+
+    try {
+      const updated =
+        await updateSettings({
+          theme,
+        });
+
+      setSettings(
+        (current) =>
+          current
+            ? {
+                ...current,
+                ...updated,
+                theme,
+              }
+            : {
+                ...updated,
+                theme,
+              }
+      );
+    } catch {
+      setError(
+        t(
+          "settings.saveError"
+        )
+      );
+    }
+  }
+
+
+  async function changeLanguage(
+    language: AppLanguage
+  ) {
+    updateLocalSetting(
+      "language",
+      language
+    );
+
+    await i18n.changeLanguage(
+      language
+    );
+
+    localStorage.setItem(
+      "language",
+      language
+    );
+
+    try {
+      const updated =
+        await updateSettings({
+          language,
+        });
+
+      setSettings((current) =>
+        current
+          ? {
+              ...current,
+              ...updated,
+            }
+          : updated
+      );
+
+      setSuccess(
+        t("settings.saved")
+      );
+    } catch {
+      setError(
+        t("settings.saveError")
+      );
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="auth-loading">
+        <LoaderCircle
+          size={20}
+        />
+
+        {t("common.loading")}
+      </div>
+    );
+  }
+
+  if (!settings) {
+    return (
+      <div className="login-error">
+        {t("settings.loadError")}
+      </div>
+    );
+  }
+
   return (
-    <div>
-      <div className="page-heading">
+    <div className="settings-page-v14">
+      <div className="page-heading settings-heading-v14">
         <div>
           <div className="page-eyebrow">
-            PLATFORM
+            {t("settings.eyebrow")}
           </div>
 
-          <h1>Settings</h1>
+          <h1>
+            {t("settings.title")}
+          </h1>
 
           <p>
-            Настройки интерфейса, безопасности,
-            уведомлений и интеграций платформы.
+            {t("settings.description")}
           </p>
         </div>
+
+        <button
+          type="button"
+          className="primary-button"
+          disabled={saving}
+          onClick={() =>
+            void saveChanges()
+          }
+        >
+          <Save size={15} />
+
+          {saving
+            ? t("common.saving")
+            : t("settings.saveChanges")}
+        </button>
       </div>
+
+      {error && (
+        <div
+          className="login-error"
+          style={{
+            marginBottom: 16,
+          }}
+        >
+          {error}
+        </div>
+      )}
+
+      {success && (
+        <div className="settings-success">
+          {success}
+        </div>
+      )}
 
       <div className="settings-layout">
         <section className="panel settings-card">
@@ -35,23 +391,56 @@ export default function Settings() {
             </div>
 
             <div>
-              <h2>Appearance</h2>
+              <h2>
+                {t(
+                  "settings.appearance.title"
+                )}
+              </h2>
 
               <p>
-                Настройка внешнего вида платформы.
+                {t(
+                  "settings.appearance.description"
+                )}
               </p>
             </div>
           </div>
 
           <div className="settings-row">
             <div>
-              <strong>Theme</strong>
+              <strong>
+                {t(
+                  "settings.appearance.theme"
+                )}
+              </strong>
+
               <span>
-                Light / Dark interface
+                {t(
+                  "settings.appearance.themeDescription"
+                )}
               </span>
             </div>
 
-            <ThemeToggle />
+            <select
+              className="settings-select"
+              value={settings.theme}
+              onChange={(event) => {
+                const theme = event.target.value as
+                  | "light"
+                  | "dark";
+
+                void changeThemeV23(
+                  theme
+                );
+              }}
+            >
+              <option value="dark">
+                {t("common.dark")}
+              </option>
+
+              <option value="light">
+                {t("common.light")}
+              </option>
+            </select>
           </div>
         </section>
 
@@ -62,41 +451,77 @@ export default function Settings() {
             </div>
 
             <div>
-              <h2>Notifications</h2>
+              <h2>
+                {t(
+                  "settings.notifications.title"
+                )}
+              </h2>
 
               <p>
-                Управление системными уведомлениями.
+                {t(
+                  "settings.notifications.description"
+                )}
               </p>
             </div>
           </div>
 
           <div className="settings-row">
             <div>
-              <strong>Critical alerts</strong>
+              <strong>
+                {t(
+                  "settings.notifications.critical"
+                )}
+              </strong>
+
               <span>
-                Аварийные и предаварийные события
+                {t(
+                  "settings.notifications.criticalDescription"
+                )}
               </span>
             </div>
 
             <input
               className="settings-checkbox"
               type="checkbox"
-              defaultChecked
+              checked={
+                settings.critical_alerts
+              }
+              onChange={(event) =>
+                updateLocalSetting(
+                  "critical_alerts",
+                  event.target.checked
+                )
+              }
             />
           </div>
 
           <div className="settings-row">
             <div>
-              <strong>AI agent events</strong>
+              <strong>
+                {t(
+                  "settings.notifications.agents"
+                )}
+              </strong>
+
               <span>
-                Завершение анализа и новые рекомендации
+                {t(
+                  "settings.notifications.agentsDescription"
+                )}
               </span>
             </div>
 
             <input
               className="settings-checkbox"
               type="checkbox"
-              defaultChecked
+              checked={
+                settings.ai_agent_events
+              }
+              onChange={(event) =>
+                updateLocalSetting(
+                  "ai_agent_events",
+                  event.target.checked
+                )
+              }
             />
           </div>
         </section>
@@ -104,42 +529,149 @@ export default function Settings() {
         <section className="panel settings-card">
           <div className="settings-card-header">
             <div className="settings-icon">
-              <LockKeyhole size={20} />
+              <LockKeyhole
+                size={20}
+              />
             </div>
 
             <div>
-              <h2>Security</h2>
+              <h2>
+                {t(
+                  "settings.security.title"
+                )}
+              </h2>
 
               <p>
-                Настройки безопасности учетной записи.
+                {t(
+                  "settings.security.description"
+                )}
               </p>
             </div>
           </div>
 
           <div className="settings-row">
             <div>
-              <strong>Password</strong>
+              <strong>
+                {t(
+                  "settings.security.password"
+                )}
+              </strong>
+
               <span>
-                Изменение пароля пользователя
+                {t(
+                  "settings.security.passwordDescription"
+                )}
               </span>
             </div>
 
-            <button className="secondary-button">
-              Change password
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => setShowPasswordForm((value) => !value)}
+            >
+              {t(
+                "settings.security.changePassword"
+              )}
             </button>
           </div>
 
+          {showPasswordForm && (
+            <div className="settings-form-row">
+              <input
+                type="password"
+                placeholder="Текущий пароль"
+                value={passwords.current}
+                onChange={(event) => setPasswords({ ...passwords, current: event.target.value })}
+              />
+              <input
+                type="password"
+                placeholder="Новый пароль (минимум 12 символов)"
+                value={passwords.next}
+                onChange={(event) => setPasswords({ ...passwords, next: event.target.value })}
+              />
+              <button
+                type="button"
+                className="primary-button"
+                disabled={!passwords.current || passwords.next.length < 12}
+                onClick={() => void submitPasswordChange()}
+              >
+                Изменить пароль
+              </button>
+            </div>
+          )}
+
           <div className="settings-row">
             <div>
-              <strong>Active sessions</strong>
+              <strong>
+                {t(
+                  "settings.security.sessions"
+                )}
+              </strong>
+
               <span>
-                Управление активными сессиями
+                {t(
+                  "settings.security.sessionsDescription"
+                )}
               </span>
             </div>
 
-            <button className="secondary-button">
-              View
+            <span className="settings-status">
+              {t(
+                "common.currentSession"
+              )}
+            </span>
+          </div>
+        </section>
+
+        <section className="panel settings-card">
+          <div className="settings-card-header">
+            <div className="settings-icon"><Bot size={20} /></div>
+            <div>
+              <h2>Модель AI-агентов</h2>
+              <p>Персональный провайдер, ключ и доступная для него модель</p>
+            </div>
+          </div>
+          <div className="settings-form-row">
+            <select
+              className="settings-select"
+              value={llm.provider}
+              onChange={(event) => {
+                const provider = event.target.value as typeof llm.provider;
+                setLlm({ provider, credential_id: null, model: "" });
+                setModels([]);
+              }}
+            >
+              <option value="anthropic">Anthropic</option>
+              <option value="openai">OpenAI</option>
+              <option value="ollama">Ollama (локально)</option>
+            </select>
+            <select
+              className="settings-select"
+              value={llm.credential_id ?? ""}
+              disabled={llm.provider === "ollama"}
+              onChange={(event) => setLlm({
+                ...llm,
+                credential_id: event.target.value ? Number(event.target.value) : null,
+                model: "",
+              })}
+            >
+              <option value="">Выберите ключ</option>
+              {credentials.filter((item) => item.provider.toLowerCase() === llm.provider).map((item) => (
+                <option key={item.id} value={item.id}>{item.name} · {item.masked_value}</option>
+              ))}
+            </select>
+            <button type="button" className="secondary-button" onClick={() => void loadModels()}>
+              {loadingModels ? "Загрузка…" : "Получить модели"}
             </button>
+            <input
+              list="llm-models"
+              placeholder="ID модели"
+              value={llm.model}
+              onChange={(event) => setLlm({ ...llm, model: event.target.value })}
+            />
+            <datalist id="llm-models">
+              {models.map((model) => <option key={model} value={model} />)}
+            </datalist>
           </div>
         </section>
 
@@ -150,38 +682,60 @@ export default function Settings() {
             </div>
 
             <div>
-              <h2>Integrations</h2>
+              <h2>
+                {t(
+                  "settings.integrations.title"
+                )}
+              </h2>
 
               <p>
-                Внешние платформы и сервисы.
+                {t(
+                  "settings.integrations.description"
+                )}
               </p>
             </div>
           </div>
 
           <div className="settings-row">
             <div>
-              <strong>E-Otinish</strong>
+              <strong>
+                E-Otinish
+              </strong>
+
               <span>
-                Government appeals integration
+                {t(
+                  "settings.integrations.eOtinishDescription"
+                )}
               </span>
             </div>
 
             <span className="settings-status">
-              Not connected
+              {t(
+                "settings.integrations.configureProfile"
+              )}
             </span>
           </div>
 
           <div className="settings-row">
             <div>
-              <strong>AI providers</strong>
+              <strong>
+                {t(
+                  "settings.integrations.aiProviders"
+                )}
+              </strong>
+
               <span>
-                Anthropic, OpenAI и другие
+                {t(
+                  "settings.integrations.aiProvidersDescription"
+                )}
               </span>
             </div>
 
-            <button className="secondary-button">
-              Configure
-            </button>
+            <span className="settings-status">
+              {t(
+                "settings.integrations.credentialsProfile"
+              )}
+            </span>
           </div>
         </section>
 
@@ -192,39 +746,80 @@ export default function Settings() {
             </div>
 
             <div>
-              <h2>Platform</h2>
+              <h2>
+                {t(
+                  "settings.platform.title"
+                )}
+              </h2>
 
               <p>
-                Системные настройки AI Energy KZ.
+                {t(
+                  "settings.platform.description"
+                )}
               </p>
             </div>
           </div>
 
           <div className="settings-row">
             <div>
-              <strong>Language</strong>
+              <strong>
+                {t(
+                  "settings.platform.language"
+                )}
+              </strong>
+
               <span>
-                Platform interface language
+                {t(
+                  "settings.platform.languageDescription"
+                )}
               </span>
             </div>
 
-            <select className="settings-select">
-              <option>Русский</option>
-              <option>Қазақша</option>
-              <option>English</option>
+            <select
+              className="settings-select"
+              value={settings.language}
+              onChange={(event) => {
+                const language =
+                  event.target.value as AppLanguage;
+
+                void changeLanguage(
+                  language
+                );
+              }}
+            >
+              <option value="ru">
+                Русский
+              </option>
+
+              <option value="kk">
+                Қазақша
+              </option>
+
+              <option value="en">
+                English
+              </option>
             </select>
           </div>
 
           <div className="settings-row">
             <div>
-              <strong>Environment</strong>
+              <strong>
+                {t(
+                  "settings.platform.environment"
+                )}
+              </strong>
+
               <span>
-                Current application environment
+                {t(
+                  "settings.platform.environmentDescription"
+                )}
               </span>
             </div>
 
             <span className="environment-badge">
-              DEVELOPMENT
+              {t(
+                "common.development"
+              )}
             </span>
           </div>
         </section>
@@ -232,29 +827,64 @@ export default function Settings() {
         <section className="panel settings-card">
           <div className="settings-card-header">
             <div className="settings-icon">
-              <SettingsIcon size={20} />
+              <SettingsIcon
+                size={20}
+              />
             </div>
 
             <div>
-              <h2>Advanced</h2>
+              <h2>
+                {t(
+                  "settings.advanced.title"
+                )}
+              </h2>
 
               <p>
-                Расширенные настройки платформы.
+                {t(
+                  "settings.advanced.description"
+                )}
               </p>
             </div>
           </div>
 
           <div className="settings-row">
             <div>
-              <strong>Developer tools</strong>
+              <strong>
+                {t(
+                  "settings.advanced.backend"
+                )}
+              </strong>
+
               <span>
-                API, logs and debugging
+                {t(
+                  "settings.advanced.backendDescription"
+                )}
               </span>
             </div>
 
-            <button className="secondary-button">
-              Open
-            </button>
+            <span className="environment-badge">
+              localhost:8000
+            </span>
+          </div>
+
+          <div className="settings-row">
+            <div>
+              <strong>
+                {t(
+                  "settings.advanced.storage"
+                )}
+              </strong>
+
+              <span>
+                {t(
+                  "settings.advanced.storageDescription"
+                )}
+              </span>
+            </div>
+
+            <span className="environment-badge">
+              PostgreSQL
+            </span>
           </div>
         </section>
       </div>

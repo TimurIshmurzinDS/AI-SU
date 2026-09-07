@@ -1,0 +1,207 @@
+.hydro-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.hydro-river {
+  position: absolute;
+  left: -14vw;
+  right: -14vw;
+  bottom: -9vh;
+  height: clamp(190px, 31vh, 350px);
+  transform: rotate(-4deg);
+  overflow: hidden;
+  border-radius: 48% 52% 0 0 / 32% 34% 0 0;
+  border-top: 1px solid color-mix(in srgb, var(--hydro-water) 34%, transparent);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--hydro-water) 27%, transparent),
+    color-mix(in srgb, var(--hydro-water) 10%, transparent)
+  );
+}
+
+.hydro-river::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    103deg,
+    transparent 0 64px,
+    color-mix(in srgb, var(--hydro-water-line) 28%, transparent) 65px 66px,
+    transparent 67px 132px
+  );
+  background-size: 220px 100%;
+  animation: hydro-flow 15s linear infinite;
+}
+
+.hydro-current {
+  position: absolute;
+  left: -18%;
+  width: 138%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--hydro-water-line) 62%, transparent),
+    transparent
+  );
+  opacity: .34;
+  animation: hydro-current 9s ease-in-out infinite alternate;
+}
+
+.hydro-current-1 { top: 27%; }
+.hydro-current-2 { top: 53%; animation-delay: -3s; }
+.hydro-current-3 { top: 74%; animation-delay: -6s; }
+
+.hydro-turbine {
+  position: absolute;
+  right: clamp(28px, 6vw, 105px);
+  bottom: clamp(28px, 5vh, 72px);
+  width: 132px;
+  height: 164px;
+  opacity: .28;
+}
+
+.hydro-wheel {
+  position: absolute;
+  top: 0;
+  left: 8px;
+  width: 112px;
+  height: 112px;
+  border: 1px solid color-mix(in srgb, var(--hydro-ink) 42%, transparent);
+  border-radius: 50%;
+  animation: hydro-spin 14s linear infinite;
+}
+
+.hydro-wheel::before,
+.hydro-wheel::after {
+  content: "";
+  position: absolute;
+  inset: 14px;
+  border: 1px solid color-mix(in srgb, var(--hydro-ink) 16%, transparent);
+  border-radius: 50%;
+}
+
+.hydro-wheel::after { inset: 30px; }
+
+.hydro-spoke {
+  position: absolute;
+  left: 55px;
+  top: 7px;
+  width: 1px;
+  height: 49px;
+  transform-origin: 0 49px;
+  background: color-mix(in srgb, var(--hydro-ink) 46%, transparent);
+}
+.s1 { transform: rotate(0deg); }
+.s2 { transform: rotate(45deg); }
+.s3 { transform: rotate(90deg); }
+.s4 { transform: rotate(135deg); }
+.s5 { transform: rotate(180deg); }
+.s6 { transform: rotate(225deg); }
+.s7 { transform: rotate(270deg); }
+.s8 { transform: rotate(315deg); }
+
+.hydro-hub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 13px;
+  height: 13px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--hydro-ink) 50%, transparent);
+}
+
+.hydro-turbine-base {
+  position: absolute;
+  left: 51px;
+  top: 105px;
+  width: 28px;
+  height: 56px;
+  border-left: 1px solid color-mix(in srgb, var(--hydro-ink) 30%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--hydro-ink) 30%, transparent);
+}
+
+.hydro-energy-line {
+  position: absolute;
+  right: 0;
+  bottom: clamp(118px, 14vh, 172px);
+  width: clamp(180px, 24vw, 380px);
+  height: 1px;
+  opacity: .42;
+  background: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--hydro-energy) 42%, transparent) 0 5px,
+    transparent 5px 11px
+  );
+}
+
+.hydro-pulse {
+  position: absolute;
+  top: -2px;
+  right: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--hydro-energy);
+  opacity: 0;
+  animation: hydro-pulse 5.5s linear infinite;
+}
+.p2 { animation-delay: -1.8s; }
+.p3 { animation-delay: -3.6s; }
+
+.hydro-mark {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-top: 1px solid color-mix(in srgb, var(--hydro-line) 48%, transparent);
+  border-left: 1px solid color-mix(in srgb, var(--hydro-line) 48%, transparent);
+  opacity: .26;
+}
+.m1 { left: 8vw; top: 15vh; }
+.m2 { right: 19vw; top: 24vh; transform: rotate(90deg); }
+.m3 { left: 42vw; bottom: 37vh; transform: rotate(180deg); }
+
+@keyframes hydro-flow {
+  to { background-position: 220px 0; }
+}
+
+@keyframes hydro-current {
+  from { transform: translateX(-2%); }
+  to { transform: translateX(4%); }
+}
+
+@keyframes hydro-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes hydro-pulse {
+  0% { right: 0; opacity: 0; }
+  12% { opacity: .72; }
+  78% { opacity: .72; }
+  100% { right: 100%; opacity: 0; }
+}
+
+@media (max-width: 900px) {
+  .hydro-turbine {
+    right: 20px;
+    transform: scale(.78);
+    transform-origin: right bottom;
+  }
+  .hydro-energy-line { width: 190px; }
+  .m2, .m3 { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hydro-river::after,
+  .hydro-current,
+  .hydro-wheel,
+  .hydro-pulse {
+    animation: none !important;
+  }
+}

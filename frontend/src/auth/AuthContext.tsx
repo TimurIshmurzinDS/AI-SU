@@ -19,14 +19,11 @@ interface AuthContextType {
   user: User | null;
   loading: boolean;
   isAuthenticated: boolean;
-
   login: (
     email: string,
     password: string
   ) => Promise<void>;
-
   logout: () => void;
-
   refreshUser: () => Promise<void>;
 }
 
@@ -53,6 +50,8 @@ export function AuthProvider({
       return;
     }
 
+    setLoading(true);
+
     try {
       const response = await fetch(
         `${API_URL}/api/auth/me`,
@@ -68,7 +67,6 @@ export function AuthProvider({
       }
 
       const data = await response.json();
-
       setUser(data);
     } catch {
       localStorage.removeItem("access_token");
@@ -97,7 +95,19 @@ export function AuthProvider({
     );
 
     if (!response.ok) {
-      throw new Error("Неверный email или пароль");
+      let message = "Неверный email или пароль";
+
+      try {
+        const body = await response.json();
+
+        if (typeof body?.detail === "string") {
+          message = body.detail;
+        }
+      } catch {
+        // Ignore non-JSON error bodies.
+      }
+
+      throw new Error(message);
     }
 
     const data = await response.json();
@@ -108,6 +118,7 @@ export function AuthProvider({
     );
 
     setUser(data.user);
+    setLoading(false);
   }
 
   function logout() {
@@ -116,7 +127,7 @@ export function AuthProvider({
   }
 
   useEffect(() => {
-    refreshUser();
+    void refreshUser();
   }, []);
 
   return (

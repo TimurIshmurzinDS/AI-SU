@@ -1,0 +1,20 @@
+{
+  "sheet": "Data",
+  "header_row": 1,
+  "filters": [
+    {
+      "column": "Country/Area 1",
+      "operator": "equals",
+      "value": "Kazakhstan",
+      "case_sensitive": false
+    }
+  ],
+  "select_columns": [],
+  "drop_columns": [],
+  "drop_empty_rows": true,
+  "drop_empty_columns": true,
+  "normalize_strings": true,
+  "normalize_numbers": true,
+  "normalize_dates": false,
+  "output_name": "hydropower_kazakhstan"
+}

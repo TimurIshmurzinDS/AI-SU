@@ -1,0 +1,657 @@
+
+from __future__ import annotations
+
+import os
+import re
+from pathlib import Path
+from typing import Any
+
+import requests
+from dotenv import load_dotenv
+
+# V22.4 PARSER GRAPHDB SOURCE OF TRUTH
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PROJECT_ENV = PROJECT_ROOT / ".env"
+
+# Parser DWH/GraphDB are the source of truth.
+# override=True prevents stale shell variables from forcing port 7200.
+load_dotenv(PROJECT_ENV, override=True)
+
+from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.engine import Engine
+
+
+GRAPH_SEMANTIC = os.getenv("GRAPHDB_SEMANTIC_GRAPH", "https://aiforenergy.kz/graph/semantic")
+GRAPH_PROVENANCE = os.getenv("GRAPHDB_PROVENANCE_GRAPH", "https://aiforenergy.kz/graph/provenance")
+
+TABLE_LABELS = {
+    "bridge_energy_relation": "Связи энергетических объектов",
+    "bridge_entity_alias": "Альтернативные названия сущностей",
+    "bridge_hydro_scope_entity": "Сущности гидрологического охвата",
+    "dim_document": "Документы",
+    "dim_energy_facility": "Энергетические объекты",
+    "dim_energy_unit": "Энергоблоки и установки",
+    "dim_entity": "Канонические сущности",
+    "dim_hydro_registry_contact": "Контакты реестра ГЭС",
+    "dim_parameter": "Параметры наблюдений",
+    "dim_region": "Регионы",
+    "dim_source": "Источники данных",
+    "dwh_load_log": "Журнал загрузок DWH",
+    "fact_hydropower_generation_quarterly": "Квартальная выработка ГЭС",
+    "fact_hydropower_tariff": "Тарифы ГЭС",
+    "fact_hydropower_workforce": "Рабочая сила ГЭС",
+    "fact_observation": "Наблюдения",
+    "fact_provenance": "Происхождение данных",
+    "vw_energy_map_points": "Карта энергетических объектов",
+    "vw_hydro_registry_directory": "Справочник реестра ГЭС",
+    "vw_hydro_scope_entities": "Сущности бассейна",
+    "vw_hydro_scope_observations": "Наблюдения бассейна",
+    "vw_hydropower_generation_registry": "Выработка ГЭС — сводный вид",
+    "vw_hydropower_tariff_registry": "Тарифы ГЭС — сводный вид",
+    "vw_hydropower_topology": "Гидрологическая топология",
+    "vw_hydropower_workforce_registry": "Рабочая сила ГЭС — сводный вид",
+}
+COLUMN_LABELS = {
+    "relation_id": "ID связи", "subject_entity_id": "Исходная сущность",
+    "predicate": "Тип связи", "object_entity_id": "Целевая сущность",
+    "relation_status": "Статус связи", "share_percent": "Доля, %",
+    "metadata": "Метаданные", "created_at": "Создано", "updated_at": "Обновлено",
+    "entity_id": "ID сущности", "facility_id": "ID объекта", "facility_name": "Объект",
+    "name": "Название", "canonical_name": "Каноническое название", "entity_type": "Тип сущности",
+    "region_id": "ID региона", "region_name": "Регион", "source_id": "ID источника",
+    "source_name": "Источник", "document_id": "ID документа", "document_name": "Документ",
+    "year": "Год", "quarter": "Квартал", "generation_value": "Выработка",
+    "generation_mwh": "Выработка, МВт·ч", "generation_kwh": "Выработка, кВт·ч",
+    "capacity_mw": "Мощность, МВт", "commissioning_year": "Год ввода",
+    "hydropower_type": "Тип ГЭС", "tariff": "Тариф", "tariff_value": "Тариф",
+    "tariff_unit": "Единица тарифа", "male_count": "Мужчины", "female_count": "Женщины",
+    "men_count": "Мужчины", "women_count": "Женщины", "male_jobs": "Мужчины",
+    "female_jobs": "Женщины", "total_jobs": "Всего работников", "workforce_total": "Всего работников",
+    "latitude": "Широта", "longitude": "Долгота", "lat": "Широта", "lon": "Долгота",
+    "parameter_name": "Параметр", "value": "Значение", "unit": "Единица измерения",
+    "observed_at": "Время наблюдения", "email": "Email", "phone": "Телефон",
+    "organization_name": "Организация", "operator_name": "Оператор", "owner_name": "Владелец",
+}
+NUMERIC_TYPES = ("INTEGER", "BIGINT", "SMALLINT", "NUMERIC", "DECIMAL", "FLOAT", "REAL", "DOUBLE", "MONEY")
+DATE_TYPES = ("DATE", "TIME", "TIMESTAMP", "DATETIME")
+
+
+def humanize(name: str) -> str:
+    if name in COLUMN_LABELS:
+        return COLUMN_LABELS[name]
+    value = name.strip("_").replace("_", " ")
+    value = re.sub(r"\bid\b", "ID", value, flags=re.I)
+    value = re.sub(r"\burl\b", "URL", value, flags=re.I)
+    value = re.sub(r"\bwkt\b", "WKT", value, flags=re.I)
+    return value[:1].upper() + value[1:]
+
+
+def table_label(name: str) -> str:
+    if name in TABLE_LABELS:
+        return TABLE_LABELS[name]
+    value = name
+    for prefix in ("fact_", "dim_", "bridge_", "vw_", "dwh_"):
+        if value.startswith(prefix):
+            value = value[len(prefix):]
+            break
+    return humanize(value)
+
+
+def short_iri(value: str | None) -> str:
+    if not value:
+        return ""
+    return re.split(r"[/#]", value.rstrip("/#"))[-1] or value
+
+
+def engine() -> Engine:
+    url = os.getenv("DWH_DATABASE_URL", "postgresql+psycopg://hydro:hydro@localhost:5433/hydro_dwh").strip()
+    if url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url[len("postgresql://"):]
+    return create_engine(url, pool_pre_ping=True, future=True)
+
+
+def kind(type_name: str) -> str:
+    upper = type_name.upper()
+    if any(t in upper for t in NUMERIC_TYPES):
+        return "numeric"
+    if any(t in upper for t in DATE_TYPES):
+        return "datetime"
+    if "BOOL" in upper:
+        return "boolean"
+    if "JSON" in upper:
+        return "json"
+    return "text"
+
+
+def q(engine_: Engine, name: str) -> str:
+    return engine_.dialect.identifier_preparer.quote(name)
+
+
+def catalog(include_counts: bool = True) -> dict[str, Any]:
+    eng = engine()
+    try:
+        ins = inspect(eng)
+        tables = sorted(ins.get_table_names(schema="public"))
+        views = sorted(ins.get_view_names(schema="public"))
+        datasets = []
+        with eng.connect() as conn:
+            for name in tables + views:
+                is_view = name in views
+                columns = []
+                for col in ins.get_columns(name, schema="public"):
+                    type_name = str(col["type"])
+                    columns.append({
+                        "name": col["name"],
+                        "label": humanize(col["name"]),
+                        "type": type_name,
+                        "kind": kind(type_name),
+                        "nullable": bool(col.get("nullable", True)),
+                    })
+                foreign_keys = []
+                if not is_view:
+                    try:
+                        for fk in ins.get_foreign_keys(name, schema="public"):
+                            foreign_keys.append({
+                                "columns": fk.get("constrained_columns") or [],
+                                "referred_table": fk.get("referred_table"),
+                                "referred_columns": fk.get("referred_columns") or [],
+                            })
+                    except Exception:
+                        pass
+                row_count = None
+                if include_counts:
+                    try:
+                        row_count = int(conn.execute(text(f"SELECT COUNT(*) FROM {q(eng, name)}")).scalar() or 0)
+                    except Exception:
+                        row_count = 0
+                datasets.append({
+                    "name": name,
+                    "label": table_label(name),
+                    "kind": "view" if is_view else "table",
+                    "columns": columns,
+                    "foreign_keys": foreign_keys,
+                    "row_count": row_count,
+                })
+        return {
+            "database": "hydro_dwh",
+            "label": "Energy Data Warehouse",
+            "table_count": len(tables),
+            "view_count": len(views),
+            "total_rows": sum((d.get("row_count") or 0) for d in datasets if d["kind"] == "table"),
+            "datasets": datasets,
+        }
+    finally:
+        eng.dispose()
+
+
+def relationships() -> dict[str, Any]:
+    data = catalog(include_counts=True)
+    nodes = [{
+        "id": d["name"], "label": d["label"], "technical_name": d["name"],
+        "kind": d["kind"], "row_count": d.get("row_count") or 0,
+    } for d in data["datasets"]]
+    edges = []
+    seen = set()
+    for d in data["datasets"]:
+        for fk in d["foreign_keys"]:
+            target = fk.get("referred_table")
+            if target:
+                pair = (d["name"], target, tuple(fk.get("columns") or []))
+                if pair not in seen:
+                    seen.add(pair)
+                    edges.append({
+                        "source": d["name"], "target": target, "label": "FK",
+                        "source_columns": fk.get("columns") or [],
+                        "target_columns": fk.get("referred_columns") or [],
+                        "inferred": False,
+                    })
+    # Conservative inferred links for warehouse schemas without physical FKs.
+    dimensions = [d for d in data["datasets"] if d["name"].startswith("dim_")]
+    for d in data["datasets"]:
+        if d["name"].startswith("dim_"):
+            continue
+        fields = {c["name"] for c in d["columns"]}
+        for dim in dimensions:
+            dim_fields = {c["name"] for c in dim["columns"]}
+            shared = sorted(x for x in fields & dim_fields if x.endswith("_id"))
+            if shared:
+                key = (d["name"], dim["name"], tuple(shared[:2]))
+                if key not in seen:
+                    seen.add(key)
+                    edges.append({
+                        "source": d["name"], "target": dim["name"], "label": "ID",
+                        "source_columns": shared[:2], "target_columns": shared[:2],
+                        "inferred": True,
+                    })
+    return {"nodes": nodes, "edges": edges}
+
+
+def dataset_rows(dataset: str, limit: int = 80, offset: int = 0) -> dict[str, Any]:
+    data = catalog(include_counts=False)
+    ds = next((d for d in data["datasets"] if d["name"] == dataset), None)
+    if not ds:
+        raise ValueError(f"Unknown dataset: {dataset}")
+    eng = engine()
+    try:
+        with eng.connect() as conn:
+            total = int(conn.execute(text(f"SELECT COUNT(*) FROM {q(eng, dataset)}")).scalar() or 0)
+            rows = [dict(r._mapping) for r in conn.execute(
+                text(f"SELECT * FROM {q(eng, dataset)} LIMIT :limit OFFSET :offset"),
+                {"limit": max(1, min(limit, 500)), "offset": max(0, offset)},
+            )]
+        return {"dataset": dataset, "label": ds["label"], "columns": ds["columns"], "rows": rows, "total": total}
+    finally:
+        eng.dispose()
+
+
+def dataset_profile(dataset: str) -> dict[str, Any]:
+    rows = dataset_rows(dataset, 20, 0)
+    eng = engine()
+    try:
+        nulls = {}
+        with eng.connect() as conn:
+            for col in rows["columns"][:40]:
+                nulls[col["name"]] = int(conn.execute(
+                    text(f"SELECT COUNT(*) FROM {q(eng, dataset)} WHERE {q(eng, col['name'])} IS NULL")
+                ).scalar() or 0)
+        return {**rows, "nulls": nulls}
+    finally:
+        eng.dispose()
+
+
+def execute_query(payload: dict[str, Any]) -> dict[str, Any]:
+    dataset = payload.get("dataset")
+    data = catalog(include_counts=False)
+    ds = next((d for d in data["datasets"] if d["name"] == dataset), None)
+    if not ds:
+        raise ValueError(f"Unknown dataset: {dataset}")
+    valid = {c["name"]: c for c in ds["columns"]}
+    dimensions = payload.get("dimensions") or []
+    measures = payload.get("measures") or []
+    limit = max(1, min(int(payload.get("limit") or 500), 5000))
+    eng = engine()
+    try:
+        select_parts = []
+        group_parts = []
+        labels = {}
+        has_agg = False
+        for field in dimensions:
+            if field not in valid:
+                raise ValueError(f"Unknown field: {field}")
+            select_parts.append(f"{q(eng, field)} AS {q(eng, field)}")
+            group_parts.append(q(eng, field))
+            labels[field] = valid[field]["label"]
+        for i, m in enumerate(measures):
+            field = m.get("field")
+            agg = m.get("aggregation", "sum")
+            if field not in valid:
+                raise ValueError(f"Unknown field: {field}")
+            qf = q(eng, field)
+            if agg == "none":
+                expr = qf
+            elif agg == "sum":
+                expr, has_agg = f"SUM({qf})", True
+            elif agg == "avg":
+                expr, has_agg = f"AVG({qf})", True
+            elif agg == "min":
+                expr, has_agg = f"MIN({qf})", True
+            elif agg == "max":
+                expr, has_agg = f"MAX({qf})", True
+            elif agg == "count":
+                expr, has_agg = f"COUNT({qf})", True
+            elif agg == "count_distinct":
+                expr, has_agg = f"COUNT(DISTINCT {qf})", True
+            else:
+                raise ValueError(f"Unsupported aggregation: {agg}")
+            alias = m.get("alias") or ("value" if len(measures) == 1 else f"measure_{i+1}")
+            select_parts.append(f"{expr} AS {q(eng, alias)}")
+            labels[alias] = valid[field]["label"]
+        if not select_parts:
+            raise ValueError("Выберите хотя бы одно поле")
+        sql = f"SELECT {', '.join(select_parts)} FROM {q(eng, dataset)}"
+        if has_agg and group_parts:
+            sql += " GROUP BY " + ", ".join(group_parts)
+        sql += " LIMIT :limit"
+        with eng.connect() as conn:
+            result = conn.execute(text(sql), {"limit": limit})
+            rows = [dict(r._mapping) for r in result]
+        columns = list(rows[0].keys()) if rows else [*dimensions, *[m.get("alias") or "value" for m in measures]]
+        return {
+            "dataset": dataset, "dataset_label": ds["label"],
+            "columns": columns, "labels": labels, "rows": rows, "row_count": len(rows),
+        }
+    finally:
+        eng.dispose()
+
+
+def graph_endpoint() -> str:
+    base = os.getenv(
+        "GRAPHDB_URL",
+        "http://localhost:7201",
+    ).rstrip("/")
+
+    repo = os.getenv(
+        "GRAPHDB_REPOSITORY",
+        "hydro-kg",
+    )
+
+    return f"{base}/repositories/{repo}"
+
+
+def sparql(query: str) -> list[dict[str, Any]]:
+    endpoint = graph_endpoint()
+    response = requests.post(
+        endpoint,
+        data={"query": query},
+        headers={"Accept": "application/sparql-results+json"},
+        timeout=20,
+    )
+    if response.status_code in (404, 405):
+        response = requests.get(endpoint, params={"query": query}, headers={"Accept": "application/sparql-results+json"}, timeout=20)
+    response.raise_for_status()
+    bindings = response.json().get("results", {}).get("bindings", [])
+    return [{k: v.get("value") for k, v in row.items()} for row in bindings]
+
+
+def graph_summary() -> dict[str, Any]:
+    repo = os.getenv("GRAPHDB_REPOSITORY", "hydro-kg")
+
+    try:
+        graphs = sparql(
+            """
+            SELECT ?g (COUNT(*) AS ?count)
+            WHERE {
+              GRAPH ?g { ?s ?p ?o }
+            }
+            GROUP BY ?g
+            ORDER BY DESC(?count)
+            """
+        )
+
+        def count_graph(graph_iri: str) -> int:
+            rows = sparql(
+                f"""
+                SELECT (COUNT(*) AS ?count)
+                WHERE {{
+                  GRAPH <{graph_iri}> {{
+                    ?s ?p ?o
+                  }}
+                }}
+                """
+            )
+            return int(rows[0]["count"]) if rows else 0
+
+        semantic = count_graph(GRAPH_SEMANTIC)
+        provenance = count_graph(GRAPH_PROVENANCE)
+
+        instance_rows = sparql(
+            f"""
+            PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+            PREFIX owl: <http://www.w3.org/2002/07/owl#>
+            SELECT (COUNT(DISTINCT ?entity) AS ?count)
+            WHERE {{
+              GRAPH <{GRAPH_SEMANTIC}> {{
+                ?entity rdf:type ?class .
+                ?class rdf:type owl:Class .
+                FILTER(?entity != ?class)
+              }}
+            }}
+            """
+        )
+        class_rows = sparql(f"""
+            PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+            PREFIX owl: <http://www.w3.org/2002/07/owl#>
+            SELECT (COUNT(DISTINCT ?class) AS ?count)
+            WHERE {{ GRAPH <{GRAPH_SEMANTIC}> {{ ?class rdf:type owl:Class }} }}
+        """)
+        domain_rows = sparql(f"""
+            PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+            PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+            PREFIX owl: <http://www.w3.org/2002/07/owl#>
+            SELECT (COUNT(*) AS ?count)
+            WHERE {{
+              SELECT DISTINCT ?s ?p ?o WHERE {{
+                GRAPH <{GRAPH_SEMANTIC}> {{
+                  ?s ?p ?o .
+                  ?s rdf:type ?sClass . ?sClass rdf:type owl:Class .
+                  ?o rdf:type ?oClass . ?oClass rdf:type owl:Class .
+                  FILTER(isIRI(?s) && isIRI(?o))
+                  FILTER(?p NOT IN (rdf:type, rdfs:subClassOf, rdfs:label,
+                                    rdfs:domain, rdfs:range))
+                }}
+              }}
+            }}
+        """)
+        subclass_rows = sparql(f"""
+            PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+            SELECT (COUNT(*) AS ?count) WHERE {{
+              SELECT DISTINCT ?s ?o WHERE {{
+                GRAPH <{GRAPH_SEMANTIC}> {{ ?s rdfs:subClassOf ?o }}
+              }}
+            }}
+        """)
+
+        def scalar_count(rows: list[dict[str, Any]]) -> int:
+            return int(rows[0]["count"]) if rows else 0
+
+        instance_count = scalar_count(instance_rows)
+        ontology_class_count = scalar_count(class_rows)
+        domain_relation_count = scalar_count(domain_rows)
+        subclass_of_count = scalar_count(subclass_rows)
+
+        return {
+            "available": True,
+            "repository": repo,
+            "endpoint": graph_endpoint(),
+            "semantic_graph": GRAPH_SEMANTIC,
+            "provenance_graph": GRAPH_PROVENANCE,
+            "semantic_triples": semantic,
+            "provenance_triples": provenance,
+            "knowledge_triples": semantic + provenance,
+            # Backward-compatible fields now describe the ABox rather than
+            # counting predicates, ontology terms and literal triples as data
+            # entities/relations.
+            "entity_count": instance_count,
+            "relation_count": domain_relation_count,
+            "instance_count": instance_count,
+            "ontology_class_count": ontology_class_count,
+            "domain_relation_count": domain_relation_count,
+            "instance_of_count": instance_count,
+            "subclass_of_count": subclass_of_count,
+            "graphs": graphs,
+        }
+
+    except Exception as exc:
+        return {
+            "available": False,
+            "repository": repo,
+            "endpoint": graph_endpoint(),
+            "semantic_graph": GRAPH_SEMANTIC,
+            "provenance_graph": GRAPH_PROVENANCE,
+            "semantic_triples": 0,
+            "provenance_triples": 0,
+            "knowledge_triples": 0,
+            "entity_count": 0,
+            "relation_count": 0,
+            "instance_count": 0,
+            "ontology_class_count": 0,
+            "domain_relation_count": 0,
+            "instance_of_count": 0,
+            "subclass_of_count": 0,
+            "graphs": [],
+            "error": str(exc),
+        }
+
+
+
+def graph_explorer(limit: int = 400) -> dict[str, Any]:
+    summary = graph_summary()
+    if not summary.get("available"):
+        return {**summary, "nodes": [], "edges": []}
+    # Query the ABox and the small class hierarchy separately.  The previous
+    # generic ``?s ?p ?o`` query discarded rdf:type, while admitting TBox
+    # domain/range triples.  That made classes, predicates and instances look
+    # like equivalent data nodes in the UI.
+    type_rows = sparql(f"""
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+SELECT DISTINCT ?s ?sLabel ?o ?oLabel WHERE {{
+  GRAPH <{GRAPH_SEMANTIC}> {{
+    ?s rdf:type ?o .
+    ?o rdf:type owl:Class .
+    FILTER(?s != ?o)
+    FILTER NOT EXISTS {{
+      ?s rdf:type ?moreSpecific .
+      ?moreSpecific rdfs:subClassOf+ ?o .
+      FILTER(?moreSpecific != ?o)
+    }}
+    OPTIONAL {{ ?s rdfs:label ?sLabel }}
+    OPTIONAL {{ ?o rdfs:label ?oLabel }}
+  }}
+}}
+""")
+
+    subclass_rows = sparql(f"""
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT DISTINCT ?s ?sLabel ?o ?oLabel WHERE {{
+  GRAPH <{GRAPH_SEMANTIC}> {{
+    ?s rdfs:subClassOf ?o .
+    OPTIONAL {{ ?s rdfs:label ?sLabel }}
+    OPTIONAL {{ ?o rdfs:label ?oLabel }}
+  }}
+}}
+""")
+
+    domain_rows = sparql(f"""
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+SELECT DISTINCT ?s ?sLabel ?sType ?p ?o ?oLabel ?oType WHERE {{
+  GRAPH <{GRAPH_SEMANTIC}> {{
+    ?s ?p ?o .
+    ?s rdf:type ?sType .
+    ?o rdf:type ?oType .
+    ?sType rdf:type owl:Class .
+    ?oType rdf:type owl:Class .
+    FILTER NOT EXISTS {{
+      ?s rdf:type ?moreSpecificS .
+      ?moreSpecificS rdfs:subClassOf+ ?sType .
+      FILTER(?moreSpecificS != ?sType)
+    }}
+    FILTER NOT EXISTS {{
+      ?o rdf:type ?moreSpecificO .
+      ?moreSpecificO rdfs:subClassOf+ ?oType .
+      FILTER(?moreSpecificO != ?oType)
+    }}
+    FILTER(isIRI(?s) && isIRI(?o))
+    FILTER(?p NOT IN (rdf:type, rdfs:subClassOf, rdfs:label,
+                      rdfs:domain, rdfs:range))
+    OPTIONAL {{ ?s rdfs:label ?sLabel }}
+    OPTIONAL {{ ?o rdfs:label ?oLabel }}
+  }}
+}} LIMIT {max(10, min(limit, 1000))}
+""")
+    nodes = {}
+    edges = []
+    seen_edges = set()
+
+    def add_node(iri: str, label: str | None, type_iri: str | None, kind: str) -> None:
+        candidate = {
+            "id": iri,
+            "label": label or short_iri(iri),
+            "type": short_iri(type_iri) or ("OntologyClass" if kind == "ONTOLOGY_CLASS" else "Entity"),
+            "kind": kind,
+            "ontology_class": type_iri if kind == "INSTANCE" else iri,
+        }
+        current = nodes.get(iri)
+        # An explicit ontology-class classification wins over incidental use.
+        if current is None or kind == "ONTOLOGY_CLASS":
+            nodes[iri] = candidate
+
+    def add_edge(source: str, target: str, label: str, predicate: str, kind: str) -> None:
+        key = (source, predicate, target)
+        if key not in seen_edges:
+            seen_edges.add(key)
+            edges.append({
+                "source": source,
+                "target": target,
+                "label": label,
+                "predicate": predicate,
+                "kind": kind,
+            })
+
+    for row in type_rows:
+        s, o = row.get("s"), row.get("o")
+        if not s or not o:
+            continue
+        add_node(s, row.get("sLabel"), o, "INSTANCE")
+        add_node(o, row.get("oLabel"), o, "ONTOLOGY_CLASS")
+        add_edge(s, o, "instanceOf", "http://www.w3.org/1999/02/22-rdf-syntax-ns#type", "INSTANCE_OF")
+
+    for row in subclass_rows:
+        s, o = row.get("s"), row.get("o")
+        if not s or not o:
+            continue
+        add_node(s, row.get("sLabel"), s, "ONTOLOGY_CLASS")
+        add_node(o, row.get("oLabel"), o, "ONTOLOGY_CLASS")
+        add_edge(s, o, "subClassOf", "http://www.w3.org/2000/01/rdf-schema#subClassOf", "SUBCLASS_OF")
+
+    for row in domain_rows:
+        s, o, p = row.get("s"), row.get("o"), row.get("p")
+        if not s or not o or not p:
+            continue
+        add_node(s, row.get("sLabel"), row.get("sType"), "INSTANCE")
+        add_node(o, row.get("oLabel"), row.get("oType"), "INSTANCE")
+        add_edge(s, o, humanize(short_iri(p)), p, "DOMAIN")
+    return {**summary, "nodes": list(nodes.values()), "edges": edges}
+
+
+def graph_entity(iri: str) -> dict[str, Any]:
+    if not iri.startswith(("http://", "https://")):
+        raise ValueError("Invalid IRI")
+    rows = sparql(f"""
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?p ?o ?oLabel WHERE {{
+  GRAPH <{GRAPH_SEMANTIC}> {{
+    <{iri}> ?p ?o .
+    OPTIONAL {{ ?o rdfs:label ?oLabel }}
+  }}
+}} ORDER BY ?p LIMIT 300
+""")
+    incoming = sparql(f"""
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?s ?sLabel ?p WHERE {{
+  GRAPH <{GRAPH_SEMANTIC}> {{
+    ?s ?p <{iri}> .
+    OPTIONAL {{ ?s rdfs:label ?sLabel }}
+  }}
+}} LIMIT 150
+""")
+    props = []
+    label = short_iri(iri)
+    entity_type = "Entity"
+    for row in rows:
+        p, o = row.get("p") or "", row.get("o")
+        display = row.get("oLabel") or (short_iri(o) if isinstance(o, str) and o.startswith(("http://", "https://")) else o)
+        props.append({"predicate": p, "label": humanize(short_iri(p)), "value": o, "display_value": display})
+        if p.endswith("#label"):
+            label = str(display)
+        if p.endswith("#type"):
+            entity_type = short_iri(str(o))
+    return {
+        "iri": iri, "label": label, "type": entity_type, "properties": props,
+        "incoming": [{
+            "subject": r.get("s"),
+            "subject_label": r.get("sLabel") or short_iri(r.get("s")),
+            "predicate_label": humanize(short_iri(r.get("p"))),
+        } for r in incoming],
+    }
+
+
+def overview() -> dict[str, Any]:
+    c = catalog(include_counts=True)
+    return {
+        "dwh": {"available": True, "tables": c["table_count"], "views": c["view_count"], "total_rows": c["total_rows"]},
+        "graph": graph_summary(),
+    }

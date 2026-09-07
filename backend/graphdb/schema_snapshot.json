@@ -1,0 +1,1586 @@
+{
+  "graphdb": {
+    "url": "http://localhost:7201",
+    "repository": "hydro-kg",
+    "endpoint": "http://localhost:7201/repositories/hydro-kg"
+  },
+  "stats": {
+    "triples": 2833,
+    "subjects": 451,
+    "predicates": 59,
+    "objects": 1242
+  },
+  "classes": [
+    {
+      "uri": "https://aiforenergy.kz/ontology/CanonicalAssertion",
+      "label": null,
+      "instances": 155
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/HydrologicalStation",
+      "label": null,
+      "instances": 87
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/CanonicalRelation",
+      "label": null,
+      "instances": 71
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/SourceAsset",
+      "label": null,
+      "instances": 40
+    },
+    {
+      "uri": "http://www.w3.org/2002/07/owl#Class",
+      "label": null,
+      "instances": 22
+    },
+    {
+      "uri": "http://www.w3.org/2002/07/owl#ObjectProperty",
+      "label": null,
+      "instances": 20
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/River",
+      "label": null,
+      "instances": 17
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/HydropowerPlant",
+      "label": null,
+      "instances": 4
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/EvidenceReference",
+      "label": null,
+      "instances": 3
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/Organization",
+      "label": null,
+      "instances": 3
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/Reservoir",
+      "label": null,
+      "instances": 3
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/Region",
+      "label": null,
+      "instances": 2
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/Country",
+      "label": null,
+      "instances": 1
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/Settlement",
+      "label": null,
+      "instances": 1
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/Lake",
+      "label": null,
+      "instances": 1
+    }
+  ],
+  "predicates": [
+    {
+      "uri": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      "label": null,
+      "count": 430
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/metadataJson",
+      "label": null,
+      "count": 222
+    },
+    {
+      "uri": "http://www.w3.org/2004/02/skos/core#altLabel",
+      "label": null,
+      "count": 190
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/assertionId",
+      "label": null,
+      "count": 155
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/extractionMethod",
+      "label": null,
+      "count": 155
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/sourceText",
+      "label": null,
+      "count": 155
+    },
+    {
+      "uri": "http://www.w3.org/2000/01/rdf-schema#label",
+      "label": null,
+      "count": 119
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/sourceName",
+      "label": null,
+      "count": 99
+    },
+    {
+      "uri": "http://www.w3.org/ns/prov#wasDerivedFrom",
+      "label": null,
+      "count": 99
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/confidence",
+      "label": null,
+      "count": 98
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/supportsRelation",
+      "label": null,
+      "count": 96
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/sourceTypeName",
+      "label": null,
+      "count": 91
+    },
+    {
+      "uri": "http://www.w3.org/2003/01/geo/wgs84_pos#lat",
+      "label": null,
+      "count": 80
+    },
+    {
+      "uri": "http://www.w3.org/2003/01/geo/wgs84_pos#long",
+      "label": null,
+      "count": 80
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/coordinateCRS",
+      "label": null,
+      "count": 80
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/locationAccuracy",
+      "label": null,
+      "count": 80
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/relationId",
+      "label": null,
+      "count": 71
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/relationObject",
+      "label": null,
+      "count": 69
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/relationPredicate",
+      "label": null,
+      "count": 69
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/relationStatus",
+      "label": null,
+      "count": 69
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/relationSubject",
+      "label": null,
+      "count": 69
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/assetId",
+      "label": null,
+      "count": 40
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/locatedIn",
+      "label": null,
+      "count": 32
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/femaleJobCount",
+      "label": null,
+      "count": 19
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/jobCount",
+      "label": null,
+      "count": 19
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/maleJobCount",
+      "label": null,
+      "count": 19
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/supportedBy",
+      "label": null,
+      "count": 11
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/tributaryOf",
+      "label": null,
+      "count": 11
+    },
+    {
+      "uri": "http://www.w3.org/2000/01/rdf-schema#domain",
+      "label": null,
+      "count": 9
+    },
+    {
+      "uri": "http://www.w3.org/2000/01/rdf-schema#range",
+      "label": null,
+      "count": 9
+    },
+    {
+      "uri": "http://www.w3.org/2000/01/rdf-schema#subClassOf",
+      "label": null,
+      "count": 8
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/locatedOn",
+      "label": null,
+      "count": 7
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/flowsInto",
+      "label": null,
+      "count": 5
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/capacityMW",
+      "label": null,
+      "count": 4
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/facilityStatus",
+      "label": null,
+      "count": 4
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/gemLocationId",
+      "label": null,
+      "count": 4
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/locationWKT",
+      "label": null,
+      "count": 4
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/ownedBy",
+      "label": null,
+      "count": 4
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/technologyName",
+      "label": null,
+      "count": 4
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/unitCount",
+      "label": null,
+      "count": 4
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/wikiUrl",
+      "label": null,
+      "count": 4
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/hasEvidence",
+      "label": null,
+      "count": 3
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/evidenceId",
+      "label": null,
+      "count": 3
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/localAreaName",
+      "label": null,
+      "count": 3
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/operatedBy",
+      "label": null,
+      "count": 3
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/subject",
+      "label": null,
+      "count": 2
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/predicate",
+      "label": null,
+      "count": 2
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/object",
+      "label": null,
+      "count": 2
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/status",
+      "label": null,
+      "count": 2
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/assertsRelation",
+      "label": null,
+      "count": 2
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/sourceAsset",
+      "label": null,
+      "count": 2
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/sourceUrl",
+      "label": null,
+      "count": 2
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/usesReservoir",
+      "label": null,
+      "count": 2
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/partOf",
+      "label": null,
+      "count": 2
+    },
+    {
+      "uri": "http://www.w3.org/2002/07/owl#inverseOf",
+      "label": null,
+      "count": 2
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/DESCRIBES",
+      "label": null,
+      "count": 1
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/HAS_REGIONAL_METRIC",
+      "label": null,
+      "count": 1
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/cityName",
+      "label": null,
+      "count": 1
+    },
+    {
+      "uri": "https://aiforenergy.kz/ontology/locatedAt",
+      "label": null,
+      "count": 1
+    }
+  ],
+  "namespaces": [
+    {
+      "namespace": "https://aiforenergy.kz/id/entity/",
+      "count": 141
+    },
+    {
+      "namespace": "https://aiforenergy.kz/id/assertion/",
+      "count": 96
+    },
+    {
+      "namespace": "https://aiforenergy.kz/ontology/",
+      "count": 87
+    },
+    {
+      "namespace": "https://aiforenergy.kz/id/relation/",
+      "count": 69
+    },
+    {
+      "namespace": "https://aiforenergy.kz/id/registry-metric-assertion/",
+      "count": 57
+    },
+    {
+      "namespace": "https://aiforenergy.kz/id/asset/",
+      "count": 40
+    },
+    {
+      "namespace": "https://aiforenergy.kz/resource/evidence/",
+      "count": 11
+    },
+    {
+      "namespace": "http://www.w3.org/2000/01/rdf-schema#",
+      "count": 4
+    },
+    {
+      "namespace": "https://aiforenergy.kz/id/evidence/",
+      "count": 3
+    },
+    {
+      "namespace": "https://aiforenergy.kz/resource/entity/",
+      "count": 3
+    },
+    {
+      "namespace": "http://www.w3.org/2002/07/owl#",
+      "count": 3
+    },
+    {
+      "namespace": "https://aiforenergy.kz/resource/relation/",
+      "count": 2
+    },
+    {
+      "namespace": "https://aiforenergy.kz/resource/assertion/",
+      "count": 2
+    },
+    {
+      "namespace": "http://www.w3.org/2003/01/geo/wgs84_pos#",
+      "count": 2
+    },
+    {
+      "namespace": "https://aiforenergy.kz/resource/asset/",
+      "count": 2
+    },
+    {
+      "namespace": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+      "count": 1
+    },
+    {
+      "namespace": "http://www.w3.org/2004/02/skos/core#",
+      "count": 1
+    },
+    {
+      "namespace": "http://www.w3.org/ns/prov#",
+      "count": 1
+    }
+  ],
+  "class_properties": [
+    {
+      "class": "http://www.w3.org/2002/07/owl#Class",
+      "properties": [
+        {
+          "predicate": "http://www.w3.org/2000/01/rdf-schema#subClassOf",
+          "count": 8
+        }
+      ]
+    },
+    {
+      "class": "http://www.w3.org/2002/07/owl#ObjectProperty",
+      "properties": [
+        {
+          "predicate": "http://www.w3.org/2000/01/rdf-schema#domain",
+          "count": 9
+        },
+        {
+          "predicate": "http://www.w3.org/2000/01/rdf-schema#range",
+          "count": 9
+        },
+        {
+          "predicate": "http://www.w3.org/2002/07/owl#inverseOf",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "class": "https://aiforenergy.kz/ontology/CanonicalAssertion",
+      "properties": [
+        {
+          "predicate": "https://aiforenergy.kz/ontology/assertionId",
+          "count": 155
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/extractionMethod",
+          "count": 155
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/sourceText",
+          "count": 155
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/metadataJson",
+          "count": 153
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/confidence",
+          "count": 98
+        },
+        {
+          "predicate": "http://www.w3.org/ns/prov#wasDerivedFrom",
+          "count": 96
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/supportsRelation",
+          "count": 96
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/sourceName",
+          "count": 59
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/supportedBy",
+          "count": 11
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/hasEvidence",
+          "count": 3
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/assertsRelation",
+          "count": 2
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/sourceAsset",
+          "count": 2
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/sourceUrl",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "class": "https://aiforenergy.kz/ontology/CanonicalRelation",
+      "properties": [
+        {
+          "predicate": "https://aiforenergy.kz/ontology/relationId",
+          "count": 71
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/metadataJson",
+          "count": 69
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/relationObject",
+          "count": 69
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/relationPredicate",
+          "count": 69
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/relationStatus",
+          "count": 69
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/relationSubject",
+          "count": 69
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/subject",
+          "count": 2
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/predicate",
+          "count": 2
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/object",
+          "count": 2
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/status",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "class": "https://aiforenergy.kz/ontology/Country",
+      "properties": [
+        {
+          "predicate": "http://www.w3.org/2004/02/skos/core#altLabel",
+          "count": 2
+        },
+        {
+          "predicate": "http://www.w3.org/2000/01/rdf-schema#label",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "class": "https://aiforenergy.kz/ontology/EvidenceReference",
+      "properties": [
+        {
+          "predicate": "http://www.w3.org/ns/prov#wasDerivedFrom",
+          "count": 3
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/evidenceId",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "class": "https://aiforenergy.kz/ontology/HydrologicalStation",
+      "properties": [
+        {
+          "predicate": "http://www.w3.org/2000/01/rdf-schema#label",
+          "count": 87
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/sourceTypeName",
+          "count": 87
+        },
+        {
+          "predicate": "http://www.w3.org/2003/01/geo/wgs84_pos#lat",
+          "count": 73
+        },
+        {
+          "predicate": "http://www.w3.org/2003/01/geo/wgs84_pos#long",
+          "count": 73
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/coordinateCRS",
+          "count": 73
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/locationAccuracy",
+          "count": 73
+        },
+        {
+          "predicate": "http://www.w3.org/2004/02/skos/core#altLabel",
+          "count": 55
+        }
+      ]
+    },
+    {
+      "class": "https://aiforenergy.kz/ontology/HydropowerPlant",
+      "properties": [
+        {
+          "predicate": "https://aiforenergy.kz/ontology/locatedIn",
+          "count": 8
+        },
+        {
+          "predicate": "http://www.w3.org/2004/02/skos/core#altLabel",
+          "count": 7
+        },
+        {
+          "predicate": "http://www.w3.org/2003/01/geo/wgs84_pos#lat",
+          "count": 4
+        },
+        {
+          "predicate": "http://www.w3.org/2003/01/geo/wgs84_pos#long",
+          "count": 4
+        },
+        {
+          "predicate": "http://www.w3.org/2000/01/rdf-schema#label",
+          "count": 4
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/capacityMW",
+          "count": 4
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/coordinateCRS",
+          "count": 4
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/facilityStatus",
+          "count": 4
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/gemLocationId",
+          "count": 4
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/locatedOn",
+          "count": 4
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/locationAccuracy",
+          "count": 4
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/locationWKT",
+          "count": 4
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/ownedBy",
+          "count": 4
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/sourceTypeName",
+          "count": 4
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/technologyName",
+          "count": 4
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/unitCount",
+          "count": 4
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/wikiUrl",
+          "count": 4
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/operatedBy",
+          "count": 3
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/localAreaName",
+          "count": 3
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/usesReservoir",
+          "count": 2
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/cityName",
+          "count": 1
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/locatedAt",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "class": "https://aiforenergy.kz/ontology/Lake",
+      "properties": [
+        {
+          "predicate": "http://www.w3.org/2004/02/skos/core#altLabel",
+          "count": 4
+        },
+        {
+          "predicate": "http://www.w3.org/2000/01/rdf-schema#label",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "class": "https://aiforenergy.kz/ontology/Organization",
+      "properties": [
+        {
+          "predicate": "http://www.w3.org/2000/01/rdf-schema#label",
+          "count": 3
+        },
+        {
+          "predicate": "http://www.w3.org/2004/02/skos/core#altLabel",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "class": "https://aiforenergy.kz/ontology/Region",
+      "properties": [
+        {
+          "predicate": "http://www.w3.org/2004/02/skos/core#altLabel",
+          "count": 4
+        },
+        {
+          "predicate": "http://www.w3.org/2000/01/rdf-schema#label",
+          "count": 2
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/partOf",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "class": "https://aiforenergy.kz/ontology/Reservoir",
+      "properties": [
+        {
+          "predicate": "http://www.w3.org/2004/02/skos/core#altLabel",
+          "count": 9
+        },
+        {
+          "predicate": "http://www.w3.org/2000/01/rdf-schema#label",
+          "count": 3
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/locatedIn",
+          "count": 3
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/locatedOn",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "class": "https://aiforenergy.kz/ontology/River",
+      "properties": [
+        {
+          "predicate": "http://www.w3.org/2004/02/skos/core#altLabel",
+          "count": 106
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/locatedIn",
+          "count": 20
+        },
+        {
+          "predicate": "http://www.w3.org/2000/01/rdf-schema#label",
+          "count": 17
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/tributaryOf",
+          "count": 11
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/flowsInto",
+          "count": 5
+        },
+        {
+          "predicate": "http://www.w3.org/2003/01/geo/wgs84_pos#lat",
+          "count": 3
+        },
+        {
+          "predicate": "http://www.w3.org/2003/01/geo/wgs84_pos#long",
+          "count": 3
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/coordinateCRS",
+          "count": 3
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/locationAccuracy",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "class": "https://aiforenergy.kz/ontology/Settlement",
+      "properties": [
+        {
+          "predicate": "http://www.w3.org/2000/01/rdf-schema#label",
+          "count": 1
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/locatedIn",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "class": "https://aiforenergy.kz/ontology/SourceAsset",
+      "properties": [
+        {
+          "predicate": "https://aiforenergy.kz/ontology/sourceName",
+          "count": 40
+        },
+        {
+          "predicate": "https://aiforenergy.kz/ontology/assetId",
+          "count": 40
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/CanonicalAssertion",
+      "predicate": "http://www.w3.org/ns/prov#wasDerivedFrom",
+      "object_class": "https://aiforenergy.kz/ontology/SourceAsset",
+      "count": 96
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/CanonicalAssertion",
+      "predicate": "https://aiforenergy.kz/ontology/supportsRelation",
+      "object_class": "https://aiforenergy.kz/ontology/CanonicalRelation",
+      "count": 96
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/CanonicalRelation",
+      "predicate": "https://aiforenergy.kz/ontology/relationPredicate",
+      "object_class": "http://www.w3.org/2002/07/owl#ObjectProperty",
+      "count": 69
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/CanonicalRelation",
+      "predicate": "https://aiforenergy.kz/ontology/relationSubject",
+      "object_class": "https://aiforenergy.kz/ontology/River",
+      "count": 36
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/CanonicalRelation",
+      "predicate": "https://aiforenergy.kz/ontology/relationObject",
+      "object_class": "https://aiforenergy.kz/ontology/Region",
+      "count": 25
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/CanonicalRelation",
+      "predicate": "https://aiforenergy.kz/ontology/relationSubject",
+      "object_class": "https://aiforenergy.kz/ontology/HydropowerPlant",
+      "count": 22
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/CanonicalRelation",
+      "predicate": "https://aiforenergy.kz/ontology/relationObject",
+      "object_class": "https://aiforenergy.kz/ontology/River",
+      "count": 18
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/River",
+      "predicate": "https://aiforenergy.kz/ontology/locatedIn",
+      "object_class": "https://aiforenergy.kz/ontology/Region",
+      "count": 17
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/River",
+      "predicate": "https://aiforenergy.kz/ontology/tributaryOf",
+      "object_class": "https://aiforenergy.kz/ontology/River",
+      "count": 11
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/CanonicalRelation",
+      "predicate": "https://aiforenergy.kz/ontology/relationObject",
+      "object_class": "https://aiforenergy.kz/ontology/Country",
+      "count": 10
+    },
+    {
+      "subject_class": "http://www.w3.org/2002/07/owl#ObjectProperty",
+      "predicate": "http://www.w3.org/2000/01/rdf-schema#range",
+      "object_class": "http://www.w3.org/2002/07/owl#Class",
+      "count": 9
+    },
+    {
+      "subject_class": "http://www.w3.org/2002/07/owl#Class",
+      "predicate": "http://www.w3.org/2000/01/rdf-schema#subClassOf",
+      "object_class": "http://www.w3.org/2002/07/owl#Class",
+      "count": 7
+    },
+    {
+      "subject_class": "http://www.w3.org/2002/07/owl#ObjectProperty",
+      "predicate": "http://www.w3.org/2000/01/rdf-schema#domain",
+      "object_class": "http://www.w3.org/2002/07/owl#Class",
+      "count": 7
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/CanonicalRelation",
+      "predicate": "https://aiforenergy.kz/ontology/relationObject",
+      "object_class": "https://aiforenergy.kz/ontology/Organization",
+      "count": 7
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/CanonicalRelation",
+      "predicate": "https://aiforenergy.kz/ontology/relationSubject",
+      "object_class": "https://aiforenergy.kz/ontology/Reservoir",
+      "count": 6
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/HydropowerPlant",
+      "predicate": "https://aiforenergy.kz/ontology/locatedIn",
+      "object_class": "https://aiforenergy.kz/ontology/Country",
+      "count": 4
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/HydropowerPlant",
+      "predicate": "https://aiforenergy.kz/ontology/locatedIn",
+      "object_class": "https://aiforenergy.kz/ontology/Region",
+      "count": 4
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/HydropowerPlant",
+      "predicate": "https://aiforenergy.kz/ontology/locatedOn",
+      "object_class": "https://aiforenergy.kz/ontology/River",
+      "count": 4
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/HydropowerPlant",
+      "predicate": "https://aiforenergy.kz/ontology/ownedBy",
+      "object_class": "https://aiforenergy.kz/ontology/Organization",
+      "count": 4
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/River",
+      "predicate": "https://aiforenergy.kz/ontology/flowsInto",
+      "object_class": "https://aiforenergy.kz/ontology/Lake",
+      "count": 4
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/CanonicalRelation",
+      "predicate": "https://aiforenergy.kz/ontology/relationObject",
+      "object_class": "https://aiforenergy.kz/ontology/Lake",
+      "count": 4
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/CanonicalAssertion",
+      "predicate": "https://aiforenergy.kz/ontology/hasEvidence",
+      "object_class": "https://aiforenergy.kz/ontology/EvidenceReference",
+      "count": 3
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/EvidenceReference",
+      "predicate": "http://www.w3.org/ns/prov#wasDerivedFrom",
+      "object_class": "https://aiforenergy.kz/ontology/SourceAsset",
+      "count": 3
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/HydropowerPlant",
+      "predicate": "https://aiforenergy.kz/ontology/operatedBy",
+      "object_class": "https://aiforenergy.kz/ontology/Organization",
+      "count": 3
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/River",
+      "predicate": "https://aiforenergy.kz/ontology/locatedIn",
+      "object_class": "https://aiforenergy.kz/ontology/Country",
+      "count": 3
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/Reservoir",
+      "predicate": "https://aiforenergy.kz/ontology/locatedIn",
+      "object_class": "https://aiforenergy.kz/ontology/Region",
+      "count": 3
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/Reservoir",
+      "predicate": "https://aiforenergy.kz/ontology/locatedOn",
+      "object_class": "https://aiforenergy.kz/ontology/River",
+      "count": 3
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/CanonicalRelation",
+      "predicate": "https://aiforenergy.kz/ontology/relationObject",
+      "object_class": "https://aiforenergy.kz/ontology/Reservoir",
+      "count": 3
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/CanonicalAssertion",
+      "predicate": "https://aiforenergy.kz/ontology/assertsRelation",
+      "object_class": "https://aiforenergy.kz/ontology/CanonicalRelation",
+      "count": 2
+    },
+    {
+      "subject_class": "http://www.w3.org/2002/07/owl#ObjectProperty",
+      "predicate": "http://www.w3.org/2002/07/owl#inverseOf",
+      "object_class": "http://www.w3.org/2002/07/owl#ObjectProperty",
+      "count": 2
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/Region",
+      "predicate": "https://aiforenergy.kz/ontology/partOf",
+      "object_class": "https://aiforenergy.kz/ontology/Country",
+      "count": 2
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/HydropowerPlant",
+      "predicate": "https://aiforenergy.kz/ontology/usesReservoir",
+      "object_class": "https://aiforenergy.kz/ontology/Reservoir",
+      "count": 2
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/CanonicalRelation",
+      "predicate": "https://aiforenergy.kz/ontology/relationSubject",
+      "object_class": "https://aiforenergy.kz/ontology/Region",
+      "count": 2
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/HydropowerPlant",
+      "predicate": "https://aiforenergy.kz/ontology/locatedAt",
+      "object_class": "https://aiforenergy.kz/ontology/Settlement",
+      "count": 1
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/Settlement",
+      "predicate": "https://aiforenergy.kz/ontology/locatedIn",
+      "object_class": "https://aiforenergy.kz/ontology/Region",
+      "count": 1
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/CanonicalRelation",
+      "predicate": "https://aiforenergy.kz/ontology/relationObject",
+      "object_class": "https://aiforenergy.kz/ontology/Settlement",
+      "count": 1
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/River",
+      "predicate": "https://aiforenergy.kz/ontology/flowsInto",
+      "object_class": "https://aiforenergy.kz/ontology/Reservoir",
+      "count": 1
+    },
+    {
+      "subject_class": "https://aiforenergy.kz/ontology/CanonicalRelation",
+      "predicate": "https://aiforenergy.kz/ontology/relationSubject",
+      "object_class": "https://aiforenergy.kz/ontology/Settlement",
+      "count": 1
+    }
+  ],
+  "datatype_patterns": [
+    {
+      "predicate": "https://aiforenergy.kz/ontology/metadataJson",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 222
+    },
+    {
+      "predicate": "http://www.w3.org/2004/02/skos/core#altLabel",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 190
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/assertionId",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 155
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/extractionMethod",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 155
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/sourceText",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 155
+    },
+    {
+      "predicate": "http://www.w3.org/2000/01/rdf-schema#label",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 119
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/sourceName",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 99
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/confidence",
+      "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+      "count": 96
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/sourceTypeName",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 91
+    },
+    {
+      "predicate": "http://www.w3.org/2003/01/geo/wgs84_pos#lat",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 80
+    },
+    {
+      "predicate": "http://www.w3.org/2003/01/geo/wgs84_pos#long",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 80
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/coordinateCRS",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 80
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/locationAccuracy",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 80
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/relationId",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 71
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/relationStatus",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 69
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/assetId",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 40
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/femaleJobCount",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 19
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/jobCount",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 19
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/maleJobCount",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 19
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/capacityMW",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 4
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/facilityStatus",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 4
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/gemLocationId",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 4
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/locationWKT",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 4
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/technologyName",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 4
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/unitCount",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 4
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/wikiUrl",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 4
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/evidenceId",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 3
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/localAreaName",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 3
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/status",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 2
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/confidence",
+      "datatype": "http://www.w3.org/2001/XMLSchema#double",
+      "count": 2
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/sourceUrl",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 2
+    },
+    {
+      "predicate": "https://aiforenergy.kz/ontology/cityName",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
+      "count": 1
+    }
+  ],
+  "languages": [],
+  "sample_entities": [
+    {
+      "class": "https://aiforenergy.kz/ontology/CanonicalAssertion",
+      "class_label": null,
+      "instances": 155,
+      "samples": [
+        {
+          "uri": "https://aiforenergy.kz/resource/assertion/assert_e85db4ce2f815f7ca1b6474de18b3638",
+          "label": null
+        },
+        {
+          "uri": "https://aiforenergy.kz/resource/assertion/assert_755abf6df66354679140ffd98d983809",
+          "label": null
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/assertion/assert_e85db4ce2f815f7ca1b6474de18b3638",
+          "label": null
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/assertion/assert_0d57e36bb13b5300b04fc6d4a1473618",
+          "label": null
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/assertion/assert_0d79a925cd5452959b6f228ac76f116d",
+          "label": null
+        }
+      ]
+    },
+    {
+      "class": "https://aiforenergy.kz/ontology/HydrologicalStation",
+      "class_label": null,
+      "instances": 87,
+      "samples": [
+        {
+          "uri": "https://aiforenergy.kz/id/entity/ent_00bee61e8e3153e386adeabffa8ca8b7",
+          "label": "Руч.Урджарка - с.Алексеевка"
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/entity/ent_13ecb2c769a150bd8719f0a3da5ebad5",
+          "label": "Турген - с. Таутурген"
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/entity/ent_1f58c2ad15895dc0b1e9ca4cf7ad393c",
+          "label": "Серкебулак - устье"
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/entity/ent_24540aa6bdaa554a8957d9002f4bbc13",
+          "label": "Емель - пос. Кызылту (автодорожный мост)"
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/entity/ent_27c560c2665158789e49618c30759169",
+          "label": "Каратал - уроч.Наймансуек"
+        }
+      ]
+    },
+    {
+      "class": "https://aiforenergy.kz/ontology/CanonicalRelation",
+      "class_label": null,
+      "instances": 71,
+      "samples": [
+        {
+          "uri": "https://aiforenergy.kz/resource/relation/rel_6ce7f2b8547e565986592113923f0d01",
+          "label": null
+        },
+        {
+          "uri": "https://aiforenergy.kz/resource/relation/rel_655db73ba8dc5ef49c1c8d8cce977ce9",
+          "label": null
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/relation/rel_6ce7f2b8547e565986592113923f0d01",
+          "label": null
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/relation/rel_5aa0fed4b65e5165a9bd8afc99a0c165",
+          "label": null
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/relation/rel_c8d2d5343601501789c1b097279b6476",
+          "label": null
+        }
+      ]
+    },
+    {
+      "class": "https://aiforenergy.kz/ontology/SourceAsset",
+      "class_label": null,
+      "instances": 40,
+      "samples": [
+        {
+          "uri": "https://aiforenergy.kz/id/asset/asset_794416b7dd395fa58c9e26e0cbb75629",
+          "label": null
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/asset/asset_363f2de79e6a469cb7c740fb2854609b",
+          "label": null
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/asset/asset_79bc81a3260547a6a9ac517cbc7ca6b7",
+          "label": null
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/asset/local%3Akz-renewable-registry-hydro%3A51",
+          "label": null
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/asset/local%3Akz-renewable-registry-hydro%3A10",
+          "label": null
+        }
+      ]
+    },
+    {
+      "class": "http://www.w3.org/2002/07/owl#Class",
+      "class_label": null,
+      "instances": 22,
+      "samples": [
+        {
+          "uri": "https://aiforenergy.kz/ontology/Region",
+          "label": null
+        },
+        {
+          "uri": "https://aiforenergy.kz/ontology/HydropowerPlant",
+          "label": null
+        },
+        {
+          "uri": "https://aiforenergy.kz/ontology/ElectricitySystem",
+          "label": null
+        },
+        {
+          "uri": "https://aiforenergy.kz/ontology/Reservoir",
+          "label": null
+        },
+        {
+          "uri": "https://aiforenergy.kz/ontology/ObservationSummary",
+          "label": null
+        }
+      ]
+    },
+    {
+      "class": "http://www.w3.org/2002/07/owl#ObjectProperty",
+      "class_label": null,
+      "instances": 20,
+      "samples": [
+        {
+          "uri": "https://aiforenergy.kz/ontology/describes",
+          "label": null
+        },
+        {
+          "uri": "https://aiforenergy.kz/ontology/hasRegionalMetric",
+          "label": null
+        },
+        {
+          "uri": "https://aiforenergy.kz/ontology/locatedIn",
+          "label": null
+        },
+        {
+          "uri": "https://aiforenergy.kz/ontology/usesReservoir",
+          "label": null
+        },
+        {
+          "uri": "https://aiforenergy.kz/ontology/hasObservationSummary",
+          "label": null
+        }
+      ]
+    },
+    {
+      "class": "https://aiforenergy.kz/ontology/River",
+      "class_label": null,
+      "instances": 17,
+      "samples": [
+        {
+          "uri": "https://aiforenergy.kz/id/entity/ent_b4e4255bf6645527b05a0e2871dc4520",
+          "label": "Ile"
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/entity/ent_21fa2ce4df4e5844bfbf5b3ac7232fb5",
+          "label": "Chilik"
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/entity/ent_2a104d79b5ae5c7aadab925d28d4ef28",
+          "label": "Sharyn"
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/entity/ent_0f6d4851433e51058090a3de083ce779",
+          "label": "Talgar River"
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/entity/ent_17d61f3f4105586b81a67b083d2b29fe",
+          "label": "Issyk River"
+        }
+      ]
+    },
+    {
+      "class": "https://aiforenergy.kz/ontology/HydropowerPlant",
+      "class_label": null,
+      "instances": 4,
+      "samples": [
+        {
+          "uri": "https://aiforenergy.kz/id/entity/ent_008dad587b945eb683ea94d3c19158c8",
+          "label": "Kerbulak hydroelectric plant"
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/entity/ent_5aeca723ccda530c987931dc336464fd",
+          "label": "Kapshagay hydroelectric plant"
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/entity/ent_7c4a2757383a577a86a6c6ec538a3570",
+          "label": "Moynak hydroelectric plant"
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/entity/ent_7ede85b7cea25726bc4aae3819f47d05",
+          "label": "Shelek hydroelectric plant"
+        }
+      ]
+    },
+    {
+      "class": "https://aiforenergy.kz/ontology/EvidenceReference",
+      "class_label": null,
+      "instances": 3,
+      "samples": [
+        {
+          "uri": "https://aiforenergy.kz/id/evidence/404667f6-dd26-5bf9-9124-c21ef61b7bc9",
+          "label": null
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/evidence/97264a52-c321-547a-860b-7cb0b4b32ce1",
+          "label": null
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/evidence/ev_bf86ae5db2e75e07ad0b0c86a822f449",
+          "label": null
+        }
+      ]
+    },
+    {
+      "class": "https://aiforenergy.kz/ontology/Organization",
+      "class_label": null,
+      "instances": 3,
+      "samples": [
+        {
+          "uri": "https://aiforenergy.kz/id/entity/ent_885e8650ff6b5aeda27e608579be9205",
+          "label": "Samruk-Energo JSC"
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/entity/ent_ce2a447842475887a125dc12b639c877",
+          "label": "JSC Almaty Electric Stations"
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/entity/ent_e9a374f3ef005598b21ea1fbc5060d4c",
+          "label": "Moynak HPP"
+        }
+      ]
+    },
+    {
+      "class": "https://aiforenergy.kz/ontology/Reservoir",
+      "class_label": null,
+      "instances": 3,
+      "samples": [
+        {
+          "uri": "https://aiforenergy.kz/id/entity/ent_915c347133995d788ac227c7036d722d",
+          "label": "Bestyubinsk Reservoir"
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/entity/ent_a0344ab3dda15fce8be5d7b169cc6c90",
+          "label": "Bartogay Reservoir"
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/entity/ent_0c28ddba5e0b5fc3b0947e281f7cb37f",
+          "label": "Капшагайское водохранилище"
+        }
+      ]
+    },
+    {
+      "class": "https://aiforenergy.kz/ontology/Region",
+      "class_label": null,
+      "instances": 2,
+      "samples": [
+        {
+          "uri": "https://aiforenergy.kz/id/entity/ent_1d23aac111545ed8905fa19cca2c29a3",
+          "label": "Almaty Region"
+        },
+        {
+          "uri": "https://aiforenergy.kz/id/entity/ent_a6d9da74b5315aefa7a6ba5ed565afcb",
+          "label": "Jetisu Region"
+        }
+      ]
+    },
+    {
+      "class": "https://aiforenergy.kz/ontology/Country",
+      "class_label": null,
+      "instances": 1,
+      "samples": [
+        {
+          "uri": "https://aiforenergy.kz/id/entity/ent_87860e47efb15dbd96576646122eabe0",
+          "label": "Kazakhstan"
+        }
+      ]
+    },
+    {
+      "class": "https://aiforenergy.kz/ontology/Settlement",
+      "class_label": null,
+      "instances": 1,
+      "samples": [
+        {
+          "uri": "https://aiforenergy.kz/id/entity/ent_b9c0186f4ab25a7da108b9f545742b3a",
+          "label": "Qonayev (Kapshagay)"
+        }
+      ]
+    },
+    {
+      "class": "https://aiforenergy.kz/ontology/Lake",
+      "class_label": null,
+      "instances": 1,
+      "samples": [
+        {
+          "uri": "https://aiforenergy.kz/id/entity/ent_574a2e7e7c6d589ea0162d407a844559",
+          "label": "Lake Balkhash"
+        }
+      ]
+    }
+  ]
+}

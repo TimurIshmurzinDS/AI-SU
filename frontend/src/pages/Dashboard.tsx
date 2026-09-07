@@ -1,379 +1,590 @@
+
 import {
   Activity,
-  AlertTriangle,
-  ArrowDownRight,
   ArrowUpRight,
+  BarChart3,
   Bot,
-  BrainCircuit,
-  CheckCircle2,
+  CalendarClock,
   Database,
-  Gauge,
-  Zap,
+  Droplets,
+  MapPinned,
+  Network,
+  ShieldCheck,
 } from "lucide-react";
 
 import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
-const chartData = [
-  { time: "00:00", generation: 9.8, demand: 10.4 },
-  { time: "03:00", generation: 9.4, demand: 9.8 },
-  { time: "06:00", generation: 10.8, demand: 11.6 },
-  { time: "09:00", generation: 12.7, demand: 12.4 },
-  { time: "12:00", generation: 14.2, demand: 12.8 },
-  { time: "15:00", generation: 13.8, demand: 13.1 },
-  { time: "18:00", generation: 13.4, demand: 14.1 },
-  { time: "21:00", generation: 11.9, demand: 12.5 },
-];
+import {
+  Link,
+} from "react-router-dom";
 
-const agents = [
-  {
-    name: "Energy Analyst",
-    description: "Data analysis & recommendations",
-    status: "Active",
-    icon: BrainCircuit,
-  },
-  {
-    name: "Dispatcher Agent",
-    description: "Grid monitoring",
-    status: "Active",
-    icon: Activity,
-  },
-  {
-    name: "Diagnostic Engineer",
-    description: "Equipment diagnostics",
-    status: "Active",
-    icon: Gauge,
-  },
-  {
-    name: "Document Agent",
-    description: "Technical documentation",
-    status: "Idle",
-    icon: Database,
-  },
-];
+import {
+  useTranslation,
+} from "react-i18next";
 
-const alerts = [
-  {
-    title: "Load anomaly detected",
-    location: "Almaty Region",
-    time: "4 min ago",
-    severity: "High",
-  },
-  {
-    title: "Transformer temperature",
-    location: "Substation #14",
-    time: "18 min ago",
-    severity: "Medium",
-  },
-  {
-    title: "Generation deviation",
-    location: "HPP cluster",
-    time: "31 min ago",
-    severity: "Medium",
-  },
-];
+import {
+  analyticsApi,
+} from "../api/analytics";
 
-function MetricCard({
-  title,
-  value,
-  unit,
-  change,
-  positive = true,
-  icon: Icon,
-}: {
+import "./Dashboard.css";
+
+
+type Copy = {
+  eyebrow: string;
   title: string;
-  value: string;
-  unit?: string;
-  change?: string;
-  positive?: boolean;
-  icon: React.ElementType;
-}) {
-  return (
-    <div className="metric-card">
-      <div className="metric-header">
-        <span>{title}</span>
+  subtitle: string;
+  primary: string;
+  secondary: string;
+  flowTitle: string;
+  water: string;
+  turbine: string;
+  power: string;
+  light: string;
+  statusTitle: string;
+  statusText: string;
+  datasets: string;
+  entities: string;
+  relations: string;
+  connection: string;
+  online: string;
+  offline: string;
+  modulesTitle: string;
+  modulesText: string;
+  analytics: string;
+  analyticsText: string;
+  lake: string;
+  lakeText: string;
+  agents: string;
+  agentsText: string;
+  automation: string;
+  automationText: string;
+  map: string;
+  mapText: string;
+  reliability: string;
+  reliabilityText: string;
+};
 
-        <div className="metric-icon">
-          <Icon size={19} />
-        </div>
-      </div>
 
-      <div className="metric-value">
-        {value}
+const COPY: Record<"ru" | "kk" | "en", Copy> = {
+  ru: {
+    eyebrow: "AI Energy KZ · гидроэнергетическая платформа",
+    title: "Энергия воды. Данные для решений.",
+    subtitle:
+      "Единая рабочая среда для гидрологических данных, энергетической аналитики, карты, графа знаний и автоматизации.",
+    primary: "Открыть аналитику",
+    secondary: "Перейти к карте",
+    flowTitle: "Гидроэнергетический контур",
+    water: "Поток воды",
+    turbine: "Турбина",
+    power: "Электроэнергия",
+    light: "Потребление",
+    statusTitle: "Состояние платформы",
+    statusText: "Короткий технический срез подключённого слоя данных.",
+    datasets: "Наборы данных",
+    entities: "Сущности графа",
+    relations: "Связи графа",
+    connection: "Data layer",
+    online: "в сети",
+    offline: "нет ответа",
+    modulesTitle: "Инструменты платформы",
+    modulesText: "Основные рабочие пространства без дублирования аналитики на главной.",
+    analytics: "Аналитика",
+    analyticsText: "EDA, графики, сравнение показателей и исследование данных.",
+    lake: "Energy Data Lake",
+    lakeText: "Источники, PostgreSQL, таблицы, профили и структура данных.",
+    agents: "AI-агенты",
+    agentsText: "Decision Agent и Data Digest с RAG по данным платформы.",
+    automation: "Автоматизация",
+    automationText: "Расписание загрузки, обновления и обработки источников.",
+    map: "Карта",
+    mapText: "Гидрообъекты, энергетическая инфраструктура и пространственный слой.",
+    reliability: "Надёжность данных",
+    reliabilityText: "Проверяемые источники, provenance и явные границы доступных фактов.",
+  },
+  kk: {
+    eyebrow: "AI Energy KZ · гидроэнергетикалық платформа",
+    title: "Су энергиясы. Шешімдерге арналған деректер.",
+    subtitle:
+      "Гидрологиялық деректер, энергетикалық аналитика, карта, білім графы және автоматтандыруға арналған бірыңғай орта.",
+    primary: "Аналитиканы ашу",
+    secondary: "Картаға өту",
+    flowTitle: "Гидроэнергетикалық контур",
+    water: "Су ағыны",
+    turbine: "Турбина",
+    power: "Электр энергиясы",
+    light: "Тұтыну",
+    statusTitle: "Платформа күйі",
+    statusText: "Қосылған деректер қабатының қысқаша техникалық көрінісі.",
+    datasets: "Деректер жиынтығы",
+    entities: "Граф нысандары",
+    relations: "Граф байланыстары",
+    connection: "Data layer",
+    online: "желіде",
+    offline: "жауап жоқ",
+    modulesTitle: "Платформа құралдары",
+    modulesText: "Басты бетте аналитиканы қайталамайтын негізгі жұмыс кеңістіктері.",
+    analytics: "Аналитика",
+    analyticsText: "EDA, графиктер, көрсеткіштерді салыстыру және деректерді зерттеу.",
+    lake: "Energy Data Lake",
+    lakeText: "Дереккөздер, PostgreSQL, кестелер және деректер құрылымы.",
+    agents: "AI агенттері",
+    agentsText: "Decision Agent және Data Digest платформалық RAG-пен.",
+    automation: "Автоматтандыру",
+    automationText: "Жүктеу, жаңарту және өңдеу кестесі.",
+    map: "Карта",
+    mapText: "Гидронысандар, энергетикалық инфрақұрылым және кеңістіктік қабат.",
+    reliability: "Деректер сенімділігі",
+    reliabilityText: "Тексерілетін дереккөздер, provenance және нақты фактілер шекарасы.",
+  },
+  en: {
+    eyebrow: "AI Energy KZ · hydropower platform",
+    title: "Water to power. Data to decisions.",
+    subtitle:
+      "A unified workspace for hydrological data, energy analytics, maps, knowledge graphs and automation.",
+    primary: "Open analytics",
+    secondary: "Open map",
+    flowTitle: "Hydropower flow",
+    water: "Water flow",
+    turbine: "Turbine",
+    power: "Electric power",
+    light: "Consumption",
+    statusTitle: "Platform status",
+    statusText: "A compact technical view of the connected data layer.",
+    datasets: "Datasets",
+    entities: "Graph entities",
+    relations: "Graph relations",
+    connection: "Data layer",
+    online: "online",
+    offline: "no response",
+    modulesTitle: "Platform tools",
+    modulesText: "Core workspaces without duplicating the analytics experience on the home page.",
+    analytics: "Analytics",
+    analyticsText: "EDA, charts, metric comparisons and data exploration.",
+    lake: "Energy Data Lake",
+    lakeText: "Sources, PostgreSQL, tables, profiles and data structure.",
+    agents: "AI agents",
+    agentsText: "Decision Agent and Data Digest with platform-grounded RAG.",
+    automation: "Automation",
+    automationText: "Scheduled ingestion, refresh and source processing.",
+    map: "Map",
+    mapText: "Hydro assets, energy infrastructure and spatial context.",
+    reliability: "Data reliability",
+    reliabilityText: "Traceable sources, provenance and explicit evidence boundaries.",
+  },
+};
 
-        {unit && <span>{unit}</span>}
-      </div>
 
-      {change && (
-        <div className={`metric-change ${positive ? "positive" : "negative"}`}>
-          {positive ? (
-            <ArrowUpRight size={15} />
-          ) : (
-            <ArrowDownRight size={15} />
-          )}
+function metric(
+  payload: unknown,
+  names: string[],
+): number | null {
+  if (
+    payload == null
+    || typeof payload !== "object"
+  ) {
+    return null;
+  }
 
-          {change}
+  const obj = payload as Record<string, unknown>;
 
-          <span>vs previous period</span>
-        </div>
-      )}
-    </div>
-  );
+  for (const name of names) {
+    const value = obj[name];
+
+    if (
+      typeof value === "number"
+      && Number.isFinite(value)
+    ) {
+      return value;
+    }
+
+    if (Array.isArray(value)) {
+      return value.length;
+    }
+  }
+
+  return null;
+}
+
+
+// V22.3 DASHBOARD LOCAL UNWRAP
+function unwrapDashboardAnalytics(
+  value: unknown,
+): unknown {
+  if (
+    value != null
+    && typeof value === "object"
+    && "data" in value
+  ) {
+    const wrapped =
+      value as {
+        ok?: boolean;
+        data?: unknown;
+      };
+
+    if (wrapped.ok !== false) {
+      return wrapped.data;
+    }
+  }
+
+  return value;
 }
 
 export default function Dashboard() {
-  return (
-    <div>
-      <div className="page-heading dashboard-heading">
-        <div>
-          <div className="page-eyebrow">NATIONAL ENERGY INTELLIGENCE</div>
+  const { i18n } = useTranslation();
 
-          <h1>Energy Overview</h1>
+  const lang = (
+    i18n.resolvedLanguage
+    || i18n.language
+    || "ru"
+  )
+    .slice(0, 2)
+    .toLowerCase();
+
+  const copy = COPY[
+    lang === "kk"
+      ? "kk"
+      : lang === "en"
+        ? "en"
+        : "ru"
+  ];
+
+  const [catalog, setCatalog] = useState<unknown>(null);
+  const [graph, setGraph] = useState<unknown>(null);
+  const [online, setOnline] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    Promise.allSettled([
+      analyticsApi.catalog(),
+      analyticsApi.graph(),
+    ]).then((results) => {
+      if (!active) {
+        return;
+      }
+
+      if (results[0].status === "fulfilled") {
+        setCatalog(unwrapDashboardAnalytics(results[0].value));
+      }
+
+      if (results[1].status === "fulfilled") {
+        setGraph(unwrapDashboardAnalytics(results[1].value));
+      }
+
+      setOnline(
+        results.some(
+          (item) => item.status === "fulfilled",
+        ),
+      );
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const datasets = useMemo(
+    () => metric(
+      catalog,
+      [
+        "datasets",
+        "items",
+        "catalog",
+        "dataset_count",
+        "datasets_count",
+        "count",
+      ],
+    ),
+    [catalog],
+  );
+
+  const entities = useMemo(
+    () => metric(
+      graph,
+      ["entities", "entity_count", "nodes"],
+    ),
+    [graph],
+  );
+
+  const relations = useMemo(
+    () => metric(
+      graph,
+      ["relations", "relation_count", "edges"],
+    ),
+    [graph],
+  );
+
+  const modules = [
+    {
+      to: "/analytics",
+      icon: BarChart3,
+      title: copy.analytics,
+      text: copy.analyticsText,
+      tone: "blue",
+    },
+    {
+      to: "/data-lake",
+      icon: Database,
+      title: copy.lake,
+      text: copy.lakeText,
+      tone: "cyan",
+    },
+    {
+      to: "/agents",
+      icon: Bot,
+      title: copy.agents,
+      text: copy.agentsText,
+      tone: "amber",
+    },
+    {
+      to: "/automation",
+      icon: CalendarClock,
+      title: copy.automation,
+      text: copy.automationText,
+      tone: "green",
+    },
+    {
+      to: "/map",
+      icon: MapPinned,
+      title: copy.map,
+      text: copy.mapText,
+      tone: "blue",
+    },
+    {
+      to: "/data-lake",
+      icon: ShieldCheck,
+      title: copy.reliability,
+      text: copy.reliabilityText,
+      tone: "slate",
+    },
+  ];
+
+  return (
+    <div className="energy-home-v15">
+      <section className="energy-hero-v15">
+        <div className="energy-hero-copy-v15">
+          <span className="energy-eyebrow-v15">
+            {copy.eyebrow}
+          </span>
+
+          <h1>
+            {copy.title}
+          </h1>
 
           <p>
-            Monitoring, analytics and AI-assisted decision support for the
-            energy sector.
+            {copy.subtitle}
           </p>
-        </div>
 
-        <button className="primary-button">
-          <Bot size={18} />
-          Ask AI Agent
-        </button>
-      </div>
+          <div className="energy-hero-actions-v15">
+            <Link
+              className="energy-btn-v15 energy-btn-primary-v15"
+              to="/analytics"
+            >
+              {copy.primary}
+              <ArrowUpRight size={16} />
+            </Link>
 
-      <section className="metrics-grid">
-        <MetricCard
-          title="Total Generation"
-          value="14.2"
-          unit="GW"
-          change="4.6%"
-          icon={Zap}
-        />
-
-        <MetricCard
-          title="Current Demand"
-          value="12.8"
-          unit="GW"
-          change="2.1%"
-          icon={Activity}
-        />
-
-        <MetricCard
-          title="System Reliability"
-          value="99.6"
-          unit="%"
-          change="0.3%"
-          icon={CheckCircle2}
-        />
-
-        <MetricCard
-          title="Active Alerts"
-          value="7"
-          change="12%"
-          positive={false}
-          icon={AlertTriangle}
-        />
-      </section>
-
-      <section className="dashboard-grid">
-        <div className="panel energy-chart-panel">
-          <div className="panel-header">
-            <div>
-              <h2>Generation & Consumption</h2>
-              <p>National energy balance · today</p>
-            </div>
-
-            <div className="chart-legend">
-              <div>
-                <span className="legend-dot generation-dot" />
-                Generation
-              </div>
-
-              <div>
-                <span className="legend-dot demand-dot" />
-                Demand
-              </div>
-            </div>
+            <Link
+              className="energy-btn-v15 energy-btn-secondary-v15"
+              to="/map"
+            >
+              {copy.secondary}
+            </Link>
           </div>
 
-          <div className="chart-container">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chartData}>
-                <defs>
-                  <linearGradient
-                    id="generationGradient"
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="1"
-                  >
-                    <stop
-                      offset="5%"
-                      stopColor="#22c55e"
-                      stopOpacity={0.25}
-                    />
-                    <stop
-                      offset="95%"
-                      stopColor="#22c55e"
-                      stopOpacity={0}
-                    />
-                  </linearGradient>
-
-                  <linearGradient
-                    id="demandGradient"
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="1"
-                  >
-                    <stop
-                      offset="5%"
-                      stopColor="#3b82f6"
-                      stopOpacity={0.2}
-                    />
-                    <stop
-                      offset="95%"
-                      stopColor="#3b82f6"
-                      stopOpacity={0}
-                    />
-                  </linearGradient>
-                </defs>
-
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  stroke="#1f2937"
-                  vertical={false}
-                />
-
-                <XAxis
-                  dataKey="time"
-                  stroke="#64748b"
-                  tickLine={false}
-                  axisLine={false}
-                />
-
-                <YAxis
-                  stroke="#64748b"
-                  tickLine={false}
-                  axisLine={false}
-                  domain={[8, 16]}
-                  tickFormatter={(value) => `${value} GW`}
-                />
-
-                <Tooltip
-                  contentStyle={{
-                    background: "#111827",
-                    border: "1px solid #263244",
-                    borderRadius: 10,
-                  }}
-                />
-
-                <Area
-                  type="monotone"
-                  dataKey="generation"
-                  stroke="#22c55e"
-                  strokeWidth={2}
-                  fill="url(#generationGradient)"
-                />
-
-                <Area
-                  type="monotone"
-                  dataKey="demand"
-                  stroke="#3b82f6"
-                  strokeWidth={2}
-                  fill="url(#demandGradient)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+          <div className="energy-hero-meta-v15">
+            <span>
+              <Droplets size={15} />
+              Hydro data
+            </span>
+            <span>
+              <Network size={15} />
+              Knowledge graph
+            </span>
+            <span>
+              <Activity size={15} />
+              Decision support
+            </span>
           </div>
         </div>
 
-        <div className="panel alerts-panel">
-          <div className="panel-header">
-            <div>
-              <h2>Active Alerts</h2>
-              <p>AI-detected events</p>
+        <div className="energy-hero-visual-v15 energy-flow-v17">
+          <div className="v17-sky-glow" />
+          <div className="v17-mountain v17-mountain-a" />
+          <div className="v17-mountain v17-mountain-b" />
+
+          <div className="v17-water">
+            <i className="v17-wave v17-wave-a" />
+            <i className="v17-wave v17-wave-b" />
+            <i className="v17-wave v17-wave-c" />
+
+          </div>
+
+          <div className="v17-hpp">
+            <div className="v17-hpp-house">
+              <span className="v17-hpp-window" />
+              <span className="v17-hpp-window second" />
             </div>
 
-            <button className="text-button">View all</button>
+            <div className="v17-wheel">
+              <span className="v17-wheel-spoke sp1" />
+              <span className="v17-wheel-spoke sp2" />
+              <span className="v17-wheel-spoke sp3" />
+              <span className="v17-wheel-spoke sp4" />
+              <span className="v17-wheel-spoke sp5" />
+              <span className="v17-wheel-spoke sp6" />
+              <span className="v17-wheel-hub" />
+            </div>
+
+            <div className="v17-generator-box">
+              <span className="v17-bolt">ϟ</span>
+            </div>
+
           </div>
 
-          <div className="alerts-list">
-            {alerts.map((alert) => (
-              <div className="alert-item" key={alert.title}>
-                <div className="alert-icon">
-                  <AlertTriangle size={18} />
-                </div>
-
-                <div className="alert-content">
-                  <div className="alert-title">{alert.title}</div>
-
-                  <div className="alert-location">{alert.location}</div>
-
-                  <div className="alert-bottom">
-                    <span>{alert.time}</span>
-
-                    <span
-                      className={`severity ${
-                        alert.severity === "High"
-                          ? "severity-high"
-                          : "severity-medium"
-                      }`}
-                    >
-                      {alert.severity}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ))}
+          <div className="v17-feeder">
+            <i className="v17-current feeder-current-1" />
+            <i className="v17-current feeder-current-2" />
           </div>
+
+          <div className="v17-grid">
+            <div className="v17-tower v17-tower-1">
+              <span className="v17-tower-leg left" />
+              <span className="v17-tower-leg right" />
+              <span className="v17-tower-cross top" />
+              <span className="v17-tower-cross middle" />
+              <span className="v17-tower-cross lower" />
+              <span className="v17-tower-brace b1" />
+              <span className="v17-tower-brace b2" />
+            </div>
+
+            <div className="v17-tower v17-tower-2">
+              <span className="v17-tower-leg left" />
+              <span className="v17-tower-leg right" />
+              <span className="v17-tower-cross top" />
+              <span className="v17-tower-cross middle" />
+              <span className="v17-tower-cross lower" />
+              <span className="v17-tower-brace b1" />
+              <span className="v17-tower-brace b2" />
+            </div>
+
+            <div className="v17-tower v17-tower-3">
+              <span className="v17-tower-leg left" />
+              <span className="v17-tower-leg right" />
+              <span className="v17-tower-cross top" />
+              <span className="v17-tower-cross middle" />
+              <span className="v17-tower-cross lower" />
+              <span className="v17-tower-brace b1" />
+              <span className="v17-tower-brace b2" />
+            </div>
+
+            <div className="v17-span v17-span-12 v17-line-top">
+              <i className="v17-grid-pulse gp1" />
+            </div>
+            <div className="v17-span v17-span-12 v17-line-mid">
+              <i className="v17-grid-pulse gp2" />
+            </div>
+            <div className="v17-span v17-span-12 v17-line-low">
+              <i className="v17-grid-pulse gp3" />
+            </div>
+
+            <div className="v17-span v17-span-23 v17-line-top">
+              <i className="v17-grid-pulse gp4" />
+            </div>
+            <div className="v17-span v17-span-23 v17-line-mid">
+              <i className="v17-grid-pulse gp5" />
+            </div>
+            <div className="v17-span v17-span-23 v17-line-low">
+              <i className="v17-grid-pulse gp6" />
+            </div>
+
+          </div>
+
+          <div className="v17-lamp">
+            <div className="v17-lamp-glow" />
+            <div className="v17-lamp-glass">
+              <span className="v17-filament" />
+            </div>
+            <div className="v17-lamp-neck" />
+            <div className="v17-lamp-base" />
+
+          </div>
+
         </div>
       </section>
 
-      <section className="panel agents-panel">
-        <div className="panel-header">
+      <section className="energy-status-section-v15">
+        <div className="energy-section-heading-v15">
           <div>
-            <h2>AI Agents</h2>
-            <p>Intelligent services connected to the Energy Data Lake</p>
+            <span>01</span>
+            <h2>{copy.statusTitle}</h2>
           </div>
-
-          <button className="text-button">Manage agents</button>
+          <p>{copy.statusText}</p>
         </div>
 
-        <div className="agent-grid">
-          {agents.map((agent) => {
-            const Icon = agent.icon;
+        <div className="energy-status-grid-v15">
+          <article>
+            <span>{copy.datasets}</span>
+            <strong>{datasets ?? "—"}</strong>
+          </article>
+
+          <article>
+            <span>{copy.entities}</span>
+            <strong>{entities ?? "—"}</strong>
+          </article>
+
+          <article>
+            <span>{copy.relations}</span>
+            <strong>{relations ?? "—"}</strong>
+          </article>
+
+          <article>
+            <span>{copy.connection}</span>
+            <strong className="energy-online-v15">
+              <i className={online ? "online" : ""} />
+              {online ? copy.online : copy.offline}
+            </strong>
+          </article>
+        </div>
+      </section>
+
+      <section className="energy-modules-section-v15">
+        <div className="energy-section-heading-v15">
+          <div>
+            <span>02</span>
+            <h2>{copy.modulesTitle}</h2>
+          </div>
+          <p>{copy.modulesText}</p>
+        </div>
+
+        <div className="energy-modules-grid-v15">
+          {modules.map((module) => {
+            const Icon = module.icon;
 
             return (
-              <div className="agent-card" key={agent.name}>
-                <div className="agent-icon">
+              <Link
+                to={module.to}
+                className={`energy-module-card-v15 tone-${module.tone}`}
+                key={`${module.to}-${module.title}`}
+              >
+                <div className="energy-module-icon-v15">
                   <Icon size={21} />
                 </div>
 
-                <div className="agent-info">
-                  <div className="agent-name">{agent.name}</div>
-                  <div className="agent-description">{agent.description}</div>
+                <div className="energy-module-copy-v15">
+                  <strong>{module.title}</strong>
+                  <span>{module.text}</span>
                 </div>
 
-                <div
-                  className={`agent-status ${
-                    agent.status === "Active"
-                      ? "agent-active"
-                      : "agent-idle"
-                  }`}
-                >
-                  <span />
-                  {agent.status}
-                </div>
-              </div>
+                <ArrowUpRight
+                  className="energy-module-arrow-v15"
+                  size={17}
+                />
+              </Link>
             );
           })}
         </div>

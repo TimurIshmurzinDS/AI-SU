@@ -1,3 +1,5 @@
+import os
+
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 
@@ -55,3 +57,23 @@ def get_current_user(
         )
 
     return user
+
+
+def require_platform_admin(
+    current_user: User = Depends(get_current_user),
+) -> User:
+    configured = os.getenv(
+        "PLATFORM_ADMIN_EMAILS",
+        "",
+    )
+    allowed = {
+        item.strip().lower()
+        for item in configured.split(",")
+        if item.strip()
+    }
+    if current_user.role != "admin" and current_user.email.lower() not in allowed:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Platform administrator access required",
+        )
+    return current_user

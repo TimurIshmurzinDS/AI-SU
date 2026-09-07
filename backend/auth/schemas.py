@@ -22,6 +22,11 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=12, max_length=128)
+
+
 class UserResponse(BaseModel):
     id: int
     email: EmailStr
@@ -29,6 +34,7 @@ class UserResponse(BaseModel):
     role: str
     is_active: bool
     created_at: datetime
+    updated_at: datetime
 
     model_config = {
         "from_attributes": True

@@ -9,9 +9,12 @@ import {
 } from "lucide-react";
 
 import {
-  FormEvent,
   useEffect,
   useState,
+} from "react";
+
+import type {
+  FormEvent,
 } from "react";
 
 import {
@@ -19,11 +22,25 @@ import {
   useNavigate,
 } from "react-router-dom";
 
-import { useAuth } from "../auth/AuthContext";
+import {
+  useTranslation,
+} from "react-i18next";
+
+import {
+  useAuth,
+} from "../auth/AuthContext";
+
 import ThemeToggle from "../components/ThemeToggle";
+import LanguageSwitcher from "../components/LanguageSwitcher";
+
 
 export default function Login() {
-  const navigate = useNavigate();
+  const navigate =
+    useNavigate();
+
+  const {
+    t,
+  } = useTranslation();
 
   const {
     login,
@@ -31,17 +48,38 @@ export default function Login() {
     loading: authLoading,
   } = useAuth();
 
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [
+    email,
+    setEmail,
+  ] = useState("");
 
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [
+    password,
+    setPassword,
+  ] = useState("");
+
+  const [
+    loading,
+    setLoading,
+  ] = useState(false);
+
+  const [
+    error,
+    setError,
+  ] = useState("");
+
 
   useEffect(() => {
-    if (!authLoading && isAuthenticated) {
-      navigate("/dashboard", {
-        replace: true,
-      });
+    if (
+      !authLoading &&
+      isAuthenticated
+    ) {
+      navigate(
+        "/dashboard",
+        {
+          replace: true,
+        }
+      );
     }
   }, [
     authLoading,
@@ -49,8 +87,10 @@ export default function Login() {
     navigate,
   ]);
 
+
   async function handleSubmit(
-    event: FormEvent<HTMLFormElement>
+    event:
+      FormEvent<HTMLFormElement>
   ) {
     event.preventDefault();
 
@@ -60,15 +100,26 @@ export default function Login() {
 
     setError("");
 
-    const normalizedEmail = email.trim();
+    const normalizedEmail =
+      email.trim();
 
     if (!normalizedEmail) {
-      setError("Введите email.");
+      setError(
+        t(
+          "auth.login.emailRequired"
+        )
+      );
+
       return;
     }
 
     if (!password) {
-      setError("Введите пароль.");
+      setError(
+        t(
+          "auth.login.passwordRequired"
+        )
+      );
+
       return;
     }
 
@@ -80,154 +131,239 @@ export default function Login() {
         password
       );
 
-      navigate("/dashboard", {
-        replace: true,
-      });
+      navigate(
+        "/dashboard",
+        {
+          replace: true,
+        }
+      );
     } catch (err) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError(
-          "Не удалось выполнить вход."
-        );
-      }
+      setError(
+        err instanceof Error
+          ? err.message
+          : t(
+              "auth.login.loginError"
+            )
+      );
     } finally {
       setLoading(false);
     }
   }
 
+
   if (authLoading) {
     return (
       <div className="auth-loading">
-        Проверка авторизации...
+        {t(
+          "auth.login.checking"
+        )}
       </div>
     );
   }
 
+
   return (
     <div className="login-page">
-      <div className="login-theme-toggle">
+
+      <div
+        className="login-theme-toggle"
+        style={{
+          display: "flex",
+          gap: 8,
+          alignItems: "center",
+        }}
+      >
+        <LanguageSwitcher compact />
         <ThemeToggle />
       </div>
 
-      <section className="login-brand-panel">
-        <div className="login-brand-content">
+
+      <section
+        className="login-brand-panel"
+      >
+        <div
+          className="login-brand-content"
+        >
+
           <div className="login-logo">
-            <div className="login-logo-icon">
+            <div
+              className="login-logo-icon"
+            >
               <Zap size={25} />
             </div>
 
             <div>
-              <div className="login-logo-title">
+              <div
+                className="login-logo-title"
+              >
                 AI Energy KZ
               </div>
 
-              <div className="login-logo-subtitle">
+              <div
+                className="login-logo-subtitle"
+              >
                 Intelligent Energy Platform
               </div>
             </div>
           </div>
 
+
           <div className="login-hero">
+
             <div className="page-eyebrow">
-              NATIONAL ENERGY INTELLIGENCE
+              {t(
+                "auth.login.eyebrow"
+              )}
             </div>
 
             <h1>
-              Единая интеллектуальная
-              платформа для энергетики
+              {t(
+                "auth.login.title"
+              )}
             </h1>
 
             <p>
-              Energy Data Lake, отраслевые
-              ИИ-агенты, интеллектуальная
-              аналитика и поддержка принятия
-              решений в единой цифровой среде.
+              {t(
+                "auth.login.description"
+              )}
             </p>
+
           </div>
 
-          <div className="login-feature-list">
+
+          <div
+            className="login-feature-list"
+          >
+
             <div className="login-feature">
-              <div className="login-feature-icon">
+              <div
+                className="login-feature-icon"
+              >
                 <Database size={18} />
               </div>
 
               <div>
                 <strong>
-                  Energy Data Lake
+                  {t(
+                    "auth.login.dataLakeTitle"
+                  )}
                 </strong>
 
                 <span>
-                  Единое пространство
-                  энергетических данных
+                  {t(
+                    "auth.login.dataLakeDescription"
+                  )}
                 </span>
               </div>
             </div>
 
+
             <div className="login-feature">
-              <div className="login-feature-icon">
-                <BrainCircuit size={18} />
+              <div
+                className="login-feature-icon"
+              >
+                <BrainCircuit
+                  size={18}
+                />
               </div>
 
               <div>
                 <strong>
-                  AI Agents
+                  {t(
+                    "auth.login.agentsTitle"
+                  )}
                 </strong>
 
                 <span>
-                  Интеллектуальный анализ,
-                  автоматизация и рекомендации
+                  {t(
+                    "auth.login.agentsDescription"
+                  )}
                 </span>
               </div>
             </div>
 
+
             <div className="login-feature">
-              <div className="login-feature-icon">
-                <ShieldCheck size={18} />
+              <div
+                className="login-feature-icon"
+              >
+                <ShieldCheck
+                  size={18}
+                />
               </div>
 
               <div>
                 <strong>
-                  Human-in-the-Loop
+                  {t(
+                    "auth.login.hitlTitle"
+                  )}
                 </strong>
 
                 <span>
-                  Решения ИИ проходят
-                  экспертную проверку
+                  {t(
+                    "auth.login.hitlDescription"
+                  )}
                 </span>
               </div>
             </div>
+
           </div>
+
         </div>
 
-        <div className="login-brand-footer">
+
+        <div
+          className="login-brand-footer"
+        >
           AI Energy Center · Kazakhstan
         </div>
       </section>
 
-      <section className="login-form-side">
-        <div className="login-form-wrapper">
-          <div className="login-form-heading">
-            <div className="login-form-icon">
-              <LockKeyhole size={21} />
+
+      <section
+        className="login-form-side"
+      >
+
+        <div
+          className="login-form-wrapper"
+        >
+
+          <div
+            className="login-form-heading"
+          >
+            <div
+              className="login-form-icon"
+            >
+              <LockKeyhole
+                size={21}
+              />
             </div>
 
             <h2>
-              Вход в платформу
+              {t(
+                "auth.login.formTitle"
+              )}
             </h2>
 
             <p>
-              Используйте учетную запись
-              AI Energy KZ.
+              {t(
+                "auth.login.formDescription"
+              )}
             </p>
           </div>
+
 
           <form
             className="login-form"
             onSubmit={handleSubmit}
           >
+
             <label>
-              <span>Email</span>
+              <span>
+                {t(
+                  "auth.login.email"
+                )}
+              </span>
 
               <div className="login-input">
                 <Mail size={17} />
@@ -241,17 +377,26 @@ export default function Login() {
                     )
                   }
                   autoComplete="email"
-                  placeholder="name@organization.kz"
+                  placeholder={t(
+                    "auth.login.emailPlaceholder"
+                  )}
                   disabled={loading}
                 />
               </div>
             </label>
 
+
             <label>
-              <span>Пароль</span>
+              <span>
+                {t(
+                  "auth.login.password"
+                )}
+              </span>
 
               <div className="login-input">
-                <LockKeyhole size={17} />
+                <LockKeyhole
+                  size={17}
+                />
 
                 <input
                   type="password"
@@ -262,11 +407,14 @@ export default function Login() {
                     )
                   }
                   autoComplete="current-password"
-                  placeholder="Введите пароль"
+                  placeholder={t(
+                    "auth.login.passwordPlaceholder"
+                  )}
                   disabled={loading}
                 />
               </div>
             </label>
+
 
             {error && (
               <div className="login-error">
@@ -274,7 +422,9 @@ export default function Login() {
               </div>
             )}
 
+
             <div className="login-options">
+
               <label className="remember-me">
                 <input
                   type="checkbox"
@@ -282,17 +432,24 @@ export default function Login() {
                 />
 
                 <span>
-                  Запомнить меня
+                  {t(
+                    "auth.login.remember"
+                  )}
                 </span>
               </label>
+
 
               <button
                 type="button"
                 className="login-link"
               >
-                Забыли пароль?
+                {t(
+                  "auth.login.forgot"
+                )}
               </button>
+
             </div>
+
 
             <button
               type="submit"
@@ -300,24 +457,41 @@ export default function Login() {
               disabled={loading}
             >
               {loading
-                ? "Выполняется вход..."
-                : "Войти"}
+                ? t(
+                    "auth.login.submitting"
+                  )
+                : t(
+                    "auth.login.submit"
+                  )}
 
               {!loading && (
-                <ArrowRight size={17} />
+                <ArrowRight
+                  size={17}
+                />
               )}
             </button>
+
           </form>
 
-          <div className="register-login-link">
-            Нет аккаунта?{" "}
+
+          <div
+            className="register-login-link"
+          >
+            {t(
+              "auth.login.noAccount"
+            )}{" "}
 
             <Link to="/register">
-              Зарегистрироваться
+              {t(
+                "auth.login.register"
+              )}
             </Link>
           </div>
+
         </div>
+
       </section>
+
     </div>
   );
 }
