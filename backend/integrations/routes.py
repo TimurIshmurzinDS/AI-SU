@@ -1,4 +1,4 @@
-﻿from fastapi import (
+from fastapi import (
     APIRouter,
     Depends,
 )
@@ -46,35 +46,3 @@ def list_integrations(
     return integrations
 
 
-@router.post(
-    "/e-otinish/initialize",
-    response_model=IntegrationResponse,
-)
-def initialize_e_otinish(
-    current_user: User = Depends(
-        get_current_user
-    ),
-    db: Session = Depends(get_db),
-):
-    integration = db.scalar(
-        select(Integration).where(
-            Integration.user_id
-            == current_user.id,
-
-            Integration.provider
-            == "e_otinish",
-        )
-    )
-
-    if integration is None:
-        integration = Integration(
-            user_id=current_user.id,
-            provider="e_otinish",
-            status="disconnected",
-        )
-
-        db.add(integration)
-        db.commit()
-        db.refresh(integration)
-
-    return integration

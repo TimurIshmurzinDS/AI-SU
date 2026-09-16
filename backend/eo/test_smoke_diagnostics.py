@@ -4,8 +4,9 @@ import json
 from contextlib import nullcontext
 
 import pytest
-import rasterio
-from rasterio.errors import RasterioIOError
+
+rasterio = pytest.importorskip("rasterio")
+RasterioIOError = pytest.importorskip("rasterio.errors").RasterioIOError
 
 from backend.eo.config import EOConfig
 from backend.eo.diagnostics import sanitize_remote_error
