@@ -26,6 +26,8 @@ class AssetFormat(StrEnum):
     TXT = "txt"
 
     PDF = "pdf"
+    DOC = "doc"
+    DOCX = "docx"
 
     PNG = "png"
     JPEG = "jpeg"

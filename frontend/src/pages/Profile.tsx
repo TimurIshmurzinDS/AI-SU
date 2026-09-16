@@ -3,7 +3,6 @@
   Building2,
   Check,
   KeyRound,
-  Link2,
   LoaderCircle,
   Mail,
   Pencil,
@@ -27,18 +26,16 @@ import type {
 } from "react";
 
 import {
+  changePassword,
   createCredential,
   deleteCredential,
   getCredentials,
-  getIntegrations,
   getProfile,
-  initializeEOtinish,
   updateProfile,
 } from "../api/account";
 
 import type {
   Credential,
-  Integration,
   ProfileData,
 } from "../api/account";
 
@@ -61,11 +58,6 @@ export default function Profile() {
     credentials,
     setCredentials,
   ] = useState<Credential[]>([]);
-
-  const [
-    integrations,
-    setIntegrations,
-  ] = useState<Integration[]>([]);
 
   const [
     loading,
@@ -137,6 +129,31 @@ export default function Profile() {
     setCredentialSaving,
   ] = useState(false);
 
+  const [
+    showPasswordForm,
+    setShowPasswordForm,
+  ] = useState(false);
+
+  const [
+    currentPassword,
+    setCurrentPassword,
+  ] = useState("");
+
+  const [
+    newPassword,
+    setNewPassword,
+  ] = useState("");
+
+  const [
+    confirmPassword,
+    setConfirmPassword,
+  ] = useState("");
+
+  const [
+    passwordSaving,
+    setPasswordSaving,
+  ] = useState(false);
+
 
   const loadAccountData =
     useCallback(async () => {
@@ -147,16 +164,13 @@ export default function Profile() {
         const [
           profileData,
           credentialData,
-          integrationData,
         ] = await Promise.all([
           getProfile(),
           getCredentials(),
-          getIntegrations(),
         ]);
 
         setProfile(profileData);
         setCredentials(credentialData);
-        setIntegrations(integrationData);
 
         setFullName(
           profileData.full_name ?? ""
@@ -295,6 +309,66 @@ export default function Profile() {
   }
 
 
+  function resetPasswordForm() {
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+    setShowPasswordForm(false);
+  }
+
+
+  async function handleChangePassword(
+    event: FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+
+    if (newPassword.length < 12) {
+      setError(
+        "Новый пароль должен содержать не менее 12 символов."
+      );
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setError(
+        "Новый пароль и подтверждение не совпадают."
+      );
+      return;
+    }
+
+    if (currentPassword === newPassword) {
+      setError(
+        "Новый пароль должен отличаться от текущего."
+      );
+      return;
+    }
+
+    setPasswordSaving(true);
+
+    try {
+      await changePassword(
+        currentPassword,
+        newPassword
+      );
+
+      resetPasswordForm();
+      setSuccess(
+        "Пароль успешно изменён."
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Не удалось изменить пароль."
+      );
+    } finally {
+      setPasswordSaving(false);
+    }
+  }
+
+
   async function handleDeleteCredential(
     credentialId: number
   ) {
@@ -336,43 +410,6 @@ export default function Profile() {
   }
 
 
-  async function handleInitializeEOtinish() {
-    setError("");
-    setSuccess("");
-
-    try {
-      const integration =
-        await initializeEOtinish();
-
-      setIntegrations(
-        (current) => {
-          const filtered =
-            current.filter(
-              (item) =>
-                item.provider !==
-                "e_otinish"
-            );
-
-          return [
-            integration,
-            ...filtered,
-          ];
-        }
-      );
-
-      setSuccess(
-        "E-Otinish integration record initialized. Real API connection will be added later."
-      );
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to initialize E-Otinish"
-      );
-    }
-  }
-
-
   function cancelEditing() {
     if (!profile) {
       return;
@@ -396,13 +433,6 @@ export default function Profile() {
 
     setEditMode(false);
   }
-
-
-  const eOtinish =
-    integrations.find(
-      (item) =>
-        item.provider === "e_otinish"
-    );
 
 
   if (loading) {
@@ -770,78 +800,160 @@ export default function Profile() {
             </form>
           )}
 
-        </section>
+
+          <div className="profile-divider" />
 
 
-        {/* ===================================================
-            E-OTINISH
-            =================================================== */}
-
-        <section
-          className="panel profile-section-card"
-        >
           <div
             className="profile-section-header"
           >
             <div>
               <h2>
-                E-Otinish Integration
+                Безопасность
               </h2>
 
               <p>
-                Связь учетной записи
-                с системой электронных
-                обращений.
+                Изменение пароля вашей
+                учётной записи.
               </p>
             </div>
 
-            <Link2 size={20} />
-          </div>
-
-
-          <div
-            className="integration-status-card"
-          >
-            <div>
-              <span>Status</span>
-
-              <strong
-                className={
-                  eOtinish?.status ===
-                  "connected"
-                    ? "profile-active"
-                    : "integration-disconnected"
-                }
-              >
-                {eOtinish?.status ??
-                  "Not initialized"}
-              </strong>
-            </div>
-
-            {!eOtinish && (
+            {!showPasswordForm ? (
               <button
                 type="button"
-                className="primary-button"
-                onClick={
-                  handleInitializeEOtinish
-                }
+                className="secondary-button"
+                onClick={() => {
+                  setError("");
+                  setSuccess("");
+                  setShowPasswordForm(true);
+                }}
               >
-                Initialize
+                <KeyRound size={14} />
+                Сменить пароль
               </button>
+            ) : (
+              <KeyRound size={20} />
             )}
           </div>
 
 
-          <div
-            className="integration-description"
-          >
-            Сейчас backend хранит состояние
-            интеграции в PostgreSQL.
-            Реальное подключение к API
-            E-Otinish будет реализовано
-            отдельно после определения
-            доступного способа авторизации.
-          </div>
+          {showPasswordForm && (
+            <form
+              onSubmit={handleChangePassword}
+              className="profile-password-form"
+            >
+              <label>
+                <span>
+                  Текущий пароль
+                </span>
+
+                <div className="login-input">
+                  <KeyRound size={17} />
+
+                  <input
+                    type="password"
+                    value={currentPassword}
+                    onChange={(event) =>
+                      setCurrentPassword(
+                        event.target.value
+                      )
+                    }
+                    autoComplete="current-password"
+                    required
+                    maxLength={128}
+                    placeholder="Введите текущий пароль"
+                  />
+                </div>
+              </label>
+
+
+              <label>
+                <span>
+                  Новый пароль
+                </span>
+
+                <div className="login-input">
+                  <ShieldCheck size={17} />
+
+                  <input
+                    type="password"
+                    value={newPassword}
+                    onChange={(event) =>
+                      setNewPassword(
+                        event.target.value
+                      )
+                    }
+                    autoComplete="new-password"
+                    required
+                    minLength={12}
+                    maxLength={128}
+                    placeholder="Минимум 12 символов"
+                  />
+                </div>
+              </label>
+
+
+              <label>
+                <span>
+                  Подтвердите новый пароль
+                </span>
+
+                <div className="login-input">
+                  <ShieldCheck size={17} />
+
+                  <input
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(event) =>
+                      setConfirmPassword(
+                        event.target.value
+                      )
+                    }
+                    autoComplete="new-password"
+                    required
+                    minLength={12}
+                    maxLength={128}
+                    placeholder="Повторите новый пароль"
+                  />
+                </div>
+              </label>
+
+
+              <div
+                className="profile-password-actions"
+              >
+                <button
+                  type="submit"
+                  className="primary-button"
+                  disabled={passwordSaving}
+                >
+                  {passwordSaving ? (
+                    <LoaderCircle
+                      size={15}
+                      className="spin"
+                    />
+                  ) : (
+                    <Save size={15} />
+                  )}
+
+                  {passwordSaving
+                    ? "Сохранение..."
+                    : "Сохранить пароль"}
+                </button>
+
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={resetPasswordForm}
+                  disabled={passwordSaving}
+                >
+                  <X size={15} />
+                  Отмена
+                </button>
+              </div>
+            </form>
+          )}
+
         </section>
 
 

@@ -286,7 +286,7 @@ export default function Analytics() {
           <div><span>Таблицы</span><strong>{overview?.dwh?.tables ?? "—"}</strong></div>
           <div><span>Views</span><strong>{overview?.dwh?.views ?? "—"}</strong></div>
           <div><span>Строки</span><strong>{fmt(overview?.dwh?.total_rows)}</strong></div>
-          <div><span>KG triples</span><strong>{fmt(overview?.graph?.semantic_triples)}</strong></div>
+          <div><span title="Semantic + Provenance">Триплеты</span><strong>{overview?.graph?.status === "UNAVAILABLE" ? "Недоступно" : overview ? fmt(overview?.graph?.total_triples) : "Загрузка…"}</strong></div>
         </div>
       </header>
 

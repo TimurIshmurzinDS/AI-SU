@@ -64,15 +64,6 @@ export interface LlmCatalog {
   error: string | null;
 }
 
-export interface Integration {
-  id: number;
-  provider: string;
-  status: string;
-  external_account_id: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
 function getToken(): string {
   const token = localStorage.getItem("access_token");
 
@@ -187,6 +178,12 @@ export function getLlmPreference(): Promise<LlmPreference | null> {
   return apiRequest<LlmPreference | null>("/api/llm/preference");
 }
 
+export function getLlmHealth(): Promise<{provider: string; model: string | null;
+  credential_source: string; credential_present: boolean; status: string;
+  model_available?: boolean | null}> {
+  return apiRequest("/api/llm/health", { cache: "no-store" });
+}
+
 export function getLlmCatalog(
   provider: string,
   credentialId: number | null
@@ -241,22 +238,3 @@ export function deleteCredential(
   );
 }
 
-
-/* ============================================================
-   INTEGRATIONS
-   ============================================================ */
-
-export function getIntegrations(): Promise<Integration[]> {
-  return apiRequest<Integration[]>(
-    "/api/integrations"
-  );
-}
-
-export function initializeEOtinish(): Promise<Integration> {
-  return apiRequest<Integration>(
-    "/api/integrations/e-otinish/initialize",
-    {
-      method: "POST",
-    }
-  );
-}

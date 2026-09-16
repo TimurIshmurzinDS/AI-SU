@@ -1,0 +1,24 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix ae: <https://aiforenergy.kz/ontology/> .
+
+# Constraint conformance does not establish factual truth. These are checks on
+# asserted domain types and syntax, not source reliability or hydrological causality.
+
+ae:HydropowerPlantShape a sh:NodeShape ;
+  sh:targetClass ae:HydropowerPlant ;
+  sh:property [ sh:path ae:locatedOn ; sh:or (
+    [ sh:class ae:River ] [ sh:class ae:Lake ] [ sh:class ae:Reservoir ]
+  ) ] ;
+  sh:property [ sh:path ae:usesReservoir ; sh:class ae:Reservoir ] .
+
+ae:HydrologicalStationShape a sh:NodeShape ;
+  sh:targetClass ae:HydrologicalStation ;
+  sh:property [ sh:path ae:locatedOn ; sh:class ae:WaterBody ] .
+
+ae:RiverShape a sh:NodeShape ;
+  sh:targetClass ae:River ;
+  sh:property [ sh:path ae:tributaryOf ; sh:class ae:River ] .
+
+ae:WKTShape a sh:NodeShape ;
+  sh:targetSubjectsOf ae:locationWKT ;
+  sh:property [ sh:path ae:locationWKT ; sh:pattern "^(POINT|LINESTRING|POLYGON)\\s*\\(" ] .

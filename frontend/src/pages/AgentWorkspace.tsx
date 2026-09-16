@@ -18,6 +18,8 @@ import {
   type AgentStatus,
   type AgentThread,
 } from "../api/agentHub";
+import { analyticsApi } from "../api/analytics";
+import { mapApi } from "../api/map";
 
 import "./AgentWorkspace.css";
 
@@ -29,7 +31,8 @@ type AgentMode =
 type ReportFilter =
   | "all"
   | "decision"
-  | "data_digest";
+  | "data_digest"
+  | "ingestion";
 
 interface PendingMessage {
   type: AgentMode;
@@ -97,6 +100,11 @@ const AGENT_WORKSPACE_I18N = {
     copyFailed: "Не удалось скопировать отчет.",
     renameChat: "Переименовать чат",
     renameChatPrompt: "Новое название чата",
+    evidenceAnalysis: "Как получен ответ",
+    storesUsed: "Источники",
+    sufficiency: "Достаточность",
+    retrievalTrace: "Маршрут получения данных",
+    evidenceItems: "элементов evidence",
   },
   kk: {
     eyebrowAgents: "AI Agents",
@@ -157,6 +165,11 @@ const AGENT_WORKSPACE_I18N = {
     copyFailed: "Есепті көшіру мүмкін болмады.",
     renameChat: "Чат атауын өзгерту",
     renameChatPrompt: "Чаттың жаңа атауы",
+    evidenceAnalysis: "Жауап қалай алынды",
+    storesUsed: "Дереккөздер",
+    sufficiency: "Жеткіліктілік",
+    retrievalTrace: "Деректерді алу бағыты",
+    evidenceItems: "evidence элементі",
   },
   en: {
     eyebrowAgents: "AI Agents",
@@ -217,6 +230,11 @@ const AGENT_WORKSPACE_I18N = {
     copyFailed: "Could not copy the report.",
     renameChat: "Rename chat",
     renameChatPrompt: "New chat title",
+    evidenceAnalysis: "How the answer was obtained",
+    storesUsed: "Sources",
+    sufficiency: "Sufficiency",
+    retrievalTrace: "Retrieval route",
+    evidenceItems: "evidence items",
   },
 } as const;
 
@@ -926,6 +944,130 @@ function reportQuestion(
 }
 
 
+function EvidenceTrace({
+  report,
+}: {
+  report: AgentReport;
+}) {
+  const { t } = useTranslation();
+  const tr = (key: string) =>
+    t(`agentWorkspace.${key}`);
+  const root = report.content_json as Record<string, unknown>;
+  const evidence = root?.["evidence"] as Record<string, unknown> | undefined;
+  const adaptive = evidence?.["adaptive_evidence"] as Record<string, unknown> | undefined;
+  const plan = adaptive?.["retrieval_plan"] as Record<string, unknown> | undefined;
+  const coverage = adaptive?.["coverage"] as Record<string, unknown> | undefined;
+  const steps = Array.isArray(plan?.["steps"])
+    ? plan["steps"] as Record<string, unknown>[]
+    : [];
+  const statuses = Array.isArray(coverage?.["requirements"])
+    ? coverage["requirements"] as Record<string, unknown>[]
+    : [];
+  const evidenceItems = Array.isArray(adaptive?.["evidence_items"])
+    ? adaptive["evidence_items"] as unknown[]
+    : [];
+  const computations = Array.isArray(adaptive?.["computations"])
+    ? adaptive["computations"] as Record<string, unknown>[] : [];
+  const claims = Array.isArray(adaptive?.["claim_evidence_links"])
+    ? adaptive["claim_evidence_links"] as Record<string, unknown>[] : [];
+  const conflicts = Array.isArray(adaptive?.["conflicts"])
+    ? adaptive["conflicts"] as Record<string, unknown>[] : [];
+  const evidenceById = new Map(evidenceItems.map((item) => {
+    const record = item as Record<string, unknown>;
+    return [String(record["evidence_id"]), record] as const;
+  }));
+
+  if (!steps.length && !coverage?.["decision"]) {
+    return null;
+  }
+
+  const stores = Array.from(new Set(
+    steps
+      .map((step) => String(step["store"] || ""))
+      .filter(Boolean),
+  ));
+
+  return (
+    <details className="aw-evidence-trace">
+      <summary>
+        <span>{tr("evidenceAnalysis")}</span>
+        <strong className={`aw-decision aw-decision-${String(coverage?.["decision"] || "partial").toLowerCase()}`}>
+          {String(coverage?.["decision"] || "PARTIAL")}
+        </strong>
+      </summary>
+
+      <div className="aw-evidence-overview">
+        <div>
+          <span>{tr("storesUsed")}</span>
+          <strong>{stores.join(" → ") || "—"}</strong>
+        </div>
+        <div>
+          <span>{tr("sufficiency")}</span>
+          <strong>{String(coverage?.["decision"] || "—")}</strong>
+        </div>
+        <div>
+          <span>Evidence</span>
+          <strong>{evidenceItems.length} {tr("evidenceItems")}</strong>
+        </div>
+      </div>
+
+      {statuses.length > 0 && (
+        <div className="aw-coverage-grid">
+          {statuses.map((item, index) => (
+            <div key={`${String(item["requirement_id"])}-${index}`}>
+              <span>{String(item["evidence_type"] || item["requirement_id"] || "evidence")}</span>
+              <strong>{String(item["status"] || "MISSING")}</strong>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {!!conflicts.length && <div className="aw-coverage-grid">
+        {conflicts.map((item) => <div key={String(item["conflict_id"])}>
+          <strong>Конфликт: {String(item["conflict_type"] || "")}</strong>
+          <span>{String(item["requirement_id"])} · {String(item["resolution_status"] || "UNRESOLVED")}</span>
+        </div>)}
+      </div>}
+
+      {!!claims.length && <details className="aw-scientific-trace">
+        <summary>Утверждения → доказательства → вычисления → источники</summary>
+        <small>PARTIALLY_SUPPORTED подтверждает корректность ссылок на evidence, но не является автоматической проверкой смысла утверждения.</small>
+        {claims.map((claim) => {
+          const ids = Array.isArray(claim["evidence_ids"]) ? claim["evidence_ids"] as string[] : [];
+          const computation = computations.find((item) => item["computation_id"] === claim["computation_id"]);
+          return <div className="aw-claim-trace" key={String(claim["claim_id"])}>
+            <strong>{String(claim["text"] || "")}</strong>
+            <small>{String(claim["epistemic_type"] || "INTERPRETED")} · {String(claim["support_status"] || "UNSUPPORTED")}</small>
+            {computation && <p>Вычисление: {String(computation["operation"])} = {String(computation["output_value"])} {String(computation["unit"] || "")} · {String(computation["computation_id"])}</p>}
+            {ids.map((id) => {
+              const item = evidenceById.get(id);
+              const range = item?.["time_range"] as Record<string, unknown> | undefined;
+              return <p key={id}>{id} · {String(item?.["store"] || "")} · источник: {String(item?.["source_id"] || "не указан")}{range?.["start"] ? ` · ${String(range["start"])} — ${String(range["end"] || "?")}` : ""}</p>;
+            })}
+          </div>;
+        })}
+      </details>}
+
+      <div className="aw-trace-title">{tr("retrievalTrace")}</div>
+      <ol className="aw-trace-steps">
+        {steps.map((step, index) => (
+          <li key={String(step["id"] || index)}>
+            <div>
+              <strong>{String(step["store"] || step["operation"] || "step")}</strong>
+              <span>{String(step["status"] || "PENDING")}</span>
+            </div>
+            <p>{String(step["goal"] || "")}</p>
+            <small>
+              {Number(step["records_retrieved"] || 0)} records · {Number(step["evidence_count"] || 0)} evidence
+            </small>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
+
 function ReportDrawer({
   report,
   threads,
@@ -1104,6 +1246,8 @@ function ReportDrawer({
             </section>
           )}
 
+          <EvidenceTrace report={report} />
+
           <MarkdownReport
             markdown={
               report.content_markdown
@@ -1193,6 +1337,37 @@ export default function AgentWorkspace() {
   ] = useState<
     AgentReport[]
   >([]);
+  const [reportRefreshing, setReportRefreshing] = useState(false);
+  const [reportRefreshError, setReportRefreshError] = useState("");
+  const [dataSnapshotId, setDataSnapshotId] = useState<string | null>(null);
+
+  async function refreshReportLibrary() {
+    if (reportRefreshing) return;
+    setReportRefreshing(true);
+    setReportRefreshError("");
+    try {
+      const results = await Promise.allSettled([
+        agentHubApi.reports(), agentHubApi.snapshot(),
+        agentHubApi.ingestionStatus(), agentHubApi.runs(), analyticsApi.sources(),
+        analyticsApi.catalog(), analyticsApi.graph(), mapApi.features(),
+      ]);
+      if (results[0].status === "fulfilled") {
+        const reports = results[0].value;
+        setAllReports(reports);
+        setSelectedReport((current) => current
+          ? reports.find((item) => item.id === current.id) ?? null : null);
+      }
+      if (results[1].status === "fulfilled") setDataSnapshotId(results[1].value.snapshot_id);
+      const failed = results.map((result, index) => result.status === "rejected"
+        ? ["reports", "snapshot", "ingestion status", "ingestion jobs", "source registry", "Data Lake", "GraphDB", "map"][index] : null)
+        .filter(Boolean);
+      if (results[6].status === "fulfilled" && !results[6].value.data?.available) failed.push("GraphDB");
+      if (failed.length) setReportRefreshError(`Refresh failed: ${failed.join(", ")}`);
+      window.dispatchEvent(new Event("ai-energy:data-refresh"));
+    } finally {
+      setReportRefreshing(false);
+    }
+  }
 
   const [
     activeAgent,
@@ -2472,12 +2647,15 @@ export default function AgentWorkspace() {
                         </header>
 
                         {isOpen ? (
-                          <MarkdownReport
-                            markdown={
-                              report
-                                .content_markdown
-                            }
-                          />
+                          <>
+                            <EvidenceTrace report={report} />
+                            <MarkdownReport
+                              markdown={
+                                report
+                                  .content_markdown
+                              }
+                            />
+                          </>
                         ) : (
                           <div className="aw-report-summary">
                             {report.summary
@@ -2654,9 +2832,10 @@ export default function AgentWorkspace() {
             <button
               className="aw-icon-button"
               onClick={() =>
-                void loadReports()
+                void refreshReportLibrary()
               }
               type="button"
+              disabled={reportRefreshing}
               title={
                 tr(
                   "refresh",
@@ -2666,6 +2845,9 @@ export default function AgentWorkspace() {
               ↻
             </button>
           </div>
+
+          {reportRefreshError && <div className="aw-error" role="alert">{reportRefreshError}</div>}
+          {dataSnapshotId && <small>Snapshot: {dataSnapshotId}</small>}
 
           <div className="aw-library-controls">
             <input
@@ -2706,6 +2888,7 @@ export default function AgentWorkspace() {
                       "filterData",
                     ),
                   ],
+                  ["ingestion", "Ingestion"],
                 ] as [
                   ReportFilter,
                   string,
@@ -2759,6 +2942,8 @@ export default function AgentWorkspace() {
                         ? tr(
                             "decisionShort",
                           )
+                        : report.report_type === "ingestion"
+                        ? "Ingestion"
                         : tr(
                             "digestShort",
                           )}

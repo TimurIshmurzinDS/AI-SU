@@ -1,5 +1,10 @@
 # AI-For-Energy
 
+The Decision Agent includes a typed, bounded adaptive evidence-aware cross-store
+retrieval layer for GraphDB and PostgreSQL DWH. Its requirements, route, evidence
+coverage, epistemic labels and provenance are documented in
+[`docs/adaptive_evidence_retrieval.md`](docs/adaptive_evidence_retrieval.md).
+
 AI-For-Energy — локальная платформа данных и аналитики для энергетики и
 гидрологии Казахстана. Она объединяет React-интерфейс, FastAPI, прикладную
 PostgreSQL, отдельный parser/data platform с DWH и GraphDB, а также read-only
@@ -147,11 +152,23 @@ Decision Agent можно выбрать локальный Ollama. Первог
 проверки scope запрос об Иртыше должен вернуть явный `out_of_scope`, без вызова
 retrieval и LLM.
 
+Для запросов по конкретному гидропосту GraphDB и PostgreSQL связываются по
+стабильному `entity_id`. В `vw_hydropost_observations` поле `basin` содержит
+человекочитаемый scope `Ili-Balkhash Basin`, а `basin_code` — исходный код
+`BALHASH-ALAKOL`; фильтрация только по переведённому названию станции ненадёжна.
+
 ## Массовое обновление гидрологических данных
+
+Новые временные archive/web ingestion-запросы ограничены тремя текущими
+календарными годами и сегодняшним днём: на 2026-09-07 это
+`2024-01-01..2026-09-07`. Application-facing представления используют окно
+2024–2026. Старые локальные файлы, Raw/Bronze и общая DWH history сохраняются.
+Повторный harvest пропускает уже известные URL до скачивания.
 
 ```powershell
 cd AI-For-Energy-parser
-.\.venv\Scripts\python.exe -m src.cli ingest-all --from-date 2023-01-01 --to-date 2026-09-03 --apply
+.\.venv\Scripts\python.exe -m src.cli ingest-all --from-date 2024-01-01 --to-date 2026-09-07 --apply
+.\.venv\Scripts\python.exe -m src.hydrology.ibb_temporal_pipeline --from-date 2024-01-01 --to-date 2026-09-07
 ```
 
 План включает KEGOC, GEM/IHA, архив и водные разделы Казгидромета, GeoNames KZ,
@@ -168,11 +185,25 @@ cd AI-For-Energy-parser
 Карта сохраняет OSM, Satellite, Hybrid, поиск, категории DWH/GraphDB, карточку
 объекта, координаты курсора EPSG:4326 и светлую/тёмную темы. Слои разделены:
 
+В Energy Data Lake верхняя панель показывает отдельные Semantic и Provenance
+счётчики и общий счётчик «Триплеты» (`knowledge_triples`, то есть их сумма).
+Граф имеет два режима: «Весь граф» для общей топологии и «Один элемент» для
+пошагового исследования. Двойной щелчок по узлу загружает его непосредственные
+связи и позволяет раскрывать граф дальше, не возвращая все временные наблюдения
+отдельными узлами. `ObservationSummary` сохраняются в GraphDB и учитываются в
+счётчике триплетов, но исключены из обзорной визуализации. Для выбранного
+гидропоста инспектор показывает application-facing ряд из PostgreSQL за текущее
+трёхлетнее окно.
+
 - **APP DATA** — интерактивные Leaflet markers из DWH/GraphDB;
 - **QGIS LAYERS** — отдельный WMS overlay, список из реального
   `GetCapabilities`.
 
 Порядок отрисовки: basemap → QGIS WMS → app markers → tooltips.
+Подтверждённые отношения `feeds`/`connectedTo` с координатами обоих концов
+публикуются отдельным линейным слоем `energy_network_links` и отображаются в
+интерактивной карте. Схематические PDF-карты не выдаются за геодезические
+трассы, а предполагаемые зоны обслуживания не смешиваются с фактами.
 
 ### Полное обновление публикации
 
@@ -180,8 +211,10 @@ cd AI-For-Energy-parser
 .\scripts\refresh_qgis.ps1
 ```
 
-Workflow экспортирует реальные features, атомарно создаёт шесть EPSG:4326
-GeoJSON FeatureCollection, строит `qgis/projects/energy_kz.qgz` через PyQGIS,
+Workflow экспортирует реальные features, атомарно создаёт шесть точечных
+EPSG:4326 GeoJSON FeatureCollection, доказательный линейный слой энергосвязей
+и полигон границы бассейна из `mapshape`,
+строит `qgis/projects/energy_kz.qgz` через PyQGIS,
 обновляет только два QGIS-сервиса и проверяет HTTP/WMS. Пустые категории
 остаются валидным GeoJSON и не превращаются в вымышленные слои. Координаты
 всегда `[longitude, latitude]`.
@@ -231,6 +264,8 @@ cd AI-For-Energy-parser
 | `GET /api/health` | health приложения |
 | `GET /api/analytics/map/features` | реальные map features |
 | `GET /api/analytics/graph/entity` | сведения выбранного graph entity |
+| `GET /api/analytics/graph/neighborhood` | ближайшие связи узла для пошагового раскрытия |
+| `GET /api/analytics/graph/entity/observations` | временной ряд выбранного гидропоста из PostgreSQL |
 | `GET /api/gis/qgis/status` | QGIS availability и published layers |
 | `GET /api/gis/qgis/wms` | read-only WMS proxy |
 | `/docs` | OpenAPI документация |
@@ -274,8 +309,9 @@ curl.exe -o NUL -w "%{http_code} %{content_type}" "http://localhost:8000/api/gis
 **QGIS status OFFLINE.** Проверьте gateway `8081`, `GetCapabilities`, наличие
 `energy_kz.qgz` и `QGIS_WMS_INTERNAL_URL` в процессе backend.
 
-**В QGIS слой пуст.** Это нормально: все шесть тематических слоёв публикуются,
-но категории без подтверждённых координат остаются пустыми.
+**В QGIS слой пуст.** Это нормально: шесть точечных тематических слоёв, граница
+бассейна и энергосвязи публикуются всегда, но категории без подтверждённых
+координат или отношений остаются пустыми.
 
 **`npm.ps1` запрещён execution policy.** Используйте `npm.cmd`.
 

@@ -349,6 +349,7 @@ def build_plan(
             command=_cli_command(
                 "web-refresh-project",
                 *apply_flag,
+                *(["--no-snapshots"] if changed_only else []),
             ),
         )
     )
@@ -380,6 +381,7 @@ def build_plan(
             command=_cli_command(
                 "web-relations-canonical",
                 *apply_flag,
+                *(["--offline"] if changed_only else []),
             ),
         )
     )

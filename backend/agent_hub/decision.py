@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 import re
+import logging
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from .db import insert_report
 from .decision_pipeline import DecisionPipeline
+
+
+logger = logging.getLogger(__name__)
 
 
 ALMATY_TZ = ZoneInfo(
@@ -180,6 +184,23 @@ def _source_refs(
             }
         )
 
+    adaptive = evidence.get("adaptive_evidence") or {}
+    for item in adaptive.get("evidence_items", []):
+        if not isinstance(item, dict):
+            continue
+        refs.append(
+            {
+                "type": "typed_evidence",
+                "evidence_id": item.get("evidence_id"),
+                "requirement_id": item.get("requirement_id"),
+                "store": item.get("store"),
+                "evidence_type": item.get("evidence_type"),
+                "epistemic_type": item.get("epistemic_type"),
+                "source_id": item.get("source_id"),
+                "source_record_id": item.get("source_record_id"),
+            }
+        )
+
     return refs
 
 
@@ -233,6 +254,9 @@ def create_decision_report(
             )
             or {}
         )
+        adaptive = evidence.get("adaptive_evidence") or {}
+        adaptive_plan = adaptive.get("retrieval_plan") or {}
+        adaptive_coverage = adaptive.get("coverage") or {}
 
         return insert_report(
             report_type="decision",
@@ -247,6 +271,7 @@ def create_decision_report(
             content_markdown=markdown,
             content_json={
                 "question": question,
+                "decision_state": result.get("decision_state") or adaptive_coverage.get("decision"),
                 "architecture": (
                     "DecisionPlanner -> HybridRetriever -> DecisionSynthesizer"
                 ),
@@ -257,8 +282,10 @@ def create_decision_report(
                 "pipeline_metadata": metadata,
             },
             agent_name="Decision Agent",
-            provider=getattr(pipeline.runtime, "provider", "anthropic"),
-            model=pipeline.runtime.model,
+            provider=("dwh" if metadata.get("llm_usage") == "none_deterministic_path"
+                      else getattr(pipeline.runtime, "provider", "anthropic")),
+            model=(None if metadata.get("llm_usage") == "none_deterministic_path"
+                   else pipeline.runtime.model),
             trigger_type="manual",
             status="completed",
             source_refs=_source_refs(
@@ -310,27 +337,61 @@ def create_decision_report(
                         [],
                     )
                 ),
+                "decision_state": result.get("decision_state") or adaptive_coverage.get("decision"),
+                "retrieval_step_count": len(adaptive_plan.get("steps") or []),
+                "evidence_count": len(adaptive.get("evidence_items") or []),
+                "retrieval_latency_ms": int(
+                    (evidence.get("retrieval_metrics") or {}).get(
+                        "retrieval_latency_ms"
+                    )
+                    or 0
+                ),
             },
             created_by_user_id=user_id,
             thread_id=thread_id,
         )
 
     except Exception as exc:
-        insert_report(
+        auth_failure = type(exc).__name__ == "AuthenticationError" or (
+            getattr(getattr(exc, "response", None), "status_code", None) in {401, 403})
+        safe_reason = "LLM_AUTHENTICATION_FAILED" if auth_failure else type(exc).__name__
+        if auth_failure:
+            logger.warning(
+                "Decision LLM authentication failed (user_id=%s, thread_id=%s)",
+                user_id,
+                thread_id,
+            )
+        else:
+            logger.exception(
+                "Decision pipeline failed (user_id=%s, thread_id=%s, error_type=%s)",
+                user_id,
+                thread_id,
+                type(exc).__name__,
+            )
+        failed_report = insert_report(
             report_type="decision",
             title=title
             or (
                 "Ошибка Decision Agent — "
                 f"{generated_at:%Y-%m-%d %H:%M}"
             ),
-            summary="Decision pipeline could not complete the request.",
-            content_markdown=(
+            summary=("Ошибка авторизации LLM-провайдера. Проверьте API key в настройках."
+                     if auth_failure else f"Decision pipeline failed: {safe_reason}."),
+            content_markdown=((
+                "# Ошибка авторизации LLM-провайдера\n\n"
+                "Проверьте API key в настройках. Сбой произошёл при обращении к выбранному "
+                "LLM-провайдеру; доступность DWH и GraphDB этим не опровергается.\n\n"
+                "Другой провайдер не использовался."
+            ) if auth_failure else (
+                f"Failure reason: {safe_reason}.\n\n"
                 "# Ошибка\n\n"
                 "Decision pipeline не смог сформировать отчет.\n\n"
                 "Проверьте LLM-настройки и доступность источников данных."
-            ),
+            )),
             content_json={
                 "question": question,
+                "failure_reason": safe_reason,
+                "decision_state": safe_reason if auth_failure else "FAILED",
                 "architecture": (
                     "DecisionPlanner -> HybridRetriever -> DecisionSynthesizer"
                 ),
@@ -359,7 +420,9 @@ def create_decision_report(
             },
             created_by_user_id=user_id,
             thread_id=thread_id,
-            error=type(exc).__name__,
+            error=safe_reason,
         )
 
+        if auth_failure:
+            return failed_report
         raise

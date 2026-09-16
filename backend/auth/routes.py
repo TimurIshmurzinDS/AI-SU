@@ -6,10 +6,19 @@ from backend.auth.dependencies import get_current_user
 from backend.auth.models import User
 from backend.auth.schemas import (
     ChangePasswordRequest,
+    ForgotPasswordRequest,
+    ForgotPasswordResponse,
     LoginRequest,
     RegisterRequest,
+    ResetPasswordRequest,
+    ResetPasswordResponse,
     TokenResponse,
     UserResponse,
+)
+from backend.auth.password_reset import (
+    GENERIC_MESSAGE,
+    request_password_reset,
+    reset_password,
 )
 from backend.auth.security import (
     create_access_token,
@@ -143,3 +152,31 @@ def change_password(
     db.add(current_user)
     db.commit()
     return None
+
+
+@router.post(
+    "/forgot-password",
+    response_model=ForgotPasswordResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def forgot_password(
+    request: ForgotPasswordRequest,
+    db: Session = Depends(get_db),
+):
+    development_reset_url = request_password_reset(db, request.email)
+    return ForgotPasswordResponse(
+        message=GENERIC_MESSAGE,
+        development_reset_url=development_reset_url,
+    )
+
+
+@router.post(
+    "/reset-password",
+    response_model=ResetPasswordResponse,
+)
+def apply_password_reset(
+    request: ResetPasswordRequest,
+    db: Session = Depends(get_db),
+):
+    reset_password(db, request.token, request.new_password)
+    return ResetPasswordResponse(message="Password has been reset successfully")

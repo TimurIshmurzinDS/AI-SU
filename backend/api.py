@@ -20,6 +20,9 @@ from backend.analytics.routes import router as analytics_router
 from backend.agent_hub.routes import router as agent_hub_router
 from backend.agent_hub.scheduler import start_agent_scheduler, stop_agent_scheduler
 from backend.gis.routes import router as gis_router
+from backend.eo.routes import router as eo_router
+from backend.data_snapshot import read_snapshot
+from backend.source_inventory import source_inventory
 
 
 app = FastAPI(
@@ -56,6 +59,17 @@ app.include_router(credentials_router)
 app.include_router(integrations_router)
 app.include_router(llm_router)
 app.include_router(gis_router)
+app.include_router(eo_router)
+
+
+@app.get("/api/data/snapshot", tags=["Data"])
+def data_snapshot():
+    return read_snapshot()
+
+
+@app.get("/api/data/sources", tags=["Data"])
+def data_sources():
+    return {"sources": source_inventory()}
 
 
 @app.get(

@@ -1,0 +1,18 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from types import SimpleNamespace
+
+from src.sources.registry import SourceRegistry
+
+
+def test_registry_exposes_only_measured_assets_and_truthful_adapters():
+    catalog = SimpleNamespace(iter_assets=lambda: iter([
+        SimpleNamespace(source_name="KEGOC", retrieved_at=datetime(2025, 1, 1, tzinfo=timezone.utc)),
+    ]))
+    sources = {item["source_id"]: item for item in SourceRegistry(catalog).list_sources()}
+    assert sources["kegoc"]["status"] == "PARTIAL"
+    assert sources["kegoc"]["asset_count"] == 1
+    assert sources["kegoc"]["record_count"] is None
+    assert sources["hydrolakes"]["status"] == "DISABLED"
+    assert sources["copernicus"]["status"] == "NEVER_RUN"

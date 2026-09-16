@@ -36,13 +36,14 @@ class WebGlobalEntityIntegrationService:
         source_name: str,
         *,
         apply: bool = False,
+        offline: bool = False,
     ):
         (
             _adapter,
             preview,
             _preview_path,
         ) = self.preview_service.preview(
-            source_name
+            source_name, offline=offline
         )
 
         resolutions = (
@@ -66,7 +67,7 @@ class WebGlobalEntityIntegrationService:
 
         run, _run_path = (
             self.web_pipeline.run(
-                source_name
+                source_name, offline=offline
             )
         )
 

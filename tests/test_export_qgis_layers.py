@@ -5,7 +5,7 @@ import json
 from scripts import export_qgis_layers
 
 
-def test_export_writes_six_valid_collections_and_filters_properties(tmp_path):
+def test_export_writes_point_and_network_collections_and_filters_properties(tmp_path):
     payload = {
         "features": [
             {
@@ -32,7 +32,20 @@ def test_export_writes_six_valid_collections_and_filters_properties(tmp_path):
                 "lat": 95,
                 "lon": 70,
             },
-        ]
+        ],
+        "network_links": [{
+            "id": "network:1",
+            "source_iri": "https://example.test/hpp",
+            "target_iri": "https://example.test/substation",
+            "source_label": "HPP",
+            "target_label": "Substation",
+            "predicate": "feeds",
+            "source_lat": 43.5,
+            "source_lon": 77.1,
+            "target_lat": 43.7,
+            "target_lon": 77.4,
+            "provenance": "GraphDB asserted semantic relation",
+        }],
     }
 
     counts = export_qgis_layers.export_layers(
@@ -40,9 +53,13 @@ def test_export_writes_six_valid_collections_and_filters_properties(tmp_path):
         feature_provider=lambda **_: payload,
     )
 
-    assert set(counts) == set(export_qgis_layers.CATEGORIES)
+    assert set(counts) == {
+        *export_qgis_layers.CATEGORIES,
+        export_qgis_layers.NETWORK_LAYER,
+    }
     assert counts["hpp"] == 1
     assert counts["station"] == 0
+    assert counts[export_qgis_layers.NETWORK_LAYER] == 1
 
     for category in export_qgis_layers.CATEGORIES:
         path = tmp_path / f"{category}.geojson"
@@ -59,6 +76,15 @@ def test_export_writes_six_valid_collections_and_filters_properties(tmp_path):
     assert feature["properties"]["capacity_mw"] == 675
     assert "password" not in feature["properties"]
     assert "owner" not in feature["properties"]
+
+    network = json.loads(
+        (tmp_path / "energy_network_links.geojson").read_text(encoding="utf-8")
+    )["features"][0]
+    assert network["geometry"] == {
+        "type": "LineString",
+        "coordinates": [[77.1, 43.5], [77.4, 43.7]],
+    }
+    assert network["properties"]["predicate"] == "feeds"
 
 
 def test_unknown_category_is_published_as_other(tmp_path):

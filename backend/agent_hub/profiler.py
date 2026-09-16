@@ -70,9 +70,7 @@ def dwh_snapshot() -> dict[str, Any]:
         counts: dict[str, int | None] = {}
 
         with engine.connect() as conn:
-            for name in KNOWN_COUNT_OBJECTS:
-                if name not in tables and name not in views:
-                    continue
+            for name in tables:
                 try:
                     counts[name] = int(
                         conn.execute(

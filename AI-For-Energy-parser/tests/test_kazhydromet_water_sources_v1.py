@@ -1,6 +1,7 @@
 from datetime import date
 
 from src.sources.connectors.kazhydromet_water import KazhydrometWaterConnector
+from src.sources.models import DiscoveredResource
 
 
 def test_ecology_parser_filters_region_and_builds_month_period():
@@ -158,3 +159,30 @@ def test_ecology_quarterly_files_keep_quarter_period():
     assert item.metadata["period_start"] == "2026-04-01"
     assert item.metadata["period_end"] == "2026-06-30"
     assert item.publication_date == date(2026, 6, 30)
+
+
+def test_mountain_rivers_keeps_only_original_kazhydromet_documents(monkeypatch):
+    connector = KazhydrometWaterConnector()
+    discovered = [
+        DiscoveredResource(
+            url="https://www.kazhydromet.kz/uploads/mountain-2026-09-07.docx",
+            publication_date=date(2026, 9, 7),
+            suspected_format="docx",
+        ),
+        DiscoveredResource(
+            url="https://view.officeapps.live.com/op/view.aspx?src=mountain.docx",
+            publication_date=date(2026, 9, 7),
+            suspected_format="html",
+        ),
+    ]
+    monkeypatch.setattr(connector.http, "discover", lambda *args, **kwargs: discovered)
+
+    resources = connector.discover_mountain_rivers(
+        start_date=date(2024, 1, 1),
+        end_date=date(2026, 9, 7),
+    )
+
+    assert [item.url for item in resources] == [discovered[0].url]
+    assert resources[0].metadata["kazhydromet_product"] == (
+        "mountain_rivers_hydrometeorology"
+    )

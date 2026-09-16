@@ -122,6 +122,7 @@ class PDFParser(BaseParser):
         total_chars = 0
         native_tables_total = 0
         fallback_tables_total = 0
+        table_detection_skipped_pages = 0
 
         for page_idx, page in enumerate(
             pdf,
@@ -172,12 +173,19 @@ class PDFParser(BaseParser):
                     )
                 )
 
-            page_tables = self._find_tables(
+            # Dense vector schematics can contain thousands of independent
+            # labels. Table detection on such a page is both misleading and
+            # extremely expensive; preserve the text blocks as topology
+            # evidence and skip only table reconstruction.
+            skip_table_detection = bool(config.get("skip_tables")) or len(blocks) > 500
+            page_tables = [] if skip_table_detection else self._find_tables(
                 page,
                 asset_id=asset.asset_id,
                 page_idx=page_idx,
                 document=document,
             )
+            if skip_table_detection:
+                table_detection_skipped_pages += 1
 
             if page_tables:
                 native_tables_total += len(
@@ -187,7 +195,7 @@ class PDFParser(BaseParser):
                 document.tables.extend(
                     page_tables
                 )
-            else:
+            elif not skip_table_detection:
                 fallback = (
                     self._pdfplumber_fallback(
                         path=path,
@@ -233,6 +241,20 @@ class PDFParser(BaseParser):
         document.metadata[
             "fallback_tables_total"
         ] = fallback_tables_total
+        document.metadata["table_detection_skipped_pages"] = (
+            table_detection_skipped_pages
+        )
+
+        if table_detection_skipped_pages:
+            document.warnings.append(
+                ExtractionWarning(
+                    code="PDF_DENSE_SCHEMATIC_TABLES_SKIPPED",
+                    message=(
+                        "Table reconstruction was skipped on dense vector pages; "
+                        "text blocks were preserved as source evidence."
+                    ),
+                )
+            )
 
         if (
             total_chars
@@ -256,6 +278,7 @@ class PDFParser(BaseParser):
         if (
             not document.tables
             and total_chars > 500
+            and not table_detection_skipped_pages
         ):
             document.warnings.append(
                 ExtractionWarning(

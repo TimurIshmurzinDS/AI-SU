@@ -189,9 +189,7 @@ def get_thread(
         where.append("deleted_at IS NULL")
 
     if user_id is not None:
-        where.append(
-            "created_by_user_id = :user_id"
-        )
+        where.append("created_by_user_id = :user_id")
         params["user_id"] = int(user_id)
 
     with get_engine().connect() as conn:
@@ -573,9 +571,10 @@ def list_reports(
         params["thread_id"] = int(thread_id)
 
     if user_id is not None:
-        where.append(
-            "created_by_user_id = :user_id"
-        )
+        if thread_id is None:
+            where.append("(created_by_user_id = :user_id OR (created_by_user_id IS NULL AND report_type IN ('ingestion', 'data_digest')))")
+        else:
+            where.append("created_by_user_id = :user_id")
         params["user_id"] = int(user_id)
 
     order = (
@@ -619,9 +618,7 @@ def get_report(
     }
 
     if user_id is not None:
-        where.append(
-            "created_by_user_id = :user_id"
-        )
+        where.append("(created_by_user_id = :user_id OR (created_by_user_id IS NULL AND report_type IN ('ingestion', 'data_digest')))")
         params["user_id"] = int(user_id)
 
     with get_engine().connect() as conn:

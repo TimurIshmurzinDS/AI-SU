@@ -19,6 +19,7 @@ import {
   getCredentials,
   getLlmCatalog,
   getLlmPreference,
+  getLlmHealth,
   updateLlmPreference,
   changePassword,
   updateSettings,
@@ -61,6 +62,7 @@ export default function Settings() {
   }>({ provider: "anthropic", credential_id: null, model: "" });
   const [models, setModels] = useState<string[]>([]);
   const [loadingModels, setLoadingModels] = useState(false);
+  const [llmHealth, setLlmHealth] = useState<Awaited<ReturnType<typeof getLlmHealth>> | null>(null);
 
   const applyTheme = useCallback(
     (theme: "light" | "dark") => {
@@ -87,6 +89,7 @@ export default function Settings() {
           getSettings(), getCredentials(), getLlmPreference(),
         ]);
         setCredentials(credentialItems);
+        void getLlmHealth().then(setLlmHealth).catch(() => setLlmHealth(null));
         if (preference) {
           setLlm({
             provider: preference.provider,
@@ -121,13 +124,11 @@ export default function Settings() {
           applyTheme(uiThemeV23);
         }
 
-        await i18n.changeLanguage(
-          data.language
-        );
+        if (i18n.language !== data.language) {
+          await i18n.changeLanguage(data.language);
+        }
       } catch {
-        setError(
-          t("settings.loadError")
-        );
+        setError("Не удалось загрузить настройки.");
       } finally {
         setLoading(false);
       }
@@ -135,7 +136,6 @@ export default function Settings() {
     [
       applyTheme,
       i18n,
-      t,
     ]
   );
 
@@ -176,10 +176,8 @@ export default function Settings() {
       setSuccess(
         t("settings.saved")
       );
-    } catch {
-      setError(
-        t("settings.saveError")
-      );
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : t("settings.saveError"));
     } finally {
       setSaving(false);
     }
@@ -191,7 +189,9 @@ export default function Settings() {
     try {
       const catalog = await getLlmCatalog(llm.provider, llm.credential_id);
       setModels(catalog.models.map((item) => item.id));
-      if (catalog.error) setError(catalog.error);
+      if (catalog.error) setError(catalog.error === "LLM_AUTHENTICATION_FAILED"
+        ? "Ошибка авторизации LLM-провайдера. Проверьте API key в настройках."
+        : catalog.error);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Не удалось получить модели");
     } finally {
@@ -628,7 +628,7 @@ export default function Settings() {
             <div className="settings-icon"><Bot size={20} /></div>
             <div>
               <h2>Модель AI-агентов</h2>
-              <p>Персональный провайдер, ключ и доступная для него модель</p>
+              <p>Провайдер, ключ проекта или персональный ключ и доступная модель</p>
             </div>
           </div>
           <div className="settings-form-row">
@@ -655,7 +655,7 @@ export default function Settings() {
                 model: "",
               })}
             >
-              <option value="">Выберите ключ</option>
+              <option value="">{llm.provider === "anthropic" ? "Ключ проекта (.env)" : "Выберите ключ"}</option>
               {credentials.filter((item) => item.provider.toLowerCase() === llm.provider).map((item) => (
                 <option key={item.id} value={item.id}>{item.name} · {item.masked_value}</option>
               ))}
@@ -672,6 +672,15 @@ export default function Settings() {
             <datalist id="llm-models">
               {models.map((model) => <option key={model} value={model} />)}
             </datalist>
+            {llmHealth && <div role="status" className="settings-llm-health">
+              {llmHealth.status === "READY" ? "LLM: подключён" :
+               llmHealth.status === "LLM_AUTHENTICATION_FAILED" ?
+                 "Ошибка авторизации LLM-провайдера. Проверьте API key в настройках." :
+               llmHealth.status === "MODEL_UNAVAILABLE" ?
+                 "Ключ принят, но выбранная модель недоступна. Нажмите «Получить модели» и выберите доступную." :
+                 `LLM: ${llmHealth.status}`}
+              {` · источник ключа: ${llmHealth.credential_source === "personal" ? "персональный" : "проект .env"}`}
+            </div>}
           </div>
         </section>
 
@@ -694,26 +703,6 @@ export default function Settings() {
                 )}
               </p>
             </div>
-          </div>
-
-          <div className="settings-row">
-            <div>
-              <strong>
-                E-Otinish
-              </strong>
-
-              <span>
-                {t(
-                  "settings.integrations.eOtinishDescription"
-                )}
-              </span>
-            </div>
-
-            <span className="settings-status">
-              {t(
-                "settings.integrations.configureProfile"
-              )}
-            </span>
           </div>
 
           <div className="settings-row">

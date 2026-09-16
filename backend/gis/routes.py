@@ -1,4 +1,4 @@
-"""Public, read-only routes for QGIS status and WMS rendering."""
+"""Public, read-only GIS routes for QGIS and the local basin outline."""
 
 from __future__ import annotations
 
@@ -6,9 +6,19 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request, Response
 
 from . import qgis_service
+from .basin_boundary import basin_boundary_feature_collection
 
 
 router = APIRouter(prefix="/api/gis/qgis", tags=["GIS / QGIS"])
+
+
+@router.get("/basin-boundary")
+def basin_boundary() -> dict:
+    """Display-only basin outline; independent of QGIS WMS availability."""
+    try:
+        return basin_boundary_feature_collection()
+    except (OSError, ValueError):
+        raise HTTPException(status_code=503, detail="Basin boundary is unavailable.") from None
 
 
 @router.get("/status")

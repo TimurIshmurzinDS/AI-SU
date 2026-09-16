@@ -30,10 +30,12 @@ class WebRelationCandidateService:
 
     def run(
         self,
+        *,
+        offline: bool = False,
     ):
         candidates = (
             self.generator
-            .generate_all()
+            .generate_all(offline=offline)
         )
 
         validated = [

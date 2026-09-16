@@ -1,0 +1,406 @@
+SCIENTIFIC DEPTH V2 AND GRAPH EXPLORER UX — IMPLEMENTATION REPORT
+Project: AI-For-Energy
+Date: 2026-09-14 (Asia/Qyzylorda)
+
+1. AUDIT AND REUSE
+==================
+
+No parallel prototype or major rewrite was created. The existing code was audited
+before changes:
+
+- backend/agent_hub/adaptive_evidence.py: requirements, EvidenceItems, coverage.
+- backend/agent_hub/decision_pipeline.py: guarded cross-store retrieval and synthesis.
+- backend/agent_hub/evidence_validator.py: deterministic numerical/domain checks.
+- AI-For-Energy-parser/src/canonical/entity_registry.py: canonical IDs and aliases.
+- AI-For-Energy-parser/src/graph/projector.py and ontology_schema.py: RDF projection,
+  semantic/provenance graphs and operational ontology.
+- backend/analytics/service.py and routes.py: GraphDB explorer/entity/neighborhood API.
+- frontend/src/pages/EnergyDataLake.tsx: existing Graph Explorer.
+- frontend/src/pages/AgentWorkspace.tsx: existing compact evidence trace.
+- Existing visualization library is ECharts graph series, not D3/Cytoscape.
+
+Before this iteration ECharts used layout="force" with persistent movement; a
+selected node opened details, but clean 1-hop focus required a double click, and
+the browser had no dedicated bounded graph search. The Decision Agent linked a
+single final-summary claim to all evidence items, which was not claim-level
+traceability. No SHACL shapes layer was found.
+
+2. NEW SCIENTIFIC ABSTRACTIONS
+=============================
+
+Added typed SupportStatus (SUPPORTED, PARTIALLY_SUPPORTED, UNSUPPORTED,
+CONFLICTING), ComputationRecord, EvidenceConflict, ConflictType,
+ConflictResolution and DataQualityProfile. EvidenceItem now has optional
+observed_at, valid_from, valid_to, source_published_at and retrieved_at; absent
+source dates remain null. No reliability probability/quality score was invented.
+
+3. CLAIM-LEVEL EVIDENCE BINDING
+===============================
+
+DecisionSynthesizer is asked to append a structured claim_trace_json block in its
+existing synthesis response; there is no second LLM/judge call. Backend strips
+the block from the human report and validates each proposed claim:
+
+- the claim text must occur in the final report;
+- evidence IDs must exist in backend-generated EvidenceItems;
+- unknown IDs are removed and validation errors recorded;
+- computation IDs must exist and reference the supplied input evidence IDs;
+- a claim without evidence is UNSUPPORTED;
+- valid references alone yield PARTIALLY_SUPPORTED, not automatic semantic
+  entailment. This is deliberately conservative. The frontend explains this.
+
+The backend remains authoritative for ANSWER/PARTIAL/RETRIEVE_MORE/ABSTAIN.
+The LLM cannot create a new evidence ID or change the decision state.
+
+Limitation: the structured block is requested from the model but not guaranteed.
+If missing/invalid, the backend records an error and emits no fabricated claim
+links. Full sentence-level semantic entailment is not implemented.
+
+4. EXPLICIT COMPUTATION PROVENANCE
+=================================
+
+compute_aggregate supports deterministic COUNT, SUM, MIN, MAX and MEAN over
+DIRECT numeric inputs. ComputationRecord stores operation, input evidence IDs,
+parameters, output, unit, observed time scope, implementation version and
+deterministic=true. DecisionPipeline creates a relevant aggregate only when the
+question requests it; arithmetic is performed in backend code, not by an LLM.
+
+Example deterministic fixture: 24.9 and 55.6 m3/s -> MAX=55.6 m3/s over the
+available observations. The time scope stays 2025-04-01..2025-05-28, not a
+claimed full-year maximum.
+
+Limitation: a multi-row DWH result remains one canonical EvidenceItem; an
+aggregate records that item as input for each row. Row-level IDs inside a batch
+and hydro-economic formula dependency graphs are future work.
+
+5. EVIDENCE CONFLICT MODEL
+=========================
+
+detect_evidence_conflicts compares scalar or row-level assertions only when
+entity, parameter and observation/validity period are comparable. Different
+non-overlapping valid periods are not automatically conflicts. Unresolved
+VALUE_CONFLICT or UNIT_CONFLICT produces requirement coverage=CONFLICTING and
+final decision=PARTIAL rather than a confident ANSWER. The model also defines
+ENTITY_CONFLICT, RELATION_CONFLICT and TEMPORAL_CONFLICT and explicit resolution
+states; no automatic source priority/reliability score is assumed.
+
+Limitation: the current detector is intentionally conservative and does not yet
+detect every graph-path, relation or temporal semantic conflict. No production
+facts were modified to manufacture a conflict.
+
+6. TEMPORAL VALIDITY
+====================
+
+Observation time, source publication time and knowledge-validity interval now
+have separate optional fields. Only values actually present in retrieved rows or
+bundle metadata are copied. Conflict comparison skips facts with disjoint valid
+intervals. Previous requested-vs-observed interval coverage logic remains, so
+April-May observations cannot satisfy a whole-2025 temporal requirement.
+
+7. DATA QUALITY PROFILE
+=======================
+
+For DWH result sets the backend can expose row_count, entity_count, min/max date,
+distinct months, missing-value ratio (where identifiable), known-unit ratio,
+provenance-field coverage and duplicate row count. Raw dimensions remain visible
+separately; no unjustified 0..1 composite quality score is added.
+
+8. ONTOLOGY / SHACL VALIDATION
+=============================
+
+Added versioned hydro_core_v1.ttl shapes for:
+
+- HydropowerPlant locatedOn River/Lake/Reservoir (matching the actual ontology,
+  rather than falsely narrowing all HPPs to River);
+- HydropowerPlant usesReservoir Reservoir;
+- HydrologicalStation locatedOn WaterBody, including subclass types;
+- River tributaryOf River;
+- locationWKT lexical form. Existing data uses plain WKT literals, so a
+  GeoSPARQL wktLiteral datatype rule would incorrectly reject the current model.
+
+The local validator executes a documented SHACL-core subset using rdflib. It is
+not pySHACL and does not claim full SHACL semantics. Validation of the existing
+local semantic.nt export returned 0 violations; version, SHA-256, timestamp and
+report are saved in shacl_validation_report.json. A synthetic type violation is
+detected by test. Shape conformance does not prove factual truth. The local
+export may differ from the live GraphDB repository.
+
+9. RESEARCH SNAPSHOT
+====================
+
+research_snapshot.json records git commit/dirty flag, application scope,
+ontology/shapes/source-inventory/manifest hashes, canonical and graph-export
+counts, repository name, prompt IDs, timestamp and explicit caveats. The
+regenerator is scripts/research_snapshot.py. No credentials, connection strings,
+raw records or database dumps are embedded. DWH schema version is null because
+it was not queried by this local-only generator. The snapshot is not a frozen
+release while the working tree remains dirty.
+
+10. GRAPH EXPLORER BEFORE / AFTER
+================================
+
+Before: ECharts force layout continuously moved nodes and edge labels crowded
+the overview. Click showed details; double-click expanded a cumulative graph.
+
+After: ECharts layout="none" uses deterministic coordinates; no force engine is
+created at any time. Existing coordinates are preserved when neighbors arrive.
+The initial position function is deterministic, new neighbors are placed locally
+around the chosen parent, and manual drag updates only the selected node.
+The ECharts library's own 'none' drag handler updates the dragged item's layout
+and its connected edge, with no force warm-up. The frontend captures the dragged
+layout on mouseup and persists it in session state/localStorage.
+
+The localStorage key includes semantic graph and triple count, so a changed graph
+snapshot receives a different layout key. UI coordinates are never written to
+GraphDB or DWH. "Перестроить граф" explicitly regenerates coordinates.
+
+11. EGO NETWORK AND NAVIGATION
+==============================
+
+Clicking an instance now opens its bounded neighborhood and selects 1-hop by
+default. Only the center, direct neighbors and asserted center edges remain in
+1-hop view. 2-hop uses one bounded backend request rather than N+1 per neighbor;
+"Весь текущий граф" returns to overview. Back history restores the previous
+selection. The selected node has a visible border. A class node in expert mode
+is not falsely treated as a domain instance.
+
+The backend limits depth to 1 or 2 and relations to 500. It returns has_more and
+shown_relations; the UI offers "Показать ещё" when truncated.
+The overview is fetched only when the graph tab is opened; its initial node and
+domain-edge queries are capped at 250 rows. Search does not require downloading
+the complete repository to the browser.
+
+12. SEARCH -> FOCUS
+==================
+
+New authenticated /api/analytics/graph/search performs bounded GraphDB search
+over rdfs:label, skos:altLabel and canonical IRI/ID. Input is length-limited,
+escaped as a SPARQL string and restricted to application entity IRIs in the
+Ile-Balkhash semantic graph. Cyrillic Russian text also gets deterministic Latin
+transliteration. Results show label, type and canonical ID; an optional type
+filter is available.
+
+The frontend debounces search by 300 ms and aborts stale requests. Selecting a
+result fetches it if absent from the current client graph, selects it, opens its
+1-hop ego/details and centers the ECharts view on its stable coordinates.
+
+Live read-only check for "Мойнак":
+
+- Moynak hydroelectric plant — HydropowerPlant —
+  ent_7c4a2757383a577a86a6c6ec538a3570;
+- Moynak HPP — Organization — ent_e9a374f3ef005598b21ea1fbc5060d4c.
+
+Type-filtered HydropowerPlant search returned only the first entity.
+
+13. RELATIONS, LEGEND, LABELS, SCIENTIFIC INTERPRETATION
+========================================================
+
+Relation filters are populated from actual loaded DOMAIN edge predicates, not a
+fixed hardcoded list. Ontology/infrastructure edges are hidden unless expert
+mode is enabled. Predicates remain edges, never nodes. A compact eight-color
+palette is used for node type legend. Overview edge labels are hidden; small
+ego views show labels and hover reveals full predicate IRI.
+
+The UI states: node positions are only visual layout, not geographical distance,
+causal strength, similarity or hydrological distance. Scientific meaning belongs
+to typed nodes and source-backed edges.
+
+14. LIVE / DETERMINISTIC ACCEPTANCE
+===================================
+
+CASE 1 — STATIC GRAPH: ECharts source confirms layout="none" has no force loop;
+the pure coordinate test stayed identical after 10 seconds. Manual browser drag
+and visual stability still require interactive E2E confirmation. PARTIAL VERIFY.
+
+CASE 2 — NODE FOCUS: deterministic egoNetwork test hides unrelated nodes and
+switches 1-hop/2-hop; live backend 1-hop/2-hop returned bounded data. Browser
+visual behavior not E2E-tested. PARTIAL VERIFY.
+
+CASE 3 — SEARCH: live GraphDB search for "Мойнак" returned distinct HPP and
+Organization entries; type filter returned the HPP only. UI selection/focus
+wiring compiles, but camera movement was not browser-E2E-tested. PARTIAL VERIFY.
+
+CASE 4 — RIVER NAVIGATION: live Sharyn River 1-hop returned 7 nodes and 6
+asserted edges, including Moynak locatedOn Sharyn, station locatedOn Sharyn,
+and Sharyn tributaryOf Ili. No proximity edge was generated. BACKEND PASS.
+
+CASE 5 — POSITION PERSISTENCE: deterministic test verifies placing new neighbors
+preserves manually supplied positions; localStorage persists by graph snapshot.
+Three-node drag/back sequence has not been browser-E2E-tested. PARTIAL VERIFY.
+
+CASE 6 — CLAIM TRACE: mocked no-LLM pipeline generated DIRECT and COMPUTED
+claims, validated references and computation lineage, preserved PARTIAL state,
+and removed the structured trace block from the report. DETERMINISTIC PASS.
+
+CASE 7 — CONFLICT: synthetic fixture with two values for one entity/parameter
+returned VALUE_CONFLICT, coverage=CONFLICTING, decision=PARTIAL. PASS.
+
+CASE 8 — TEMPORAL VALIDITY: synthetic facts in disjoint 2024/2025 validity
+intervals were not marked conflicting. PASS.
+
+15. TESTS AND BUILD
+===================
+
+- Safe backend/root suite: 119 passed, 4 existing SQLAlchemy/Python 3.12
+  deprecation warnings. A workspace-local pytest basetemp was used.
+- Parser tests: 369 passed.
+- Graph layout tests: 3 passed, including a 10-second coordinate stability wait.
+- TypeScript/Vite production build: PASS; existing >500 kB chunk warning.
+- Local SHACL-core validation: 0 violations on exported semantic.nt.
+- Live read-only GraphDB search/neighborhood smoke checks: PASS.
+- No paid Anthropic call completed.
+
+Important legacy test hazard: a broad `pytest backend tests` attempt collected
+seven older backend/ingestion/semantic modules that call Anthropic at module
+import. Network access was blocked and all seven failed during collection; no
+response or successful API call occurred. Those modules were not retried. All
+subsequent runs used an audited safe test selection. These legacy modules should
+be converted to mocked/opt-in integration tests before a blanket test run.
+
+16. MODIFIED / NEW FILES
+========================
+
+Backend scientific: backend/agent_hub/adaptive_evidence.py,
+backend/agent_hub/decision_pipeline.py,
+backend/agent_hub/test_scientific_depth_v2.py.
+
+Graph API/validation: backend/analytics/service.py,
+backend/analytics/routes.py,
+backend/analytics/shacl_validation.py,
+backend/analytics/shapes/hydro_core_v1.ttl,
+backend/analytics/test_scientific_graph_v2.py.
+
+Frontend: frontend/src/api/analytics.ts,
+frontend/src/pages/EnergyDataLake.tsx,
+frontend/src/pages/EnergyDataLake.css,
+frontend/src/pages/graphLayout.ts,
+frontend/src/pages/graphLayout.test.mjs,
+frontend/src/pages/AgentWorkspace.tsx,
+frontend/package.json.
+
+Research artifacts: scripts/research_snapshot.py, research_snapshot.json,
+shacl_validation_report.json, this report.
+
+17. REMAINING LIMITATIONS
+=========================
+
+- No browser automation framework is installed; actual mouse drag, viewport
+  centering, history and localStorage behavior require interactive E2E testing.
+- Valid evidence references are not semantic entailment. Claims are conservatively
+  PARTIALLY_SUPPORTED, not automatically SUPPORTED.
+- The LLM is asked for structured claim_trace_json in its existing call; this
+  iteration made no paid API call, so real-model format adherence is unmeasured.
+- Multi-row computations need row-level input IDs for maximal audit precision.
+- Conflict detection is conservative; all graph relation/temporal conflict
+  semantics are not yet implemented.
+- The SHACL validator implements a limited documented subset, not full SHACL;
+  the WKT rule checks lexical syntax rather than GeoSPARQL datatype.
+- `research_snapshot.json` points to manifests and hashes but is not a full
+  data freeze. Dirty Git tree and live service drift remain reproducibility gaps.
+- Broad legacy backend ingestion tests are unsafe without mocks because they
+  attempt Anthropic during pytest collection.
+- Large frontend bundle warning remains.
+
+SCIENTIFIC POSITION AFTER THIS ITERATION
+========================================
+
+Implemented method: typed evidence requirements, bounded cross-store routing,
+source-backed canonical identity, temporal sufficiency, explicit computation
+records, conservative conflict classification and validated claim references.
+
+Engineering contribution: a stable, searchable, bounded, provenance-aware Graph
+Explorer that separates RDF domain facts from presentation coordinates; a
+backend scientific trace and a reproducible manifest/shape-validation layer.
+
+Potential scientific contribution: evidence-aware DWH+KG retrieval with formal
+sufficiency, conflict and computation provenance may reduce unsupported claims,
+unnecessary retrieval and expert audit effort. This is a research hypothesis,
+not yet a measured result.
+
+Not yet claimable without a benchmark: superiority over GraphRAG/SQL-only/fixed
+hybrid baselines, calibrated factual reliability, complete basin coverage,
+causal inference, validated forecasting, or safe autonomous decisions.
+
+FOLLOW-UP UX CORRECTION — 2026-09-14
+===================================
+
+After an actual user screenshot showed that single-click details did not open,
+the ECharts wrapper was corrected. Its old mouseup handler wrote positions even
+on a stationary click; that state update recreated the chart before the click
+event. The chart instance now remains mounted, and coordinates are saved only
+after a measured drag of at least 3 layout units.
+
+Interaction requested in this follow-up: one click selects a node and starts
+its detail request immediately; two clicks on the same node within 500 ms open
+the 1-hop view, and the next two clicks close it. Detail loading no longer waits
+for neighborhood loading. Dragging a node translates its loaded direct DOMAIN
+neighbors by the same delta, without a force simulation or moving unrelated
+nodes. This supersedes the earlier single-node-only drag behavior described
+above. Tooltip content is HTML-escaped.
+
+The deterministic graph tests now include neighbor translation and expansion
+toggle. Actual browser mouse interaction still needs interactive confirmation.
+
+SECOND UX FOLLOW-UP — FULL CANVAS AND LIVE DRAG
+===============================================
+
+ECharts GraphView restricts its built-in roam pointer checker to the bounding
+rectangle of visible nodes. For a small ego network that made most of the
+575-pixel-high chart inert. The checker is now expanded to the whole chart
+canvas after option updates and resizes. Node dragging remains separate from
+background pan/zoom. This is isolated behind a compatibility helper because it
+uses ECharts GraphView internals.
+
+The earlier neighbor translation on mouse release caused a visible jump.
+Direct loaded DOMAIN neighbors and their edges now update in the same ECharts
+drag event as the grabbed node; React/localStorage are updated only at dragend.
+The graph is not re-rendered for every mouse movement. Search was checked
+against the live GraphDB: query "ГЭС" returns matches with All Types, while
+HydrologicalFeature correctly filters those HPP matches out. The user then
+confirmed search works; no search behavior was changed in this follow-up.
+
+Eight deterministic graph tests and the TypeScript/Vite production build pass.
+Actual mouse pan/zoom and live drag still need browser confirmation.
+
+ONTOLOGY CLASS AND STABLE VIEW FOLLOW-UP
+========================================
+
+This section supersedes the neighbor-translation drag behavior in the two
+earlier follow-up sections. A later user screenshot showed rigid movement of
+multiple points was distracting. The current GraphDB-style interaction moves
+only the grabbed node; ECharts continuously redraws its actual edges. Only that
+node's position is stored on dragend, without a full chart re-render, so the
+canvas does not jump. This restores the original single-node-only requirement.
+
+An explicit "Классы и типы" mode shows actual asserted rdf:type links from
+instances to OWL classes and rdfs:subClassOf links between classes. Classes have
+bounded 1-hop/2-hop backend neighborhoods, own detail panels and the same
+single-click / double-click expand-or-collapse interaction. They are hidden in
+ordinary overview to avoid showing disconnected diamonds or implying that
+ontology structure is a domain fact. No graph facts were manufactured or
+changed. Live read-only checks: HydropowerPlant class has 27 asserted direct
+type/subclass links; WaterBody direct 4, two-hop 81.
+
+Selection and exploration center are now separate states: a single click on
+River inside a Region's 1-hop changes inspector information but keeps Region
+centered and its neighborhood visible. Double-click explicitly changes center.
+User pan/zoom is preserved on selection redraws, and node-position persistence
+does not redraw the chart during drag. Safe backend/root suite: 120 passed;
+frontend deterministic tests: 8 passed; production build: PASS. The browser
+mouse interactions require hands-on confirmation in the user's environment.
+
+1-HOP / 2-HOP SELECTION AND VIEWPORT CORRECTION
+===============================================
+
+The focus center and inspector selection are independent. Single-clicking a
+River while either the Region's 1-hop OR 2-hop is open changes only the detail
+panel; it does not recenter, change depth, or switch to overview. Double-click
+explicitly navigates to that River; double-clicking the already expanded
+center collapses its neighborhood. The toolbar continues to change depth for
+the original focus center, not for the last inspected neighbor. Current pan and
+zoom are retained when the highlight changes. On dragend only local positions
+and localStorage change; ECharts does not receive a fresh layout option, so the
+viewport is not reset. A deterministic regression test covers both depths.
+
+Latest frontend suite: 9 passed; TypeScript/Vite build: PASS. Browser-level
+interaction remains to be confirmed manually.

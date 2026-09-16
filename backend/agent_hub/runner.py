@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,8 @@ from .db import (
     mark_schedule_success,
 )
 from .digest import create_data_digest_report
+from .ingestion_report import create_ingestion_report
+from backend.data_snapshot import collect_counts, publish_snapshot
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -125,6 +128,7 @@ def _command(parser_mode: str) -> list[str]:
 
 def run_ingestion_cycle(
     trigger_type: str = "scheduled",
+    user_id: int | None = None,
 ) -> dict[str, Any]:
     schedule = get_schedule()
 
@@ -168,6 +172,9 @@ def run_ingestion_cycle(
             trigger_type,
             command_text,
         )
+        started_at = datetime.now(timezone.utc).isoformat()
+        sources = ["kegoc", "gem-hydropower", "iha-outlook-2025"]
+        before_counts = collect_counts()
 
         mark_schedule_started()
 
@@ -237,11 +244,17 @@ def run_ingestion_cycle(
 
             if returncode != 0:
                 mark_schedule_failed()
+                ingestion_report = create_ingestion_report(
+                    job_id=run_id, trigger_type=trigger_type, user_id=user_id,
+                    returncode=returncode, before=before_counts,
+                    after=collect_counts(), started_at=started_at, sources=sources,
+                )
 
                 finish_run(
                     run_id,
                     status="failed",
                     returncode=returncode,
+                    report_id=ingestion_report["id"],
                     stdout_tail=parser_meta[
                         "stdout_tail"
                     ],
@@ -277,12 +290,22 @@ def run_ingestion_cycle(
                 return {
                     "status": "failed",
                     "run_id": run_id,
+                    "report_id": ingestion_report["id"],
                     **parser_meta,
                 }
 
+            after_counts = collect_counts()
+            snapshot = publish_snapshot(run_id, before_counts, after_counts)
+            ingestion_report = create_ingestion_report(
+                job_id=run_id, trigger_type=trigger_type, user_id=user_id,
+                returncode=0, before=before_counts, after=after_counts,
+                snapshot_id=snapshot["snapshot_id"],
+                started_at=started_at, sources=sources,
+            )
             # Digest is created ONLY after a real parser success (exit 0).
             report = create_data_digest_report(
                 trigger_type=trigger_type,
+                user_id=user_id,
                 parser_run=parser_meta,
             )
 
@@ -298,7 +321,7 @@ def run_ingestion_cycle(
                 stderr_tail=parser_meta[
                     "stderr_tail"
                 ],
-                report_id=report["id"],
+                report_id=ingestion_report["id"],
                 metrics={
                     "parser_mode": parser_mode,
                     "returncode_meaning": (
@@ -327,11 +350,18 @@ def run_ingestion_cycle(
                 "status": "completed",
                 "run_id": run_id,
                 "report_id": report["id"],
+                "ingestion_report_id": ingestion_report["id"],
+                "snapshot_id": snapshot["snapshot_id"],
                 **parser_meta,
             }
 
         except subprocess.TimeoutExpired as exc:
             mark_schedule_failed()
+            ingestion_report = create_ingestion_report(
+                job_id=run_id, trigger_type=trigger_type, user_id=user_id,
+                returncode=124, before=before_counts, after=collect_counts(),
+                started_at=started_at, sources=sources,
+            )
 
             stdout = (
                 exc.stdout.decode(
@@ -362,8 +392,9 @@ def run_ingestion_cycle(
                 status="failed",
                 error=(
                     f"Parser timeout after "
-                    f"{timeout}s: {exc}"
+                    f"{timeout}s"
                 ),
+                report_id=ingestion_report["id"],
                 stdout_tail=_tail(stdout),
                 stderr_tail=_tail(stderr),
                 metrics={
@@ -382,6 +413,7 @@ def run_ingestion_cycle(
             return {
                 "status": "failed",
                 "run_id": run_id,
+                "report_id": ingestion_report["id"],
                 "error": (
                     f"Parser timeout after "
                     f"{timeout}s"
@@ -390,11 +422,17 @@ def run_ingestion_cycle(
 
         except Exception as exc:
             mark_schedule_failed()
+            ingestion_report = create_ingestion_report(
+                job_id=run_id, trigger_type=trigger_type, user_id=user_id,
+                returncode=1, before=before_counts, after=collect_counts(),
+                started_at=started_at, sources=sources,
+            )
 
             finish_run(
                 run_id,
                 status="failed",
-                error=str(exc),
+                error=type(exc).__name__,
+                report_id=ingestion_report["id"],
                 metrics={
                     "parser_mode": parser_mode,
                     "parser_python": (
@@ -411,7 +449,8 @@ def run_ingestion_cycle(
             return {
                 "status": "failed",
                 "run_id": run_id,
-                "error": str(exc),
+                "report_id": ingestion_report["id"],
+                "error": type(exc).__name__,
             }
 
         finally:

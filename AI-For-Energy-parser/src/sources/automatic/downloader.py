@@ -48,9 +48,16 @@ def _filename_from_content_disposition(value: str | None) -> str | None:
 
 
 def _safe_filename(name: str) -> str:
-    name = Path(name).name
+    name = Path(unquote(name)).name
     name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name)
-    return name.strip(" .") or "download"
+    name = name.strip(" .") or "download"
+    # Keep the complete temporary path below the conservative Windows limit.
+    # The unique parent directory already prevents collisions.
+    if len(name) > 120:
+        suffix = Path(name).suffix[:16]
+        stem_limit = max(1, 120 - len(suffix))
+        name = f"{Path(name).stem[:stem_limit]}{suffix}"
+    return name
 
 
 class HTTPDownloader:
@@ -59,9 +66,10 @@ class HTTPDownloader:
         *,
         timeout: float = 60.0,
         user_agent: str = "HydroDataPlatform/0.1 (+research ingestion)",
+        request_headers: dict[str, str] | None = None,
     ):
         self.timeout = timeout
-        self.headers = {"User-Agent": user_agent}
+        self.headers = {"User-Agent": user_agent, **(request_headers or {})}
         self.temp_root = settings.temp_dir / "downloads"
         self.temp_root.mkdir(parents=True, exist_ok=True)
 

@@ -6,6 +6,8 @@ from pathlib import Path
 from qgis.core import (
     QgsApplication,
     QgsCoordinateReferenceSystem,
+    QgsFillSymbol,
+    QgsLineSymbol,
     QgsMarkerSymbol,
     QgsProject,
     QgsSingleSymbolRenderer,
@@ -41,6 +43,38 @@ def build_project(*, terminate_process: bool = False):
         project.writeEntry("WMSServiceTitle", "/", "AI Energy Kazakhstan")
         project.writeEntry("WMSContactOrganization", "/", "AI-For-Energy")
         project.writeEntry("WMSCrsList", "/", ["EPSG:4326", "EPSG:3857"])
+
+        basin_source = DATA_ROOT / "basin_boundary.geojson"
+        if basin_source.is_file():
+            basin_layer = QgsVectorLayer(str(basin_source), "ile_balkhash_basin", "ogr")
+            if not basin_layer.isValid():
+                raise RuntimeError(f"Invalid basin GeoJSON layer: {basin_source}")
+            basin_layer.setCrs(project_crs)
+            basin_symbol = QgsFillSymbol.createSimple({
+                "color": "44,165,170,24",
+                "outline_color": "#2aa5aa",
+                "outline_width": "0.8",
+            })
+            basin_layer.setRenderer(QgsSingleSymbolRenderer(basin_symbol))
+            project.addMapLayer(basin_layer)
+            published.append("ile_balkhash_basin")
+
+        network_source = DATA_ROOT / "energy_network_links.geojson"
+        if network_source.is_file():
+            network_layer = QgsVectorLayer(
+                str(network_source), "energy_network_links", "ogr"
+            )
+            if not network_layer.isValid():
+                raise RuntimeError(f"Invalid energy network GeoJSON layer: {network_source}")
+            network_layer.setCrs(project_crs)
+            network_symbol = QgsLineSymbol.createSimple({
+                "color": "#f59e0b",
+                "width": "1.2",
+                "line_style": "dash",
+            })
+            network_layer.setRenderer(QgsSingleSymbolRenderer(network_symbol))
+            project.addMapLayer(network_layer)
+            published.append("energy_network_links")
 
         for filename, name, color, shape, size in LAYERS:
             source = DATA_ROOT / filename

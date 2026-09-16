@@ -19,13 +19,15 @@ class WebCanonicalPipelineService:
     def run(
         self,
         source_name: str,
+        *,
+        offline: bool = False,
     ):
         (
             _adapter,
             preview,
             _preview_path,
         ) = self.preview_service.preview(
-            source_name
+            source_name, offline=offline
         )
 
         candidates = self.candidate_builder.build(

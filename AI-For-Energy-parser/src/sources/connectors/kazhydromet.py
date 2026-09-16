@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 from datetime import date
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup
 
 from src.sources.connectors.http import GenericHTMLConnector
 from src.sources.models import DiscoveredResource
+from src.sources.temporal_window import clamp_to_current_window
 
 
 REGION_PAGES = {
@@ -66,6 +67,7 @@ class KazhydrometConnector:
         end_date: date | None = None,
         limit: int | None = None,
     ) -> list[DiscoveredResource]:
+        start_date, end_date = clamp_to_current_window(start_date, end_date)
         region_keys = (
             regions
             or list(REGION_PAGES)
@@ -364,6 +366,17 @@ class KazhydrometConnector:
                 )
 
                 for resource in resources:
+                    parsed_resource = urlparse(resource.url)
+                    if (
+                        parsed_resource.hostname is None
+                        or not parsed_resource.hostname.casefold().endswith(
+                            "kazhydromet.kz"
+                        )
+                        or resource.suspected_format
+                        not in {"pdf", "doc", "docx", "xls", "xlsx"}
+                    ):
+                        continue
+
                     if (
                         resource.url
                         in seen_urls

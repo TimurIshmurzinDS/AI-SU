@@ -125,12 +125,15 @@ class WebRelationCandidateGenerator:
     def generate_for_source(
         self,
         source_name: str,
+        *,
+        offline: bool = False,
     ) -> list[RelationCandidate]:
         output, _path = (
             self.global_service
             .resolve(
                 source_name,
                 apply=False,
+                offline=offline,
             )
         )
 
@@ -255,9 +258,7 @@ class WebRelationCandidateGenerator:
 
         return candidates
 
-    def generate_all(
-        self,
-    ) -> list[RelationCandidate]:
+    def generate_all(self, *, offline: bool = False) -> list[RelationCandidate]:
         candidates = []
 
         for source_name in [
@@ -266,7 +267,7 @@ class WebRelationCandidateGenerator:
         ]:
             candidates.extend(
                 self.generate_for_source(
-                    source_name
+                    source_name, offline=offline
                 )
             )
 

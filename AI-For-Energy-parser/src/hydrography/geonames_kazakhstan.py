@@ -92,6 +92,11 @@ def harvest(
                     continue
                 seen.add(key)
                 source_url = f"https://www.geonames.org/{geoname_id}"
+                incoming_aliases = [
+                    alias.strip()
+                    for alias in [ascii_name, *aliases.split(",")]
+                    if alias.strip()
+                ]
                 entity, _ = registry.get_or_create(
                     raw_name=name,
                     entity_type=entity_type,
@@ -111,9 +116,10 @@ def harvest(
                         "source_snapshot_sha256": digest,
                         "source_backed": True,
                     },
+                    aliases=incoming_aliases,
                     rebuild_lookup=False,
                 )
-                for alias in [ascii_name, *aliases.split(",")]:
+                for alias in incoming_aliases:
                     alias = alias.strip()
                     if alias and alias != entity.canonical_name and alias not in entity.aliases:
                         entity.aliases.append(alias)

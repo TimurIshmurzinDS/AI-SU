@@ -27,9 +27,10 @@ class WebCanonicalRelationService:
         self,
         *,
         apply: bool,
+        offline: bool = False,
     ):
         candidates, candidate_counts, candidate_path = (
-            self.candidates.run()
+            self.candidates.run(offline=offline)
         )
 
         result = (

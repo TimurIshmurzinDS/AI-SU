@@ -22,6 +22,7 @@ from backend.analytics.map_service import map_features  # noqa: E402
 
 
 CATEGORIES = ("hpp", "station", "reservoir", "river", "lake", "other")
+NETWORK_LAYER = "energy_network_links"
 DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "qgis" / "data" / "generated"
 MAX_PROPERTY_STRING_LENGTH = 4096
 
@@ -167,6 +168,39 @@ def build_collections(payload: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
     return collections
 
 
+def build_network_collection(payload: Mapping[str, Any]) -> dict[str, Any]:
+    collection: dict[str, Any] = {"type": "FeatureCollection", "features": []}
+    raw_links = payload.get("network_links", [])
+    if not isinstance(raw_links, Sequence) or isinstance(raw_links, (str, bytes)):
+        raise ValueError("Map service returned invalid network links.")
+    for link in raw_links:
+        if not isinstance(link, Mapping):
+            continue
+        try:
+            coordinates = [
+                [float(link["source_lon"]), float(link["source_lat"])],
+                [float(link["target_lon"]), float(link["target_lat"])],
+            ]
+        except (KeyError, TypeError, ValueError):
+            continue
+        if any(not (-180 <= lon <= 180 and -90 <= lat <= 90) for lon, lat in coordinates):
+            continue
+        properties = {
+            key: value
+            for key in (
+                "id", "source_iri", "target_iri", "source_label",
+                "target_label", "predicate", "provenance",
+            )
+            if (value := _safe_scalar(link.get(key))) is not None
+        }
+        collection["features"].append({
+            "type": "Feature",
+            "geometry": {"type": "LineString", "coordinates": coordinates},
+            "properties": properties,
+        })
+    return collection
+
+
 def _atomic_json_write(path: Path, document: Mapping[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path: Path | None = None
@@ -232,6 +266,9 @@ def export_layers(
         collection = collections[category]
         _atomic_json_write(destination / f"{category}.geojson", collection)
         counts[category] = len(collection["features"])
+    network = build_network_collection(payload)
+    _atomic_json_write(destination / f"{NETWORK_LAYER}.geojson", network)
+    counts[NETWORK_LAYER] = len(network["features"])
     return counts
 
 

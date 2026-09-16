@@ -325,6 +325,7 @@ def reports(
         None,
         "decision",
         "data_digest",
+        "ingestion",
     }:
         raise HTTPException(
             status_code=400,
@@ -557,13 +558,14 @@ def run_now(
     background_tasks.add_task(
         run_ingestion_cycle,
         "manual",
+        current_user.id,
     )
 
     return {
         "status": "queued",
         "message": (
             "Parser production-run queued. "
-            "Data Digest report will be created only after a successful run."
+            "An ingestion report will record measured store changes after the run."
         ),
     }
 
@@ -582,3 +584,15 @@ def runs(
     return list_runs(
         limit=limit
     )
+
+
+@router.get("/ingestion-status")
+def ingestion_status(current_user: User = Depends(get_current_user)):
+    # The report library is user-visible; parser stdout, paths and commands are not.
+    recent = list_runs(limit=1)
+    if not recent:
+        return {"status": "NEVER_RUN", "run_id": None}
+    item = recent[0]
+    return {"status": item.get("status"), "run_id": item.get("id"),
+            "started_at": item.get("started_at"), "finished_at": item.get("finished_at"),
+            "report_id": item.get("report_id")}

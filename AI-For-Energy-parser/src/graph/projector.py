@@ -85,6 +85,21 @@ class GraphProjector:
             .load_assertions()
         )
 
+        dangling_relations = [
+            relation
+            for relation in relations
+            if relation.subject_entity_id not in entities
+            or relation.object_entity_id not in entities
+        ]
+        dangling_relation_ids = {
+            relation.relation_id for relation in dangling_relations
+        }
+        relations = [
+            relation
+            for relation in relations
+            if relation.relation_id not in dangling_relation_ids
+        ]
+
         relation_map = {
             relation.relation_id:
             relation
@@ -121,28 +136,6 @@ class GraphProjector:
             )
 
         for relation in relations:
-            if (
-                relation.subject_entity_id
-                not in entities
-            ):
-                raise RuntimeError(
-                    "Semantic relation references "
-                    "missing subject entity: "
-                    f"{relation.relation_id} -> "
-                    f"{relation.subject_entity_id}"
-                )
-
-            if (
-                relation.object_entity_id
-                not in entities
-            ):
-                raise RuntimeError(
-                    "Semantic relation references "
-                    "missing object entity: "
-                    f"{relation.relation_id} -> "
-                    f"{relation.object_entity_id}"
-                )
-
             predicate_iri = (
                 vocab.PREDICATE_BY_NAME
                 .get(
@@ -192,23 +185,23 @@ class GraphProjector:
                 relation.predicate
             ] += 1
 
+        orphan_assertions = 0
+        projected_assertions = 0
+
         for assertion in assertions:
             relation = relation_map.get(
                 assertion.relation_id
             )
 
             if relation is None:
-                raise RuntimeError(
-                    "Assertion references "
-                    "missing relation: "
-                    f"{assertion.assertion_id} -> "
-                    f"{assertion.relation_id}"
-                )
+                orphan_assertions += 1
+                continue
 
             self._project_assertion(
                 provenance,
                 assertion,
             )
+            projected_assertions += 1
 
         self.output_root.mkdir(
             parents=True,
@@ -248,7 +241,12 @@ class GraphProjector:
             len(relations),
 
             "assertions":
-            len(assertions),
+            projected_assertions,
+
+            "integrity_cleanup": {
+                "dangling_relations_skipped": len(dangling_relations),
+                "orphan_assertions_skipped": orphan_assertions,
+            },
 
             "semantic_triples":
             len(semantic),
@@ -302,9 +300,7 @@ class GraphProjector:
             relations=len(
                 relations
             ),
-            assertions=len(
-                assertions
-            ),
+            assertions=projected_assertions,
             semantic_triples=len(
                 semantic
             ),

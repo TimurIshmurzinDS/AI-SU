@@ -15,7 +15,7 @@ def refresh_temporal_views(config: DWHConfig | None = None) -> dict[str, int]:
                 s.post_code,
                 e.canonical_name AS station_name,
                 s.water_object_name,
-                s.basin,
+                COALESCE(NULLIF(s.metadata->>'scope', ''), s.basin) AS basin,
                 s.latitude,
                 s.longitude,
                 p.parameter_name,
@@ -24,7 +24,9 @@ def refresh_temporal_views(config: DWHConfig | None = None) -> dict[str, int]:
                 f.value_text,
                 f.unit,
                 f.domain,
-                f.canonical_metadata
+                f.canonical_metadata,
+                s.station_entity_id AS entity_id,
+                s.basin AS basin_code
             FROM fact_observation f
             JOIN dim_entity e ON e.entity_id = f.entity_id
             JOIN dim_hydrological_station s ON s.station_entity_id = f.entity_id
@@ -53,6 +55,9 @@ def refresh_temporal_views(config: DWHConfig | None = None) -> dict[str, int]:
         hydropost = int(cur.fetchone()[0])
         cur.execute("SELECT COUNT(*) FROM vw_hydro_scope_observations")
         scoped = int(cur.fetchone()[0])
+        # connect() deliberately does not auto-commit. Persist the replaced
+        # application views; otherwise closing the connection rolls DDL back.
+        conn.commit()
     return {
         "general_observations": general,
         "application_hydropost_observations": hydropost,

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping
+from datetime import date
 from time import perf_counter
 
 from src.sources.automatic.harvester import AutomaticHarvester
@@ -8,9 +10,11 @@ from src.sources.crawler.crawler import UniversalWebCrawler
 from src.sources.connectors.web_registry import (
     WebConnectorRegistry,
 )
+from src.sources.temporal_window import clamp_to_current_window
 
 
 ProgressCallback = Callable[[dict], None]
+YEAR_RE = re.compile(r"(?<!\d)(20\d{2})(?!\d)")
 
 
 class WebSourceHarvester:
@@ -77,6 +81,8 @@ class WebSourceHarvester:
         resource_kinds: set[str] | None,
         relevance_terms: set[str] | None = None,
         limit: int,
+        start_date: date | None = None,
+        end_date: date | None = None,
     ):
         selected = []
         normalized_terms = {
@@ -113,6 +119,21 @@ class WebSourceHarvester:
                 if not any(term in haystack for term in normalized_terms):
                     continue
 
+            if start_date is not None and end_date is not None:
+                if resource.publication_date is not None:
+                    if not start_date <= resource.publication_date <= end_date:
+                        continue
+                else:
+                    dated_text = " ".join(
+                        part for part in (resource.url, resource.label or "") if part
+                    )
+                    explicit_years = {int(value) for value in YEAR_RE.findall(dated_text)}
+                    if explicit_years and not any(
+                        start_date.year <= year <= end_date.year
+                        for year in explicit_years
+                    ):
+                        continue
+
             selected.append(
                 resource
             )
@@ -137,7 +158,10 @@ class WebSourceHarvester:
         resource_kinds: set[str] | None = None,
         relevance_terms: set[str] | None = None,
         progress_callback: ProgressCallback | None = None,
+        start_date: date | None = None,
+        end_date: date | None = None,
     ):
+        start_date, end_date = clamp_to_current_window(start_date, end_date)
         # Discovery itself only downloads HTML pages. Give it enough capacity
         # to see useful resources before applying --kind. Otherwise images can
         # consume max_resources before the requested files are selected.
@@ -176,6 +200,8 @@ class WebSourceHarvester:
                     relevance_terms
                 ),
                 limit=max_resources,
+                start_date=start_date,
+                end_date=end_date,
             )
         )
 

@@ -72,6 +72,9 @@ async function request<T>(
 }
 
 export const analyticsApi = {
+  sources: () => request<{sources: Array<{source_id: string; name: string; category: string;
+    status: string; enabled: boolean; asset_count: number; record_count: number | null;
+    last_attempt: string | null; scope: string; wave: string}>}>("/api/data/sources", { cache: "no-store" }),
   overview: () => request<any>("/api/analytics/overview"),
   catalog: () => request<any>("/api/analytics/catalog"),
   relationships: () => request<any>("/api/analytics/relationships"),
@@ -89,6 +92,20 @@ export const analyticsApi = {
   graph: () => request<any>("/api/analytics/graph"),
   graphExplorer: (limit = 400) =>
     request<any>(`/api/analytics/graph/explorer?limit=${limit}`),
-  graphEntity: (iri: string) =>
-    request<any>(`/api/analytics/graph/entity?iri=${encodeURIComponent(iri)}`),
+  graphEntity: (iri: string, signal?: AbortSignal) =>
+    request<any>(`/api/analytics/graph/entity?iri=${encodeURIComponent(iri)}`, { signal }),
+  graphSearch: (query: string, entityType?: string, signal?: AbortSignal) =>
+    request<any>(
+      `/api/analytics/graph/search?q=${encodeURIComponent(query)}&limit=20${entityType ? `&entity_type=${encodeURIComponent(entityType)}` : ""}`,
+      { signal },
+    ),
+  graphNeighborhood: (iri: string, limit = 120, signal?: AbortSignal, depth: 1 | 2 = 1) =>
+    request<any>(
+      `/api/analytics/graph/neighborhood?iri=${encodeURIComponent(iri)}&limit=${limit}&depth=${depth}`,
+      { signal },
+    ),
+  graphEntityObservations: (iri: string, limit = 60) =>
+    request<any>(
+      `/api/analytics/graph/entity/observations?iri=${encodeURIComponent(iri)}&limit=${limit}`
+    ),
 };

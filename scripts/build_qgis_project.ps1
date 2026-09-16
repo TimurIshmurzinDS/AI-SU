@@ -25,8 +25,10 @@ try {
             Remove-Item -Force
         & $pythonPath "scripts\export_qgis_layers.py"
         if ($LASTEXITCODE -ne 0) { throw "GeoJSON export failed." }
+        & $pythonPath "scripts\export_basin_boundary.py"
+        if ($LASTEXITCODE -ne 0) { throw "Basin boundary export failed." }
     }
-    foreach ($name in @("hpp", "station", "reservoir", "river", "lake", "other")) {
+    foreach ($name in @("basin_boundary", "energy_network_links", "hpp", "station", "reservoir", "river", "lake", "other")) {
         $path = Join-Path $projectRoot "qgis\data\generated\$name.geojson"
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
             throw "Generated layer is missing: $path"

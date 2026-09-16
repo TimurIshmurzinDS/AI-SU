@@ -20,7 +20,6 @@ class EvidenceValidator:
 
     GENERATION_TOKENS = (
         "generation",
-        "hydropower",
         "hydroelectric",
         "выработка",
         "гидроэнерг",
@@ -64,30 +63,19 @@ class EvidenceValidator:
         question: str,
         demand: dict[str, Any],
     ) -> str:
+        def text_items(value: Any) -> list[str]:
+            if value is None:
+                return []
+            if isinstance(value, (list, tuple, set)):
+                return [str(item) for item in value]
+            return [str(value)]
+
         return " ".join(
             [
                 str(question or ""),
-                " ".join(
-                    str(x)
-                    for x in demand.get(
-                        "domain",
-                        [],
-                    )
-                ),
-                " ".join(
-                    str(x)
-                    for x in demand.get(
-                        "metrics",
-                        [],
-                    )
-                ),
-                " ".join(
-                    str(x)
-                    for x in demand.get(
-                        "analysis_tasks",
-                        [],
-                    )
-                ),
+                " ".join(text_items(demand.get("domain"))),
+                " ".join(text_items(demand.get("metrics"))),
+                " ".join(text_items(demand.get("analysis_tasks"))),
             ]
         ).lower()
 
@@ -674,17 +662,46 @@ class EvidenceValidator:
             scopes.append(
                 "hydropower_generation"
             )
-            self._validate_generation(
-                validation
-            )
+            try:
+                self._validate_generation(
+                    validation
+                )
+            except Exception as exc:
+                # Validation enriches already retrieved evidence. A missing or
+                # temporarily unavailable analytical view must not discard the
+                # complete Decision report.
+                validation["status"] = "degraded"
+                validation["warnings"].append(
+                    {
+                        "code": "GENERATION_VALIDATION_UNAVAILABLE",
+                        "message": (
+                            "Deterministic generation validation was unavailable; "
+                            "the report must use only successfully retrieved evidence."
+                        ),
+                        "error_type": type(exc).__name__,
+                    }
+                )
 
         if needs_registry:
             scopes.append(
                 "hydropower_registry"
             )
-            self._validate_registry(
-                validation
-            )
+            try:
+                self._validate_registry(
+                    validation
+                )
+            except Exception as exc:
+                validation["status"] = "degraded"
+                validation["warnings"].append(
+                    {
+                        "code": "REGISTRY_VALIDATION_UNAVAILABLE",
+                        "message": (
+                            "Deterministic registry validation was unavailable; "
+                            "the report must use only successfully retrieved evidence."
+                        ),
+                        "error_type": type(exc).__name__,
+                    }
+                )
 
         if needs_ecology:
             scopes.append(

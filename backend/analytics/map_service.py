@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+import json
 import math
 import re
 from datetime import date, datetime
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import text
+from shapely.geometry import shape
 
 from .service import (
     GRAPH_SEMANTIC,
@@ -62,11 +65,128 @@ POINT_RE = re.compile(
     r"(?:\s+-?\d+(?:\.\d+)?)?\s*\)",
     re.I,
 )
+CANONICAL_ENTITY_IRI = re.compile(r"https://aiforenergy\.kz/id/entity/([A-Za-z0-9_-]+)\Z")
 
 DWH_MAP_DATASETS = {
     "vw_hydro_scope_map_points",
     "vw_hydrological_station_map",
 }
+ROOT = Path(__file__).resolve().parents[2]
+SPATIAL_STORE = ROOT / "AI-For-Energy-parser" / "storage" / "bronze" / "spatial_representations"
+ENTITY_REGISTRY = ROOT / "AI-For-Energy-parser" / "storage" / "canonical" / "entities.jsonl"
+
+
+def _canonical_entities() -> dict[str, dict[str, Any]]:
+    if not ENTITY_REGISTRY.is_file():
+        return {}
+    entities: dict[str, dict[str, Any]] = {}
+    for line in ENTITY_REGISTRY.read_text(encoding="utf-8").splitlines():
+        try:
+            entity = json.loads(line)
+        except ValueError:
+            continue
+        entity_id = entity.get("entity_id")
+        if entity_id:
+            entities[entity_id] = entity
+    return entities
+
+
+def _identity_names(
+    feature: dict[str, Any],
+    entities: dict[str, dict[str, Any]],
+) -> set[str]:
+    entity = entities.get(feature.get("canonical_entity_id"), {})
+    names = [
+        feature.get("label"),
+        entity.get("canonical_name"),
+        *(feature.get("aliases") or []),
+        *(entity.get("aliases") or []),
+    ]
+    return {
+        re.sub(r"[^\w]+", " ", str(name).casefold()).strip()
+        for name in names
+        if name
+    }
+
+
+def _same_canonical_object(
+    graph_feature: dict[str, Any],
+    spatial_feature: dict[str, Any],
+    entities: dict[str, dict[str, Any]],
+) -> bool:
+    """Match duplicate registry/KG identities conservatively for map display."""
+    if graph_feature.get("source_kind") != "graphdb":
+        return False
+    if graph_feature.get("category") != spatial_feature.get("category"):
+        return False
+    shared_names = _identity_names(graph_feature, entities) & _identity_names(
+        spatial_feature, entities
+    )
+    if not any(len(name) >= 5 for name in shared_names):
+        return False
+    # Alias equality alone is unsafe for common river/lake names.  The 0.5°
+    # guard still allows a KG label point and a polygon representative point
+    # for the same large reservoir to be reconciled.
+    return math.hypot(
+        float(graph_feature["lat"]) - float(spatial_feature["lat"]),
+        float(graph_feature["lon"]) - float(spatial_feature["lon"]),
+    ) <= 0.5
+
+
+def _merge_graph_and_spatial_feature(
+    graph_feature: dict[str, Any],
+    spatial_feature: dict[str, Any],
+) -> dict[str, Any]:
+    """Keep the selectable physical identity while retaining KG provenance."""
+    merged = dict(spatial_feature)
+    properties: list[dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
+    for prop in [
+        *(spatial_feature.get("properties") or []),
+        *(graph_feature.get("properties") or []),
+        {
+            "key": "linked_graph_iri",
+            "label": "GraphDB IRI",
+            "value": graph_feature.get("iri"),
+        },
+    ]:
+        signature = (str(prop.get("key")), str(prop.get("value")))
+        if signature not in seen:
+            properties.append(prop)
+            seen.add(signature)
+    merged.update({
+        "source": "GraphDB + validated spatial registry",
+        "dataset": f"{GRAPH_SEMANTIC} + spatial_representations",
+        "dataset_label": "Semantic Knowledge Graph + validated physical geometry",
+        "properties": properties,
+        "linked_graph_iri": graph_feature.get("iri"),
+    })
+    return merged
+
+
+def _merge_dwh_and_graph_feature(
+    dwh_feature: dict[str, Any],
+    graph_feature: dict[str, Any],
+) -> dict[str, Any]:
+    """Represent one DWH/KG object by its canonical graph identity."""
+    merged = dict(graph_feature)
+    properties: list[dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
+    for prop in [
+        *(graph_feature.get("properties") or []),
+        *(dwh_feature.get("properties") or []),
+    ]:
+        signature = (str(prop.get("key")), str(prop.get("value")))
+        if signature not in seen:
+            properties.append(prop)
+            seen.add(signature)
+    merged.update({
+        "source": "PostgreSQL DWH + GraphDB",
+        "dataset": f"{dwh_feature.get('dataset')} + {GRAPH_SEMANTIC}",
+        "dataset_label": "DWH record + canonical Semantic Knowledge Graph entity",
+        "properties": properties,
+    })
+    return merged
 
 
 def _json_value(value: Any) -> Any:
@@ -293,6 +413,19 @@ def dwh_map_features(limit: int = 5000) -> list[dict[str, Any]]:
                             "lon": lon,
                             "source": "PostgreSQL DWH",
                             "source_kind": "dwh",
+                            "canonical_entity_id": next((
+                                str(row.get(field))
+                                for field in (
+                                    "canonical_entity_id",
+                                    "station_entity_id",
+                                    "entity_id",
+                                )
+                                if row.get(field)
+                                and CANONICAL_ENTITY_IRI.fullmatch(
+                                    f"https://aiforenergy.kz/id/entity/{row.get(field)}"
+                                )
+                            ), None),
+                            "geometry_type": "Point",
                             "dataset": dataset["name"],
                             "dataset_label": dataset["label"],
                             "properties": _properties(row),
@@ -351,6 +484,7 @@ def graph_map_features(limit: int = 3000) -> list[dict[str, Any]]:
             continue
 
         iri = row.get("s") or ""
+        canonical_match = CANONICAL_ENTITY_IRI.fullmatch(iri)
         label = row.get("label") or service_short_iri(iri) or f"Entity {index + 1}"
         type_iri = row.get("type") or ""
         type_value = service_short_iri(type_iri) or "Entity"
@@ -372,6 +506,8 @@ def graph_map_features(limit: int = 3000) -> list[dict[str, Any]]:
                 "lon": lon,
                 "source": "GraphDB",
                 "source_kind": "graphdb",
+                "canonical_entity_id": canonical_match.group(1) if canonical_match else None,
+                "geometry_type": "Point",
                 "dataset": GRAPH_SEMANTIC,
                 "dataset_label": "Semantic Knowledge Graph",
                 "properties": [
@@ -386,6 +522,113 @@ def graph_map_features(limit: int = 3000) -> list[dict[str, Any]]:
     return features
 
 
+def spatial_map_features(limit: int = 1000) -> list[dict[str, Any]]:
+    """Expose reviewed physical geometries even before their KG projection."""
+    if not SPATIAL_STORE.is_dir() or not ENTITY_REGISTRY.is_file():
+        return []
+    entities = _canonical_entities()
+    features = []
+    seen = set()
+    for path in sorted(SPATIAL_STORE.glob("spatial-*.json")):
+        try:
+            document = json.loads(path.read_text(encoding="utf-8"))
+            if (document.get("geometry_role") != "PHYSICAL_GEOMETRY"
+                    or document.get("validation_status") != "VALIDATED"):
+                continue
+            iri = document["canonical_entity_iri"]
+            entity_id = CANONICAL_ENTITY_IRI.fullmatch(iri).group(1)
+            if entity_id in seen or entity_id not in entities:
+                continue
+            geometry = shape(document["geometry"])
+            point = geometry.representative_point()
+            entity = entities[entity_id]
+            kind = str(document["entity_type"]).casefold()
+            category, category_label = _category(entity["canonical_name"], kind, "spatial_registry")
+        except (KeyError, TypeError, ValueError):
+            continue
+        seen.add(entity_id)
+        features.append({
+            "id": f"spatial:{entity_id}", "iri": iri,
+            "label": entity["canonical_name"], "aliases": entity.get("aliases", []),
+            "type": kind.capitalize(), "category": category, "category_label": category_label,
+            "lat": point.y, "lon": point.x,
+            "source": document.get("source_dataset") or "Validated spatial registry",
+            "source_kind": "spatial_registry", "canonical_entity_id": entity_id,
+            "geometry_type": document.get("geometry_type"),
+            "dataset": "spatial_representations", "dataset_label": "Validated physical geometries",
+            "properties": [
+                {"key": "spatial_id", "label": "Spatial ID", "value": document.get("spatial_id")},
+                {"key": "source_feature_id", "label": "Source feature", "value": document.get("source_feature_id")},
+                {"key": "geometry_role", "label": "Geometry role", "value": "PHYSICAL_GEOMETRY"},
+            ],
+        })
+        if len(features) >= limit:
+            break
+    return features
+
+
+def graph_network_links(limit: int = 2000) -> list[dict[str, Any]]:
+    """Return only asserted energy links with coordinates at both endpoints."""
+    rows = service_sparql(
+        f"""
+        PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+        PREFIX geo: <http://www.w3.org/2003/01/geo/wgs84_pos#>
+        PREFIX ae: <https://aiforenergy.kz/ontology/>
+
+        SELECT ?source ?target ?predicate
+               (SAMPLE(?sourceLabelValue) AS ?sourceLabel)
+               (SAMPLE(?targetLabelValue) AS ?targetLabel)
+               ?sourceLat ?sourceLon ?targetLat ?targetLon
+        WHERE {{
+          GRAPH <{GRAPH_SEMANTIC}> {{
+            VALUES ?predicate {{ ae:feeds ae:connectedTo }}
+            ?source ?predicate ?target ;
+                    geo:lat ?sourceLat ;
+                    geo:long ?sourceLon .
+            ?target geo:lat ?targetLat ;
+                    geo:long ?targetLon .
+            OPTIONAL {{ ?source rdfs:label ?sourceLabelValue . }}
+            OPTIONAL {{ ?target rdfs:label ?targetLabelValue . }}
+          }}
+        }}
+        GROUP BY ?source ?target ?predicate
+                 ?sourceLat ?sourceLon ?targetLat ?targetLon
+        LIMIT {max(1, min(limit, 5000))}
+        """
+    )
+    links: list[dict[str, Any]] = []
+    for index, row in enumerate(rows):
+        try:
+            source_lat = float(row.get("sourceLat"))
+            source_lon = float(row.get("sourceLon"))
+            target_lat = float(row.get("targetLat"))
+            target_lon = float(row.get("targetLon"))
+        except (TypeError, ValueError):
+            continue
+        if not (
+            -90 <= source_lat <= 90 and -180 <= source_lon <= 180
+            and -90 <= target_lat <= 90 and -180 <= target_lon <= 180
+        ):
+            continue
+        source = row.get("source") or ""
+        target = row.get("target") or ""
+        predicate = row.get("predicate") or ""
+        links.append({
+            "id": f"network:{index}:{source}:{target}",
+            "source_iri": source,
+            "target_iri": target,
+            "source_label": row.get("sourceLabel") or service_short_iri(source),
+            "target_label": row.get("targetLabel") or service_short_iri(target),
+            "predicate": service_short_iri(predicate),
+            "source_lat": source_lat,
+            "source_lon": source_lon,
+            "target_lat": target_lat,
+            "target_lon": target_lon,
+            "provenance": "GraphDB asserted semantic relation",
+        })
+    return links
+
+
 def map_features(limit: int = 7000) -> dict[str, Any]:
     limit = max(1, min(limit, 10000))
 
@@ -393,22 +636,16 @@ def map_features(limit: int = 7000) -> dict[str, Any]:
     remaining = max(0, limit - len(dwh_features))
 
     graph_features: list[dict[str, Any]] = []
+    spatial_features = spatial_map_features(limit)
+    network_links: list[dict[str, Any]] = []
     graph_error = None
 
-    if remaining:
-        try:
+    try:
+        if remaining:
             graph_features = graph_map_features(remaining)
-        except Exception as exc:
-            graph_error = str(exc)
-
-    signatures = {
-        (
-            item["label"].casefold(),
-            round(item["lat"] * 100000),
-            round(item["lon"] * 100000),
-        )
-        for item in dwh_features
-    }
+        network_links = graph_network_links()
+    except Exception as exc:
+        graph_error = str(exc)
 
     merged = list(dwh_features)
 
@@ -418,9 +655,59 @@ def map_features(limit: int = 7000) -> dict[str, Any]:
             round(item["lat"] * 100000),
             round(item["lon"] * 100000),
         )
-        if signature in signatures:
+        duplicate_index = next((
+            index
+            for index, candidate in enumerate(merged)
+            if candidate.get("source_kind") == "dwh"
+            and (
+                candidate["label"].casefold(),
+                round(candidate["lat"] * 100000),
+                round(candidate["lon"] * 100000),
+            ) == signature
+        ), None)
+        if duplicate_index is not None:
+            merged[duplicate_index] = _merge_dwh_and_graph_feature(
+                merged[duplicate_index], item
+            )
             continue
         merged.append(item)
+
+    represented_iris = {item.get("iri") for item in merged if item.get("iri")}
+    entities = _canonical_entities()
+    for item in spatial_features:
+        if item["iri"] in represented_iris:
+            exact_index = next(
+                (
+                    index for index, candidate in enumerate(merged)
+                    if candidate.get("iri") == item["iri"]
+                    and candidate.get("source_kind") == "graphdb"
+                ),
+                None,
+            )
+            if exact_index is not None:
+                merged[exact_index] = _merge_graph_and_spatial_feature(
+                    merged[exact_index], item
+                )
+            continue
+        duplicate_index = next(
+            (
+                index
+                for index, candidate in enumerate(merged)
+                if _same_canonical_object(candidate, item, entities)
+            ),
+            None,
+        )
+        if duplicate_index is not None:
+            graph_iri = merged[duplicate_index].get("iri")
+            merged[duplicate_index] = _merge_graph_and_spatial_feature(
+                merged[duplicate_index], item
+            )
+            represented_iris.add(item["iri"])
+            if graph_iri:
+                represented_iris.add(graph_iri)
+            continue
+        merged.append(item)
+        represented_iris.add(item["iri"])
 
     counts: dict[str, int] = {}
     for item in merged:
@@ -432,5 +719,8 @@ def map_features(limit: int = 7000) -> dict[str, Any]:
         "categories": counts,
         "dwh_count": len(dwh_features),
         "graph_count": len(graph_features),
+        "spatial_count": len(spatial_features),
+        "network_links": network_links,
+        "network_link_count": len(network_links),
         "graph_error": graph_error,
     }

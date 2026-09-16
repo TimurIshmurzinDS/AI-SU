@@ -1,0 +1,228 @@
+{
+  "generated_at": "2026-09-14T13:42:12.679701+00:00",
+  "latest_ingestion_job_id": 17,
+  "snapshot_id": "snapshot_b016d6314676498985436bb7044919c0",
+  "measured_deltas": {
+    "raw_assets": 0,
+    "eo_scenes": 0,
+    "graph_semantic_triples": 0,
+    "graph_provenance_triples": 0,
+    "gis_features": 0,
+    "dwh.bridge_energy_relation": 0,
+    "dwh.bridge_entity_alias": 0,
+    "dwh.bridge_hydro_scope_entity": 0,
+    "dwh.dim_document": 0,
+    "dwh.dim_energy_facility": 0,
+    "dwh.dim_energy_unit": 0,
+    "dwh.dim_entity": 0,
+    "dwh.dim_hydro_registry_contact": 0,
+    "dwh.dim_hydrological_station": 0,
+    "dwh.dim_parameter": 0,
+    "dwh.dim_region": 0,
+    "dwh.dim_source": 0,
+    "dwh.dwh_load_log": 0,
+    "dwh.fact_hydropower_generation_quarterly": 0,
+    "dwh.fact_hydropower_tariff": 0,
+    "dwh.fact_hydropower_workforce": 0,
+    "dwh.fact_observation": 0,
+    "dwh.fact_provenance": 0,
+    "dwh.fact_source_tabular_record": 0,
+    "dwh.source_tabular_import": 0
+  },
+  "eo_provider_state": "STAC_REACHABLE",
+  "bestyubinsk_geometry": "NO_VALIDATED_POLYGON_FOUND",
+  "sources": [
+    {
+      "source": "kegoc",
+      "status": "PARTIAL",
+      "assets_added": 0,
+      "records_added": null,
+      "entities_created": null,
+      "entities_matched": null,
+      "facts_added": null,
+      "relations_added": null,
+      "geometries_added": null,
+      "eo_scenes_added": null,
+      "errors": [],
+      "warnings": [
+        "Per-source normalized/canonical deltas were not measured in changed_only job 17"
+      ]
+    },
+    {
+      "source": "kazhydromet",
+      "status": "PARTIAL",
+      "assets_added": 0,
+      "records_added": null,
+      "entities_created": null,
+      "entities_matched": null,
+      "facts_added": null,
+      "relations_added": null,
+      "geometries_added": null,
+      "eo_scenes_added": null,
+      "errors": [],
+      "warnings": [
+        "Per-source normalized/canonical deltas were not measured in changed_only job 17"
+      ]
+    },
+    {
+      "source": "nisvr",
+      "status": "NEVER_RUN",
+      "assets_added": 0,
+      "records_added": null,
+      "entities_created": null,
+      "entities_matched": null,
+      "facts_added": null,
+      "relations_added": null,
+      "geometries_added": null,
+      "eo_scenes_added": null,
+      "errors": [],
+      "warnings": [
+        "Per-source normalized/canonical deltas were not measured in changed_only job 17"
+      ]
+    },
+    {
+      "source": "data_egov",
+      "status": "DISABLED",
+      "assets_added": 0,
+      "records_added": null,
+      "entities_created": null,
+      "entities_matched": null,
+      "facts_added": null,
+      "relations_added": null,
+      "geometries_added": null,
+      "eo_scenes_added": null,
+      "errors": [],
+      "warnings": [
+        "Per-source normalized/canonical deltas were not measured in changed_only job 17"
+      ]
+    },
+    {
+      "source": "samruk_energy",
+      "status": "DISABLED",
+      "assets_added": 0,
+      "records_added": null,
+      "entities_created": null,
+      "entities_matched": null,
+      "facts_added": null,
+      "relations_added": null,
+      "geometries_added": null,
+      "eo_scenes_added": null,
+      "errors": [],
+      "warnings": [
+        "Per-source normalized/canonical deltas were not measured in changed_only job 17"
+      ]
+    },
+    {
+      "source": "korem",
+      "status": "DISABLED",
+      "assets_added": 0,
+      "records_added": null,
+      "entities_created": null,
+      "entities_matched": null,
+      "facts_added": null,
+      "relations_added": null,
+      "geometries_added": null,
+      "eo_scenes_added": null,
+      "errors": [],
+      "warnings": [
+        "Per-source normalized/canonical deltas were not measured in changed_only job 17"
+      ]
+    },
+    {
+      "source": "hydrolakes",
+      "status": "DISABLED",
+      "assets_added": 0,
+      "records_added": null,
+      "entities_created": null,
+      "entities_matched": null,
+      "facts_added": null,
+      "relations_added": null,
+      "geometries_added": null,
+      "eo_scenes_added": null,
+      "errors": [],
+      "warnings": [
+        "Per-source normalized/canonical deltas were not measured in changed_only job 17"
+      ]
+    },
+    {
+      "source": "hydrorivers",
+      "status": "PARTIAL",
+      "assets_added": 0,
+      "records_added": null,
+      "entities_created": null,
+      "entities_matched": null,
+      "facts_added": null,
+      "relations_added": null,
+      "geometries_added": null,
+      "eo_scenes_added": null,
+      "errors": [],
+      "warnings": [
+        "Per-source normalized/canonical deltas were not measured in changed_only job 17"
+      ]
+    },
+    {
+      "source": "hydrobasins",
+      "status": "PARTIAL",
+      "assets_added": 0,
+      "records_added": null,
+      "entities_created": null,
+      "entities_matched": null,
+      "facts_added": null,
+      "relations_added": null,
+      "geometries_added": null,
+      "eo_scenes_added": null,
+      "errors": [],
+      "warnings": [
+        "Per-source normalized/canonical deltas were not measured in changed_only job 17"
+      ]
+    },
+    {
+      "source": "global_dam_watch",
+      "status": "DISABLED",
+      "assets_added": 0,
+      "records_added": null,
+      "entities_created": null,
+      "entities_matched": null,
+      "facts_added": null,
+      "relations_added": null,
+      "geometries_added": null,
+      "eo_scenes_added": null,
+      "errors": [],
+      "warnings": [
+        "Per-source normalized/canonical deltas were not measured in changed_only job 17"
+      ]
+    },
+    {
+      "source": "global_hydropower_tracker",
+      "status": "PARTIAL",
+      "assets_added": 0,
+      "records_added": null,
+      "entities_created": null,
+      "entities_matched": null,
+      "facts_added": null,
+      "relations_added": null,
+      "geometries_added": null,
+      "eo_scenes_added": null,
+      "errors": [],
+      "warnings": [
+        "Per-source normalized/canonical deltas were not measured in changed_only job 17"
+      ]
+    },
+    {
+      "source": "copernicus",
+      "status": "NEVER_RUN",
+      "assets_added": 0,
+      "records_added": null,
+      "entities_created": null,
+      "entities_matched": null,
+      "facts_added": null,
+      "relations_added": null,
+      "geometries_added": null,
+      "eo_scenes_added": 0,
+      "errors": [],
+      "warnings": [
+        "Per-source normalized/canonical deltas were not measured in changed_only job 17"
+      ]
+    }
+  ]
+}

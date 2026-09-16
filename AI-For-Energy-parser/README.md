@@ -1,18 +1,54 @@
 # AI-For-Energy Parser / Hydro Data Platform
 
-## Production update: water sources, geography and ontology
+## Temporal ingestion policy (2026-09-07)
 
-Полный воспроизводимый запуск с 2023 года:
+Новые archive/web observations загружаются только за три текущих календарных
+года и не позднее сегодняшнего дня: `2024-01-01..2026-09-07`. Граница
+вычисляется динамически. Application-facing DWH views используют календарное
+окно 2024–2026. Уже сохранённые Raw/Bronze и общая история DWH не удаляются и
+не обрезаются.
+
+Региональные ежедневные бюллетени Или-Балхашского бассейна:
 
 ```powershell
-.\.venv\Scripts\python.exe -m src.cli ingest-all --from-date 2023-01-01 --to-date 2026-09-03 --apply
+.\.venv\Scripts\python.exe -m src.cli harvest-kazhydromet --region almaty --start-date 2024-01-01 --end-date 2026-09-07 --limit 0 --parse
+.\.venv\Scripts\python.exe -m src.cli harvest-kazhydromet --region jetisu --start-date 2024-01-01 --end-date 2026-09-07 --limit 0 --parse
+.\.venv\Scripts\python.exe -m src.cli harvest-kazhydromet-water --product ecology --region almaty_jetisu --start-date 2024-01-01 --end-date 2026-09-07 --limit 0 --parse
+.\.venv\Scripts\python.exe -m src.cli harvest-kazhydromet-water --product mountain-rivers --region almaty_jetisu --start-date 2024-01-01 --end-date 2026-09-07 --limit 0 --parse
+.\.venv\Scripts\python.exe -m src.hydrology.reparse_docx
+.\.venv\Scripts\python.exe -m src.hydrology.ibb_temporal_pipeline --from-date 2024-01-01 --to-date 2026-09-07
+.\.venv\Scripts\python.exe -m src.audit.temporal_coverage --output ..\TEMPORAL_DATA_COVERAGE_2026-09-07.md
+```
+
+Harvester до скачивания пропускает уже известные source URL. Последняя команда
+резюмируема через `storage/hydrology/ibb_temporal_state.json` и проецирует только
+официальные hydrology_daily assets Алматы/Жетісу в пределах окна. DOCX имеет
+собственный OOXML parser и не должен определяться как обычный ZIP.
+Coverage-аудит считает distinct DWH facts, даты начала/конца и пропуски по
+месяцам/годам; отсутствующие периоды не заполняются синтетическими значениями.
+Для mountain-rivers сохраняются только прямые документы Казгидромета; ссылки
+`view.officeapps.live.com` отбрасываются как HTML-обёртки того же DOCX. Эти
+документы содержат расширенную таблицу (включая расход и мутность), поэтому до
+появления отдельной схемы и проверки времени наблюдения они остаются в
+Bronze/Profile/Evidence и не смешиваются с ежедневным DWH-рядом.
+Graph projection пропускает только dangling relations, чьи endpoints отсутствуют
+в canonical entity registry, и связанные orphan assertions; их количество
+фиксируется в `storage/graph/export/manifest.json` в `integrity_cleanup`.
+
+## Production update: water sources, geography and ontology
+
+Полный воспроизводимый запуск для текущего окна 2024–2026:
+
+```powershell
+.\.venv\Scripts\python.exe -m src.cli ingest-all --from-date 2024-01-01 --to-date 2026-09-07 --apply
+.\.venv\Scripts\python.exe -m src.cli harvest-web kegoc --max-depth 0 --max-pages 3 --max-resources 20 --start-date 2024-01-01 --end-date 2026-09-07 --parse
 ```
 
 Отдельные проверяемые этапы:
 
 ```powershell
-.\.venv\Scripts\python.exe -m src.cli backfill-full --from-date 2023-01-01 --to-date 2026-09-03 --apply
-.\.venv\Scripts\python.exe -m src.cli harvest-kazhydromet-water --product all --region all --start-date 2023-01-01 --end-date 2026-09-03 --limit 500 --parse
+.\.venv\Scripts\python.exe -m src.cli backfill-full --from-date 2024-01-01 --to-date 2026-09-07 --apply
+.\.venv\Scripts\python.exe -m src.cli harvest-kazhydromet-water --product all --region all --start-date 2024-01-01 --end-date 2026-09-07 --limit 500 --parse
 .\.venv\Scripts\python.exe -m src.hydrography.geonames_kazakhstan --apply
 .\.venv\Scripts\python.exe -m src.hydrography.ili_balkhash --apply
 ```
@@ -23,6 +59,20 @@
 публичные Overpass-инстансы отклоняют национальный объём по rate limit/timeout.
 `ili_balkhash` добавляет связи река→река/озеро, водохранилище→река и
 ГЭС→водохранилище только вместе с source assertions.
+
+Профиль `kegoc` ограничен тремя официальными страницами: обзором
+электроэнергетики, актуальной схемой национальной энергосистемы и филиалами МЭС.
+Основные точки входа: `https://www.kegoc.kz/ru/electric-power/natsionalnaya-energosistema/`
+и `https://www.kegoc.kz/ru/about/struktura-kompanii/filialy-mes/`.
+Схема 2026 года и сведения Алматинских МЭС сохраняются с provenance, но
+геометрия линий из негeопривязанного PDF не проецируется в GIS. В карту попадают
+только подтверждённые отношения `FEEDS`/`CONNECTED_TO` с координатами обоих
+объектов.
+Общий `harvest-web` также ограничивает новые загрузки текущим трёхлетним окном:
+ресурс с publication date либо явным годом в URL/названии вне окна отбрасывается
+до скачивания. Недатированные текущие страницы разрешены. Плотные векторные
+PDF-схемы извлекаются как текстовые topology evidence без дорогостоящего и
+некорректного восстановления таблиц.
 
 Graph projection включает OWL/RDFS TBox: `HydrologicalFeature`, `WaterBody`,
 `River`, `Lake`, `Reservoir`, `HydrologicalStation`, `HydropowerPlant`,
@@ -344,3 +394,30 @@ OCR.
 Этот README заменяет накопленные `README_V*.md`. При изменении CLI, storage
 layout, портов, production workflow или модели данных обновляйте его в том же
 изменении. Историю кода сохраняет Git; данные сохраняет data lake.
+`vw_hydropost_observations` публикует детальные наблюдения только в текущем
+трёхлетнем окне. Для связи с GraphDB используйте точный `entity_id`; поле
+`basin` содержит scope `Ili-Balkhash Basin`, а `basin_code` сохраняет исходную
+номенклатуру источника (например, `BALHASH-ALAKOL`). Повторный запуск
+`ibb_temporal_pipeline` пропускает assets со статусом complete и не требует
+`--reprocess` для обычного продолжения.
+# Проверенная публичная волна: data.egov.kz и KOREM
+
+Официальный набор `su_zhinaudyn_negizgi_korsetkis/v1` загружается через
+`harvest-data-egov-water`: Raw JSON-метаданные и ограниченные страницы строк
+проходят `IngestionService.ingest_and_parse`, затем 23 категории нормализуются в
+Bronze. `load-data-egov-water` публикует три значения на категорию в DWH с
+`fact_provenance`. Исходник не задаёт единицу и дату наблюдения: обе остаются
+`NULL`/`UNSPECIFIED_BY_SOURCE`; эти значения нельзя использовать как ряд 2026 года.
+
+Для [статьи KOREM от 22.05.2026](https://www.korem.kz/ru/news/novosti/3334)
+`normalize-public-hydro-asset` различает предложения и пять явно названных
+победителей. `load-korem-awards` публикует по каждому проекту мощность и
+аукционную цену, не объявляя проект действующей ГЭС. Обе DWH-загрузки
+идемпотентны: повторный запуск добавляет 0 фактов.
+
+```powershell
+& '..\.venv\Scripts\python.exe' -m src.cli harvest-data-egov-water
+& '..\.venv\Scripts\python.exe' -m src.cli load-data-egov-water
+& '..\.venv\Scripts\python.exe' -m src.cli normalize-public-hydro-asset --asset asset_9ebfc7a09e2b417b92e1a4b19935112b
+& '..\.venv\Scripts\python.exe' -m src.cli load-korem-awards --asset asset_9ebfc7a09e2b417b92e1a4b19935112b
+```

@@ -1,0 +1,39 @@
+{
+  "snapshot_version": "research-snapshot-v1",
+  "generated_at": "2026-09-13T20:48:08.853770+00:00",
+  "git_commit": "5f9fc6e3efc613c793351ff200509562a740bc12",
+  "git_dirty": true,
+  "application_scope": "Ile-Balkhash Basin",
+  "dwh_schema_version": null,
+  "dwh_schema_caveat": "Not queried or dumped by this manifest generator.",
+  "graphdb_repository": "hydro-kg (configured deployment name; live repository state not frozen)",
+  "ontology_version": "operational-hydro-ontology-current",
+  "ontology_sha256": "b65eb7575c7940ff53913fe3e974e5d51c3669fb3baa6db4a664347aec395232",
+  "shapes_version": "hydro-core-v1",
+  "shapes_sha256": "bc88811ea933739ce1ad789e9914940086994d6189cc915be5be5cd0f748b0a7",
+  "source_inventory_sha256": "f105475bb8f81bfbd35ac117fd10daa06506cb346093da3ead46bf063053a35b",
+  "canonical_manifest_sha256": "f00fb3f5bfebeeca4c3473edda51254955290bedc27808229538c23e96e06408",
+  "graph_export_manifest_sha256": "79dee86b028f4fa765a24c0fb81daef1240318294b9f3cda621d9d38980ee620",
+  "canonical_counts": {
+    "visible_entities": 367,
+    "relations": 623,
+    "assertions": 399
+  },
+  "graph_export_counts": {
+    "entities": 370,
+    "relations": 622,
+    "assertions": 398,
+    "semantic_triples": 2848,
+    "provenance_triples": 8453
+  },
+  "prompt_version_ids": {
+    "decision_planner": "decision_pipeline.py:DecisionPlanner.SYSTEM/current",
+    "retrieval_planner": "decision_pipeline.py:RetrievalPlanner.SYSTEM/current",
+    "synthesizer": "decision_pipeline.py:DecisionSynthesizer.SYSTEM/current"
+  },
+  "caveats": [
+    "Dirty working tree is not a frozen release.",
+    "Local manifests may be older than live DWH/GraphDB contents.",
+    "No source files, database dump, credentials or connection strings are embedded."
+  ]
+}

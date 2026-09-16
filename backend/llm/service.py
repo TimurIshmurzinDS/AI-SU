@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from typing import Any
 
 import httpx
+from dotenv import dotenv_values
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -14,6 +16,13 @@ from .models import UserLlmPreference
 
 
 PROVIDERS = {"anthropic", "openai", "ollama"}
+PROJECT_ENV = Path(__file__).resolve().parents[2] / ".env"
+
+
+def project_anthropic_key() -> str | None:
+    """Use the current project file rather than a possibly stale process env."""
+    secret = str(dotenv_values(PROJECT_ENV).get("ANTHROPIC_API_KEY") or "").strip()
+    return secret or os.getenv("ANTHROPIC_API_KEY", "").strip() or None
 
 
 def owned_credential(
@@ -90,7 +99,8 @@ def resolve_user_runtime(db: Session, user_id: int) -> Any | None:
     credential = owned_credential(
         db, user_id, preference.credential_id, preference.provider
     )
-    secret = decrypt_secret(credential.encrypted_secret) if credential else None
+    secret = decrypt_secret(credential.encrypted_secret) if credential else (
+        project_anthropic_key() if preference.provider == "anthropic" else None)
 
     from backend.agent_hub.decision_pipeline import (
         AnthropicRuntime,

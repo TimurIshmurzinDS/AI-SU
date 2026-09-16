@@ -3,7 +3,6 @@ import {
   Bot,
   ChartNoAxesCombined,
   Database,
-  FileText,
   LayoutDashboard,
   Settings,
   Workflow,
@@ -54,11 +53,6 @@ export default function AppLayout() {
       name: t("nav.agents"),
       path: "/agents",
       icon: Bot,
-    },
-    {
-      name: t("nav.eOtinish"),
-      path: "/e-otinish",
-      icon: FileText,
     },
     {
       name: t("nav.analytics"),

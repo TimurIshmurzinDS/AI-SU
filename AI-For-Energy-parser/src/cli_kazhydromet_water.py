@@ -22,7 +22,7 @@ def _window_start() -> str:
 
 
 def _window_end() -> str:
-    return date(date.today().year, 12, 31).isoformat()
+    return date.today().isoformat()
 
 
 def _parse_iso_date(value: str | None) -> date | None:

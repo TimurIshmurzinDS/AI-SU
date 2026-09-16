@@ -32,7 +32,6 @@ const ru = {
     dashboard: "Панель управления",
     dataLake: "Energy Data Lake",
     agents: "ИИ-агенты",
-    eOtinish: "E-Otinish",
     analytics: "Аналитика",
     automation: "Автоматизация",
     settings: "Настройки",
@@ -87,6 +86,38 @@ const ru = {
       checking: "Проверка авторизации...",
     },
 
+    recovery: {
+      brandTitle: "Безопасное восстановление доступа",
+      brandDescription:
+        "Получите одноразовую ссылку и задайте новый пароль для своей учетной записи AI Energy KZ.",
+      forgotTitle: "Восстановление пароля",
+      forgotDescription: "Укажите email, использованный при регистрации.",
+      emailRequired: "Введите email.",
+      send: "Получить ссылку",
+      sending: "Отправка...",
+      sent:
+        "Если учетная запись с таким email существует, инструкции по восстановлению отправлены.",
+      openDevelopmentLink: "Открыть локальную ссылку",
+      developmentNote:
+        "Локальный режим разработки: в рабочей среде эта ссылка отправляется по email.",
+      requestError: "Не удалось запросить восстановление пароля.",
+      backToLogin: "Вернуться ко входу",
+      resetTitle: "Новый пароль",
+      resetDescription: "Задайте новый пароль длиной не менее 12 символов.",
+      newPassword: "Новый пароль",
+      confirmPassword: "Повторите пароль",
+      passwordPlaceholder: "Минимум 12 символов",
+      confirmPlaceholder: "Введите пароль ещё раз",
+      invalidLink: "Ссылка восстановления некорректна.",
+      passwordLength: "Пароль должен содержать не менее 12 символов.",
+      passwordMismatch: "Пароли не совпадают.",
+      save: "Сохранить новый пароль",
+      saving: "Сохранение...",
+      resetError: "Не удалось изменить пароль.",
+      resetSuccess: "Пароль успешно изменён. Теперь можно войти в систему.",
+      signIn: "Перейти ко входу",
+    },
+
     register: {
       eyebrow: "СОЗДАНИЕ АККАУНТА",
       title: "Создание учетной записи",
@@ -127,18 +158,6 @@ const ru = {
     saveSuccess: "Профиль успешно сохранён.",
     loadError: "Не удалось загрузить данные профиля.",
     saveError: "Не удалось сохранить профиль.",
-
-    eOtinish: {
-      title: "Интеграция E-Otinish",
-      description:
-        "Связь учетной записи с системой электронных обращений.",
-      initialize: "Инициализировать",
-      initialized:
-        "Запись интеграции E-Otinish создана. Реальное API-подключение будет добавлено отдельно.",
-      details:
-        "Сейчас backend хранит состояние интеграции в PostgreSQL. Реальное подключение к API E-Otinish будет реализовано отдельно после определения доступного способа авторизации.",
-      error: "Не удалось инициализировать E-Otinish.",
-    },
 
     credentials: {
       title: "AI Credentials",
@@ -207,12 +226,9 @@ const ru = {
     integrations: {
       title: "Интеграции",
       description: "Внешние платформы и сервисы.",
-      eOtinishDescription:
-        "Интеграция с системой электронных обращений",
       aiProviders: "AI-провайдеры",
       aiProvidersDescription:
         "Anthropic, OpenAI, Gemini и другие",
-      configureProfile: "Настроить в профиле",
       credentialsProfile: "Credentials в профиле",
     },
 
@@ -244,9 +260,6 @@ const ru = {
     dataLakeTitle: "Energy Data Lake",
     dataLakeDescription:
       "Источники данных, наборы данных, документы и Knowledge Graph.",
-    eOtinishTitle: "E-Otinish",
-    eOtinishDescription:
-      "ИИ-агент для обработки и анализа обращений.",
     analyticsTitle: "Энергетическая аналитика",
     analyticsDescription:
       "Прогнозирование, анализ и обнаружение аномалий.",

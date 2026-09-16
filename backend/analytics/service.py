@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import os
 import re
+import json
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -441,6 +443,7 @@ def graph_summary() -> dict[str, Any]:
 
         return {
             "available": True,
+            "status": "READY",
             "repository": repo,
             "endpoint": graph_endpoint(),
             "semantic_graph": GRAPH_SEMANTIC,
@@ -448,11 +451,14 @@ def graph_summary() -> dict[str, Any]:
             "semantic_triples": semantic,
             "provenance_triples": provenance,
             "knowledge_triples": semantic + provenance,
+            "total_triples": semantic + provenance,
             # Backward-compatible fields now describe the ABox rather than
             # counting predicates, ontology terms and literal triples as data
             # entities/relations.
             "entity_count": instance_count,
             "relation_count": domain_relation_count,
+            "entity_instances": instance_count,
+            "relations": domain_relation_count,
             "instance_count": instance_count,
             "ontology_class_count": ontology_class_count,
             "domain_relation_count": domain_relation_count,
@@ -464,6 +470,7 @@ def graph_summary() -> dict[str, Any]:
     except Exception as exc:
         return {
             "available": False,
+            "status": "UNAVAILABLE",
             "repository": repo,
             "endpoint": graph_endpoint(),
             "semantic_graph": GRAPH_SEMANTIC,
@@ -471,8 +478,11 @@ def graph_summary() -> dict[str, Any]:
             "semantic_triples": 0,
             "provenance_triples": 0,
             "knowledge_triples": 0,
+            "total_triples": None,
             "entity_count": 0,
             "relation_count": 0,
+            "entity_instances": None,
+            "relations": None,
             "instance_count": 0,
             "ontology_class_count": 0,
             "domain_relation_count": 0,
@@ -501,6 +511,7 @@ SELECT DISTINCT ?s ?sLabel ?o ?oLabel WHERE {{
     ?s rdf:type ?o .
     ?o rdf:type owl:Class .
     FILTER(?s != ?o)
+    FILTER(?o != <https://aiforenergy.kz/ontology/ObservationSummary>)
     FILTER NOT EXISTS {{
       ?s rdf:type ?moreSpecific .
       ?moreSpecific rdfs:subClassOf+ ?o .
@@ -509,7 +520,7 @@ SELECT DISTINCT ?s ?sLabel ?o ?oLabel WHERE {{
     OPTIONAL {{ ?s rdfs:label ?sLabel }}
     OPTIONAL {{ ?o rdfs:label ?oLabel }}
   }}
-}}
+}} LIMIT {max(10, min(limit, 500))}
 """)
 
     subclass_rows = sparql(f"""
@@ -534,6 +545,8 @@ SELECT DISTINCT ?s ?sLabel ?sType ?p ?o ?oLabel ?oType WHERE {{
     ?o rdf:type ?oType .
     ?sType rdf:type owl:Class .
     ?oType rdf:type owl:Class .
+    FILTER(?sType != <https://aiforenergy.kz/ontology/ObservationSummary>)
+    FILTER(?oType != <https://aiforenergy.kz/ontology/ObservationSummary>)
     FILTER NOT EXISTS {{
       ?s rdf:type ?moreSpecificS .
       ?moreSpecificS rdfs:subClassOf+ ?sType .
@@ -607,9 +620,309 @@ SELECT DISTINCT ?s ?sLabel ?sType ?p ?o ?oLabel ?oType WHERE {{
     return {**summary, "nodes": list(nodes.values()), "edges": edges}
 
 
-def graph_entity(iri: str) -> dict[str, Any]:
-    if not iri.startswith(("http://", "https://")):
+ONTOLOGY_CLASS_IRI = re.compile(r"https://aiforenergy\.kz/ontology/[A-Za-z][A-Za-z0-9_-]*")
+
+
+def _ontology_class_label(iri: str) -> str:
+    if not ONTOLOGY_CLASS_IRI.fullmatch(iri):
+        raise ValueError("Invalid ontology class IRI")
+    rows = sparql(f"""
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+SELECT ?label WHERE {{ GRAPH <{GRAPH_SEMANTIC}> {{
+  <{iri}> rdf:type owl:Class . OPTIONAL {{ <{iri}> rdfs:label ?label }}
+}} }} LIMIT 1
+""")
+    if not rows:
+        raise ValueError("Ontology class is not present in the semantic graph")
+    return rows[0].get("label") or short_iri(iri)
+
+
+def graph_class_neighborhood(iri: str, limit: int = 120, depth: int = 1) -> dict[str, Any]:
+    """Bounded asserted rdf:type and rdfs:subClassOf edges for an OWL class."""
+    label = _ontology_class_label(iri)
+    safe_limit = max(10, min(int(limit), 500))
+    if depth not in (1, 2):
+        raise ValueError("Depth must be 1 or 2")
+    second_hop = f"""
+    UNION {{ ?child rdfs:subClassOf <{iri}> . ?s rdf:type ?child .
+            FILTER(STRSTARTS(STR(?s), "https://aiforenergy.kz/id/entity/"))
+            BIND(rdf:type AS ?p) BIND(?child AS ?o) }}
+    UNION {{ ?child rdfs:subClassOf <{iri}> . ?s rdfs:subClassOf ?child .
+            BIND(rdfs:subClassOf AS ?p) BIND(?child AS ?o) }}
+    UNION {{ <{iri}> rdfs:subClassOf ?parent . ?parent rdfs:subClassOf ?o .
+            BIND(?parent AS ?s) BIND(rdfs:subClassOf AS ?p) }}
+    """ if depth == 2 else ""
+    rows = sparql(f"""
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+SELECT DISTINCT ?s ?sLabel ?p ?o ?oLabel WHERE {{
+  GRAPH <{GRAPH_SEMANTIC}> {{
+    {{ ?s rdf:type <{iri}> .
+       FILTER(STRSTARTS(STR(?s), "https://aiforenergy.kz/id/entity/"))
+       BIND(rdf:type AS ?p) BIND(<{iri}> AS ?o) }}
+    UNION {{ ?s rdfs:subClassOf <{iri}> .
+             BIND(rdfs:subClassOf AS ?p) BIND(<{iri}> AS ?o) }}
+    UNION {{ <{iri}> rdfs:subClassOf ?o .
+             BIND(<{iri}> AS ?s) BIND(rdfs:subClassOf AS ?p) }}
+    {second_hop}
+    OPTIONAL {{ ?s rdfs:label ?sLabel }}
+    OPTIONAL {{ ?o rdfs:label ?oLabel }}
+    FILTER(STRSTARTS(STR(?s), "https://aiforenergy.kz/id/entity/") ||
+           (STRSTARTS(STR(?s), "https://aiforenergy.kz/ontology/") &&
+            EXISTS {{ ?s rdf:type owl:Class }}))
+    FILTER(STRSTARTS(STR(?o), "https://aiforenergy.kz/ontology/") &&
+           EXISTS {{ ?o rdf:type owl:Class }})
+  }}
+}} LIMIT {safe_limit + 1}
+""")
+    has_more = len(rows) > safe_limit
+    rows = rows[:safe_limit]
+    nodes: dict[str, dict[str, Any]] = {
+        iri: {"id": iri, "label": label, "type": "OntologyClass",
+              "kind": "ONTOLOGY_CLASS", "ontology_class": iri}
+    }
+    edges: list[dict[str, str]] = []
+    seen: set[tuple[str, str, str]] = set()
+    for row in rows:
+        source, target, predicate = row.get("s"), row.get("o"), row.get("p")
+        if not source or not target or predicate not in (
+            "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+            "http://www.w3.org/2000/01/rdf-schema#subClassOf",
+        ):
+            continue
+        source_class = source.startswith("https://aiforenergy.kz/ontology/")
+        for node_iri, node_label, is_class, node_type in (
+            (source, row.get("sLabel"), source_class, target if predicate.endswith("#type") else None),
+            (target, row.get("oLabel"), True, None),
+        ):
+            nodes.setdefault(node_iri, {
+                "id": node_iri, "label": node_label or short_iri(node_iri),
+                "type": "OntologyClass" if is_class else short_iri(node_type) or "Entity",
+                "kind": "ONTOLOGY_CLASS" if is_class else "INSTANCE",
+                "ontology_class": node_iri if is_class else node_type,
+            })
+        key = (source, predicate, target)
+        if key not in seen:
+            seen.add(key)
+            kind = "INSTANCE_OF" if predicate.endswith("#type") else "SUBCLASS_OF"
+            edges.append({"source": source, "target": target,
+                          "predicate": predicate,
+                          "label": "instanceOf" if kind == "INSTANCE_OF" else "subClassOf",
+                          "kind": kind})
+    return {"center": iri, "nodes": list(nodes.values()), "edges": edges,
+            "shown_relations": len(edges), "has_more": has_more,
+            "relation_limit": safe_limit, "depth": depth}
+
+
+def graph_neighborhood(iri: str, limit: int = 120, depth: int = 1) -> dict[str, Any]:
+    """Return the selected resource and its direct semantic neighbours."""
+    if ONTOLOGY_CLASS_IRI.fullmatch(iri):
+        return graph_class_neighborhood(iri, limit, depth)
+    if not re.fullmatch(r"https://aiforenergy\.kz/id/entity/[A-Za-z0-9_-]+", iri):
         raise ValueError("Invalid IRI")
+    safe_limit = max(10, min(int(limit), 500))
+    if depth not in (1, 2):
+        raise ValueError("Depth must be 1 or 2")
+    second_hop = f"""
+    UNION {{
+      {{ {{ <{iri}> ?via ?middle . }} UNION {{ ?middle ?via <{iri}> . }} }}
+      FILTER(isIRI(?middle))
+      FILTER(?via NOT IN (rdf:type, rdfs:subClassOf, rdfs:label, rdfs:domain, rdfs:range))
+      {{ {{ ?middle ?p ?o . BIND(?middle AS ?s) }} UNION
+        {{ ?s ?p ?middle . BIND(?middle AS ?o) }} }}
+    }}
+    """ if depth == 2 else ""
+    rows = sparql(f"""
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+SELECT DISTINCT ?s ?sLabel ?sType ?p ?o ?oLabel ?oType WHERE {{
+  GRAPH <{GRAPH_SEMANTIC}> {{
+    {{ VALUES ?s {{ <{iri}> }} ?s ?p ?o . }}
+    UNION
+    {{ ?s ?p <{iri}> . VALUES ?o {{ <{iri}> }} }}
+    {second_hop}
+    FILTER(isIRI(?s) && isIRI(?o))
+    FILTER((?p = rdf:type && ?s = <{iri}> && EXISTS {{ ?o rdf:type owl:Class }}) ||
+           ?p NOT IN (rdf:type, rdfs:subClassOf, rdfs:label, rdfs:domain, rdfs:range))
+    OPTIONAL {{ ?s rdf:type ?sType }}
+    OPTIONAL {{ ?o rdf:type ?oType }}
+    FILTER(!BOUND(?sType) || ?sType != <https://aiforenergy.kz/ontology/ObservationSummary>)
+    FILTER(!BOUND(?oType) || ?oType != <https://aiforenergy.kz/ontology/ObservationSummary>)
+    OPTIONAL {{ ?s rdfs:label ?sLabel }}
+    OPTIONAL {{ ?o rdfs:label ?oLabel }}
+  }}
+}} LIMIT {safe_limit + 1}
+""")
+    has_more = len(rows) > safe_limit
+    rows = rows[:safe_limit]
+    nodes: dict[str, dict[str, Any]] = {}
+    edges: list[dict[str, Any]] = []
+    seen_edges: set[tuple[str, str, str]] = set()
+    for row in rows:
+        source, target, predicate = row.get("s"), row.get("o"), row.get("p")
+        if not source or not target or not predicate:
+            continue
+        for node_iri, label_key, type_key in (
+            (source, "sLabel", "sType"),
+            (target, "oLabel", "oType"),
+        ):
+            is_class = node_iri == target and predicate.endswith("#type")
+            nodes.setdefault(node_iri, {
+                "id": node_iri,
+                "label": row.get(label_key) or short_iri(node_iri),
+                "type": "OntologyClass" if is_class else short_iri(row.get(type_key)) or "Entity",
+                "kind": "ONTOLOGY_CLASS" if is_class else "INSTANCE",
+                "ontology_class": node_iri if is_class else row.get(type_key),
+            })
+        edge_key = (source, predicate, target)
+        if edge_key not in seen_edges:
+            seen_edges.add(edge_key)
+            edges.append({
+                "source": source,
+                "target": target,
+                "label": "instanceOf" if predicate.endswith("#type") else humanize(short_iri(predicate)),
+                "predicate": predicate,
+                "kind": "INSTANCE_OF" if predicate.endswith("#type") else "DOMAIN",
+            })
+    if iri not in nodes:
+        detail = graph_entity(iri)
+        nodes[iri] = {
+            "id": iri,
+            "label": detail["label"],
+            "type": detail["type"],
+            "kind": "INSTANCE",
+            "ontology_class": None,
+        }
+    return {
+        "center": iri, "nodes": list(nodes.values()), "edges": edges,
+        "shown_relations": len(rows), "has_more": has_more,
+        "relation_limit": safe_limit, "depth": depth,
+    }
+
+
+def graph_search(query: str, limit: int = 20, entity_type: str | None = None) -> dict[str, Any]:
+    """Bounded, scoped label/alias/ID search; never exports the graph to a client."""
+    query = str(query or "").strip()
+    if len(query) < 2 or len(query) > 100:
+        raise ValueError("Search query must contain 2..100 characters")
+    if entity_type and not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,79}", entity_type):
+        raise ValueError("Invalid entity type")
+    safe_limit = max(1, min(int(limit), 30))
+    literal = json.dumps(query.casefold(), ensure_ascii=False)
+    russian_translit = str.maketrans({
+        "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "e",
+        "ж": "zh", "з": "z", "и": "i", "й": "y", "к": "k", "л": "l", "м": "m",
+        "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u",
+        "ф": "f", "х": "kh", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "shch",
+        "ы": "y", "э": "e", "ю": "yu", "я": "ya", "ь": "", "ъ": "",
+    })
+    alternate = query.casefold().translate(russian_translit)
+    alternate_literal = json.dumps(alternate, ensure_ascii=False)
+    literals = [literal] + ([alternate_literal] if alternate != query.casefold() else [])
+    search_filter = " || ".join(
+        f'CONTAINS(LCASE(STR(COALESCE(?label, ""))), {value}) || '
+        f'CONTAINS(LCASE(STR(COALESCE(?alias, ""))), {value}) || '
+        f'CONTAINS(LCASE(STR(?entity)), {value})'
+        for value in literals
+    )
+    type_filter = f'FILTER(STRENDS(STR(?type), "/{entity_type}"))' if entity_type else ""
+    rows = sparql(f"""
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+SELECT DISTINCT ?entity ?label ?type WHERE {{
+  GRAPH <{GRAPH_SEMANTIC}> {{
+    ?entity rdf:type ?type .
+    FILTER(STRSTARTS(STR(?entity), "https://aiforenergy.kz/id/entity/"))
+    OPTIONAL {{ ?entity rdfs:label ?label }}
+    OPTIONAL {{ ?entity skos:altLabel ?alias }}
+    FILTER({search_filter})
+    {type_filter}
+  }}
+}} LIMIT {safe_limit}
+""")
+    unique: dict[str, dict[str, str]] = {}
+    for row in rows:
+        iri = row.get("entity")
+        if iri and iri not in unique:
+            unique[iri] = {
+                "iri": iri, "label": row.get("label") or short_iri(iri),
+                "type": short_iri(row.get("type")), "canonical_id": short_iri(iri),
+            }
+    return {"query": query, "results": list(unique.values()), "limit": safe_limit}
+
+
+def hydropost_observations(iri: str, limit: int = 60) -> dict[str, Any]:
+    """Load the station time series from PostgreSQL for the graph inspector."""
+    prefix = "https://aiforenergy.kz/id/entity/"
+    if not iri.startswith(prefix):
+        raise ValueError("Hydropost IRI must identify an entity")
+    entity_id = iri[len(prefix):]
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", entity_id):
+        raise ValueError("Invalid hydropost entity ID")
+
+    today = date.today()
+    window_start = date(today.year - 2, 1, 1)
+    row_limit = max(1, min(int(limit), 300))
+    eng = engine()
+    try:
+        with eng.connect() as conn:
+            entity = conn.execute(
+                text("SELECT entity_id, canonical_name, entity_type FROM dim_entity WHERE entity_id = :entity_id"),
+                {"entity_id": entity_id},
+            ).mappings().first()
+            if entity is None:
+                raise ValueError("Hydropost is not present in PostgreSQL")
+            if str(entity["entity_type"]).lower() != "hydrological_station":
+                raise ValueError("Selected entity is not a hydrological station")
+            query_params = {
+                "entity_id": entity_id,
+                "window_start": window_start,
+                "window_end": today,
+            }
+            coverage = conn.execute(text("""
+                SELECT COUNT(*) AS total,
+                       MIN(observation_date) AS earliest_date,
+                       MAX(observation_date) AS latest_date
+                FROM fact_observation
+                WHERE entity_id = :entity_id
+                  AND observation_date BETWEEN :window_start AND :window_end
+            """), query_params).mappings().one()
+            observations = [dict(row) for row in conn.execute(text("""
+                SELECT f.observation_date, p.parameter_name,
+                       f.value_numeric, f.value_text,
+                       COALESCE(f.unit, p.canonical_unit) AS unit
+                FROM fact_observation f
+                JOIN dim_parameter p ON p.parameter_id = f.parameter_id
+                WHERE f.entity_id = :entity_id
+                  AND f.observation_date BETWEEN :window_start AND :window_end
+                ORDER BY f.observation_date DESC, p.parameter_name
+                LIMIT :limit
+            """), {**query_params, "limit": row_limit}).mappings()]
+        return {
+            "entity_id": entity_id,
+            "station_name": entity["canonical_name"],
+            "source": "PostgreSQL",
+            "window_start": window_start,
+            "window_end": today,
+            "total": int(coverage["total"] or 0),
+            "earliest_date": coverage["earliest_date"],
+            "latest_date": coverage["latest_date"],
+            "observations": observations,
+        }
+    finally:
+        eng.dispose()
+
+
+def graph_entity(iri: str) -> dict[str, Any]:
+    is_class = bool(ONTOLOGY_CLASS_IRI.fullmatch(iri))
+    if not is_class and not re.fullmatch(r"https://aiforenergy\.kz/id/entity/[A-Za-z0-9_-]+", iri):
+        raise ValueError("Invalid IRI")
+    class_label = _ontology_class_label(iri) if is_class else None
     rows = sparql(f"""
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 SELECT ?p ?o ?oLabel WHERE {{
@@ -629,18 +942,19 @@ SELECT ?s ?sLabel ?p WHERE {{
 }} LIMIT 150
 """)
     props = []
-    label = short_iri(iri)
-    entity_type = "Entity"
+    label = class_label or short_iri(iri)
+    entity_type = "OntologyClass" if is_class else "Entity"
     for row in rows:
         p, o = row.get("p") or "", row.get("o")
         display = row.get("oLabel") or (short_iri(o) if isinstance(o, str) and o.startswith(("http://", "https://")) else o)
         props.append({"predicate": p, "label": humanize(short_iri(p)), "value": o, "display_value": display})
         if p.endswith("#label"):
             label = str(display)
-        if p.endswith("#type"):
+        if p.endswith("#type") and not is_class:
             entity_type = short_iri(str(o))
     return {
-        "iri": iri, "label": label, "type": entity_type, "properties": props,
+        "iri": iri, "label": label, "type": entity_type,
+        "kind": "ONTOLOGY_CLASS" if is_class else "INSTANCE", "properties": props,
         "incoming": [{
             "subject": r.get("s"),
             "subject_label": r.get("sLabel") or short_iri(r.get("s")),

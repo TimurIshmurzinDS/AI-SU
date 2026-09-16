@@ -1,0 +1,20 @@
+{
+  "run_date_utc": "2026-09-14",
+  "status": "PARTIAL",
+  "temporal_window": {"start": "2024-01-01", "end": "2026-09-14"},
+  "raw_assets_added": 4,
+  "raw_bytes_added": 204238840,
+  "sources": {
+    "NISVR": {"status": "HTTP_502", "assets": 0, "records": 0},
+    "HydroLAKES": {"status": "GLOBAL_ARCHIVE_NOT_DOWNLOADED", "version": "v1", "assets": 0, "polygons": 0},
+    "HydroRIVERS": {"status": "RAW_AND_BBOX_BRONZE", "version": "v1.0", "assets": 1, "subset_reaches": 34706, "invalid_geometries": 0},
+    "HydroBASINS": {"status": "RAW_AND_BBOX_BRONZE", "version": "v1.c", "assets": 2, "levels": {"7": 360, "12": 6035}, "invalid_geometries": 28},
+    "Kazhydromet_EDS": {"status": "STRUCTURALLY_PARSED", "year": 2024, "assets": 1, "pages": 389, "tables": 614, "table_rows": 4211, "evidence_units": 24461, "semantic_observations": null}
+  },
+  "canonical_matches_accepted": 0,
+  "dwh_facts_added": 0,
+  "graph_assertions_added": 0,
+  "bestyubinsk_geometry_status": "NO_VALIDATED_POLYGON_FOUND",
+  "bbox_scope_status": "COARSE_BBOX_SCREENING_ONLY",
+  "parser_targeted_tests_passed": 13
+}

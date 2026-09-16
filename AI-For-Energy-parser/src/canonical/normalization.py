@@ -29,3 +29,17 @@ def normalized_region(value: str | None) -> str:
     if not value:
         return ""
     return SPACE_RE.sub(" ", str(value).strip().casefold())
+
+
+def normalized_hydrological_station_name(value: str) -> str:
+    """Normalize registry and bulletin spellings without using fuzzy matching."""
+    text = normalized_entity_name(value)
+    text = re.sub(r"^(?:р(?:ека)?|оз(?:еро)?)\.?\s*", "", text)
+    text = re.sub(r"\bв\s+(?=\d+(?:[.,]\d+)?\s*км\b)", "", text)
+    text = re.sub(
+        r"\b(?:с|г|п|пос|аул|уроч|ст|ж\.?-?д|д\.?\s*о)\.?\s*",
+        "",
+        text,
+    )
+    text = re.sub(r"[^0-9a-zа-яёәіңғүұқөһ]+", "", text, flags=re.IGNORECASE)
+    return text

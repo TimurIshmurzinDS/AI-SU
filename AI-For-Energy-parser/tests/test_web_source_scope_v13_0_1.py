@@ -19,7 +19,7 @@ def test_gem_hydropower_does_not_allow_other_tracker_paths():
     )
 
 
-def test_kegoc_profile_stays_on_electricity_overview_page():
+def test_kegoc_profile_stays_on_curated_official_electricity_pages():
     profile = (
         WebConnectorRegistry()
         .get(
@@ -27,10 +27,8 @@ def test_kegoc_profile_stays_on_electricity_overview_page():
         )
     )
 
-    assert (
-        profile.allowed_path_prefixes
-        == (
-            "/ru/electric-power/"
-            "elektroenergetika-kazakhstana/",
-        )
+    assert profile.allowed_path_prefixes == (
+        "/ru/electric-power/elektroenergetika-kazakhstana/",
+        "/ru/electric-power/natsionalnaya-energosistema/",
+        "/ru/about/struktura-kompanii/filialy-mes/",
     )

@@ -496,7 +496,7 @@ def harvest_url(
 @app.command("discover-kazhydromet")
 def discover_kazhydromet(
     region: str = typer.Option("all", "--region"),
-    start_date: str = typer.Option("2025-01-01", "--start-date"),
+    start_date: str = typer.Option(date(date.today().year - 2, 1, 1).isoformat(), "--start-date"),
     end_date: str = typer.Option(date.today().isoformat(), "--end-date"),
     limit: int = typer.Option(20, "--limit"),
 ):
@@ -539,7 +539,7 @@ def discover_kazhydromet(
 @app.command("harvest-kazhydromet")
 def harvest_kazhydromet(
     region: str = typer.Option("all", "--region"),
-    start_date: str = typer.Option("2025-01-01", "--start-date"),
+    start_date: str = typer.Option(date(date.today().year - 2, 1, 1).isoformat(), "--start-date"),
     end_date: str = typer.Option(date.today().isoformat(), "--end-date"),
     limit: int = typer.Option(3, "--limit"),
     parse: bool = typer.Option(True, "--parse/--no-parse"),
@@ -678,6 +678,49 @@ def reparse_asset_command(
     reparse_asset(
         asset
     )
+
+
+@app.command("normalize-public-hydro-asset")
+def normalize_public_hydro_asset_command(
+    asset: str = typer.Option(..., "--asset"),
+):
+    """Extract source-quoted Samruk/KOREM facts into Bronze without canonical claims."""
+    from src.sources.connectors.public_hydro_facts import normalize_asset
+
+    console.print(normalize_asset(asset))
+
+
+@app.command("load-samruk-moynak")
+def load_samruk_moynak_command(asset: str = typer.Option(..., "--asset")):
+    """Idempotently publish the explicitly sourced Moynak 2024 annual fact."""
+    from src.sources.connectors.public_hydro_facts import load_samruk_moynak_to_dwh
+
+    console.print(load_samruk_moynak_to_dwh(asset))
+
+
+@app.command("load-korem-awards")
+def load_korem_awards_command(asset: str = typer.Option(..., "--asset")):
+    """Publish source-stated auction winners, capacities and prices."""
+    from src.sources.connectors.public_hydro_facts import load_korem_awards_to_dwh
+
+    console.print(load_korem_awards_to_dwh(asset))
+
+
+@app.command("harvest-data-egov-water")
+def harvest_data_egov_water_command():
+    """Ingest the bounded public water-use dataset through Raw and parser stages."""
+    from src.sources.connectors.data_egov_water import harvest_dataset, normalize_dataset
+
+    manifest = harvest_dataset()
+    console.print({**manifest, "normalized": normalize_dataset(manifest)})
+
+
+@app.command("load-data-egov-water")
+def load_data_egov_water_command():
+    """Publish parsed water-use category values with explicit missing units/periods."""
+    from src.sources.connectors.data_egov_water import load_dataset_to_dwh
+
+    console.print(load_dataset_to_dwh())
 
 
 @app.command("reparse-source")
@@ -1269,6 +1312,14 @@ def harvest_web_command(
         True,
         "--parse/--no-parse",
     ),
+    start_date: str = typer.Option(
+        date(date.today().year - 2, 1, 1).isoformat(),
+        "--start-date",
+    ),
+    end_date: str = typer.Option(
+        date.today().isoformat(),
+        "--end-date",
+    ),
     kind: list[str] = typer.Option(
         [],
         "--kind",
@@ -1312,6 +1363,8 @@ def harvest_web_command(
         parse=parse,
         kinds=kind,
         relevance_terms=relevance_term,
+        start_date=parse_iso_date(start_date),
+        end_date=parse_iso_date(end_date),
     )
 
     if summary and int(summary.get("selected_resources", 0)) < min_selected:
@@ -1516,11 +1569,12 @@ def web_relations_canonical_command(
         "--apply",
         help="Persist VALIDATED web relations and assertions into canonical storage.",
     ),
+    offline: bool = typer.Option(False, "--offline", help="Use the latest stored semantic previews; no external requests."),
 ):
     from src.cli_web_relations_canonical import run
 
     run(
-        apply=apply
+        apply=apply, offline=offline
     )
 
 
@@ -2023,7 +2077,7 @@ def backfill_command(
         ),
     ),
     from_date: str = typer.Option(
-        "2025-01-01",
+        date(date.today().year - 2, 1, 1).isoformat(),
         "--from-date",
         help="Inclusive YYYY-MM-DD start date.",
     ),

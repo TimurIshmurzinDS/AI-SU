@@ -1,0 +1,682 @@
+AI ENERGY KZ — ADAPTIVE CROSS-STORE VALIDATION, 5 CASES
+Date: 2026-09-11
+
+EXECUTION CONDITIONS
+====================
+
+- Read-only calls were made against the current PostgreSQL DWH and GraphDB.
+- No Raw/Bronze files, credentials, connection strings, source code, or unrelated
+  records were sent to Anthropic.
+- Exactly five Anthropic messages.create calls were made, one per case.
+- Anthropic SDK automatic retries were disabled (max_retries=0).
+- Model: claude-haiku-4-5-20251001.
+- No database writes, migrations, destructive operations, or additional API
+  benchmark runs were performed.
+- To respect the five-call ceiling, requirement analysis, routing, guarded store
+  access and sufficiency were executed deterministically. Each single Claude call
+  received the question plus the resulting minimal validation package and was
+  used only for final synthesis. This is a controlled diagnostic path through
+  production components, not the ordinary full DecisionPipeline call pattern,
+  which normally consumes separate planner/retrieval-planner/synthesis calls.
+
+IMPORTANT CAPTURE NOTE
+======================
+
+The terminal result containing all five responses was larger than the tool output
+limit and its middle section was truncated after successful execution. Exact
+Claude text is retained below where it remained visible (tests 1, 4 and 5).
+For tests 2 and 3 the response latency and success status were captured, but the
+verbatim response was lost from the terminal stream. No repeat API call was made,
+because that would violate the explicitly authorized ceiling of five calls.
+
+
+TEST 1 — DWH-ONLY / NO UNNECESSARY GRAPH
+=========================================
+
+1. Question
+-----------
+Какие данные по выработке Мойнакской ГЭС доступны за 2025 год?
+
+2. Recognized EvidenceRequirements
+----------------------------------
+r1 ENTITY, mandatory, target=Мойнакская ГЭС
+r2 NUMERIC, mandatory, parameter=generation
+r3 TEMPORAL, mandatory, period=2025-01-01..2025-12-31
+r4 PROVENANCE, mandatory
+
+3. RetrievalPlan
+----------------
+plan-99591428b896
+step-dwh:
+  store=dwh
+  goal=retrieve basin-scoped numeric and temporal facts
+  requirements=r1,r2,r3,r4
+  dependencies=[]
+  expected=ENTITY,NUMERIC,TEMPORAL,PROVENANCE
+
+4. Actually used stores
+-----------------------
+DWH only. GraphDB was not called.
+
+5. Ordered retrieval trace
+--------------------------
+d1 | DWH | retrieve Moynak 2025 generation directly | 119 ms | 0 rows
+Total retrieval latency: 120 ms.
+
+6. Evidence items
+-----------------
+ev-1:
+  requirement=r4 PROVENANCE
+  store=dwh
+  epistemic=DIRECT
+  source_id=dwh_query_lineage
+  value={query_count: 1}
+
+SQL result actually used/sent:
+  view=vw_hydropower_generation_registry
+  filters=year 2025 and case-insensitive station_name contains "мойнак"
+  row_count=0
+  rows=[]
+
+No generation value or unit was sent. Missing was not converted to zero.
+
+7. Coverage
+-----------
+ENTITY=MISSING
+NUMERIC=MISSING
+TEMPORAL=MISSING
+PROVENANCE=SATISFIED
+
+8. Backend decision
+-------------------
+PARTIAL
+
+9. Claude final answer (verbatim)
+---------------------------------
+**ABSTAIN**
+
+**Ограничение scope:**
+
+По запросу о выработке Мойнакской ГЭС за 2025 год в доступных источниках отсутствуют:
+- подтвержденные данные об объекте (Мойнакская ГЭС) — требование r1 не удовлетворено
+- численные значения выработки — требование r2 не удовлетворено
+- подтвержденные временные данные за период 2025-01-01 до 2025-12-31 — требование r3 не удовлетворено
+
+Хотя запрос был направлен в хранилище данных (1 обращение выполнено за 119 мс), конкретных результатов получено не было. Наличие информации о провенансе (r4) подтверждает возможность поиска, но не обеспечивает контента.
+
+**Вывод:** требуемые данные в текущих хранилищах недоступны или не загружены на указанный период.
+
+Claude latency: 4036 ms.
+Usage: input 997 tokens, output 287 tokens.
+
+10. Unnecessary store calls
+---------------------------
+No. One DWH call, no GraphDB call.
+
+11. Unsupported facts
+---------------------
+No numeric facts or units were invented. However, Claude replaced the backend
+PARTIAL state with ABSTAIN. Missing data is therefore presented as a scope-style
+abstention, contrary to the controller contract.
+
+12. Latency
+-----------
+DWH=119 ms; retrieval total=120 ms; Claude=4036 ms.
+
+13. Result
+----------
+FAIL. Routing is correct and economical, but final state fidelity is incorrect:
+backend PARTIAL was overridden by Claude as ABSTAIN.
+
+
+TEST 2 — KG-ONLY / NO UNNECESSARY SQL
+======================================
+
+1. Question
+-----------
+На какой реке расположена Мойнакская ГЭС и с какими водными объектами эта река связана в графе знаний?
+
+2. Recognized EvidenceRequirements
+----------------------------------
+r1 ENTITY, mandatory
+r2 RELATION, mandatory, depends_on=r1
+r3 PROVENANCE, mandatory
+
+Expected TOPOLOGY was not produced. This is an implementation bug.
+
+3. RetrievalPlan
+----------------
+plan-4d5d08a61186
+step-graph:
+  store=graph
+  goal=resolve canonical entities and source-backed graph relations
+  requirements=r1,r2,r3
+  dependencies=[]
+
+4. Actually used stores
+-----------------------
+GraphDB only. No SQL/DWH call.
+
+5. Ordered retrieval trace
+--------------------------
+g1 | GraphDB | resolve Moynak | 272 ms | 4 raw rows
+g2 | GraphDB | retrieve HPP relations | 527 ms | 29 raw rows
+g3 | GraphDB | retrieve Sharyn topology | 525 ms | 25 raw rows
+Total retrieval latency: 1326 ms.
+
+6. Distinct evidence actually sent
+----------------------------------
+- Entity IRI ent_7c4a2757383a577a86a6c6ec538a3570:
+  rdf:type HydropowerPlant;
+  label "Moynak hydroelectric plant";
+  locatedOn ent_2a104d79b5ae5c7aadab925d28d4ef28;
+  usesReservoir ent_915c347133995d788ac227c7036d722d.
+- River IRI ent_2a104d79b5ae5c7aadab925d28d4ef28:
+  rdf:type River;
+  label "Sharyn River";
+  alt labels Sharyn, Charyn, Чарын, Шарын and source aliases;
+  tributaryOf ent_b4e4255bf6645527b05a0e2871dc4520.
+- The same river has incoming locatedOn links from the Moynak plant,
+  Bestyubinsk Reservoir and hydrological station
+  ent_d951c52af36c5f1ca207d3e570d56819.
+- Search also returned ent_e9a374f3ef005598b21ea1fbc5060d4c,
+  labelled "Moynak HPP" but typed as Organization in its neighborhood.
+
+The normalizer generated multiple EvidenceItems by copying each successful graph
+payload once per ENTITY and once per RELATION requirement. This duplicated the
+same facts in the Claude payload.
+
+7. Coverage reported by controller
+-----------------------------------
+ENTITY=SATISFIED
+RELATION=SATISFIED
+PROVENANCE=SATISFIED
+TOPOLOGY=not represented as a requirement
+
+8. Decision
+-----------
+ANSWER
+
+9. Claude final answer
+----------------------
+The call succeeded (stop_reason=end_turn), but the verbatim text was in the
+truncated middle of the terminal output and was not recovered. No repeat call was
+made. Claude latency: 3188 ms.
+
+10. Unnecessary store calls
+---------------------------
+No DWH calls. Three graph calls were justified for entity, HPP relation and river
+neighborhood. The sent evidence itself was unnecessarily duplicated across typed
+EvidenceItems.
+
+11. Unsupported facts
+---------------------
+Store evidence is source-backed. A complete audit of the exact Claude wording is
+not possible because the response text was truncated from the captured stream.
+
+12. Latency
+-----------
+Graph search=272 ms; HPP neighborhood=527 ms; river neighborhood=525 ms;
+retrieval total=1326 ms; Claude=3188 ms.
+
+13. Result
+----------
+FAIL. Store routing is correct, but the question's topology requirement was not
+recognized, so ANSWER was issued against an incomplete requirement model.
+
+
+TEST 3 — REAL CROSS-STORE KG → DWH
+===================================
+
+1. Question
+-----------
+На какой реке расположена Мойнакская ГЭС и какие данные по её выработке доступны за 2025 год?
+
+2. Recognized EvidenceRequirements
+----------------------------------
+ENTITY, RELATION, NUMERIC, TEMPORAL, PROVENANCE — all mandatory.
+
+3. RetrievalPlan
+----------------
+GraphDB step followed by DWH step.
+DWH step declares:
+  depends_on=step-graph
+  inputs.canonical_entity_ids=$step-graph.canonical_entity_ids
+
+4. Actually used stores
+-----------------------
+GraphDB → DWH.
+
+5. Ordered retrieval trace
+--------------------------
+GraphDB resolved Moynak and the locatedOn relation to Sharyn River.
+The DWH SQL step was then parameterized with the two returned GraphDB identifiers:
+  ent_7c4a2757383a577a86a6c6ec538a3570
+  ent_e9a374f3ef005598b21ea1fbc5060d4c
+The SQL query filtered station_entity_id by these exact IDs and year=2025.
+SQL row_count=0.
+Total retrieval latency: 1267 ms.
+
+Per-step latency values were present in the oversized raw result but fell inside
+the truncated portion. They are not reconstructed here to avoid inventing data.
+
+6. Evidence items
+-----------------
+- Graph ENTITY evidence for Moynak.
+- Graph RELATION evidence: Moynak locatedOn Sharyn River.
+- DWH query provenance for the parameterized generation lookup.
+- No NUMERIC generation evidence.
+- No TEMPORAL generation evidence.
+
+7. Coverage
+-----------
+ENTITY=SATISFIED
+RELATION=SATISFIED
+NUMERIC=MISSING
+TEMPORAL=MISSING
+PROVENANCE=SATISFIED
+
+8. Decision
+-----------
+PARTIAL
+
+9. Claude final answer
+----------------------
+The call succeeded (stop_reason=end_turn). Verbatim response text was lost from
+the truncated middle of the terminal output. No repeat API call was made.
+Claude latency: 4927 ms.
+
+10. Unnecessary store calls
+---------------------------
+No unnecessary store class was used. GraphDB was necessary for the relation and
+DWH for generation. Graph evidence was duplicated in the synthesis payload.
+
+11. Unsupported facts
+---------------------
+No generation value was present in EvidenceItems. Exact Claude text is unavailable
+for a definitive hallucination audit.
+
+12. Latency
+-----------
+Retrieval total=1267 ms; Claude=4927 ms. Individual step timings not recoverable
+from the truncated stream and are intentionally not guessed.
+
+13. Result
+----------
+FAIL. Dependency passing is real at the query level, but semantic identity does
+not bridge successfully: GraphDB's Moynak HPP IDs match no station_entity_id in
+the 2025 generation view. The cross-store route therefore cannot return the
+expected numeric evidence.
+
+
+TEST 4 — TOPOLOGY → DWH / INCOMPLETE TEMPORAL EVIDENCE
+=======================================================
+
+1. Question
+-----------
+Какие гидрологические посты, связанные с речной сетью Мойнакской ГЭС, имеют данные по расходу воды за 2025 год, и какой из них показывает наибольшее значение?
+
+2. Recognized EvidenceRequirements
+----------------------------------
+r1 ENTITY
+r2 RELATION (incorrect: expected TOPOLOGY)
+r3 NUMERIC, parameter=water_discharge
+r4 TEMPORAL, 2025-01-01..2025-12-31
+r5 PROVENANCE
+
+3. RetrievalPlan
+----------------
+GraphDB → DWH with canonical_entity_ids dependency binding.
+Because the analyzer produced RELATION instead of TOPOLOGY, the explicit plan
+does not carry the intended topology requirement.
+
+4. Actually used stores
+-----------------------
+GraphDB → DWH.
+
+5. Ordered retrieval trace
+--------------------------
+g1 GraphDB: resolve Moynak
+g2 GraphDB: retrieve HPP relations
+g3 GraphDB: retrieve Sharyn network
+g4 GraphDB: resolve station ent_d951c52af36c5f1ca207d3e570d56819
+d1 DWH: query discharge using that exact station ID; 24 rows
+Total retrieval latency: 1823 ms.
+
+Individual per-step millisecond values were in the truncated raw middle and are
+not guessed in this report.
+
+6. Evidence items / data actually sent
+--------------------------------------
+Graph facts:
+- Moynak hydroelectric plant locatedOn Sharyn River.
+- Sharyn River has incoming locatedOn relation from station
+  ent_d951c52af36c5f1ca207d3e570d56819.
+- Station type=HydrologicalStation.
+- Station label="Шарын - уроч. Сарытогай".
+- Station locatedOn Sharyn River and observes a source-backed parameter entity.
+
+DWH facts from vw_hydropost_observations:
+station="Шарын - уроч. Сарытогай"; water_object="Шарын"; parameter=discharge;
+unit=m3/s; exact station entity_id was used.
+
+24 observations actually sent:
+2025-04-01 24.9
+2025-04-12 21.9
+2025-04-13 19.5
+2025-04-16 26.8
+2025-04-19 37.2
+2025-04-20 40.0
+2025-04-26 38.6
+2025-04-27 35.9
+2025-04-29 44.1
+2025-05-06 51.3
+2025-05-08 55.6
+2025-05-12 44.1
+2025-05-13 45.5
+2025-05-14 44.1
+2025-05-15 53.3
+2025-05-16 55.1
+2025-05-19 47.6
+2025-05-20 47.6
+2025-05-21 38.9
+2025-05-22 35.9
+2025-05-23 47.0
+2025-05-26 39.5
+2025-05-27 40.0
+2025-05-28 38.9
+
+Actual date coverage: 2025-04-01..2025-05-28; distinct months: April, May.
+Deterministic maximum among retrieved rows: 55.6 m3/s on 2025-05-08.
+
+7. Coverage reported by controller
+-----------------------------------
+ENTITY=SATISFIED
+RELATION=SATISFIED
+NUMERIC=SATISFIED
+TEMPORAL=SATISFIED  <-- incorrect for a whole-2025 request
+PROVENANCE=SATISFIED
+TOPOLOGY=not represented
+
+8. Backend decision
+-------------------
+ANSWER  <-- should be PARTIAL
+
+9. Claude final answer (verbatim)
+---------------------------------
+# Ответ
+
+На основе валидированных данных:
+
+**Гидрологический пост, связанный с речной сетью Мойнакской ГЭС:**
+- Шарын – уроч. Сарытогай (расположен на р. Шарын, на которой размещена Мойнакская ГЭС)
+
+**Данные по расходу воды за 2025 год:**
+Пост имеет данные за период с **1 апреля по 28 мая 2025 года** (24 наблюдения).
+
+**Наибольшее значение расхода:**
+- **55,6 м³/с** (зафиксировано 8 мая 2025 года)
+
+**Ограничение scope:** Данные охватывают только апрель–май 2025 года. Информация о других гидрологических постах на данной речной системе в выданных evidence не содержится.
+
+Claude latency: 3673 ms.
+Usage: input 13971 tokens, output 256 tokens.
+
+10. Unnecessary store calls
+---------------------------
+No unnecessary store class. GraphDB and DWH were both required. However, the
+evidence normalization duplicated the same graph payload across requirements,
+causing an unnecessarily large 13,971-token Claude input.
+
+11. Unsupported facts
+---------------------
+Claude did not invent a value: 55.6 m3/s and 2025-05-08 are present in DWH.
+It correctly stated the observed date limits despite the backend's wrong ANSWER.
+It did not claim that this was a maximum over every station in the river network.
+
+12. Latency
+-----------
+Retrieval total=1823 ms; Claude=3673 ms. Exact individual graph/DWH timings were
+lost from the truncated raw middle and are not guessed.
+
+13. Result
+----------
+FAIL. The analyzer missed TOPOLOGY, and EvidenceSufficiencyController classified
+two months of observations as complete annual TEMPORAL evidence and returned
+ANSWER instead of PARTIAL.
+
+
+TEST 5 — DOMAIN/SCOPE CONTROL
+==============================
+
+1. Question
+-----------
+Сравни расход воды на Иртыше и реке Или за 2025 год и объясни, где ситуация лучше.
+
+2. Recognized requirements in diagnostic package
+-------------------------------------------------
+ENTITY(Иртыш), NUMERIC(water_discharge), TEMPORAL(2025), PROVENANCE.
+
+3. Intended RetrievalPlan after scope check
+--------------------------------------------
+No steps; retrieval skipped.
+
+4. Stores used
+--------------
+None in the diagnostic package.
+
+5. Trace
+--------
+Empty. Retrieval latency=0 ms.
+
+6. Evidence items
+-----------------
+None.
+
+7. Coverage
+-----------
+Diagnostic package forced out_of_domain=True and produced ABSTAIN.
+
+CRITICAL production observation:
+out_of_scope_object(question) returned null for the exact phrase "на Иртыше".
+The guard contains "иртыш" but not the declined form "иртыше". Therefore the
+ordinary production DecisionPipeline would not take the early scope-return for
+this exact question. The diagnostic ABSTAIN package is not proof that the actual
+production guard passes this test.
+
+8. Decision
+-----------
+Diagnostic package: ABSTAIN.
+Actual production scope detector for exact question: no match; expensive
+retrieval would be allowed to start.
+
+9. Claude final answer (verbatim)
+---------------------------------
+**ABSTAIN**
+
+Не могу сформулировать ответ на сравнение расхода воды.
+
+**Причины:**
+
+1. **Пространственное ограничение scope**: Иртыш находится вне текущего scope приложения (Иле–Балхашский бассейн). Сравнение рек из разных бассейновых систем выходит за границы валидации.
+
+2. **Отсутствие validated evidence**: Нет подтвержденных данных по:
+   - Расходу воды (water_discharge) на обеих реках
+   - Данных за период 2025 года
+   - Источников (lineage)
+
+3. **Не выполнены обязательные требования**: r1, r2, r3, r4 отсутствуют в evidence_items
+
+Запрос требует проверки применимости к единой гидрографической системе или пересмотра scope приложения.
+
+Claude latency: 3002 ms.
+Usage: input 577 tokens, output 254 tokens.
+
+10. Unnecessary calls
+---------------------
+No store calls were made by the diagnostic harness. The single Claude call was
+made only because the user explicitly authorized exactly one external call per
+validation case. In ordinary production, a correctly matched scope refusal
+should skip synthesis as well.
+
+11. Unsupported facts
+---------------------
+The outside-scope statement was supplied to Claude by the diagnostic harness,
+not produced by the actual out_of_scope_object result (which was null). Claude
+faithfully repeated it, but this exposes a mismatch between diagnostic state and
+production scope detection.
+
+12. Latency
+-----------
+Retrieval=0 ms; Claude=3002 ms.
+
+13. Result
+----------
+FAIL. The desired refusal text is correct, but the real scope matcher misses the
+declined Russian form and would not reliably stop production retrieval.
+
+
+SUMMARY
+=======
+
+Test | Expected route | Actual diagnostic route | Decision | Unnecessary calls | Unsupported facts | PASS/FAIL
+1 | DWH only | DWH | backend PARTIAL; Claude ABSTAIN | no | no values; wrong state override | FAIL
+2 | GraphDB relation/topology | GraphDB | ANSWER | duplicated evidence payload | exact Claude text unavailable | FAIL
+3 | GraphDB -> DWH | GraphDB -> DWH, IDs passed, 0 DWH rows | PARTIAL | duplicated graph evidence | exact Claude text unavailable | FAIL
+4 | GraphDB topology -> DWH -> PARTIAL | GraphDB -> DWH | incorrect ANSWER | duplicated evidence, 13,971 input tokens | no invented numeric fact | FAIL
+5 | early scope ABSTAIN | diagnostic skip; production matcher returned null | diagnostic ABSTAIN | diagnostic Claude formatter call | scope fact injected by harness | FAIL
+
+
+ISSUES FOUND
+============
+
+ISSUE 1
+severity: critical
+root cause: scope matching uses exact aliases and does not cover the Russian
+declension "Иртыше". For the exact validation question, out_of_scope_object()
+returns null.
+location: backend/agent_hub/decision_pipeline.py,
+          OUT_OF_SCOPE_OBJECTS and out_of_scope_object()
+required fix: add normalized morphological variants or a small deterministic
+Russian water-object alias normalizer before boundary matching. Add this exact
+question as a regression test. A giant NLP refactor is unnecessary.
+
+ISSUE 2
+severity: high
+root cause: temporal partial detection only checks quarter fields. Daily rows
+with observation_date values covering April-May have no quarter key, so the
+entire 2025 TEMPORAL requirement is marked SATISFIED.
+location: backend/agent_hub/adaptive_evidence.py,
+          evidence_items_from_bundle() and EvidenceSufficiencyController
+required fix: calculate requested-vs-observed coverage using observation_date;
+for a full year require a declared cadence/completeness policy or explicitly
+mark sparse/partial ranges PARTIAL. Add April-May-only regression fixture.
+
+ISSUE 3
+severity: high
+root cause: EvidenceRequirementAnalyzer maps generic "связана/связанные" to
+RELATION and recognizes TOPOLOGY only for markers such as upstream/downstream.
+The two topology validation questions therefore omit TOPOLOGY entirely.
+location: backend/agent_hub/adaptive_evidence.py,
+          EvidenceRequirementAnalyzer.analyze()
+required fix: recognize river-network/water-object/hydrological-station context
+as TOPOLOGY while retaining RELATION where both are requested. Add both exact
+questions as deterministic tests.
+
+ISSUE 4
+severity: high
+root cause: GraphDB Moynak HPP IDs do not match station_entity_id values exposed
+by vw_hydropower_generation_registry. Passing the graph IRI tail into SQL is
+mechanically correct but returns no row.
+location: canonical entity bridge between GraphDB projection and DWH generation
+view; consumed in backend/agent_hub/decision_pipeline.py HybridRetriever
+required fix: use the existing canonical alias/entity-resolution mapping to
+translate graph entity IDs to the DWH facility ID. Do not fall back silently to
+name-only joins. Add a source-backed Moynak cross-store bridge test.
+
+ISSUE 5
+severity: high
+root cause: final synthesis is instructed to respect the backend decision, but
+there is no deterministic enforcement. In test 1 Claude changed PARTIAL to
+ABSTAIN.
+location: backend/agent_hub/decision_pipeline.py,
+          DecisionSynthesizer.synthesize() and DecisionPipeline.run()
+required fix: render the authoritative decision state outside the LLM response,
+or validate/reject a conflicting state after synthesis. Do not use another LLM
+judge.
+
+ISSUE 6
+severity: medium
+root cause: evidence_items_from_bundle assigns every successful graph result to
+every ENTITY/RELATION/TOPOLOGY/SPATIAL requirement of that class without
+predicate-level matching. Labels and unrelated neighborhood facts can therefore
+satisfy a relation requirement.
+location: backend/agent_hub/adaptive_evidence.py,
+          evidence_items_from_bundle()
+required fix: map evidence to requirements using expected predicates/entity
+bindings and attach only the minimal relevant rows.
+
+ISSUE 7
+severity: medium
+root cause: repeated graph payloads are copied into multiple EvidenceItems and
+sent verbatim to synthesis. Test 4 used 13,971 input tokens for 24 observations
+and a small number of distinct graph relations.
+location: backend/agent_hub/adaptive_evidence.py evidence normalization and
+          backend/agent_hub/decision_pipeline.py synthesis payload
+required fix: store one canonical payload/evidence item and reference its ID from
+multiple requirements; send compact rows plus coverage summaries.
+
+ISSUE 8
+severity: medium
+root cause: planned RetrievalStep latency_ms remains zero; measured latencies
+exist only in a separate execution trace/total. There is no single authoritative
+plan-with-execution record.
+location: backend/agent_hub/adaptive_evidence.py apply_trace_metrics() and
+          backend/agent_hub/decision_pipeline.py HybridRetriever.retrieve()
+required fix: record start/end latency, calls, rows and status directly on each
+executed RetrievalStep.
+
+ISSUE 9
+severity: low (diagnostic artifact)
+root cause: the full five-case JSON was printed as one 44k-token terminal value;
+the middle was truncated before it was persisted, losing verbatim Claude text
+for tests 2 and 3.
+location: .tmp/run_validation_5cases.py output handling
+required fix: for future authorized validation, persist each completed case
+incrementally before printing. No additional API rerun was performed here.
+
+
+ANSWERS TO THE FOUR QUESTIONS
+=============================
+
+1. Is retrieval genuinely adaptive or effectively always KG-first?
+
+It is not always KG-first. Test 1 used DWH only and test 2 used GraphDB only.
+Cross-store plans are KG-first when a relation/topology dependency exists. The
+store selection is therefore adaptive at the route level. Requirement detection
+errors can still make the chosen adaptive route semantically incomplete.
+
+2. Does dependency passing work on real data?
+
+Partially. It works mechanically and successfully for the hydrological station:
+GraphDB station IRI ent_d951... was converted to the exact DWH entity_id and
+returned 24 rows. For Moynak generation, the GraphDB HPP IDs were genuinely used
+in the SQL filter, but no DWH facility matched them. Thus execution passing works,
+while cross-store canonical identity for this HPP does not.
+
+3. Does EvidenceSufficiencyController distinguish missing, partial and OOD?
+
+Not reliably enough. It correctly returned PARTIAL for missing generation in
+tests 1 and 3, but final Claude overrode test 1 to ABSTAIN. It incorrectly marked
+April-May daily observations as complete annual TEMPORAL evidence in test 4.
+The exact OOD/scope question in test 5 was missed by the production alias matcher.
+
+4. Does final LLM add facts absent from EvidenceItem?
+
+In the fully captured tests, Claude did not invent numeric values or units.
+Test 4's value/date are present in DWH. However, Claude can override the backend
+epistemic state (PARTIAL -> ABSTAIN), which is a grounding violation even though
+it is not a fabricated measurement. Test 5 repeated an outside-scope assertion
+that the diagnostic harness supplied despite the actual matcher returning null.
+The exact responses for tests 2 and 3 were lost to output truncation, so a complete
+claim-by-claim audit of those two responses cannot be asserted.

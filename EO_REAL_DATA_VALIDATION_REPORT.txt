@@ -1,0 +1,184 @@
+EARTH OBSERVATION VALIDATION V1 — REAL-DATA AUDIT AND SCIENTIFIC STATUS
+Project: C:\Users\Timur\Desktop\AI-For-Energy
+Date: 2026-09-14
+Pilot entity: Bestyubinsk Reservoir / Бестюбинское водохранилище
+Canonical entity ID: ent_915c347133995d788ac227c7036d722d
+
+SUMMARY
+The production-shaped scientific workflow and local rasterio path are tested,
+but a real Bestyubinsk AOI polygon was not found. No real Sentinel scene,
+area, change, reference accuracy or EO–DWH association is claimed. Status:
+PARTIAL / MISSING_GEOMETRY. No Copernicus or paid LLM calls were made.
+
+1. GEOMETRY SOURCE / PROVENANCE
+Local search covered Raw/Bronze manifests and storage, parser hydrography and
+canonical entities, graph export and live GraphDB, DWH catalog, mapshape and
+QGIS generated layers. Live GraphDB entity is Reservoir, with locatedIn and
+locatedOn Sharyn River, but no asWKT/hasGeometry polygon. DWH geometric columns
+are for energy facilities/units or map points, not this reservoir. Generated
+QGIS reservoir.geojson has one Point; basin_boundary.geojson is MultiPolygon
+for the basin, not the reservoir. Parser canonical record explicitly says
+"No coordinates are created by V14.5Q". No eligible source-backed polygon.
+
+External public-source search found operator descriptions and a *rough* map
+location/extent, not a downloadable verified reservoir polygon. Moynak HPP
+states area about 10 sq. km, but that scalar cannot define a boundary:
+https://moynak.kz/ru/i3242
+The secondary map vicinity (42.99544..43.03339 N,
+78.83413..78.95714 E) is used only to screen an unrelated proposed polygon,
+never as AOI polygon:
+https://en-gb.topographic-map.com/map-4pbqtp/Бестюбинское-водохранилище/
+
+Controlled ingestion added in backend/eo/geometry_registry.py and
+geometry_cli.py. Operator-supplied GeoJSON is size-limited, requires explicit
+CRS, HTTPS source declaration and identity basis. It stores raw source,
+normalized polygon, separate SHA-256 checksums, a SourceAsset-compatible
+manifest in the existing parser Bronze catalog, and GeometryValidationRecord
+(canonical ID, type, CRS, area, source/asset/date, notes, provenance).
+Ingest state is PENDING_REVIEW; a reviewer must explicitly approve source
+identity before EO resolver can use it. Geometry is not inserted into canonical
+KG as original fact. Self-intersections, Point, non-Reservoir, out-of-scope,
+oversized, unrelated-location and ambiguous multiple approved AOIs are rejected.
+The source URL in this workflow is operator-declared, NOT auto-fetched.
+No external polygon was ingested or approved in this run.
+
+2. LIVE PROVIDER CALLS
+Copernicus STAC searches: 0. Asset opens/downloads: 0. Scenes used: 0.
+Anthropic/other paid LLM calls: 0. No credentials transmitted.
+Without validated AOI, no truthful search payload can be formed.
+POST /api/eo/preview now provides operator-visible provider, endpoint,
+actual AOI, windows, expected <=2 STAC searches/<=2 scenes, B03/B08/optional
+SCL logical asset opens and credential caveat. Execute requires matching
+preview_id, so a blind live call is blocked. Once a live run is explicitly
+started, network/execution events are stored under data/derived_gis/network_audit.
+Actual GDAL HTTP range-request count and transferred bytes are not yet
+instrumented, so preview gives logical asset opens, not a false HTTP count.
+
+3. SCENES USED
+None. Acquisition dates/cloud metadata unavailable. No scene was fabricated.
+The current CDSE STAC adapter can discover scenes, but S3 assets require
+separate configured access and non-COG remote files are not downloaded whole.
+
+4. PROCESSING
+Rasterio 1.5.1 installed in root project .venv only; parser .venv and global
+Python were not modified. backend/requirements.txt now constrains >=1.4,<2.
+Local COG test wrote three real tiled GeoTIFFs, performed AOI-window reads,
+CRS transform, nearest SCL alignment, nodata masking, rasterio polygonization
+and geodesic area. RasterWindow/WaterExtentResult record backend RASTERIO.
+Scientific live execution refuses TEST_FALLBACK; NumPy fallback remains only
+for small deterministic tests. This validates the local rasterio code path,
+not access to CDSE assets or correctness on real imagery.
+
+5. REAL COMPUTED AREAS
+None. area_m2 and area_km2 for Bestyubinsk are NOT available.
+There is no first real EO result and no two-date surface-water comparison.
+Do not quote operator design area (~10 km2) as a computed EO result.
+
+6. VALIDATION REFERENCE
+No independent real reference water mask/polygon was available. N=0 real
+validation scenes, below the requested target of >=5 usable scenes.
+The new reference workflow accepts independent MANUAL_REVIEW,
+INDEPENDENT_PRODUCT or AUTHORITATIVE_POLYGON sources, requires source ID,
+same-grid or explicit nearest-neighbour alignment, and independent reference
+area. It rejects using NDWI output itself as reference.
+
+7. PRECISION / RECALL / F1 / IOU
+Real Bestyubinsk metrics: NOT AVAILABLE.
+Synthetic unit fixture with 24 TP, 1 FP, 1 FN gave exact expected:
+precision = 24/25 = 0.96; recall = 24/25 = 0.96;
+F1 = 24/25 = 0.96; IoU = 24/26 ~= 0.9231.
+This proves formula implementation only, NOT remote-sensing accuracy.
+Area absolute/relative error are supported when an independent reference
+area is provided; no real reference error is reported.
+
+8. THRESHOLD SENSITIVITY
+Predeclared grid: -0.10, -0.05, 0.00, 0.05, 0.10.
+Grid execution was tested on a synthetic raster/reference fixture only.
+No real-scene F1/IoU/area-error grid exists; threshold 0 is not shown optimal.
+No calibration and validation split was possible with zero real scenes.
+
+9. EO UNCERTAINTY / QUALITY
+WaterExtentResult now exposes valid_pixel_ratio, excluded_pixel_ratio,
+cloud_or_shadow_ratio when SCL exists, spatial_resolution_m, threshold,
+reference_validation_status/metrics and processing_backend. ComputationRecord
+preserves these measurable fields. No invented confidence probability.
+Limits: scene cloud metadata != AOI cloud fraction; SCL absent -> partial;
+NDWI threshold/classification is uncertain; observed surface area != volume;
+COG access, exact downloaded bytes and end-to-end timeout unproven for CDSE.
+
+10. EO–DWH LINKAGE
+Exact live KG path found:
+Reservoir ent_915c347133995d788ac227c7036d722d
+  --locatedOn--> Sharyn River ent_2a104d79b5ae5c7aadab925d28d4ef28
+  <--locatedOn-- HydrologicalStation ent_d951c52af36c5f1ca207d3e570d56819.
+Read-only DWH query by that exact station ID (not by name) found, for
+2025-05-01..2025-08-31: 15 water_level observations in cm and 15 discharge
+observations in m3/s. This confirms data availability, but the KG path means
+SAME_RIVER_ONLY. It does NOT establish that station level equals reservoir
+water level, nor upstream/downstream direction. Cross-store package therefore
+remains PARTIAL unless a validated hydrological linkage is supplied.
+
+11. TEMPORAL ALIGNMENT
+TemporalAlignmentRecord is deterministic, tolerance configurable (default
+48h, max 168h). A fully timestamped UTC pair has exact delta_hours/days.
+Daily DWH date-only observations report delta_days and
+DATE_MATCH_TIME_UNKNOWN, never a fabricated measurement hour. A date one
+month away is OUT_OF_WINDOW. No real EO acquisition date exists; actual
+EO–DWH paired N=0.
+
+12. ASSOCIATION
+No real association calculated: paired N=0 -> INSUFFICIENT_SAMPLE.
+The implementation requires >=5 independent paired dates, finite/nonconstant
+values and compatible units before Pearson/Spearman. Even with N>=5,
+SAME_RIVER_ONLY yields INSUFFICIENT_LINKAGE, not a reservoir-gauge conclusion.
+Synthetic tests verify Pearson/Spearman formulas and guards. Result type is
+TEMPORAL_ASSOCIATION / ASSOCIATION_NOT_CAUSAL, never CAUSAL_EFFECT.
+
+13. FAILED / PARTIAL ACCEPTANCE CASES
+A geometry: MISSING_GEOMETRY (honest failure after local/public search).
+B first real Sentinel scene: NOT RUN; blocked by A and unverified asset access.
+C two-date area comparison: NOT RUN; no first scene.
+D no volume hallucination: PASS in code/test; surface area != volume.
+E real reference validation: NOT RUN; zero real scenes/reference masks.
+F EO+DWH package: PARTIAL; exact KG→DWH station path exists, but no EO and
+  station linkage is same-river only.
+G exploratory association: INSUFFICIENT_SAMPLE (N=0), with linkage caveat.
+QGIS WMS snapshot was not altered or republished.
+
+14. TESTS / BUILD
+Safe backend suite using root .venv: 139 passed, 21 dependency warnings.
+Frontend TypeScript + Vite production build: PASS; existing large-bundle
+warning persists (>500 kB). No default test invokes external API or LLM.
+New tests cover geometry review/invalid polygon/Point, actual local COG window,
+projected-scene CRS transform and nearest reference-mask alignment,
+RASTERIO marker and TEST_FALLBACK live rejection, reference metrics, fixed
+threshold grid, temporal alignment, insufficient sample, synthetic Pearson/
+Spearman, non-causal label and exact KG→DWH canonical bridge.
+The generated geometry manifest was additionally parsed successfully by the
+existing parser SourceAsset model (local_file / raw_saved / VALIDATED metadata).
+
+15. SCIENTIFIC INTERPRETATION
+The project now has a provenance-aware, quality-annotated protocol capable of
+producing auditable EO observations once a verified AOI and accessible assets
+exist. It has *not* measured Bestyubinsk water extent. Local rasterio and
+synthetic metric tests establish software behavior, not ecological/hydrological
+accuracy. Existing water-level/discharge observations at a same-river station
+can be shown as context, not attributed to the reservoir or interpreted as
+causal response to its area.
+
+WHAT IS NOW SCIENTIFICALLY DEMONSTRATED
+- Reproducible local COG AOI-window -> aligned bands/SCL -> NDWI -> mask ->
+  polygon -> geodesic-area computation path using rasterio.
+- Exact deterministic reference-metric and threshold-grid calculations on
+  controlled synthetic fixtures.
+- Canonical KG path to a DWH station and an explicit assessment of the
+  linkage limitation; date-only versus timestamp alignment is not conflated.
+- No unsupported volume or causal conclusion from these data.
+
+WHAT IS STILL ONLY A HYPOTHESIS
+- That a future source-backed Bestyubinsk polygon can be validated as the
+  appropriate AOI and the CDSE assets can be accessed as bounded COG windows.
+- That NDWI with any threshold has acceptable real-scene precision/recall/IoU.
+- That surface-water area changes correlate with an appropriately linked gauge
+  after adequate temporal matching and sample size.
+- Any claim about reservoir volume, hydrological cause, or method superiority.

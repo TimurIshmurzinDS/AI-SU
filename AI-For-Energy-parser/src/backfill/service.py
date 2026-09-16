@@ -11,6 +11,8 @@ from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
 
+from src.sources.temporal_window import clamp_to_current_window
+
 
 KAZHYDROMET_DAILY_URL = (
     "https://www.kazhydromet.kz/ru/gidrologiya/"
@@ -753,6 +755,8 @@ def run_backfill(
     end = _parse_iso_date(
         to_date
     )
+
+    start, end = clamp_to_current_window(start, end)
 
     if end < start:
         raise ValueError(

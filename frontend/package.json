@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "test:graph": "node --experimental-strip-types --test src/pages/graphLayout.test.mjs src/pages/graphRoam.test.mjs",
     "lint": "oxlint",
     "preview": "vite preview"
   },

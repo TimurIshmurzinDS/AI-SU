@@ -485,6 +485,118 @@
   opacity: 0.78;
 }
 
+.aw-evidence-trace {
+  margin: 14px 15px 4px;
+  border: 1px solid var(--aw-soft-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--aw-soft) 76%, transparent);
+  overflow: hidden;
+}
+
+.aw-evidence-trace > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 13px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 650;
+  list-style-position: inside;
+}
+
+.aw-decision {
+  padding: 3px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  background: rgba(245, 158, 11, 0.14);
+  color: #b26a00;
+}
+
+.aw-decision-answer {
+  background: rgba(16, 185, 129, 0.14);
+  color: #087b58;
+}
+
+.aw-decision-abstain {
+  background: rgba(239, 68, 68, 0.12);
+  color: #b4232c;
+}
+
+.aw-evidence-overview,
+.aw-coverage-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0 13px 11px;
+}
+
+.aw-evidence-overview > div,
+.aw-coverage-grid > div {
+  min-width: 0;
+  padding: 9px;
+  border-radius: 9px;
+  background: var(--aw-soft);
+}
+
+.aw-evidence-overview span,
+.aw-coverage-grid span {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 10px;
+  opacity: 0.6;
+}
+
+.aw-evidence-overview strong,
+.aw-coverage-grid strong {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+
+.aw-coverage-grid {
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+}
+
+.aw-trace-title {
+  padding: 3px 13px 7px;
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.72;
+}
+
+.aw-trace-steps {
+  margin: 0;
+  padding: 0 13px 13px 35px;
+}
+
+.aw-trace-steps li {
+  padding: 5px 0;
+}
+
+.aw-trace-steps li > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+}
+
+.aw-trace-steps p {
+  margin: 3px 0;
+  font-size: 12px;
+}
+
+.aw-trace-steps small {
+  opacity: 0.58;
+}
+
+@media (max-width: 640px) {
+  .aw-evidence-overview {
+    grid-template-columns: 1fr;
+  }
+}
+
 .aw-thinking {
   padding: 11px 13px;
   border:

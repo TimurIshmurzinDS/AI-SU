@@ -24,6 +24,8 @@ EXTENSION_MAP: dict[str, AssetFormat] = {
     ".txt": AssetFormat.TXT,
 
     ".pdf": AssetFormat.PDF,
+    ".doc": AssetFormat.DOC,
+    ".docx": AssetFormat.DOCX,
 
     ".png": AssetFormat.PNG,
     ".jpg": AssetFormat.JPEG,
@@ -157,7 +159,10 @@ class FormatDetector:
         if header.startswith(
             b"PK\x03\x04"
         ):
-            # XLSX/KMZ also use ZIP internally.
+            # OOXML/KMZ formats also use ZIP internally.
+            if path.suffix.lower() == ".docx":
+                return AssetFormat.DOCX
+
             # Extension detection has priority.
             if path.suffix.lower() == ".xlsx":
                 return AssetFormat.XLSX
@@ -170,6 +175,8 @@ class FormatDetector:
         if header.startswith(
             b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
         ):
+            if path.suffix.lower() == ".doc":
+                return AssetFormat.DOC
             return AssetFormat.XLS
 
         return None

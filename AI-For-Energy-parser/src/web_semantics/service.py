@@ -30,7 +30,12 @@ class WebSemanticPreviewService:
         source_name: str,
         *,
         timeout_seconds: float = 30.0,
+        offline: bool = False,
     ):
+        if offline:
+            cached = self.store.load_latest(source_name)
+            adapter = self.adapters.find(source_name=source_name, url=cached.source_url)
+            return adapter, cached, None
         profile = (
             self.sources.get(
                 source_name

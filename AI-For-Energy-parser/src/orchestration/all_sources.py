@@ -9,6 +9,8 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Callable
 
+from src.sources.temporal_window import clamp_to_current_window
+
 
 WEB_ENTITY_SOURCES = (
     "kegoc",
@@ -60,14 +62,7 @@ def _parse_date(value: str) -> date:
 
 
 def _temporal_window(start: date, end: date) -> tuple[date, date]:
-    current_year = date.today().year
-    floor = date(current_year - 2, 1, 1)
-    ceiling = date(current_year, 12, 31)
-    effective_start = max(start, floor)
-    effective_end = min(end, ceiling)
-    if effective_end < effective_start:
-        raise ValueError(f"Requested range does not overlap {floor}..{ceiling}")
-    return effective_start, effective_end
+    return clamp_to_current_window(start, end)
 
 
 def _report_path() -> Path:

@@ -46,6 +46,33 @@ class WebSourceProfile:
 
 
 WEB_SOURCES = {
+    "data-egov-water": WebSourceProfile(
+        name="data-egov-water",
+        label="Kazakhstan Open Data - water datasets",
+        seed_urls=(
+            "https://data.egov.kz/datasets/search?text=%D0%9A%D0%B0%D0%B7%D0%B2%D0%BE%D0%B4%D1%85%D0%BE%D0%B7",
+            "https://data.egov.kz/datasets/view?index=su_zhinaudyn_negizgi_korsetkis",
+        ),
+        allowed_domains=("data.egov.kz",),
+        allowed_path_prefixes=("/datasets/search", "/datasets/view"),
+        metadata={"organization": "data.egov.kz", "source_category": "water_public_data"},
+    ),
+    "samruk-energy-hydro": WebSourceProfile(
+        name="samruk-energy-hydro",
+        label="Samruk-Energy - public hydropower indicators",
+        seed_urls=("https://samruk-energy.kz/ru/press-center/vse-novosti/2002-klyuchevye-proizvodstvennye-pokazateli-ao-samruk-energo-za-2024-god",),
+        allowed_domains=("samruk-energy.kz", "www.samruk-energy.kz"),
+        allowed_path_prefixes=("/ru/press-center/vse-novosti/2002-klyuchevye-proizvodstvennye-pokazateli-ao-samruk-energo-za-2024-god",),
+        metadata={"organization": "Samruk-Energy", "source_category": "hydropower_public_indicators"},
+    ),
+    "korem-hydro-auctions": WebSourceProfile(
+        name="korem-hydro-auctions",
+        label="KOREM - hydropower auction results",
+        seed_urls=("https://www.korem.kz/ru/news/novosti/3334",),
+        allowed_domains=("www.korem.kz", "korem.kz"),
+        allowed_path_prefixes=("/ru/news/novosti/3334",),
+        metadata={"organization": "KOREM", "source_category": "hydropower_auction"},
+    ),
     "kegoc": WebSourceProfile(
         name="kegoc",
         label=(
@@ -54,6 +81,10 @@ WEB_SOURCES = {
         seed_urls=(
             "https://www.kegoc.kz/ru/electric-power/"
             "elektroenergetika-kazakhstana/",
+            "https://www.kegoc.kz/ru/electric-power/"
+            "natsionalnaya-energosistema/",
+            "https://www.kegoc.kz/ru/about/struktura-kompanii/"
+            "filialy-mes/",
         ),
         allowed_domains=(
             "www.kegoc.kz",
@@ -64,6 +95,9 @@ WEB_SOURCES = {
         allowed_path_prefixes=(
             "/ru/electric-power/"
             "elektroenergetika-kazakhstana/",
+            "/ru/electric-power/"
+            "natsionalnaya-energosistema/",
+            "/ru/about/struktura-kompanii/filialy-mes/",
         ),
         metadata={
             "organization":

@@ -155,7 +155,7 @@ SELECT
     s.post_code,
     e.canonical_name AS station_name,
     s.water_object_name,
-    s.basin,
+    COALESCE(NULLIF(s.metadata->>'scope', ''), s.basin) AS basin,
     s.latitude,
     s.longitude,
     p.parameter_name,
@@ -164,7 +164,9 @@ SELECT
     f.value_text,
     f.unit,
     f.domain,
-    f.canonical_metadata
+    f.canonical_metadata,
+    s.station_entity_id AS entity_id,
+    s.basin AS basin_code
 FROM fact_observation f
 JOIN dim_entity e ON e.entity_id = f.entity_id
 JOIN dim_hydrological_station s ON s.station_entity_id = f.entity_id

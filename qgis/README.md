@@ -7,6 +7,9 @@ source of truth; QGIS never writes to PostgreSQL DWH or GraphDB.
 
 - `data/generated/*.geojson` — ephemeral WGS84 snapshots from the backend map service;
 - `projects/energy_kz.qgz` — generated PyQGIS project;
+- `../mapshape/basin_data.shp` — исходная геометрия границы/покрытия
+  Иле–Балхашского бассейна в EPSG:3857. Так как комплект не содержит DBF,
+  публикуется только геометрия без недоказанных атрибутов;
 - `build_project.py` — project builder run in the pinned QGIS image;
 - `nginx/default.conf` — HTTP-to-FastCGI gateway.
 
@@ -22,6 +25,16 @@ This exports real features, builds the project with
 `qgis/qgis-server:3.44.14-noble`, starts only the QGIS services, and validates
 the gateway and WMS capabilities. The image's actual internal FastCGI port is
 `9993`; Nginx publishes HTTP only on `127.0.0.1:8081`.
+
+При обновлении `basin_data.shp` автоматически преобразуется в
+`qgis/data/generated/basin_boundary.geojson` (EPSG:4326) и публикуется WMS-слоем
+`ile_balkhash_basin` под точечными объектами.
+
+`energy_network_links` — отдельный линейный слой. Он содержит только явно
+утверждённые в semantic GraphDB отношения `feeds`/`connectedTo`, для которых
+есть реальные координаты обоих концов. Негеопривязанная схема KEGOC не
+используется как геометрия трасс; если доказанных связей нет, слой остаётся
+пустым.
 
 On Windows the workflow briefly stops only `qgis-server` before the atomic
 GeoJSON replacement, because OGR can hold bind-mounted files open. A `finally`

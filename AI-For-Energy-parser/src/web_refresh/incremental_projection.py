@@ -19,8 +19,8 @@ class WebIncrementalProjectionService:
         self.refresh = WebRefreshService()
         self.dwh = WebDWHProjector()
 
-    def _collect_fact_map(self):
-        facts = self.refresh.collect_current_facts()
+    def _collect_fact_map(self, *, offline: bool = False):
+        facts = self.refresh.collect_current_facts(offline=offline)
         return facts, {
             fact_identity_key(fact): fact
             for fact in facts
@@ -170,7 +170,7 @@ class WebIncrementalProjectionService:
             fetch_snapshots=fetch_snapshots,
         )
 
-        facts, fact_map = self._collect_fact_map()
+        facts, fact_map = self._collect_fact_map(offline=not fetch_snapshots)
         semantic_hashes = semantic_fingerprint_by_source(facts)
 
         projectable_events = [

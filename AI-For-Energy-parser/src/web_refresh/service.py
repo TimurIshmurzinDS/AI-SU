@@ -46,6 +46,8 @@ class WebRefreshService:
 
     def collect_current_facts(
         self,
+        *,
+        offline: bool = False,
     ):
         facts = []
 
@@ -55,6 +57,7 @@ class WebRefreshService:
                 .resolve(
                     source,
                     apply=False,
+                    offline=offline,
                 )
             )
 
@@ -96,7 +99,7 @@ class WebRefreshService:
                 ] = record.sha256
 
         facts = (
-            self.collect_current_facts()
+            self.collect_current_facts(offline=not fetch_snapshots)
         )
 
         events, new_state = (

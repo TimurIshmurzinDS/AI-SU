@@ -56,6 +56,32 @@ def graph_entity(iri: str = Query(...)):
     return run(service.graph_entity, iri)
 
 
+@router.get("/graph/neighborhood")
+def graph_neighborhood(
+    iri: str = Query(...),
+    limit: int = Query(120, ge=10, le=500),
+    depth: int = Query(1, ge=1, le=2),
+):
+    return run(service.graph_neighborhood, iri, limit, depth)
+
+
+@router.get("/graph/search")
+def graph_search(
+    q: str = Query(..., min_length=2, max_length=100),
+    limit: int = Query(20, ge=1, le=30),
+    entity_type: str | None = Query(None),
+):
+    return run(service.graph_search, q, limit, entity_type)
+
+
+@router.get("/graph/entity/observations")
+def graph_entity_observations(
+    iri: str = Query(...),
+    limit: int = Query(60, ge=1, le=300),
+):
+    return run(service.hydropost_observations, iri, limit)
+
+
 @router.get("/map/features")
 def map_features(
     limit: int = Query(

@@ -3,7 +3,7 @@
 .lake-kicker { display:block; font-size:10px; font-weight:800; letter-spacing:.15em; opacity:.48; }
 .lake-header h1 { margin:4px 0; font-size:29px; }
 .lake-header p { margin:0; font-size:12px; opacity:.58; }
-.lake-header-stats { display:grid; grid-template-columns:repeat(4,auto); gap:8px; }
+.lake-header-stats { display:grid; grid-template-columns:repeat(5,auto); gap:8px; }
 .lake-header-stats>div { min-width:90px; padding:10px 12px; border:1px solid rgba(127,127,127,.18); border-radius:10px; background:rgba(127,127,127,.035); }
 .lake-header-stats span,.lake-header-stats strong { display:block; }
 .lake-header-stats span { font-size:9px; opacity:.52; }
@@ -80,10 +80,16 @@
 .lake-card-header strong,.lake-card-header span { display:block; }
 .lake-card-header strong { font-size:12px; }
 .lake-card-header span { margin-top:3px; font-size:9px; opacity:.5; }
+.graph-header-actions { display:flex; align-items:center; gap:8px; }
+.graph-mode-tabs { display:flex; gap:3px; padding:3px; border:1px solid rgba(127,127,127,.16); border-radius:8px; }
+.graph-mode-tabs button { padding:5px 8px; border:0; background:transparent; color:inherit; font-size:8px; cursor:pointer; }
+.graph-mode-tabs button.active { background:rgba(37,99,235,.12); color:#2563eb; }
 .status-ok,.status-off { padding:6px 8px; border-radius:999px; font-size:8px!important; font-weight:800; }
 .status-ok { background:rgba(34,197,94,.12); }
 .status-off { background:rgba(239,68,68,.12); }
-.lake-graph { width:100%; height:575px; }
+.lake-graph { width:100%; height:575px; cursor:grab; }
+.lake-graph:active { cursor:grabbing; }
+.graph-focus-empty { display:grid; place-items:center; min-height:575px; padding:24px; text-align:center; font-size:11px; opacity:.5; }
 .lake-inspector { max-height:640px; overflow-y:auto; padding:13px; }
 .lake-inspector-title { margin-bottom:10px; font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:.08em; opacity:.58; }
 .lake-inspector-title.secondary { margin-top:18px; }
@@ -101,6 +107,16 @@
 .incoming-list strong,.incoming-list span { display:block; }
 .incoming-list strong { font-size:9px; }
 .incoming-list span { margin-top:2px; font-size:8px; opacity:.48; }
+.station-observation-summary { display:flex; justify-content:space-between; gap:8px; margin-bottom:7px; font-size:8px; }
+.station-observation-summary span { opacity:.55; }
+.station-observation-summary strong { font-size:9px; }
+.station-observations-table-wrap { max-height:260px; overflow:auto; border:1px solid rgba(127,127,127,.13); border-radius:8px; }
+.station-observations-table-wrap table { width:100%; border-collapse:collapse; font-size:8px; }
+.station-observations-table-wrap th,.station-observations-table-wrap td { padding:6px; border-bottom:1px solid rgba(127,127,127,.09); text-align:left; white-space:nowrap; }
+.station-observations-table-wrap th { position:sticky; top:0; z-index:1; background:var(--app-surface-solid,#fff); font-size:7px; text-transform:uppercase; letter-spacing:.04em; opacity:.72; }
+.station-observations-table-wrap td:nth-child(2) { white-space:normal; }
+.station-observations-table-wrap small { opacity:.55; }
+.station-observations-empty { padding:12px 8px; border:1px dashed rgba(127,127,127,.18); border-radius:8px; text-align:center; font-size:9px; opacity:.55; }
 
 @media (max-width:980px) {
   .lake-header { align-items:flex-start; flex-direction:column; }
@@ -138,3 +154,27 @@
   color: inherit !important;
   opacity: initial;
 }
+.graph-toolbar {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+}
+
+.graph-search-box { position: relative; display: flex; gap: 8px; flex: 1; min-width: 240px; }
+.graph-search-box input { flex: 1; min-width: 150px; }
+.graph-search-box input, .graph-search-box select { padding: 8px 10px; border: 1px solid var(--border, #cbd5e1); border-radius: 8px; background: var(--surface, #fff); color: inherit; }
+.graph-search-results { position: absolute; top: 100%; left: 0; right: 0; z-index: 20; max-height: 240px; overflow: auto; background: var(--surface, #fff); border: 1px solid var(--border, #cbd5e1); border-radius: 8px; box-shadow: 0 12px 25px #0002; }
+.graph-search-results button { width: 100%; display: flex; flex-direction: column; align-items: flex-start; padding: 8px 12px; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.graph-search-results button:hover { background: #64748b22; }
+.graph-search-results span { font-size: 11px; opacity: .7; }
+.graph-relations-filter { position: relative; padding: 8px; border: 1px solid var(--border, #cbd5e1); border-radius: 8px; }
+.graph-relations-filter label { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 12px; }
+.graph-science-help { display: block; padding: 0 16px 8px; opacity: .7; }
+.graph-show-more { margin: 8px 16px; padding: 7px 12px; border-radius: 8px; cursor: pointer; }
+.lake-source-inventory { margin: 1rem 0; padding: 1rem; border: 1px solid var(--border, #d6e0e5); border-radius: 12px; }
+.lake-source-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .75rem; }
+.lake-source-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: .6rem; }
+.lake-source-item { display: flex; flex-direction: column; gap: .2rem; padding: .75rem; border: 1px solid var(--border, #d6e0e5); border-radius: 8px; }
+.lake-source-item span, .lake-source-item small { opacity: .8; }

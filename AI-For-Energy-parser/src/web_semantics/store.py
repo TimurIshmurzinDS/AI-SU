@@ -18,6 +18,17 @@ class WebSemanticPreviewStore:
             root
         )
 
+    def load_latest(self, source_name: str) -> WebSemanticPreview:
+        source_dir = self.root / source_name
+        paths = sorted(source_dir.glob("*.json"))
+        if not paths:
+            raise FileNotFoundError(f"CACHED_PREVIEW_MISSING:{source_name}")
+        payload = json.loads(paths[-1].read_text(encoding="utf-8"))
+        preview = WebSemanticPreview.model_validate(payload)
+        if preview.source_name != source_name:
+            raise ValueError("CACHED_PREVIEW_SOURCE_MISMATCH")
+        return preview
+
     def save(
         self,
         preview: WebSemanticPreview,

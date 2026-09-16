@@ -32,7 +32,6 @@ const kk = {
     dashboard: "Басқару панелі",
     dataLake: "Energy Data Lake",
     agents: "AI агенттері",
-    eOtinish: "E-Otinish",
     analytics: "Аналитика",
     automation: "Автоматтандыру",
     settings: "Баптаулар",
@@ -87,6 +86,38 @@ const kk = {
       checking: "Авторизация тексерілуде...",
     },
 
+    recovery: {
+      brandTitle: "Қолжетімділікті қауіпсіз қалпына келтіру",
+      brandDescription:
+        "Бір реттік сілтеме алып, AI Energy KZ тіркелгісіне жаңа құпиясөз орнатыңыз.",
+      forgotTitle: "Құпиясөзді қалпына келтіру",
+      forgotDescription: "Тіркелу кезінде пайдаланылған email мекенжайын енгізіңіз.",
+      emailRequired: "Email енгізіңіз.",
+      send: "Сілтеме алу",
+      sending: "Жіберілуде...",
+      sent:
+        "Егер осы email-мен тіркелгі бар болса, қалпына келтіру нұсқаулары жіберілді.",
+      openDevelopmentLink: "Жергілікті сілтемені ашу",
+      developmentNote:
+        "Жергілікті әзірлеу режимі: жұмыс ортасында бұл сілтеме email арқылы жіберіледі.",
+      requestError: "Құпиясөзді қалпына келтіру сұрауын жіберу мүмкін болмады.",
+      backToLogin: "Кіруге оралу",
+      resetTitle: "Жаңа құпиясөз",
+      resetDescription: "Кемінде 12 таңбадан тұратын жаңа құпиясөз орнатыңыз.",
+      newPassword: "Жаңа құпиясөз",
+      confirmPassword: "Құпиясөзді қайталаңыз",
+      passwordPlaceholder: "Кемінде 12 таңба",
+      confirmPlaceholder: "Құпиясөзді қайта енгізіңіз",
+      invalidLink: "Қалпына келтіру сілтемесі жарамсыз.",
+      passwordLength: "Құпиясөз кемінде 12 таңбадан тұруы керек.",
+      passwordMismatch: "Құпиясөздер сәйкес келмейді.",
+      save: "Жаңа құпиясөзді сақтау",
+      saving: "Сақталуда...",
+      resetError: "Құпиясөзді өзгерту мүмкін болмады.",
+      resetSuccess: "Құпиясөз сәтті өзгертілді. Енді жүйеге кіруге болады.",
+      signIn: "Кіруге өту",
+    },
+
     register: {
       eyebrow: "ЕСЕПТІК ЖАЗБА ҚҰРУ",
       title: "Есептік жазба құру",
@@ -127,18 +158,6 @@ const kk = {
     saveSuccess: "Профиль сәтті сақталды.",
     loadError: "Профиль деректерін жүктеу мүмкін болмады.",
     saveError: "Профильді сақтау мүмкін болмады.",
-
-    eOtinish: {
-      title: "E-Otinish интеграциясы",
-      description:
-        "Есептік жазбаны электрондық өтініштер жүйесімен байланыстыру.",
-      initialize: "Инициализациялау",
-      initialized:
-        "E-Otinish интеграция жазбасы құрылды. Нақты API қосылымы кейін қосылады.",
-      details:
-        "Қазіргі уақытта backend интеграция күйін PostgreSQL-де сақтайды. E-Otinish API-мен нақты қосылу қолжетімді авторизация тәсілі анықталғаннан кейін іске асырылады.",
-      error: "E-Otinish инициализациясы орындалмады.",
-    },
 
     credentials: {
       title: "AI Credentials",
@@ -207,12 +226,9 @@ const kk = {
     integrations: {
       title: "Интеграциялар",
       description: "Сыртқы платформалар мен сервистер.",
-      eOtinishDescription:
-        "Электрондық өтініштер жүйесімен интеграция",
       aiProviders: "AI провайдерлері",
       aiProvidersDescription:
         "Anthropic, OpenAI, Gemini және басқалары",
-      configureProfile: "Профильде баптау",
       credentialsProfile: "Профильдегі credentials",
     },
 
@@ -244,9 +260,6 @@ const kk = {
     dataLakeTitle: "Energy Data Lake",
     dataLakeDescription:
       "Деректер көздері, деректер жиынтықтары, құжаттар және Knowledge Graph.",
-    eOtinishTitle: "E-Otinish",
-    eOtinishDescription:
-      "Өтініштерді өңдеу және талдау үшін AI агенті.",
     analyticsTitle: "Энергетикалық аналитика",
     analyticsDescription:
       "Болжау, талдау және аномалияларды анықтау.",

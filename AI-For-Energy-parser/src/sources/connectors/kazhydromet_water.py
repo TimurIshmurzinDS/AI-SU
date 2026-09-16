@@ -15,6 +15,7 @@ from src.sources.connectors.http import (
     suspected_format_from_url,
 )
 from src.sources.models import DiscoveredResource
+from src.sources.temporal_window import clamp_to_current_window
 
 
 ECOLOGY_MONTHLY_URL = (
@@ -123,8 +124,7 @@ class KazhydrometWaterConnector:
 
     @staticmethod
     def _temporal_window() -> tuple[date, date]:
-        year = date.today().year
-        return date(year - 2, 1, 1), date(year, 12, 31)
+        return date(date.today().year - 2, 1, 1), date.today()
 
     @classmethod
     def _clamp_window(
@@ -132,12 +132,7 @@ class KazhydrometWaterConnector:
         start_date: date | None,
         end_date: date | None,
     ) -> tuple[date, date]:
-        floor, ceiling = cls._temporal_window()
-        start = max(start_date or floor, floor)
-        end = min(end_date or ceiling, ceiling)
-        if end < start:
-            raise ValueError(f"Requested temporal range does not overlap {floor}..{ceiling}")
-        return start, end
+        return clamp_to_current_window(start_date, end_date)
 
     def __init__(self, *, timeout: float = 30.0):
         self.http = GenericHTMLConnector(timeout=timeout)
@@ -546,6 +541,18 @@ class KazhydrometWaterConnector:
             end_date=end_date,
             limit=None,
         )
+        # The page publishes both the original document and an Office Online
+        # viewer URL. The viewer is only an HTML wrapper around the same DOCX
+        # and must not become a second Bronze observation asset.
+        resources = [
+            resource
+            for resource in resources
+            if (
+                (urlparse(resource.url).hostname or "").casefold()
+                in {"kazhydromet.kz", "www.kazhydromet.kz"}
+                and resource.suspected_format in {"pdf", "doc", "docx", "xls", "xlsx"}
+            )
+        ]
         for resource in resources:
             resource.metadata.update(
                 {

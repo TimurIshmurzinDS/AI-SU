@@ -439,14 +439,14 @@ export default function Login() {
               </label>
 
 
-              <button
-                type="button"
+              <Link
+                to="/forgot-password"
                 className="login-link"
               >
                 {t(
                   "auth.login.forgot"
                 )}
-              </button>
+              </Link>
 
             </div>
 

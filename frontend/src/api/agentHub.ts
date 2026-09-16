@@ -76,7 +76,8 @@ export interface AgentReport {
   id: number;
   report_type:
     | "decision"
-    | "data_digest";
+    | "data_digest"
+    | "ingestion";
   thread_id: number | null;
   title: string;
   summary: string | null;
@@ -310,4 +311,12 @@ export const agentHubApi = {
     request<AutomationRun[]>(
       "/api/agent-hub/runs",
     ),
+
+  snapshot: () => request<{snapshot_id: string | null; created_at: string | null; stores: Record<string, unknown>}>(
+    "/api/data/snapshot", { cache: "no-store" },
+  ),
+
+  ingestionStatus: () => request<{status: string; run_id: number | null}>(
+    "/api/agent-hub/ingestion-status", { cache: "no-store" },
+  ),
 };

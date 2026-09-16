@@ -9,6 +9,7 @@ from typing import Any, Callable
 
 from src.backfill.service import BackfillAsset, run_backfill
 from src.backfill.state import BackfillStateStore
+from src.sources.temporal_window import clamp_to_current_window
 
 
 @dataclass
@@ -186,6 +187,7 @@ def run_full_backfill(
     """
     start = _parse_date(from_date)
     end = _parse_date(to_date)
+    start, end = clamp_to_current_window(start, end)
     if end < start:
         raise ValueError("to-date must be >= from-date")
     if dpi < 72:

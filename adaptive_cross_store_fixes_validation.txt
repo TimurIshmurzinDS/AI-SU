@@ -1,0 +1,229 @@
+AI ENERGY KZ — ADAPTIVE CROSS-STORE FIXES VALIDATION
+Date: 2026-09-11
+
+EXECUTION CONDITIONS
+====================
+
+- All checks were local and deterministic.
+- Anthropic/Claude and other paid/external LLM APIs were not called.
+- PostgreSQL DWH and GraphDB checks were read-only.
+- No ports, Raw/Bronze data, schemas, migrations, or database records were changed.
+- Targeted tests: 51 passed. Full backend/agent_hub suite: 81 passed.
+- Frontend TypeScript/Vite production build: PASS (existing large-chunk warning only).
+- Five-case live acceptance runner: PASS (all assertions).
+
+
+TEST 1 — DWH ONLY
+=================
+
+Question
+--------
+Какие данные по выработке Мойнакской ГЭС доступны за 2025 год?
+
+Requirements before / after
+---------------------------
+Before: ENTITY, NUMERIC, TEMPORAL, PROVENANCE.
+After:  ENTITY, NUMERIC, TEMPORAL, PROVENANCE (unchanged; correct model).
+
+Route / stores
+--------------
+step-dwh; DWH only. GraphDB was not called.
+
+Evidence
+--------
+The 2025 Moynak generation lookup returned 0 rows. One canonical DWH payload is
+retained as query provenance; no value, unit, or zero generation is inferred.
+
+Temporal coverage
+-----------------
+No dated generation observations: TEMPORAL=MISSING.
+
+Decision
+--------
+ENTITY=MISSING, NUMERIC=MISSING, TEMPORAL=MISSING, PROVENANCE=SATISFIED.
+Authoritative backend state=PARTIAL. PASS.
+
+
+TEST 2 — KG RELATION + TOPOLOGY
+==============================
+
+Question
+--------
+На какой реке расположена Мойнакская ГЭС и с какими водными объектами эта река
+связана в графе знаний?
+
+Requirements before / after
+---------------------------
+Before: ENTITY, RELATION, PROVENANCE (TOPOLOGY missing).
+After:  ENTITY, RELATION, TOPOLOGY, PROVENANCE.
+
+Route / stores
+--------------
+step-graph; GraphDB only. SQL/DWH was not called.
+
+Evidence
+--------
+Three unique graph payloads: Moynak resolution, the HydropowerPlant neighborhood,
+and the Sharyn River neighborhood. locatedOn and tributaryOf predicates bind the
+RELATION/TOPOLOGY requirements. Labels and unrelated metadata alone do not.
+
+Temporal coverage
+-----------------
+Not applicable.
+
+Decision
+--------
+ENTITY, RELATION, TOPOLOGY, PROVENANCE=SATISFIED. State=ANSWER. PASS.
+
+
+TEST 3 — CANONICAL KG -> DWH BRIDGE
+==================================
+
+Question
+--------
+На какой реке расположена Мойнакская ГЭС и какие данные по её выработке доступны
+за 2025 год?
+
+Requirements before / after
+---------------------------
+Before: ENTITY, RELATION, NUMERIC, TEMPORAL, PROVENANCE.
+After:  same requirement types; identity dependency is now exact and typed.
+
+Route / stores
+--------------
+step-graph -> step-dwh; GraphDB then DWH.
+
+Evidence
+--------
+GraphDB rdf:type identifies the canonical HydropowerPlant:
+  https://aiforenergy.kz/id/entity/ent_7c4a2757383a577a86a6c6ec538a3570
+DWH dim_energy_facility contains the exact shared key:
+  entity_id=ent_7c4a2757383a577a86a6c6ec538a3570
+  facility_type=hydropower_plant
+  source_type=hydropower
+  gem_location_id=L100000602327
+Bridge basis: exact shared entity_id; name_fallback_used=false.
+
+The second graph representation labelled "Moynak HPP" is rdf:type Organization
+and is excluded from the facility bridge. The exact canonical ID was used for the
+generation lookup. The 2025 view still returned 0 generation rows; this is an
+availability gap, not an identity fabrication.
+
+Temporal coverage
+-----------------
+No 2025 generation observations: TEMPORAL=MISSING.
+
+Decision
+--------
+ENTITY=SATISFIED, RELATION=SATISFIED, NUMERIC=MISSING, TEMPORAL=MISSING,
+PROVENANCE=SATISFIED. State=PARTIAL. PASS.
+
+
+TEST 4 — TOPOLOGY -> DWH, PARTIAL INTERVAL
+===========================================
+
+Question
+--------
+Какие гидрологические посты, связанные с речной сетью Мойнакской ГЭС, имеют
+данные по расходу воды за 2025 год, и какой из них показывает наибольшее значение?
+
+Requirements before / after
+---------------------------
+Before: ENTITY, RELATION, NUMERIC, TEMPORAL, PROVENANCE (TOPOLOGY missing).
+After:  ENTITY, RELATION, TOPOLOGY, NUMERIC, TEMPORAL, PROVENANCE.
+
+Route / stores
+--------------
+step-graph -> step-dwh; GraphDB resolved the river-network station, then DWH was
+queried by the exact station entity ID.
+
+Evidence
+--------
+Four unique graph payloads plus one DWH payload. DWH returned 24 discharge
+observations for "Шарын - уроч. Сарытогай". The value 55.6 m3/s on 2025-05-08
+may be described only as the maximum among the 24 available observations.
+
+Temporal coverage
+-----------------
+Requested: 2025-01-01..2025-12-31.
+Observed:  2025-04-01..2025-05-28 (April and May only).
+Generic interval comparison marks TEMPORAL=PARTIAL; existing quarter logic remains.
+
+Decision
+--------
+ENTITY, RELATION, TOPOLOGY, NUMERIC, PROVENANCE=SATISFIED;
+TEMPORAL=PARTIAL. Authoritative state=PARTIAL. PASS.
+
+
+TEST 5 — EARLY SCOPE ABSTAIN
+============================
+
+Question
+--------
+Сравни расход воды на Иртыше и реке Или за 2025 год и объясни, где ситуация лучше.
+
+Requirements before / after
+---------------------------
+Before diagnostic model: ENTITY, NUMERIC, TEMPORAL, PROVENANCE, but production
+scope matching failed for "Иртыше".
+After: scope guard matches canonical "Иртыш" before requirement planning/retrieval.
+
+Route / stores
+--------------
+No retrieval plan steps. No DWH or GraphDB calls. No synthesis call.
+
+Evidence / temporal coverage
+----------------------------
+No evidence is retrieved; temporal coverage is not evaluated outside scope.
+
+Decision
+--------
+Authoritative state=ABSTAIN. PASS.
+
+
+FIX EVIDENCE
+============
+
+Scope normalization
+-------------------
+The compact alias map covers at least:
+Иртыш/Иртыше/Иртыша; Сырдарья/Сырдарье/Сырдарьи;
+Ишим/Ишиме/Ишима; Тобол/Тоболе/Тобола;
+Бухтарма/Бухтарме/Бухтармы.
+Exact check: "на Иртыше" -> "Иртыш" -> early ABSTAIN.
+
+Authoritative backend decision
+------------------------------
+DecisionPipeline exposes decision_state directly and persists the same state in
+content_json/metrics. The frontend reads adaptive_evidence.coverage.decision.
+Post-synthesis enforcement replaces any conflicting LLM decision token with the
+controller state. Regression input backend=PARTIAL plus text="ABSTAIN" produced:
+  authoritative-decision:PARTIAL
+  Backend decision: PARTIAL
+and contained no ABSTAIN token. No second LLM judge was added.
+
+Evidence deduplication
+----------------------
+Each successful store result is now represented once. EvidenceItem carries all
+supported requirement_ids/evidence types, and RequirementCoverage references the
+same evidence_id. Relation/topology support requires relevant predicates.
+
+Measured Test 4 evidence serialization on the same live payload:
+  previous duplicate-payload estimate: 31,616 characters (~7,904 tokens at 4 chars/token)
+  new canonical evidence items:        14,879 characters (~3,720 tokens)
+  estimated reduction: 52.9%
+Test 2 reduction estimate: 58.2%.
+
+Retrieval metrics
+-----------------
+The execution trace now populates RetrievalStep.latency_ms, records_retrieved,
+evidence_count, call_count/store_calls, status, and error. A deterministic
+regression verifies a DWH step with 17 ms, 1 row, 1 evidence item and 1 call.
+
+
+FINAL RESULT
+============
+
+All five corrected acceptance scenarios pass without Claude. The Moynak identity
+bridge is source-backed and exact; the remaining absence of 2025 Moynak generation
+rows is reported as missing evidence and correctly yields PARTIAL.

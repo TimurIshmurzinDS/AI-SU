@@ -1,0 +1,131 @@
+EARTH OBSERVATION / QGIS IMPLEMENTATION REPORT
+AI-For-Energy | 2026-09-14
+
+1. AUDIT
+Существовали: DWH/GraphDB map features, Leaflet карта, read-only QGIS WMS proxy,
+статический qgis/energy_kz.qgz, adaptive evidence types/plan/sufficiency,
+ComputationRecord и parser SourceAsset/AssetCatalog в storage/bronze/manifests.
+QGIS каталог монтируется в контейнер read-only. Безопасной runtime-публикации
+слоёв в QGIS Server не найдено. WMS/project/volumes не изменялись.
+Canonical Бестюбинское водохранилище есть в GraphDB, но подтверждённого
+полигона AOI нет. Точка/имя не подменялись границей: MISSING_GEOMETRY.
+
+2. ARCHITECTURE BEFORE -> AFTER
+Было: question -> DWH/KG -> Agent; отдельные DWH/GraphDB точки + QGIS WMS.
+Стало: question -> EO/SPATIAL/etc. requirements -> canonical GraphDB AOI ->
+typed GeospatialActionPlan -> bounded STAC scene discovery -> AOI raster window
+-> NDWI/mask/geodesic area -> derived artifact + source manifest + ComputationRecord
+-> EO EvidenceItem/sufficiency -> Agent; GeoJSON layer via backend/Leaflet.
+Существующий DWH/KG/WMS маршрут сохранён.
+
+3. MODIFIED/NEW FILES
+backend/eo/{models,provider,geometry,processing,actions,artifacts,service,
+agent_bridge,routes,test_eo}.py; backend/agent_hub/adaptive_evidence.py;
+backend/agent_hub/decision_pipeline.py; backend/api.py;
+backend/requirements.txt; frontend/src/api/map.ts;
+frontend/src/pages/Map.tsx, Map.css;
+docs/earth_observation_qgis.md; данный TXT-отчёт.
+В рабочем дереве много других прежних изменений пользователя; их не удаляли.
+
+4. PROVIDER / DATA MINIMIZATION
+EOProviderAdapter — независимый интерфейс. CopernicusDataSpaceAdapter использует
+STAC v1 https://stac.dataspace.copernicus.eu/v1/search,
+collection sentinel-2-l2a, AOI intersects, bounded datetime и limit.
+Нормализует EOScene/assets B03_10m, B08_10m, optional SCL_20m.
+Ранжирование детерминировано: наличие bands, AOI overlap, scene cloud metadata,
+близость даты, scene ID. Cloud cover сцены не равен чистоте AOI.
+Максимум 12 сцен/search (execute=8), AOI ≤5000 км2 и screening bbox пилота,
+window ≤4 млн пикселей. Целые сцены намеренно не скачиваются.
+External asset URL допускается лишь с CDSE host/S3 eodata; S3 без доступа и
+не-COG remote formats блокируются. Provider выключен по умолчанию.
+Строгий лимит удалённых байт/времени обработки не доказан; это ограничение,
+не скрываемое за фиктивным обещанием.
+
+5. NDWI / MASK / AREA
+NDWI=(B03-B08)/(B03+B08), threshold явный [-1,1], default 0.
+Division-by-zero, NaN, nodata и SCL classes 0/1/3/8/9/10/11 исключаются.
+Отсутствующую SCL маску не выдумываем; evidence становится partial.
+Вода NDWI>threshold только в валидных AOI пикселях. Полигон маски clipped to
+canonical AOI. Площадь считается WGS84 geodesic (м2 и км2), не EPSG:4326 degree².
+ComputationRecord WATER_EXTENT_AREA содержит scene/AOI, дату, bands, threshold,
+excluded/valid pixels, coverage, метод площади и маркер NOT_VOLUME.
+
+6. COMPARISON AND SCIENTIFIC GUARDS
+Две даты -> одинаковый AOI и метод -> area A/B, delta=B-A,
+relative=delta/A только если A!=0. Если двух дат нет: TWO_PERIODS_REQUIRED.
+Если есть только год без месяца/даты: SPECIFIC_DATE_OR_MONTH_REQUIRED.
+Площадь поверхности НЕ равна объёму. Для вопроса о потере объёма без
+батиметрии/кривой уровень-объём Agent возвращает PARTIAL и безопасный
+детерминированный текст, а не вычисляет м3 из двух масок.
+EO и DWH water-level — разные требования; совместность не доказывает причинность.
+
+7. PROVENANCE / DATA LAKE
+Контролируемые data/derived_gis/derived_vectors/*.geojson и
+processed_raster/*.tif (маска 0/1/255); content-addressed artifact ID,
+sha256, CRS, scene ID, entity, operation/parameters, created_at.
+SourceAsset-compatible JSON создаётся в СУЩЕСТВУЮЩЕМ
+AI-For-Energy-parser/storage/bronze/manifests/earth_observation/.
+Нет второго каталога или записи derived EO в canonical KG как исходного факта.
+Квота derived cache 1 ГБ, автоматического удаления научных артефактов нет.
+GeoJSON QGIS-compatible, но текущий QGIS Server его динамически не публикует.
+
+8. AGENT / SUFFICIENCY
+EARTH_OBSERVATION и store eo добавлены в requirements/capabilities/plan.
+EO step зависит от canonical graph identity. Agent bridge разрешает единственную
+каноническую сущность, строит typed plan, выполняет только при включённом
+provider и достаточных входах. При нехватке данных возвращает PARTIAL с
+конкретной missing reason. Для выполненного результата создаётся COMPUTED
+EvidenceItem; частичный AOI/SCL отмечается PARTIAL. Никакого LLM-generated
+Python/QGIS code, arbitrary filesystem path или WMS URL не исполняется.
+
+9. API / FRONTEND / QGIS
+Авторизованные /api/eo/status, /plan, /execute, /artifacts,
+/artifacts/{id}. Status/plan не делают STAC call.
+На карте EO panel: дата, plan выбранного объекта, статус provider, список
+derived water extent GeoJSON, включение/выключение слоя и научное предупреждение.
+Текущие QGIS WMS layers работают по прежнему proxy. Runtime EO layer идёт
+через backend GeoJSON + Leaflet, dynamic_qgis_publication=false.
+
+10. VERIFICATION
+Backend safe selected suite: 129 passed, 4 старых SQLAlchemy/sqlite warnings.
+Frontend: npm.cmd run build — успешная TS+Vite production сборка;
+Vite сообщает об уже крупном bundle >500 kB.
+EO tests: mock STAC transport/ranking/security/disabled provider; synthetic
+10x10 NDWI, cloud/nodata, AOI clip/geodesic area, threshold, zero-denominator,
+comparison, volume guard, action validation, provenance, missing geometry,
+cross-store area-vs-gauge routing, Agent bridge partial state.
+Созданный в тесте manifest дополнительно успешно прошёл валидацию
+существующей моделью parser SourceAsset (asset_id/format/origin).
+Полный legacy pytest не запускался: отдельные старые модули вызывают Anthropic
+на import; внешние платные тесты без разрешения не выполнялись.
+
+11. LIVE PROVIDER CALLS
+0 вызовов Copernicus STAC/assets. 0 вызовов Anthropic для этой задачи.
+Внешние учётные данные не передавались. Ссылки на официальную документацию:
+https://documentation.dataspace.copernicus.eu/APIs/STAC.html
+https://documentation.dataspace.copernicus.eu/notebook-samples/geo/migration_of_opensearch_to_stac_guide.html
+
+12. LIMITATIONS / NEXT STEPS
+Для Бестюбинского нужен проверенный canonical polygon с источником и версией;
+без него acceptance 1-3 останавливаются честным MISSING_GEOMETRY.
+Live CDSE asset read не проверялся и требует настроенного безопасного COG/HTTPS
+или отдельной реализации CDSE S3 credentials/range access. Rasterio указан
+в backend/requirements.txt, но в текущем Python окружении не установлен;
+synthetic tests используют ограниченный numpy/shapely fallback.
+Не проверены: accuracy against reference masks, реальная cloud/resolution
+ошибка по сезону, strict remote-byte/time caps, QGIS runtime publication,
+полная end-to-end проверка с реальными снимками и DWH наблюдениями.
+Следующий безопасный этап: добавить проверенную границу AOI, тестировать 1-2
+реальные сцены после согласования endpoint/payload/count, проверить mask
+against reference, затем отдельно проектировать QGIS publication workflow.
+
+SCIENTIFIC VALUE
+Engineering contribution: типизированный EO provider/action/evidence pipeline,
+проверки безопасности, provenance, маршрутизация и интерфейс карты.
+Methodological prototype contribution: воспроизводимый NDWI->mask->geodesic
+area->cross-store evidence с явной частичностью и guard area!=volume.
+Derived scientific evidence: только при запуске на реальном проверенном AOI
+и сценах; сейчас численных научных результатов по Бестюбинскому НЕТ.
+Unproven hypotheses: точность классификации, полезность для мониторинга
+режима водохранилища, superiority над альтернативами и причины изменений.
+Ни одна из них не заявляется доказанной без валидационного эксперимента.

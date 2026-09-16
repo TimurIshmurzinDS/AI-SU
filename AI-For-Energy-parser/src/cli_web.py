@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import date
+
 from rich.console import Console
 from rich.table import Table
 
@@ -382,6 +384,8 @@ def harvest(
     parse: bool,
     kinds: list[str] | None,
     relevance_terms: list[str] | None = None,
+    start_date: date | None = None,
+    end_date: date | None = None,
 ):
     service = (
         WebSourceHarvester()
@@ -450,6 +454,8 @@ def harvest(
                 progress_callback=(
                     _progress_event
                 ),
+                start_date=start_date,
+                end_date=end_date,
             )
         )
     except KeyboardInterrupt:

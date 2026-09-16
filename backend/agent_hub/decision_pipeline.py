@@ -3,6 +3,9 @@ from __future__ import annotations
 import json
 import os
 import re
+import hashlib
+import time
+from dataclasses import replace
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -10,6 +13,21 @@ from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 
+from .adaptive_evidence import (
+    AdaptiveCrossStorePlanner,
+    ClaimEvidenceLink,
+    DecisionState,
+    EvidenceRequirementAnalyzer,
+    EvidenceSufficiencyController,
+    EpistemicType,
+    compute_aggregate,
+    detect_evidence_conflicts,
+    quality_profiles_from_bundle,
+    validate_claims,
+    apply_trace_metrics,
+    as_json,
+    evidence_items_from_bundle,
+)
 from .profiler import platform_snapshot, source_coverage
 from .evidence_validator import EvidenceValidator
 from .retrieval import (
@@ -30,24 +48,37 @@ MAX_SQL_QUERIES = 4
 MAX_SPARQL_QUERIES = 3
 MAX_GRAPH_SEARCH_TERMS = 8
 MAX_GRAPH_NEIGHBORHOODS = 6
+MAX_RETRIEVAL_TIME_MS = 30_000
 
 OUT_OF_SCOPE_OBJECTS = {
     "irtysh": "Irtysh",
     "иртыш": "Иртыш",
+    "иртыше": "Иртыш",
+    "иртыша": "Иртыш",
     "syr darya": "Syr Darya",
     "syrdarya": "Syr Darya",
     "сырдарья": "Сырдарья",
     "сырдарье": "Сырдарья",
     "сырдарьи": "Сырдарья",
     "ishim": "Ishim",
+    "ишим": "Ишим / Ishim",
+    "ишиме": "Ишим / Ishim",
+    "ишима": "Ишим / Ishim",
     "есиль": "Есиль / Ishim",
     "tobol": "Tobol",
     "тобол": "Тобол",
+    "тоболе": "Тобол",
+    "тобола": "Тобол",
+    "bukhtarma": "Bukhtarma",
+    "buhtarma": "Bukhtarma",
+    "бухтарма": "Бухтарма",
+    "бухтарме": "Бухтарма",
+    "бухтармы": "Бухтарма",
 }
 
 
 def out_of_scope_object(question: str) -> str | None:
-    normalized = " ".join(str(question or "").casefold().split())
+    normalized = " ".join(str(question or "").casefold().replace("ё", "е").split())
     for alias, label in OUT_OF_SCOPE_OBJECTS.items():
         if re.search(rf"(?<!\w){re.escape(alias)}(?!\w)", normalized):
             return label
@@ -198,6 +229,170 @@ def _valid_http_iri(value: Any) -> bool:
         parsed.scheme
         and parsed.netloc
     )
+
+
+ENTITY_IRI_RE = re.compile(
+    r"^https?://aiforenergy\.kz/id/entity/(?P<entity_id>ent_[0-9a-f]{32})$",
+    re.I,
+)
+
+
+def _broad_generation_summary(question: str) -> dict[str, Any] | None:
+    """Answer the unqualified generation request from the scoped DWH only."""
+    normalized = " ".join(question.casefold().strip(" .!?\n").split())
+    if normalized not in {"дай информацию по выработке энергии", "информация по выработке энергии"}:
+        return None
+    sql = ("SELECT station_name, year, quarter, generation_value, generation_unit, "
+           "unit_status, source_name FROM vw_hydropower_generation_registry "
+           "ORDER BY year DESC, station_name, quarter LIMIT 120")
+    try:
+        result = run_readonly_sql(sql, limit=120)
+    except Exception as exc:
+        reason = type(exc).__name__  # No raw DB URLs or credentials in reports.
+        return {"report": ("# Выработка энергии\n\nНе удалось получить данные из DWH. "
+                           f"Причина: {reason}. Показатели не выдуманы."),
+                "decision_state": "PARTIAL", "demand": {"intent": "generation_summary", "need_dwh": True,
+                                                         "need_graph": False},
+                "evidence": {"dwh": {"sql_failures": [{"error_type": reason}], "sql_results": []}},
+                "metadata": {"retrieval": "dwh_only", "synthesis_skipped": True,
+                             "llm_usage": "none_deterministic_path"}}
+    rows = result.get("rows") or []
+    years = sorted({row.get("year") for row in rows if row.get("year") is not None})
+    stations = {str(row.get("station_name")) for row in rows if row.get("station_name")}
+    lines = ["# Выработка энергии", "", "Источник: DWH, vw_hydropower_generation_registry.",
+             f"Доступные строки: {len(rows)}; станции: {len(stations)}; годы: {', '.join(map(str, years)) or 'нет данных'}.",
+             "Значения приведены по отдельным станциям и кварталам; единицы не смешиваются и не суммируются.", ""]
+    for row in rows[:20]:
+        lines.append(f"- {row.get('station_name') or '—'}, {row.get('year') or '—'} Q{row.get('quarter') or '—'}: "
+                     f"{row.get('generation_value') if row.get('generation_value') is not None else 'нет числового значения'} "
+                     f"{row.get('generation_unit') or '(единица не подтверждена)'} "
+                     f"[{row.get('unit_status') or 'unit status unknown'}; {row.get('source_name') or 'source unknown'}]")
+    if len(rows) == 120:
+        lines.append("\nВыведены первые 120 доступных строк; полный временной охват может быть шире.")
+    complete = bool(rows) and len(rows) < 120 and all(row.get("generation_unit") for row in rows)
+    return {"report": "\n".join(lines), "decision_state": "ANSWER" if complete else "PARTIAL",
+            "demand": {"intent": "generation_summary", "need_dwh": True, "need_graph": False},
+            "evidence": {"dwh": {"sql_results": [{"name": "generation_summary", "result": result}],
+                                 "selected_dataset_descriptions": [{"name": "vw_hydropower_generation_registry"}]}},
+            "metadata": {"retrieval": "dwh_only", "synthesis_skipped": True,
+                         "llm_usage": "none_deterministic_path"}}
+
+
+def _water_2026_summary(question: str) -> dict[str, Any] | None:
+    """Bounded 2026 water evidence summary; never calls a paid LLM."""
+    normalized = " ".join(question.casefold().strip(" .!?\n").split())
+    if normalized != "сделай анализ водных ресурсов на 2026 год":
+        return None
+    sql = (
+        "SELECT parameter_name, unit, COUNT(*) AS record_count, "
+        "COUNT(DISTINCT entity_id) AS entity_count, "
+        "MIN(observation_date) AS first_date, MAX(observation_date) AS last_date "
+        "FROM vw_hydropost_observations "
+        "WHERE observation_date >= DATE '2026-01-01' "
+        "AND observation_date < DATE '2027-01-01' "
+        "AND parameter_name IN ('water_level', 'discharge', 'inflow', 'release', "
+        "'actual_volume', 'water_state') "
+        "GROUP BY parameter_name, unit ORDER BY parameter_name, unit LIMIT 30"
+    )
+    try:
+        result = run_readonly_sql(sql, limit=30)
+    except Exception as exc:
+        reason = type(exc).__name__
+        return {"report": ("# Водные ресурсы: 2026\n\nDWH не удалось прочитать. "
+                           f"Причина: {reason}. Числа не сформированы."),
+                "decision_state": "PARTIAL", "demand": {"intent": "water_2026", "need_dwh": True},
+                "evidence": {"dwh": {"sql_failures": [{"error_type": reason}], "sql_results": []}},
+                "metadata": {"retrieval": "dwh_only", "synthesis_skipped": True,
+                             "llm_usage": "none_deterministic_path"}}
+    rows = result.get("rows") or []
+    dates = [str(row[key]) for row in rows for key in ("first_date", "last_date") if row.get(key)]
+    lines = ["# Водные ресурсы: данные за 2026 год", "",
+             "Источник: PostgreSQL DWH, vw_hydropost_observations (бассейновая проекция); исходные документы связаны через fact_provenance.",
+             "Это обзор покрытия наблюдений, а не оценка всех водных запасов бассейна.",
+             f"Фактический охват записей: {min(dates) if dates else 'нет данных'} — {max(dates) if dates else 'нет данных'}.",
+             ""]
+    for row in rows:
+        lines.append(f"- {row.get('parameter_name')}: {row.get('record_count')} записей, "
+                     f"{row.get('entity_count')} объектов, {row.get('first_date')} — {row.get('last_date')}; "
+                     f"единица: {row.get('unit') or 'не задана'}.")
+    lines += ["", "# Ограничения", "",
+              "Год неполный; показатели уровня, расхода, притока, сброса и объёма не суммируются между собой. "
+              "Покрытие станций не доказывает полноту водных ресурсов региона.",
+              "LLM не вызывался: использован явный детерминированный путь DWH."]
+    return {"report": "\n".join(lines), "decision_state": "PARTIAL",
+            "demand": {"intent": "water_2026", "need_dwh": True, "need_graph": False},
+            "evidence": {"dwh": {"sql_results": [{"name": "water_2026_coverage", "result": result}],
+                                 "selected_dataset_descriptions": [
+                                     {"name": "vw_hydropost_observations"}]}},
+            "metadata": {"retrieval": "dwh_only", "synthesis_skipped": True,
+                         "llm_usage": "none_deterministic_path"}}
+
+
+def _application_entity_id(value: Any) -> str | None:
+    match = ENTITY_IRI_RE.fullmatch(str(value or "").strip())
+    return match.group("entity_id").lower() if match else None
+
+
+def _resolve_hydropower_identity_bridge(
+    graph_records: list[dict[str, Any]],
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """Resolve only an exact shared KG/DWH ID for graph-typed HPP entities."""
+    typed: dict[str, str] = {}
+    for record in graph_records:
+        payload = record.get("result") if "result" in record else record
+        for row in (payload or {}).get("rows", []):
+            if not isinstance(row, dict):
+                continue
+            predicate = str(row.get("predicate") or "").rsplit("/", 1)[-1].rsplit("#", 1)[-1]
+            object_name = str(row.get("object") or "").rsplit("/", 1)[-1].rsplit("#", 1)[-1]
+            iri = str(row.get("subject") or "")
+            entity_id = _application_entity_id(iri)
+            if predicate.casefold() == "type" and object_name.casefold() == "hydropowerplant" and entity_id:
+                typed[entity_id] = iri
+    if not typed:
+        return {"status": "NOT_APPLICABLE", "mappings": [], "unresolved_graph_iris": []}, None
+    quoted = ", ".join(f"'{entity_id}'" for entity_id in sorted(typed))
+    sql = (
+        "SELECT entity_id, facility_type, source_type, gem_location_id "
+        "FROM dim_energy_facility "
+        f"WHERE entity_id IN ({quoted}) AND facility_type = 'hydropower_plant'"
+    )
+    result = run_readonly_sql(sql, limit=max(1, len(typed)))
+    resolved = {
+        str(row.get("entity_id")): row
+        for row in result.get("rows", [])
+        if isinstance(row, dict) and str(row.get("entity_id")) in typed
+    }
+    mappings = [
+        {
+            "graph_iri": typed[entity_id],
+            "canonical_entity_id": entity_id,
+            "match_basis": "exact shared entity_id",
+            "facility_type": resolved[entity_id].get("facility_type"),
+            "source_type": resolved[entity_id].get("source_type"),
+            "gem_location_id": resolved[entity_id].get("gem_location_id"),
+        }
+        for entity_id in sorted(resolved)
+    ]
+    unresolved = [typed[entity_id] for entity_id in sorted(typed) if entity_id not in resolved]
+    return {
+        "status": "RESOLVED" if mappings and not unresolved else "UNRESOLVED",
+        "mappings": mappings,
+        "unresolved_graph_iris": unresolved,
+        "name_fallback_used": False,
+    }, result
+
+
+def enforce_authoritative_decision(report: str, decision: DecisionState | str) -> str:
+    """Make the backend state the only externally visible decision label."""
+    state = decision.value if isinstance(decision, DecisionState) else str(decision)
+    cleaned = re.sub(
+        r"\b(?:ANSWER|PARTIAL|RETRIEVE_MORE|ABSTAIN)\b",
+        state,
+        str(report or ""),
+        flags=re.I,
+    )
+    return f"<!-- authoritative-decision:{state} -->\n\n> Backend decision: **{state}**\n\n{cleaned.lstrip()}"
 
 
 STRUCTURED_OUTPUT_REPAIR_SYSTEM = """
@@ -764,6 +959,7 @@ REGISTRY DATA RULES:
 Ты получаешь:
 - исходный вопрос;
 - structured demand;
+- canonical_entity_ids, если предыдущий GraphDB step уже разрешил сущности;
 - ПОЛНУЮ реальную схему PostgreSQL DWH;
 - реальный vocabulary summary GraphDB.
 
@@ -823,6 +1019,20 @@ SPECIAL HYDROPOWER GENERATION RULE:
   explicitly proves that unit.
 - For facility joins use station_entity_id = dim_energy_facility.entity_id when
   those columns exist.
+
+SPECIAL ILI-BALKHASH HYDROLOGY RULE:
+- For hydropost time series prefer vw_hydropost_observations. Its entity_id is
+  the stable join key shared with GraphDB entity IRIs.
+- In that view basin is the human project scope (for example
+  "Ili-Balkhash Basin"), while basin_code preserves the source nomenclature
+  (for example "BALHASH-ALAKOL"). Do not assume that either field contains
+  the Russian river spelling "Или".
+- After GraphDB identifies a station, filter observations by exact entity_id;
+  do not join or filter only by translated station_name.
+- Use water_object_name or station_name only for discovery, with Cyrillic and
+  Latin alternatives when needed.
+- If canonical_entity_ids are present, pass those exact IDs into DWH filters or
+  joins where the real schema exposes the shared entity_id key.
 
 """.strip()
 
@@ -1006,12 +1216,15 @@ class HybridRetriever:
     def _execute_sql_batch(
         self,
         queries: list[dict[str, Any]],
+        visited_signatures: set[str] | None = None,
+        execution_trace: list[dict[str, Any]] | None = None,
     ) -> tuple[
         list[dict[str, Any]],
         list[dict[str, Any]],
     ]:
         successes = []
         failures = []
+        visited_signatures = visited_signatures if visited_signatures is not None else set()
 
         for item in queries[
             :MAX_SQL_QUERIES
@@ -1033,6 +1246,13 @@ class HybridRetriever:
             if not sql:
                 continue
 
+            signature = "sql:" + hashlib.sha256(
+                " ".join(sql.casefold().split()).encode("utf-8")
+            ).hexdigest()
+            if signature in visited_signatures:
+                continue
+            visited_signatures.add(signature)
+
             record = {
                 "name": str(
                     item.get(
@@ -1049,6 +1269,7 @@ class HybridRetriever:
                 "sql": sql,
             }
 
+            call_started = time.monotonic()
             try:
                 result = run_readonly_sql(
                     sql,
@@ -1065,6 +1286,12 @@ class HybridRetriever:
                         "result": result,
                     }
                 )
+                if execution_trace is not None:
+                    execution_trace.append({
+                        "store": "dwh", "operation": record["name"],
+                        "latency_ms": int((time.monotonic() - call_started) * 1000),
+                        "records_retrieved": int(result.get("row_count") or 0), "status": "COMPLETED",
+                    })
 
             except Exception as exc:
                 failures.append(
@@ -1073,6 +1300,12 @@ class HybridRetriever:
                         "error": str(exc),
                     }
                 )
+                if execution_trace is not None:
+                    execution_trace.append({
+                        "store": "dwh", "operation": record["name"],
+                        "latency_ms": int((time.monotonic() - call_started) * 1000),
+                        "records_retrieved": 0, "status": "FAILED", "error": str(exc),
+                    })
 
         return successes, failures
 
@@ -1105,9 +1338,7 @@ class HybridRetriever:
                         key
                     )
 
-                    if _valid_http_iri(
-                        value
-                    ):
+                    if _application_entity_id(value):
                         values.append(
                             str(value)
                         )
@@ -1122,6 +1353,31 @@ class HybridRetriever:
         question: str,
         demand: dict[str, Any],
     ) -> tuple[dict[str, Any], dict[str, Any]]:
+        retrieval_started = time.monotonic()
+        visited_signatures: set[str] = set()
+        execution_trace: list[dict[str, Any]] = []
+
+        def graph_call(operation: str, callback: Any) -> Any:
+            started = time.monotonic()
+            try:
+                result = callback()
+                execution_trace.append({
+                    "store": "graph", "operation": operation,
+                    "latency_ms": int((time.monotonic() - started) * 1000),
+                    "records_retrieved": int((result or {}).get("row_count") or 0), "status": "COMPLETED",
+                })
+                return result
+            except Exception as exc:
+                execution_trace.append({
+                    "store": "graph", "operation": operation,
+                    "latency_ms": int((time.monotonic() - started) * 1000),
+                    "records_retrieved": 0, "status": "FAILED", "error": str(exc),
+                })
+                raise
+
+        def within_time_budget() -> bool:
+            return (time.monotonic() - retrieval_started) * 1000 < MAX_RETRIEVAL_TIME_MS
+
         catalog = data_catalog(
             include_counts=True
         )
@@ -1135,9 +1391,7 @@ class HybridRetriever:
             )
         ):
             try:
-                graph_vocabulary = (
-                    graph_schema()
-                )
+                graph_vocabulary = graph_call("schema", graph_schema)
             except Exception as exc:
                 graph_vocabulary = {
                     "error": str(exc),
@@ -1151,14 +1405,85 @@ class HybridRetriever:
                 "predicates": [],
             }
 
+        # Resolve graph entities before SQL planning when both stores are
+        # needed. Canonical IRIs become explicit planner inputs instead of
+        # relying on a model to reproduce identifiers from entity names.
+        demand_graph_terms = [
+            str(value) for value in demand.get("graph_search_terms", [])
+        ]
+        demand_entities = [
+            str(value) for value in demand.get("entities", [])
+        ]
+        graph_terms = _dedupe(
+            demand_entities + demand_graph_terms
+        )[:MAX_GRAPH_SEARCH_TERMS]
+        graph_searches: list[dict[str, Any]] = []
+        graph_neighborhoods: list[dict[str, Any]] = []
+        sparql_results: list[dict[str, Any]] = []
+
+        if bool(demand.get("need_graph", True)):
+            for term in graph_terms:
+                if not within_time_budget():
+                    break
+                visited_signatures.add(
+                    "graph-search:" + hashlib.sha256(
+                        term.casefold().encode("utf-8")
+                    ).hexdigest()
+                )
+                try:
+                    graph_searches.append({
+                        "term": term,
+                        "result": graph_call(f"search:{term}", lambda term=term: search_graph(term, limit=80)),
+                    })
+                except Exception as exc:
+                    graph_searches.append({"term": term, "error": str(exc)})
+
+            for iri in self._collect_graph_iris(graph_searches):
+                if not within_time_budget():
+                    break
+                try:
+                    graph_neighborhoods.append(
+                        graph_call(f"neighborhood:{iri}", lambda iri=iri: graph_neighborhood(iri, limit=120, include_provenance=True))
+                    )
+                except Exception as exc:
+                    graph_neighborhoods.append({"iri": iri, "error": str(exc)})
+
+        identity_resolution = {"status": "NOT_APPLICABLE", "mappings": [], "unresolved_graph_iris": []}
+        if bool(demand.get("need_graph", True)) and bool(demand.get("need_dwh", True)):
+            bridge_started = time.monotonic()
+            try:
+                identity_resolution, bridge_result = _resolve_hydropower_identity_bridge(graph_neighborhoods)
+                execution_trace.append({
+                    "store": "dwh", "operation": "canonical_identity_bridge",
+                    "latency_ms": int((time.monotonic() - bridge_started) * 1000),
+                    "records_retrieved": int((bridge_result or {}).get("row_count") or 0), "status": "COMPLETED",
+                })
+            except Exception as exc:
+                identity_resolution = {
+                    "status": "UNRESOLVED", "mappings": [],
+                    "unresolved_graph_iris": self._collect_graph_iris(graph_searches),
+                    "name_fallback_used": False, "error": str(exc),
+                }
+                execution_trace.append({
+                    "store": "dwh", "operation": "canonical_identity_bridge",
+                    "latency_ms": int((time.monotonic() - bridge_started) * 1000),
+                    "records_retrieved": 0, "status": "FAILED", "error": str(exc),
+                })
+        resolved_entity_ids = [item["canonical_entity_id"] for item in identity_resolution.get("mappings", [])]
+        planner_demand = dict(demand)
+        planner_demand["canonical_entity_ids"] = resolved_entity_ids
+        planner_demand["canonical_entity_iris"] = [item["graph_iri"] for item in identity_resolution.get("mappings", [])]
+        planner_demand["identity_resolution"] = identity_resolution
+
         retrieval_plan, retrieval_meta = (
             self.retrieval_planner.plan(
                 question=question,
-                demand=demand,
+                demand=planner_demand,
                 catalog=catalog,
                 graph_vocabulary=graph_vocabulary,
             )
         )
+        demand = planner_demand
 
         selected_datasets = _dedupe(
             [
@@ -1226,7 +1551,9 @@ class HybridRetriever:
                 sql_successes,
                 sql_failures,
             ) = self._execute_sql_batch(
-                queries
+                queries,
+                visited_signatures,
+                execution_trace,
             )
 
             # One bounded repair pass. No agent loop.
@@ -1249,7 +1576,9 @@ class HybridRetriever:
                         repaired_successes,
                         repaired_failures,
                     ) = self._execute_sql_batch(
-                        repaired
+                        repaired,
+                        visited_signatures,
+                        execution_trace,
                     )
 
                     sql_successes.extend(
@@ -1270,26 +1599,35 @@ class HybridRetriever:
                         }
                     )
 
+        # The reverse dependency is also supported: a DWH result containing a
+        # shared canonical IRI can seed a bounded GraphDB neighborhood lookup.
+        if bool(demand.get("need_graph", True)):
+            dwh_entity_iris: list[str] = []
+            for sql_record in sql_successes:
+                for row in (sql_record.get("result") or {}).get("rows", []):
+                    if not isinstance(row, dict):
+                        continue
+                    for key in ("entity_id", "station_entity_id", "canonical_entity_id"):
+                        value = row.get(key)
+                        if _valid_http_iri(value):
+                            dwh_entity_iris.append(str(value))
+            visited_iris = {str(item.get("iri", "")) for item in graph_neighborhoods}
+            for iri in _dedupe(dwh_entity_iris)[:MAX_GRAPH_NEIGHBORHOODS]:
+                if not within_time_budget():
+                    break
+                if iri in visited_iris:
+                    continue
+                try:
+                    graph_neighborhoods.append(
+                        graph_call(f"neighborhood:{iri}", lambda iri=iri: graph_neighborhood(iri, limit=120, include_provenance=True))
+                    )
+                except Exception as exc:
+                    graph_neighborhoods.append({"iri": iri, "error": str(exc)})
+
         plan_graph_terms = [
             str(value)
             for value in retrieval_plan.get(
                 "graph_search_terms",
-                [],
-            )
-        ]
-
-        demand_graph_terms = [
-            str(value)
-            for value in demand.get(
-                "graph_search_terms",
-                [],
-            )
-        ]
-
-        demand_entities = [
-            str(value)
-            for value in demand.get(
-                "entities",
                 [],
             )
         ]
@@ -1300,33 +1638,26 @@ class HybridRetriever:
             + plan_graph_terms
         )[:MAX_GRAPH_SEARCH_TERMS]
 
-        graph_searches: list[
-            dict[str, Any]
-        ] = []
-
-        graph_neighborhoods: list[
-            dict[str, Any]
-        ] = []
-
-        sparql_results: list[
-            dict[str, Any]
-        ] = []
-
         if bool(
             demand.get(
                 "need_graph",
                 True,
             )
         ):
+            searched_terms = {
+                str(item.get("term", "")).casefold()
+                for item in graph_searches
+            }
             for term in graph_terms:
+                if term.casefold() in searched_terms:
+                    continue
+                if not within_time_budget():
+                    break
                 try:
                     graph_searches.append(
                         {
                             "term": term,
-                            "result": search_graph(
-                                term,
-                                limit=80,
-                            ),
+                            "result": graph_call(f"search:{term}", lambda term=term: search_graph(term, limit=80)),
                         }
                     )
                 except Exception as exc:
@@ -1337,20 +1668,21 @@ class HybridRetriever:
                         }
                     )
 
-            iris = (
-                self._collect_graph_iris(
-                    graph_searches
-                )
-            )
+            iris = self._collect_graph_iris(graph_searches)
 
+            visited_iris = {
+                str(item.get("iri", "")) for item in graph_neighborhoods
+            }
             for iri in iris:
+                if iri in visited_iris:
+                    continue
+                if not within_time_budget():
+                    break
                 try:
                     graph_neighborhoods.append(
-                        graph_neighborhood(
-                            iri,
-                            limit=120,
-                            include_provenance=True,
-                        )
+                        graph_call(f"neighborhood:{iri}", lambda iri=iri: graph_neighborhood(
+                            iri, limit=120, include_provenance=True,
+                        ))
                     )
                 except Exception as exc:
                     graph_neighborhoods.append(
@@ -1391,6 +1723,13 @@ class HybridRetriever:
                 if not query:
                     continue
 
+                signature = "sparql:" + hashlib.sha256(
+                    " ".join(query.casefold().split()).encode("utf-8")
+                ).hexdigest()
+                if signature in visited_signatures or not within_time_budget():
+                    continue
+                visited_signatures.add(signature)
+
                 record = {
                     "name": str(
                         item.get(
@@ -1408,7 +1747,7 @@ class HybridRetriever:
                 }
 
                 try:
-                    record["result"] = (
+                    record["result"] = graph_call(record["name"], lambda query=query, item=item: (
                         run_readonly_sparql(
                             query,
                             limit=self._safe_query_limit(
@@ -1417,7 +1756,7 @@ class HybridRetriever:
                                 250,
                             ),
                         )
-                    )
+                    ))
                 except Exception as exc:
                     record["error"] = str(
                         exc
@@ -1468,6 +1807,7 @@ class HybridRetriever:
                 "sql_failures": (
                     sql_failures
                 ),
+                "identity_resolution": identity_resolution,
             },
             "graph": {
                 "schema": _compact_graph_schema(
@@ -1485,6 +1825,14 @@ class HybridRetriever:
             },
             "source_coverage": coverage,
             "platform_snapshot": snapshot,
+            "retrieval_metrics": {
+                "retrieval_latency_ms": int(
+                    (time.monotonic() - retrieval_started) * 1000
+                ),
+                "visited_query_signatures": sorted(visited_signatures),
+                "timeout_ms": MAX_RETRIEVAL_TIME_MS,
+                "execution_trace": execution_trace,
+            },
         }
 
         metadata = {
@@ -1512,6 +1860,10 @@ class HybridRetriever:
             "sparql_query_count": len(
                 sparql_results
             ),
+            "retrieval_latency_ms": int(
+                (time.monotonic() - retrieval_started) * 1000
+            ),
+            "visited_query_signature_count": len(visited_signatures),
         }
 
         return evidence, metadata
@@ -1534,6 +1886,7 @@ Retrieval УЖЕ полностью завершён backend-ом.
 
 Ты получишь Evidence Bundle, содержащий:
 - structured demand;
+- typed evidence requirements, evidence items, coverage и retrieval trace;
 - реальные DWH dataset descriptions;
 - результаты READ-ONLY SQL;
 - GraphDB search/neighborhood/SPARQL evidence;
@@ -1569,6 +1922,18 @@ Retrieval УЖЕ полностью завершён backend-ом.
 16. Используй Markdown без экранирования: не ставь обратный слэш перед #, **, ` или таблицами. UI сам отрисует Markdown.
 17. Не делай чрезмерно глубокую вложенность заголовков; обычно достаточно # и ##. Большие массивы чисел оформляй таблицей.
 18. Технические имена SQL/SPARQL и validation rules выноси в последний раздел, если они не нужны для понимания основного вывода.
+19. Учитывай adaptive_evidence.coverage.decision как backend-решение. При PARTIAL
+    явно перечисляй missing/partial requirements; при ABSTAIN не достраивай ответ.
+20. DIRECT — факт хранилища, COMPUTED — детерминированный расчет, INFERRED —
+    подтвержденный graph path, INTERPRETED — только текстовая интерпретация.
+    Не смешивай эти эпистемические уровни и не придумывай evidence/source IDs.
+21. Не переопределяй и не печатай отдельный decision label: его назначает backend.
+22. При PARTIAL temporal coverage называй максимум только «максимумом среди
+    доступных наблюдений», не максимумом полного запрошенного периода.
+23. В конце ответа добавь один fenced JSON-блок с меткой claim_trace_json:
+    {"claims":[{"text":"точное утверждение из отчёта","epistemic_type":"DIRECT|COMPUTED|INFERRED|INTERPRETED","evidence_ids":["существующий ev-id"],"computation_id":null}]}
+    Используй только evidence_id и computation_id из Evidence Bundle. Не назначай
+    support_status: backend проверит ссылки. Если подтверждения нет, передай [].
 
 ОБЯЗАТЕЛЬНАЯ СТРУКТУРА:
 # Вывод
@@ -1678,6 +2043,9 @@ class DecisionPipeline:
             )
         )
         self.validator = EvidenceValidator()
+        self.requirement_analyzer = EvidenceRequirementAnalyzer()
+        self.cross_store_planner = AdaptiveCrossStorePlanner()
+        self.sufficiency_controller = EvidenceSufficiencyController()
         self.synthesizer = (
             DecisionSynthesizer(
                 self.runtime
@@ -1688,18 +2056,30 @@ class DecisionPipeline:
         self,
         question: str,
     ) -> dict[str, Any]:
+        broad_generation = _broad_generation_summary(question)
+        if broad_generation is not None:
+            return broad_generation
+        water_2026 = _water_2026_summary(question)
+        if water_2026 is not None:
+            return water_2026
         blocked_object = out_of_scope_object(question)
-        if blocked_object:
+        unsupported_domain = self.requirement_analyzer.is_out_of_domain(question)
+        if blocked_object or unsupported_domain:
+            scope_reason = (
+                f"Объект «{blocked_object}» находится вне текущего "
+                "рабочего домена Иле–Балхашского бассейна."
+                if blocked_object
+                else "Запрос находится вне энергетико-гидрологического домена платформы."
+            )
             return {
                 "report": (
                     "# Вывод\n\n"
-                    f"Объект «{blocked_object}» находится вне текущего "
-                    "рабочего домена Иле–Балхашского бассейна.\n\n"
+                    f"{scope_reason}\n\n"
                     "# Ограничение данных\n\n"
-                    "Nationwide raw-источники могут содержать этот объект, "
-                    "но они намеренно не публикуются в DWH/GraphDB/RAG "
-                    "контексте текущего PoC."
+                    "Decision Agent не выполнял принудительный обход DWH или "
+                    "GraphDB и не формировал неподтвержденные факты."
                 ),
+                "decision_state": DecisionState.ABSTAIN.value,
                 "demand": {
                     "question": question,
                     "scope": "out_of_scope",
@@ -1709,7 +2089,17 @@ class DecisionPipeline:
                         "status": "out_of_scope",
                         "domain": "Ile-Balkhash Basin",
                         "matched_object": blocked_object,
-                    }
+                    },
+                    "adaptive_evidence": {
+                        "requirements": [],
+                        "retrieval_plan": {"steps": []},
+                        "evidence_items": [],
+                        "coverage": {
+                            "requirements": [],
+                            "decision": DecisionState.ABSTAIN.value,
+                            "missing_mandatory": [],
+                        },
+                    },
                 },
                 "metadata": {
                     "scope": "out_of_scope",
@@ -1723,6 +2113,13 @@ class DecisionPipeline:
                 question
             )
         )
+
+        requirement_analysis = self.requirement_analyzer.analyze(
+            question,
+            demand,
+        )
+        requirements = requirement_analysis["requirements"]
+        adaptive_plan = self.cross_store_planner.plan(question, requirements)
 
         evidence, retrieval_meta = (
             self.retriever.retrieve(
@@ -1738,6 +2135,71 @@ class DecisionPipeline:
         )
 
         evidence["validation"] = validation
+        evidence_items = evidence_items_from_bundle(requirements, evidence)
+        from backend.eo.agent_bridge import collect_eo_for_agent
+        eo_trace, eo_items, eo_missing = collect_eo_for_agent(question, demand, requirements)
+        if eo_trace:
+            evidence["earth_observation"] = eo_trace
+            evidence_items.extend(eo_items)
+        apply_trace_metrics(adaptive_plan, evidence, evidence_items)
+        conflicts = detect_evidence_conflicts(requirements, evidence_items)
+        quality_profiles = quality_profiles_from_bundle(evidence)
+        computations = []
+        question_lower = question.casefold()
+        aggregate_op = next((name for markers, name in (
+            (("максим", "наибольш", "maximum", " max "), "MAX"),
+            (("миним", "наименьш", "minimum"), "MIN"),
+            (("средн", "mean", "average"), "MEAN"),
+            (("сумм", "sum", "total"), "SUM"),
+            (("сколько", "count"), "COUNT"),
+        ) if any(marker in question_lower for marker in markers)), None)
+        if aggregate_op:
+            for item in evidence_items:
+                if item.store.value != "dwh" or not isinstance(item.value, dict):
+                    continue
+                rows = item.value.get("rows") or []
+                candidate_values = []
+                units = set()
+                for row in rows:
+                    if not isinstance(row, dict):
+                        continue
+                    value = next((row.get(key) for key in ("value_numeric", "generation_value", "value", "discharge") if isinstance(row.get(key), (int, float))), None)
+                    if value is not None:
+                        candidate_values.append((item, value))
+                        unit = row.get("unit") or row.get("generation_unit")
+                        if unit:
+                            units.add(str(unit))
+                if candidate_values and len(units) <= 1:
+                    computations.append(compute_aggregate(
+                        aggregate_op, candidate_values, unit=next(iter(units), None),
+                        time_scope=item.time_range,
+                    ))
+        coverage = self.sufficiency_controller.evaluate(
+            requirements,
+            evidence_items,
+            out_of_domain=bool(requirement_analysis.get("out_of_domain")),
+            conflicts=conflicts,
+            missing_reasons=eo_missing,
+        )
+        volume_requested = bool(eo_trace) and any(
+            marker in question.casefold() for marker in ("объём", "объем", "volume", "кубометр")
+        ) or (bool(eo_trace) and "площад" in question.casefold() and any(
+            marker in question.casefold() for marker in ("сколько воды", "потерял", "потеряло")))
+        if volume_requested:
+            coverage = replace(coverage, decision=DecisionState.PARTIAL)
+            evidence["earth_observation"]["volume_guard"] = "Surface area is not water volume; a validated level-volume or bathymetry model is required."
+        evidence["adaptive_evidence"] = {
+            "entities": requirement_analysis["entities"],
+            "requirements": as_json(requirements),
+            "store_capabilities": self.cross_store_planner.registry.to_dict(),
+            "retrieval_plan": as_json(adaptive_plan),
+            "evidence_items": as_json(evidence_items),
+            "computations": as_json(computations),
+            "conflicts": as_json(conflicts),
+            "quality_profiles": as_json(quality_profiles),
+            "coverage": as_json(coverage),
+            "claim_evidence_links": [],
+        }
 
         report, synthesis_meta = (
             self.synthesizer.synthesize(
@@ -1745,9 +2207,33 @@ class DecisionPipeline:
                 evidence=evidence,
             )
         )
+        report = enforce_authoritative_decision(report, coverage.decision)
+        if volume_requested:
+            report = enforce_authoritative_decision(
+                "# Ограничение вывода\n\nПо площади водной поверхности нельзя вычислить потерю объёма воды. "
+                "Нужны проверенные данные уровня и батиметрия либо зависимость уровень–объём. "
+                "EO-наблюдение и расчёт площади, если доступны, приведены отдельно в evidence trace.",
+                DecisionState.PARTIAL,
+            )
+        trace_match = re.search(r"```claim_trace_json\s*(\{.*?\})\s*```", report, re.S | re.I)
+        proposed_claims = []
+        if trace_match:
+            try:
+                parsed_trace = json.loads(trace_match.group(1))
+                if isinstance(parsed_trace.get("claims"), list):
+                    proposed_claims = parsed_trace["claims"]
+            except (ValueError, AttributeError):
+                evidence["adaptive_evidence"]["claim_trace_error"] = "invalid structured claim trace"
+            report = report[:trace_match.start()].rstrip() + report[trace_match.end():]
+        else:
+            evidence["adaptive_evidence"]["claim_trace_error"] = "structured claim trace absent"
+        validated_claims, claim_errors = validate_claims(proposed_claims, evidence_items, computations, report, conflicts)
+        evidence["adaptive_evidence"]["claim_evidence_links"] = as_json(validated_claims)
+        evidence["adaptive_evidence"]["claim_trace_validation_errors"] = claim_errors
 
         return {
             "report": report,
+            "decision_state": coverage.decision.value,
             "demand": demand,
             "evidence": evidence,
             "metadata": {
@@ -1769,6 +2255,12 @@ class DecisionPipeline:
                             [],
                         )
                     ),
+                },
+                "adaptive_evidence": {
+                    "decision": coverage.decision.value,
+                    "requirement_count": len(requirements),
+                    "evidence_count": len(evidence_items),
+                    "retrieval_steps": len(adaptive_plan.steps),
                 },
                 "synthesis": (
                     synthesis_meta

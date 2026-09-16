@@ -9,10 +9,36 @@ from src.canonical.name_cleanup import EntityNameCleaner
 from src.canonical.normalization import (
     canonical_display_name,
     normalized_entity_name,
+    normalized_hydrological_station_name,
     normalized_region,
 )
 
 ENTITY_NAMESPACE = uuid.UUID("d69b971f-9f58-47ea-bbbc-6b64c2f5b3ef")
+
+
+def _identity_name_key(entity_type: str, value: str) -> str:
+    """Normalize multilingual type words without fuzzy entity matching."""
+    name = normalized_entity_name(value)
+    tokens_by_type = {
+        "lake": (
+            "lake", "ozero", "озеро", "оз", "көл", "көлі", "koli", "köli",
+        ),
+        "reservoir": (
+            "reservoir", "водохранилище", "вдхр", "бөгені", "bogeni", "bögeni",
+        ),
+        "river": (
+            "river", "reka", "река", "р", "өзені", "озени",
+        ),
+    }
+    tokens = tokens_by_type.get(entity_type)
+    if not tokens:
+        return name
+    words = name.replace(".", " ").split()
+    while words and words[0] in tokens:
+        words.pop(0)
+    while words and words[-1] in tokens:
+        words.pop()
+    return " ".join(words) or name
 
 
 def _dump(model):
@@ -29,6 +55,9 @@ class EntityRegistry:
         self.path = Path(path)
         self.entities: dict[str, CanonicalEntity] = {}
         self.lookup: dict[tuple[str, str, str], str] = {}
+        self.global_name_lookup: dict[tuple[str, str], set[str]] = {}
+        self.source_asset_lookup: dict[str, set[str]] = {}
+        self.hydrological_station_lookup: dict[str, set[str]] = {}
         self.cleaner = EntityNameCleaner()
         self._load()
 
@@ -55,17 +84,42 @@ class EntityRegistry:
 
     def _rebuild_lookup(self):
         self.lookup = {}
+        self.global_name_lookup = {}
+        self.source_asset_lookup = {}
+        self.hydrological_station_lookup = {}
 
         for entity in self.entities.values():
             region_key = normalized_region(entity.region)
 
+            for ref in entity.source_refs:
+                self.source_asset_lookup.setdefault(ref.asset_id, set()).add(
+                    entity.entity_id
+                )
+
             for name in [entity.canonical_name, *entity.aliases]:
                 key = (
                     entity.entity_type,
-                    normalized_entity_name(name),
+                    _identity_name_key(entity.entity_type, name),
                     region_key,
                 )
                 self.lookup[key] = entity.entity_id
+                global_key = (
+                    entity.entity_type,
+                    _identity_name_key(entity.entity_type, name),
+                )
+                self.global_name_lookup.setdefault(global_key, set()).add(
+                    entity.entity_id
+                )
+
+                if (
+                    entity.entity_type == "hydrological_station"
+                    and entity.metadata.get("post_code") is not None
+                ):
+                    station_key = normalized_hydrological_station_name(name)
+                    if station_key:
+                        self.hydrological_station_lookup.setdefault(
+                            station_key, set()
+                        ).add(entity.entity_id)
 
     def _stable_id(
         self,
@@ -88,9 +142,18 @@ class EntityRegistry:
         entity_type: str,
         region: str | None,
     ) -> CanonicalEntity | None:
+        # The hydropost registry is the authoritative identity layer. Prefer a
+        # unique registry signature even when an older bulletin-only entity
+        # with the same raw label already exists for a region.
+        if entity_type == "hydrological_station":
+            station_key = normalized_hydrological_station_name(raw_name)
+            matches = self.hydrological_station_lookup.get(station_key, set())
+            if len(matches) == 1:
+                return self.entities[next(iter(matches))]
+
         key = (
             entity_type,
-            normalized_entity_name(raw_name),
+            _identity_name_key(entity_type, raw_name),
             normalized_region(region),
         )
         entity_id = self.lookup.get(key)
@@ -111,14 +174,27 @@ class EntityRegistry:
         evidence_ids: list[str],
         identity_name: str | None = None,
         metadata_updates: dict | None = None,
+        aliases: list[str] | None = None,
         rebuild_lookup: bool = True,
     ) -> tuple[CanonicalEntity, bool]:
         identity_name = identity_name or raw_name
 
-        existing = self.resolve_exact(
-            raw_name=identity_name,
-            entity_type=entity_type,
-            region=region,
+        # Raw content assets may contain many entities and are not identity
+        # keys. Namespaced per-record references (GeoNames IDs, curated keys,
+        # semantic summaries) are stable external identities.
+        source_matches = (
+            self.source_asset_lookup.get(asset_id, set())
+            if not str(asset_id).startswith("asset_")
+            else set()
+        )
+        existing = (
+            self.entities[next(iter(source_matches))]
+            if len(source_matches) == 1
+            else self.resolve_exact(
+                raw_name=identity_name,
+                entity_type=entity_type,
+                region=region,
+            )
         )
 
         if existing is None and identity_name != raw_name:
@@ -128,10 +204,46 @@ class EntityRegistry:
                 region=region,
             )
 
+        matched_by_alias = False
+        if existing is None:
+            for alias in aliases or []:
+                existing = self.resolve_exact(
+                    raw_name=alias,
+                    entity_type=entity_type,
+                    region=region,
+                )
+                if existing is None:
+                    matches = self.global_name_lookup.get(
+                        (entity_type, _identity_name_key(entity_type, alias)), set()
+                    )
+                    # Country-wide river/station names are frequently
+                    # homonyms (for example, several different Aksu rivers).
+                    # They need spatial or registry evidence, not a global
+                    # alias-only merge.
+                    if (
+                        entity_type not in {"river", "hydrological_station"}
+                        and len(matches) == 1
+                    ):
+                        existing = self.entities[next(iter(matches))]
+                if existing is not None:
+                    matched_by_alias = True
+                    break
+
         if existing is not None:
             clean_display = canonical_display_name(identity_name)
 
-            if clean_display and clean_display != existing.canonical_name:
+            authoritative_hydropost = (
+                existing.entity_type == "hydrological_station"
+                and existing.metadata.get("post_code") is not None
+                and str(source_name or "").casefold().strip() == "kazhydromet"
+            )
+
+            if (
+                not authoritative_hydropost
+                and not matched_by_alias
+                and clean_display
+                and clean_display != existing.canonical_name
+            ):
                 old_name = existing.canonical_name
 
                 if old_name not in existing.aliases:
@@ -147,6 +259,15 @@ class EntityRegistry:
                 and raw_name not in existing.aliases
             ):
                 existing.aliases.append(raw_name)
+
+            for alias in aliases or []:
+                clean_alias = canonical_display_name(alias)
+                if (
+                    clean_alias
+                    and clean_alias != existing.canonical_name
+                    and clean_alias not in existing.aliases
+                ):
+                    existing.aliases.append(clean_alias)
 
             if metadata_updates:
                 existing.metadata.update(metadata_updates)
@@ -181,6 +302,11 @@ class EntityRegistry:
 
         if raw_name != display and raw_name not in entity.aliases:
             entity.aliases.append(raw_name)
+
+        for alias in aliases or []:
+            clean_alias = canonical_display_name(alias)
+            if clean_alias and clean_alias != display and clean_alias not in entity.aliases:
+                entity.aliases.append(clean_alias)
 
         self._add_source_ref(
             entity,

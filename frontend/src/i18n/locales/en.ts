@@ -32,7 +32,6 @@ const en = {
     dashboard: "Dashboard",
     dataLake: "Energy Data Lake",
     agents: "AI Agents",
-    eOtinish: "E-Otinish",
     analytics: "Analytics",
     automation: "Automation",
     settings: "Settings",
@@ -87,6 +86,38 @@ const en = {
       checking: "Checking authentication...",
     },
 
+    recovery: {
+      brandTitle: "Secure account recovery",
+      brandDescription:
+        "Get a one-time link and set a new password for your AI Energy KZ account.",
+      forgotTitle: "Reset your password",
+      forgotDescription: "Enter the email address used for registration.",
+      emailRequired: "Enter your email.",
+      send: "Get reset link",
+      sending: "Sending...",
+      sent:
+        "If an account with this email exists, password reset instructions have been sent.",
+      openDevelopmentLink: "Open local reset link",
+      developmentNote:
+        "Local development mode: in a deployed environment this link is sent by email.",
+      requestError: "Unable to request a password reset.",
+      backToLogin: "Back to sign in",
+      resetTitle: "Set a new password",
+      resetDescription: "Choose a new password containing at least 12 characters.",
+      newPassword: "New password",
+      confirmPassword: "Confirm password",
+      passwordPlaceholder: "At least 12 characters",
+      confirmPlaceholder: "Enter the password again",
+      invalidLink: "The password reset link is invalid.",
+      passwordLength: "The password must contain at least 12 characters.",
+      passwordMismatch: "The passwords do not match.",
+      save: "Save new password",
+      saving: "Saving...",
+      resetError: "Unable to reset the password.",
+      resetSuccess: "Your password has been reset. You can now sign in.",
+      signIn: "Continue to sign in",
+    },
+
     register: {
       eyebrow: "ACCOUNT CREATION",
       title: "Create an account",
@@ -127,18 +158,6 @@ const en = {
     saveSuccess: "Profile saved successfully.",
     loadError: "Failed to load profile data.",
     saveError: "Failed to save profile.",
-
-    eOtinish: {
-      title: "E-Otinish Integration",
-      description:
-        "Connect the account to the electronic appeals system.",
-      initialize: "Initialize",
-      initialized:
-        "E-Otinish integration record initialized. Real API connection will be added separately.",
-      details:
-        "The backend currently stores the integration state in PostgreSQL. The real E-Otinish API connection will be implemented after an available authentication method is determined.",
-      error: "Failed to initialize E-Otinish.",
-    },
 
     credentials: {
       title: "AI Credentials",
@@ -204,12 +223,9 @@ const en = {
     integrations: {
       title: "Integrations",
       description: "External platforms and services.",
-      eOtinishDescription:
-        "Government appeals integration",
       aiProviders: "AI providers",
       aiProvidersDescription:
         "Anthropic, OpenAI, Gemini, and others",
-      configureProfile: "Configure in profile",
       credentialsProfile: "Credentials in profile",
     },
 
@@ -239,9 +255,6 @@ const en = {
     dataLakeTitle: "Energy Data Lake",
     dataLakeDescription:
       "Data sources, datasets, documents, and the Knowledge Graph.",
-    eOtinishTitle: "E-Otinish",
-    eOtinishDescription:
-      "AI agent for processing and analyzing appeals.",
     analyticsTitle: "Energy Analytics",
     analyticsDescription:
       "Forecasting, analysis, and anomaly detection.",

@@ -12,11 +12,12 @@ console = Console()
 def run(
     *,
     apply: bool,
+    offline: bool = False,
 ):
     result, path = (
         WebCanonicalRelationService()
         .run(
-            apply=apply
+            apply=apply, offline=offline
         )
     )
 
