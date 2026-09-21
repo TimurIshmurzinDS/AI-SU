@@ -85,3 +85,21 @@ def test_web_graphs_are_dedicated():
     )
 
     assert RELATIONS_GRAPH != ASSERTIONS_GRAPH
+
+
+def test_duplicate_semantic_edge_is_serialized_once_but_reification_is_kept():
+    first = CanonicalRelation(
+        relation_id="legacy", subject_entity_id="e1", predicate="DESCRIBES",
+        object_entity_id="e2", status="ACTIVE", metadata={},
+    )
+    second = CanonicalRelation(
+        relation_id="stable", subject_entity_id="e1", predicate="DESCRIBES",
+        object_entity_id="e2", status="ACTIVE", metadata={},
+    )
+
+    lines = WebRelationGraphProjector.build_relation_ntriples([first, second]).splitlines()
+
+    semantic_edge = "<https://aiforenergy.kz/resource/entity/e1> <https://aiforenergy.kz/ontology/DESCRIBES> <https://aiforenergy.kz/resource/entity/e2> ."
+    assert lines.count(semantic_edge) == 1
+    assert any("relation/legacy" in line for line in lines)
+    assert any("relation/stable" in line for line in lines)

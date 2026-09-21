@@ -144,6 +144,17 @@ def _predicate_iri(
     )
 
 
+def _serialize_unique(lines: list[str]) -> str:
+    """Serialize RDF set semantics without duplicate N-Triples lines.
+
+    Multiple provenance-bearing relation resources may legitimately reify the
+    same semantic edge. GraphDB stores that edge once, so counting raw lines
+    made a correct load look incomplete.
+    """
+    unique_lines = list(dict.fromkeys(lines))
+    return "\n".join(unique_lines) + ("\n" if unique_lines else "")
+
+
 def _load_models(
     path: Path,
     model_cls,
@@ -317,16 +328,7 @@ class WebRelationGraphProjector:
                 ]
             )
 
-        return (
-            "\n".join(
-                lines
-            )
-            + (
-                "\n"
-                if lines
-                else ""
-            )
-        )
+        return _serialize_unique(lines)
 
     @staticmethod
     def build_assertion_ntriples(
@@ -425,16 +427,7 @@ class WebRelationGraphProjector:
                     )
                 )
 
-        return (
-            "\n".join(
-                lines
-            )
-            + (
-                "\n"
-                if lines
-                else ""
-            )
-        )
+        return _serialize_unique(lines)
 
     def _statements_url(
         self,
