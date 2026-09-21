@@ -13,6 +13,7 @@ from sqlalchemy import create_engine, text as sql_text
 from src.core.config import settings
 from src.core.enums import SourceOrigin
 from src.dwh.config import DWHConfig
+from src.ingestion.checksum import calculate_sha256
 from src.ingestion.service import IngestionService
 from src.sources.automatic.downloader import HTTPDownloader
 from src.storage.catalog import AssetCatalog
@@ -44,6 +45,19 @@ def _ingest_json(url: str, *, resource_kind: str) -> tuple[str, dict]:
     if download.content_type != "application/json" or download.size_bytes > 500_000:
         raise ValueError("DATA_EGOV_UNEXPECTED_RESPONSE")
     payload = json.loads(download.local_path.read_text(encoding="utf-8"))
+    digest = calculate_sha256(download.local_path)
+    existing = next(
+        (
+            asset
+            for asset in AssetCatalog().find_by_source("data_egov_water")
+            if asset.sha256 == digest and asset.source_url == download.final_url
+        ),
+        None,
+    )
+    if existing is not None:
+        extracted = settings.extracted_dir / existing.asset_id / "document.json"
+        if extracted.is_file():
+            return existing.asset_id, payload
     result = IngestionService().ingest_and_parse(
         download.local_path, source_origin=SourceOrigin.AUTO_DOWNLOAD,
         source_name="data_egov_water", source_url=download.final_url,
