@@ -150,9 +150,21 @@ def is_human_semantic_entity(entity) -> bool:
             getattr(entity, "metadata", {})
             or {}
         )
+        is_registry_station = (
+            metadata.get("post_code") is not None
+            and str(
+                metadata.get("source_type")
+                or metadata.get("source_name")
+                or ""
+            ).casefold() in {
+                "curated_hydropost_registry",
+                "hydroposts-ibb",
+            }
+        )
         if (
             metadata.get("semantic_origin")
             != "decomposed_from_station_name"
+            and not is_registry_station
         ):
             return False
 

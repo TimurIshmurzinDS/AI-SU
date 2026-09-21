@@ -69,7 +69,7 @@ CANONICAL_ENTITY_IRI = re.compile(r"https://aiforenergy\.kz/id/entity/([A-Za-z0-
 
 DWH_MAP_DATASETS = {
     "vw_hydro_scope_map_points",
-    "vw_hydrological_station_map",
+    "vw_hydro_scope_station_map",
 }
 ROOT = Path(__file__).resolve().parents[2]
 SPATIAL_STORE = ROOT / "AI-For-Energy-parser" / "storage" / "bronze" / "spatial_representations"
@@ -225,7 +225,7 @@ def _category(
 
     # Dataset semantics are stronger than words in a station label.  Some
     # hydropost names mention a nearby HPP and must remain hydropost markers.
-    if dataset.lower() == "vw_hydrological_station_map":
+    if dataset.lower() == "vw_hydro_scope_station_map":
         return "station", "Гидропост"
 
     if any(
@@ -387,8 +387,9 @@ def dwh_map_features(limit: int = 5000) -> list[dict[str, Any]]:
                         dataset["name"],
                     )
 
+                    raw_id = row.get(id_field) if id_field else None
                     signature = (
-                        label.casefold(),
+                        str(raw_id) if raw_id is not None else label.casefold(),
                         round(lat * 100000),
                         round(lon * 100000),
                     )
@@ -396,7 +397,6 @@ def dwh_map_features(limit: int = 5000) -> list[dict[str, Any]]:
                         continue
                     seen.add(signature)
 
-                    raw_id = row.get(id_field) if id_field else None
                     feature_id = (
                         f"dwh:{dataset['name']}:"
                         f"{raw_id if raw_id is not None else index}"

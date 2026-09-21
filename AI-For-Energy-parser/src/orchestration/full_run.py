@@ -409,7 +409,20 @@ def build_plan(
         )
     )
 
-    if apply and source is None and not changed_only:
+    if source is None:
+        stages.append(
+            RunStage(
+                name="ile-balkhash-scope-finalize",
+                command=[
+                    sys.executable,
+                    "-m",
+                    "src.scope.hydro_scope_finalize",
+                    *apply_flag,
+                ],
+            )
+        )
+
+    if apply and source is None:
         stages.append(
             RunStage(
                 name="graph-load-global",

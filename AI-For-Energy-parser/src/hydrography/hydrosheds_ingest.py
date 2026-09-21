@@ -6,11 +6,14 @@ Ile–Balkhash catchment boundary. No canonical/GDB mutation occurs here.
 
 from __future__ import annotations
 
+import argparse
 import json
 from datetime import datetime, timezone
 from pathlib import Path
 
 import pyogrio
+from shapely.geometry import shape
+from shapely.ops import unary_union
 
 from src.core.config import settings
 from src.storage.catalog import AssetCatalog
@@ -19,6 +22,10 @@ from src.storage.catalog import AssetCatalog
 # Working region around the Ili–Balkhash/Alakol area. A later basin-ID
 # selection must refine this before application publication.
 WORKING_BBOX_WGS84 = (73.0, 40.5, 85.0, 47.5)
+WORKSPACE_ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_BASIN_BOUNDARY = (
+    WORKSPACE_ROOT / "qgis" / "data" / "generated" / "basin_boundary.geojson"
+)
 
 
 def source_layer(asset) -> tuple[str, str, int | None]:
@@ -84,3 +91,68 @@ def extract_working_subset(
     }
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     return manifest
+
+
+def extract_basin_subset(
+    coarse_subset: str | Path,
+    *,
+    boundary_path: str | Path = DEFAULT_BASIN_BOUNDARY,
+) -> dict:
+    """Intersect a coarse reference subset with the validated basin polygon."""
+
+    source = Path(coarse_subset)
+    if not source.is_file() or not source.name.endswith("_bbox_subset.geojson"):
+        raise ValueError("A derived *_bbox_subset.geojson is required")
+    source_manifest_path = source.with_suffix(".json")
+    source_manifest = json.loads(source_manifest_path.read_text(encoding="utf-8"))
+    boundary_document = json.loads(Path(boundary_path).read_text(encoding="utf-8"))
+    boundary = unary_union([
+        shape(feature["geometry"])
+        for feature in boundary_document.get("features", [])
+    ])
+    if boundary.is_empty or not boundary.is_valid:
+        raise ValueError("Validated basin boundary is empty or invalid")
+
+    frame = pyogrio.read_dataframe(source)
+    if frame.crs is None or frame.crs.to_epsg() != 4326:
+        raise ValueError("Expected coarse subset CRS EPSG:4326")
+    selected = frame[frame.geometry.intersects(boundary)].copy()
+    target = source.with_name(source.name.replace("_bbox_subset", "_basin_subset"))
+    manifest_path = target.with_suffix(".json")
+    pyogrio.write_dataframe(selected, target, driver="GeoJSON")
+    geometry_counts = selected.geometry.geom_type.value_counts().to_dict()
+    manifest = {
+        **source_manifest,
+        "parent_artifact_path": str(source.resolve()),
+        "feature_count_before_basin_filter": len(frame),
+        "feature_count": len(selected),
+        "geometry_counts": geometry_counts,
+        "scope_status": "ILE_BALKHASH_POLYGON_INTERSECTION",
+        "spatial_predicate": "intersects",
+        "boundary_source": "mapshape/basin_data.shp",
+        "boundary_crs_source": "EPSG:3857",
+        "boundary_crs_filter": "EPSG:4326",
+        "artifact_path": str(target.resolve()),
+        "artifact_bytes": target.stat().st_size,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    manifest.pop("bbox_wgs84", None)
+    manifest_path.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    return manifest
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--basin-subset", type=Path, nargs="+")
+    args = parser.parse_args()
+    if not args.basin_subset:
+        parser.error("--basin-subset is required")
+    results = [extract_basin_subset(path) for path in args.basin_subset]
+    print(json.dumps(results, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -84,19 +84,36 @@ def osm_replay() -> dict:
 
 
 def reference_check() -> dict:
+    from src.hydrography.hydrosheds_ingest import extract_basin_subset
+
     manifests = PARSER_ROOT / "storage" / "bronze" / "derived" / "hydro_wave1"
-    counts: dict[str, int] = {}
+    coarse_counts: dict[str, int] = {}
+    basin_counts: dict[str, int] = {}
+    coarse_paths = sorted(manifests.glob("*_bbox_subset.geojson"))
+    for coarse_path in coarse_paths:
+        extract_basin_subset(coarse_path)
     for path in manifests.glob("*_bbox_subset.json"):
         payload = json.loads(path.read_text(encoding="utf-8"))
-        counts[str(payload.get("source_name"))] = (
-            counts.get(str(payload.get("source_name")), 0)
+        coarse_counts[str(payload.get("source_name"))] = (
+            coarse_counts.get(str(payload.get("source_name")), 0)
+            + int(payload.get("feature_count") or 0)
+        )
+    for path in manifests.glob("*_basin_subset.json"):
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        basin_counts[str(payload.get("source_name"))] = (
+            basin_counts.get(str(payload.get("source_name")), 0)
             + int(payload.get("feature_count") or 0)
         )
     required = {"HydroRIVERS", "HydroBASINS", "HydroLAKES"}
-    missing = sorted(required - set(counts))
+    missing = sorted(required - set(basin_counts))
     if missing:
         raise RuntimeError("MISSING_REFERENCE_SUBSET:" + ",".join(missing))
-    return {"status": "READY", "feature_counts": counts}
+    return {
+        "status": "READY",
+        "scope": "ILE_BALKHASH_POLYGON_INTERSECTION",
+        "coarse_feature_counts": coarse_counts,
+        "basin_feature_counts": basin_counts,
+    }
 
 
 def eo_check() -> dict:

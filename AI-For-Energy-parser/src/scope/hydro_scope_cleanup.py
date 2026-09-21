@@ -99,6 +99,10 @@ def _has_explicit_scope_evidence(entity) -> bool:
         for key in ("scope", "source_bundle")
     ).casefold()
 
+    scope_status = str(metadata.get("scope_status") or "").upper()
+    if scope_status == "OUT_OF_SCOPE" or metadata.get("reference_layer_only"):
+        return False
+
     return bool(
         source_values & CURATED_SCOPE_SOURCES
         or "ili-balkhash" in explicit_scope
@@ -500,54 +504,24 @@ def cleanup_scope(
         ):
             remove_ids.add(entity_id)
 
-    kept_relations = [
-        relation
-        for relation in relations
-        if (
-            relation.subject_entity_id
-            not in remove_ids
-            and relation.object_entity_id
-            not in remove_ids
-        )
-    ]
-
-    kept_relation_ids = {
-        relation.relation_id
-        for relation in kept_relations
-    }
-
-    kept_assertions = [
-        assertion
-        for assertion in assertions
-        if assertion.relation_id
-        in kept_relation_ids
-    ]
+    # Canonical relations and assertions are provenance-bearing history.  They
+    # stay intact; application-facing graph projection is controlled by the
+    # reversible human_graph_hidden marker on each endpoint.
+    kept_relations = relations
+    kept_assertions = assertions
 
     backup_path = None
     if apply:
         backup_path = _backup_scope_state(backup_root)
-        for entity_id in remove_ids:
-            registry.entities.pop(entity_id, None)
         for entity_id, entity in registry.entities.items():
             if entity_id in visible:
                 entity.metadata.pop("human_graph_hidden", None)
+                entity.metadata["scope_status"] = "IN_SCOPE"
             else:
                 entity.metadata["human_graph_hidden"] = True
+                entity.metadata["scope_status"] = "OUT_OF_SCOPE"
         registry._rebuild_lookup()
         registry.save()
-        store.save(
-            relations=kept_relations,
-            assertions=kept_assertions,
-            stats={
-                "operation": "ili_balkhash_scope_cleanup",
-                "visible_entities": len(visible),
-                "removed_entities": len(remove_ids),
-                "relations_before": len(relations),
-                "relations_after": len(kept_relations),
-                "assertions_before": len(assertions),
-                "assertions_after": len(kept_assertions),
-            },
-        )
 
     visible_after = {
         entity_id
@@ -573,8 +547,10 @@ def cleanup_scope(
         "mode": "APPLY" if apply else "DRY_RUN",
         "backup_path": str(backup_path) if backup_path else None,
         "entities_before": len(entities),
-        "entities_after": len(entities) - len(remove_ids),
+        "entities_after": len(entities),
         "removed_entities":
+            0,
+        "excluded_entities":
             len(remove_ids),
         "relations_before":
             len(relations),
@@ -585,8 +561,8 @@ def cleanup_scope(
         "assertions_after":
             len(kept_assertions),
         "entity_types_before": dict(sorted(before_types.items())),
-        "entity_types_after": dict(sorted(after_types.items())),
-        "entity_types_removed": dict(sorted(removed_types.items())),
+        "entity_types_after": dict(sorted(before_types.items())),
+        "entity_types_excluded": dict(sorted(removed_types.items())),
         "removed_examples": sorted(
             entities[entity_id].canonical_name
             for entity_id in remove_ids

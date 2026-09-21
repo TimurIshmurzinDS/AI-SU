@@ -32,6 +32,7 @@ def test_v14_0_1_default_plan_is_incremental():
         "promote-web-assets",
         "web-relations-canonical",
         "web-relations-graph",
+        "ile-balkhash-scope-finalize",
     ]
 
     # Critical production invariant:
@@ -89,6 +90,7 @@ def test_v14_0_1_changed_only_skips_child_assets():
         "web-refresh-project",
         "web-relations-canonical",
         "web-relations-graph",
+        "ile-balkhash-scope-finalize",
     ]
 
     assert (

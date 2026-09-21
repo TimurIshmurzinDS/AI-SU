@@ -137,6 +137,16 @@ def prune_dwh_to_scope(
                 """
             )
 
+            cur.execute(
+                """
+                CREATE OR REPLACE VIEW vw_hydro_scope_station_map AS
+                SELECT station.*
+                FROM vw_hydrological_station_map station
+                JOIN bridge_hydro_scope_entity scope
+                  ON scope.entity_id = station.station_entity_id
+                """
+            )
+
             # fact_observation uses entity_id in the project DWH schema.
             cur.execute(
                 """

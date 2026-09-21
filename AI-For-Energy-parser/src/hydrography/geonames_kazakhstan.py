@@ -6,7 +6,6 @@ import argparse
 import hashlib
 import io
 import json
-import uuid
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -14,18 +13,15 @@ from pathlib import Path
 import httpx
 
 from src.canonical.entity_registry import EntityRegistry
-from src.canonical.relations import CanonicalAssertion, CanonicalRelation
 from src.core.enums import SourceOrigin
 from src.ingestion.service import IngestionService
-from src.semantics.ids import relation_id
-from src.semantics.store import SemanticStore
+from src.scope.basin_geometry import point_in_ile_balkhash_basin
 from src.storage.catalog import AssetCatalog
 
 
 SOURCE_NAME = "geonames-kazakhstan-hydro"
 SOURCE_URL = "https://download.geonames.org/export/dump/KZ.zip"
-COUNTRY_NAME = "Kazakhstan"
-ASSERTION_NAMESPACE = uuid.UUID("e4966f7f-7381-4e57-b014-6048a570fe89")
+REFERENCE_SUBSET = Path("storage/bronze/reference/geonames_ile_balkhash.jsonl")
 
 
 def _kind(feature_code: str) -> str | None:
@@ -37,6 +33,26 @@ def _kind(feature_code: str) -> str | None:
     if code.startswith("STM"):
         return "river"
     return None
+
+
+def _name_key(value: str) -> str:
+    return " ".join(str(value or "").casefold().split())
+
+
+def _is_geonames_only(entity) -> bool:
+    refs = list(entity.source_refs or [])
+    return bool(refs) and all(ref.source_name == SOURCE_NAME for ref in refs)
+
+
+def _application_name_index(registry: EntityRegistry) -> dict[tuple[str, str], set[str]]:
+    index: dict[tuple[str, str], set[str]] = {}
+    for entity in registry.entities.values():
+        if _is_geonames_only(entity):
+            continue
+        for name in {entity.canonical_name, *(entity.aliases or [])}:
+            key = (entity.entity_type, _name_key(name))
+            index.setdefault(key, set()).add(entity.entity_id)
+    return index
 
 
 def harvest(
@@ -53,11 +69,6 @@ def harvest(
         body = response.content
     digest = hashlib.sha256(body).hexdigest()
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    raw_path = snapshot or (raw_root / stamp / f"KZ_{digest[:12]}.zip")
-    if apply and snapshot is None:
-        raw_path.parent.mkdir(parents=True, exist_ok=True)
-        raw_path.write_bytes(body)
-
     source_asset = next(
         (
             item
@@ -66,6 +77,14 @@ def harvest(
         ),
         None,
     )
+    raw_path = snapshot or (
+        Path(source_asset.stored_path)
+        if source_asset is not None and source_asset.stored_path
+        else raw_root / stamp / f"KZ_{digest[:12]}.zip"
+    )
+    if apply and snapshot is None and source_asset is None:
+        raw_path.parent.mkdir(parents=True, exist_ok=True)
+        raw_path.write_bytes(body)
     if apply and source_asset is None:
         source_asset = IngestionService().ingest_local_file(
             raw_path,
@@ -82,19 +101,35 @@ def harvest(
         )
 
     registry = EntityRegistry()
-    store = SemanticStore()
-    relations = {item.relation_id: item for item in store.load_relations()}
-    assertions = {item.assertion_id: item for item in store.load_assertions()}
-    country, _ = registry.get_or_create(
-        raw_name=COUNTRY_NAME,
-        entity_type="country",
-        region=None,
-        asset_id=f"source:{SOURCE_NAME}:country",
-        source_name=SOURCE_NAME,
-        evidence_ids=[],
-        metadata_updates={"iso_code": "KZ", "source_backed": True},
-    )
+    application_names = _application_name_index(registry)
     counts = {"river": 0, "lake": 0, "reservoir": 0}
+    excluded_outside_basin = 0
+    scope_reconciled = 0
+    canonical_matches = 0
+    ambiguous_matches = 0
+    reference_rows: list[dict] = []
+
+    # Reconcile objects imported by older country-wide runs without deleting
+    # their source history or provenance.
+    for existing in registry.entities.values():
+        if not any(ref.source_name == SOURCE_NAME for ref in existing.source_refs):
+            continue
+        metadata = existing.metadata or {}
+        try:
+            in_scope = point_in_ile_balkhash_basin(
+                float(metadata["latitude"]),
+                float(metadata["longitude"]),
+            )
+        except (KeyError, TypeError, ValueError):
+            in_scope = False
+        if _is_geonames_only(existing):
+            metadata["scope"] = "ili-balkhash-basin-reference"
+            metadata["scope_method"] = "point_in_local_basin_polygon"
+            metadata["scope_status"] = "REFERENCE_IN_SCOPE" if in_scope else "OUT_OF_SCOPE"
+            metadata["reference_layer_only"] = True
+            metadata["human_graph_hidden"] = True
+        existing.metadata = metadata
+        scope_reconciled += 1
     seen: set[tuple[str, str]] = set()
 
     with zipfile.ZipFile(io.BytesIO(body)) as archive:
@@ -113,6 +148,9 @@ def harvest(
                     latitude, longitude = float(lat_text), float(lon_text)
                 except ValueError:
                     continue
+                if not point_in_ile_balkhash_basin(latitude, longitude):
+                    excluded_outside_basin += 1
+                    continue
                 key = (entity_type, " ".join(name.casefold().split()))
                 if key in seen:
                     continue
@@ -123,57 +161,57 @@ def harvest(
                     for alias in [ascii_name, *aliases.split(",")]
                     if alias.strip()
                 ]
-                entity, _ = registry.get_or_create(
-                    raw_name=name,
-                    entity_type=entity_type,
-                    region=COUNTRY_NAME,
-                    asset_id=f"geonames:{geoname_id}",
-                    source_name=SOURCE_NAME,
-                    evidence_ids=[],
-                    metadata_updates={
-                        "latitude": latitude,
-                        "longitude": longitude,
-                        "coordinate_crs": "EPSG:4326",
-                        "location_accuracy": "geonames_point",
-                        "country": COUNTRY_NAME,
-                        "geonames_id": geoname_id,
-                        "feature_code": feature_code,
-                        "source_url": source_url,
-                        "source_snapshot_sha256": digest,
-                        "source_backed": True,
-                    },
-                    aliases=incoming_aliases,
-                    rebuild_lookup=False,
-                )
-                for alias in incoming_aliases:
-                    alias = alias.strip()
-                    if alias and alias != entity.canonical_name and alias not in entity.aliases:
-                        entity.aliases.append(alias)
-                rid = relation_id(
-                    subject_entity_id=entity.entity_id,
-                    predicate="LOCATED_IN",
-                    object_entity_id=country.entity_id,
-                )
-                relations[rid] = CanonicalRelation(
-                    relation_id=rid,
-                    subject_entity_id=entity.entity_id,
-                    predicate="LOCATED_IN",
-                    object_entity_id=country.entity_id,
-                    status="ACTIVE",
-                    metadata={"source_name": SOURCE_NAME, "country_code": "KZ"},
-                )
-                aid = "assert_" + uuid.uuid5(ASSERTION_NAMESPACE, rid + "|" + geoname_id).hex
-                assertions[aid] = CanonicalAssertion(
-                    assertion_id=aid,
-                    relation_id=rid,
-                    asset_id=f"geonames:{geoname_id}",
-                    source_name=SOURCE_NAME,
-                    evidence_ids=[],
-                    confidence=1.0,
-                    extraction_method="geonames_country_dump",
-                    source_text=f"GeoNames KZ feature {feature_code}: {name}",
-                    metadata={"source_url": source_url, "snapshot_sha256": digest},
-                )
+                reference_rows.append({
+                    "geonames_id": geoname_id,
+                    "name": name,
+                    "ascii_name": ascii_name,
+                    "aliases": incoming_aliases,
+                    "latitude": latitude,
+                    "longitude": longitude,
+                    "feature_code": feature_code,
+                    "entity_type": entity_type,
+                    "source_url": source_url,
+                    "source_snapshot_sha256": digest,
+                    "scope": "ile-balkhash-basin",
+                    "layer_role": "REFERENCE_SPATIAL_LAYER",
+                })
+
+                match_ids: set[str] = set()
+                for candidate in [name, ascii_name, *incoming_aliases]:
+                    match_ids.update(application_names.get(
+                        (entity_type, _name_key(candidate)), set()
+                    ))
+                if len(match_ids) == 1:
+                    entity = registry.entities[next(iter(match_ids))]
+                    metadata = entity.metadata or {}
+                    references = list(metadata.get("geonames_references") or [])
+                    if not any(item.get("geonames_id") == geoname_id for item in references):
+                        references.append({
+                            "geonames_id": geoname_id,
+                            "latitude": latitude,
+                            "longitude": longitude,
+                            "feature_code": feature_code,
+                            "source_url": source_url,
+                        })
+                    metadata["geonames_references"] = references
+                    metadata.setdefault("latitude", latitude)
+                    metadata.setdefault("longitude", longitude)
+                    metadata.setdefault("coordinate_crs", "EPSG:4326")
+                    metadata.setdefault("location_accuracy", "geonames_point_reference")
+                    entity.metadata = metadata
+                    registry._add_source_ref(
+                        entity,
+                        asset_id=f"geonames:{geoname_id}",
+                        source_name=SOURCE_NAME,
+                        raw_name=name,
+                        evidence_ids=[],
+                    )
+                    for alias in incoming_aliases:
+                        if alias and alias != entity.canonical_name and alias not in entity.aliases:
+                            entity.aliases.append(alias)
+                    canonical_matches += 1
+                elif len(match_ids) > 1:
+                    ambiguous_matches += 1
                 counts[entity_type] += 1
 
     result = {
@@ -185,15 +223,20 @@ def harvest(
         "asset_id": source_asset.asset_id if source_asset else None,
         "counts": counts,
         "objects": sum(counts.values()),
+        "excluded_outside_basin": excluded_outside_basin,
+        "scope_reconciled": scope_reconciled,
+        "canonical_matches": canonical_matches,
+        "ambiguous_matches": ambiguous_matches,
+        "reference_subset": str(REFERENCE_SUBSET),
     }
     if apply:
+        REFERENCE_SUBSET.parent.mkdir(parents=True, exist_ok=True)
+        REFERENCE_SUBSET.write_text(
+            "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in reference_rows),
+            encoding="utf-8",
+        )
         registry._rebuild_lookup()
         registry.save()
-        store.save(
-            relations=list(relations.values()),
-            assertions=list(assertions.values()),
-            stats={"operation": "geonames_kazakhstan_hydro_import", **result},
-        )
     return result
 
 

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import sys
+
 from src.dwh.energy_assets import (
     sync_energy_assets,
 )
@@ -37,6 +39,9 @@ def finalize_scope(*, apply: bool = False) -> dict:
 
 def main() -> None:
     import argparse
+
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--apply", action="store_true")

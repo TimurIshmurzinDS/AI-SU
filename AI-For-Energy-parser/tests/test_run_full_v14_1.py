@@ -36,6 +36,7 @@ def test_v14_1_keeps_incremental_plan():
         "promote-web-assets",
         "web-relations-canonical",
         "web-relations-graph",
+        "ile-balkhash-scope-finalize",
     ]
 
     assert (
@@ -55,6 +56,7 @@ def test_v14_1_changed_only():
         "web-refresh-project",
         "web-relations-canonical",
         "web-relations-graph",
+        "ile-balkhash-scope-finalize",
     ]
 
 
