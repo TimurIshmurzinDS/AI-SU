@@ -154,6 +154,31 @@ def _entity(registry: EntityRegistry, kind: str, name: str):
     matches = exact or [entity for entity in registry.entities.values()
                         if entity.entity_type == kind
                         and _norm(name) in {_norm(alias) for alias in entity.aliases}]
+    if len(matches) > 1:
+        # GeoNames legitimately contains homonymous hydro features.  Re-runs
+        # must keep the previously reviewed OSM-to-canonical mapping instead
+        # of selecting a same-name object by proximity or insertion order.
+        spatial_root = (
+            PARSER_ROOT / "storage" / "bronze" / "spatial_representations"
+        )
+        linked_ids = set()
+        for path in spatial_root.glob("spatial-*.json"):
+            try:
+                document = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if (
+                document.get("validation_status") == "VALIDATED"
+                and document.get("geometry_role") == "PHYSICAL_GEOMETRY"
+                and document.get("source_dataset")
+                == "OpenStreetMap Overpass named hydrography"
+            ):
+                linked_ids.add(
+                    str(document.get("canonical_entity_iri") or "").rsplit("/", 1)[-1]
+                )
+        reviewed = [entity for entity in matches if entity.entity_id in linked_ids]
+        if len(reviewed) == 1:
+            return reviewed[0]
     if len(matches) != 1:
         raise ValueError(f"Canonical identity is not unique for {kind}:{name}: {len(matches)}")
     return matches[0]

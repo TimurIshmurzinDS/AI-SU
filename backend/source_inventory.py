@@ -12,11 +12,14 @@ from backend.agent_hub.profiler import PARSER_ROOT
 DEFINITIONS = PARSER_ROOT / "src" / "sources" / "registry.json"
 MANIFESTS = PARSER_ROOT / "storage" / "bronze" / "manifests"
 ALIASES = {"global_hydropower_tracker": {"gem-hydropower"},
-           "data_egov": {"data-egov-water"},
+           "data_egov": {"data-egov-water", "data_egov_water"},
            "samruk_energy": {"samruk-energy-hydro"},
            "korem": {"korem-hydro-auctions"},
+           "hydrolakes": {"HydroLAKES"},
            "hydrorivers": {"HydroRIVERS"}, "hydrobasins": {"HydroBASINS"},
-           "copernicus": {"Copernicus Data Space"}}
+           "osm_eo_hydro": {"OpenStreetMap Ile-Balkhash EO geometries"},
+           "geonames": {"geonames-kazakhstan-hydro"},
+           "copernicus": {"Copernicus Data Space", "Copernicus Data Space EO derived"}}
 NORMALIZED = PARSER_ROOT / "storage" / "bronze" / "normalized" / "public_hydro_facts"
 DATA_EGOV_NORMALIZED = PARSER_ROOT / "storage" / "bronze" / "normalized" / "data_egov_water"
 
@@ -82,8 +85,13 @@ def source_inventory() -> list[dict[str, Any]]:
         declared_status = str(item.get("declared_status") or "").upper()
         measured_status = (
             "EXCLUDED" if declared_status == "EXCLUDED" else
+            "FAILED" if declared_status == "FAILED" else
             "DISABLED" if not item["enabled"] else
-            "READY" if facts and item["source_id"] in {"kegoc", "kazhydromet"} else
+            "READY" if matched and item["source_id"] in {
+                "kegoc", "kazhydromet", "data_egov", "samruk_energy", "korem",
+                "global_hydropower_tracker", "hydrolakes", "hydrorivers",
+                "hydrobasins", "osm_eo_hydro", "geonames", "copernicus"
+            } else
             "READY" if item["source_id"] == "korem" and normalized == 5 and facts == 10 else
             "PARTIAL" if matched or record_count else "NEVER_RUN"
         )

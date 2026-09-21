@@ -31,6 +31,8 @@ def source_layer(asset) -> tuple[str, str, int | None]:
         if level not in {7, 12}:
             raise ValueError("Only audited Asia HydroBASINS L7/L12 are supported")
         return f"hybas_as_lev{level:02d}_v1c.shp", "HYBAS_ID", level
+    if name == "HydroLAKES":
+        return "HydroLAKES_polys_v10_shp/HydroLAKES_polys_v10.shp", "Hylak_id", None
     raise ValueError(f"Unsupported HydroSHEDS source: {name}")
 
 

@@ -15,8 +15,11 @@ import httpx
 
 from src.canonical.entity_registry import EntityRegistry
 from src.canonical.relations import CanonicalAssertion, CanonicalRelation
+from src.core.enums import SourceOrigin
+from src.ingestion.service import IngestionService
 from src.semantics.ids import relation_id
 from src.semantics.store import SemanticStore
+from src.storage.catalog import AssetCatalog
 
 
 SOURCE_NAME = "geonames-kazakhstan-hydro"
@@ -54,6 +57,29 @@ def harvest(
     if apply and snapshot is None:
         raw_path.parent.mkdir(parents=True, exist_ok=True)
         raw_path.write_bytes(body)
+
+    source_asset = next(
+        (
+            item
+            for item in AssetCatalog().find_by_source(SOURCE_NAME)
+            if item.sha256 == digest
+        ),
+        None,
+    )
+    if apply and source_asset is None:
+        source_asset = IngestionService().ingest_local_file(
+            raw_path,
+            source_origin=SourceOrigin.AUTO_DOWNLOAD,
+            source_name=SOURCE_NAME,
+            source_url=SOURCE_URL,
+            extra_metadata={
+                "discovery_metadata": {
+                    "dataset_version": datetime.now(timezone.utc).date().isoformat(),
+                    "dataset_role": "hydro_object_identity_reference",
+                    "country_code": "KZ",
+                }
+            },
+        )
 
     registry = EntityRegistry()
     store = SemanticStore()
@@ -156,6 +182,7 @@ def harvest(
         "source_url": SOURCE_URL,
         "snapshot": str(raw_path),
         "snapshot_sha256": digest,
+        "asset_id": source_asset.asset_id if source_asset else None,
         "counts": counts,
         "objects": sum(counts.values()),
     }

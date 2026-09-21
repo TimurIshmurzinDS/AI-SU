@@ -1,0 +1,41 @@
+{
+  "preview_id": "eo-preview-7cb8256ec978be258bb0bc5e",
+  "provider": "copernicus_dataspace",
+  "endpoint": "https://stac.dataspace.copernicus.eu/v1/search",
+  "geometry_id": "geom-3a981b89914b9a34de86",
+  "requested_windows": [
+    {
+      "start": "2026-08-08",
+      "end": "2026-08-22"
+    }
+  ],
+  "events": [
+    {
+      "type": "STAC_SEARCH",
+      "period": "2026-08-15",
+      "status": "OK",
+      "returned_scenes": 2,
+      "latency_ms": 6453
+    },
+    {
+      "type": "AOI_WINDOW",
+      "scene_id": "S2A_MSIL2A_20260816T054251_N0512_R005_T44TLN_20260816T090308",
+      "bands": [
+        "B03_10m",
+        "B08_10m",
+        "SCL_20m"
+      ],
+      "status": "OK",
+      "latency_ms": 6125
+    },
+    {
+      "type": "NDWI_MASK_AREA",
+      "scene_id": "S2A_MSIL2A_20260816T054251_N0512_R005_T44TLN_20260816T090308",
+      "status": "OK",
+      "latency_ms": 47
+    }
+  ],
+  "stac_call_count": 1,
+  "scene_count": 1,
+  "asset_band_reads": 3
+}

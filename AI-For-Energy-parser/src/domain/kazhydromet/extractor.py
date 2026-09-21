@@ -275,9 +275,68 @@ def _numeric_density(
     return numeric / tested
 
 
+def _mountain_river_layout(
+    table: ExtractedTable,
+) -> dict[str, int] | None:
+    """Return the column map used by current mountain-river DOCX bulletins.
+
+    These bulletins are wider than the legacy 5--7 column regional tables and
+    use a second header row for the current-day values.  Matching named parent
+    columns keeps the adapter deterministic while avoiding positional parsing
+    of unrelated wide tables.
+    """
+    headers = [
+        normalize_header(column)
+        .replace(" ", "")
+        for column in table.columns
+    ]
+
+    def find(*needles: str) -> int | None:
+        for index, header in enumerate(headers):
+            if any(needle in header for needle in needles):
+                return index
+        return None
+
+    river = find("река")
+    station = find("пункт")
+    critical = find("опасныйуровень")
+    level_parent = find("уровеньводы")
+    discharge_parent = find("расходводы")
+    change = find("изменениеуровня")
+
+    if None in {
+        river,
+        station,
+        critical,
+        level_parent,
+        discharge_parent,
+        change,
+    }:
+        return None
+
+    # The current 08:00 value is the column immediately after each grouped
+    # parent header (average/max/current in the first data row).
+    level = int(level_parent) + 1
+    discharge = int(discharge_parent) + 2
+    if max(level, discharge, int(change)) >= len(table.columns):
+        return None
+
+    return {
+        "river": int(river),
+        "station": int(station),
+        "critical": int(critical),
+        "level": level,
+        "discharge": discharge,
+        "change": int(change),
+    }
+
+
 def is_hydrology_table(
     table: ExtractedTable,
 ) -> bool:
+    if _mountain_river_layout(table) is not None:
+        return True
+
     text = _header_text(
         table
     )
@@ -577,18 +636,36 @@ class KazhydrometHydrologyExtractor:
                 )
             )
 
+            mountain_layout = _mountain_river_layout(table)
+
             for row in table.rows:
                 if not row:
                     continue
 
-                raw_name = (
-                    normalize_text(
-                        _cell_value(
-                            row,
-                            0,
-                        )
+                if mountain_layout is not None:
+                    river_name = normalize_text(
+                        _cell_value(row, mountain_layout["river"])
                     )
-                )
+                    station_point = normalize_text(
+                        _cell_value(row, mountain_layout["station"])
+                    )
+                    raw_name = " — ".join(
+                        part for part in (river_name, station_point) if part
+                    )
+                    numeric_indexes = {
+                        "critical": mountain_layout["critical"],
+                        "level": mountain_layout["level"],
+                        "change": mountain_layout["change"],
+                        "discharge": mountain_layout["discharge"],
+                    }
+                else:
+                    raw_name = normalize_text(_cell_value(row, 0))
+                    numeric_indexes = {
+                        "critical": 1,
+                        "level": 2,
+                        "change": 3,
+                        "discharge": 4,
+                    }
 
                 if not raw_name:
                     continue
@@ -605,7 +682,7 @@ class KazhydrometHydrologyExtractor:
                     parse_number(
                         _cell_value(
                             row,
-                            1,
+                            numeric_indexes["critical"],
                         )
                     )
                 )
@@ -614,7 +691,7 @@ class KazhydrometHydrologyExtractor:
                     parse_number(
                         _cell_value(
                             row,
-                            2,
+                            numeric_indexes["level"],
                         )
                     )
                 )
@@ -623,7 +700,7 @@ class KazhydrometHydrologyExtractor:
                     parse_number(
                         _cell_value(
                             row,
-                            3,
+                            numeric_indexes["change"],
                         )
                     )
                 )
@@ -632,7 +709,7 @@ class KazhydrometHydrologyExtractor:
                     parse_number(
                         _cell_value(
                             row,
-                            4,
+                            numeric_indexes["discharge"],
                         )
                     )
                 )
@@ -644,7 +721,7 @@ class KazhydrometHydrologyExtractor:
                             5,
                         )
                     )
-                    if len(row) > 5
+                    if mountain_layout is None and len(row) > 5
                     else ""
                 )
 
@@ -673,14 +750,8 @@ class KazhydrometHydrologyExtractor:
                 flags = []
 
                 raw_numeric_cells = [
-                    _cell_value(row, i)
-                    for i in range(
-                        1,
-                        min(
-                            5,
-                            len(row),
-                        ),
-                    )
+                    _cell_value(row, numeric_indexes[name])
+                    for name in ("critical", "level", "change", "discharge")
                 ]
 
                 parsed_numeric_cells = [
@@ -814,6 +885,7 @@ class KazhydrometHydrologyExtractor:
                 # Numeric signature intentionally ignores localized station text.
                 # KK and RU pages carry the same measurements.
                 signature = (
+                    *((station_name.casefold(),) if mountain_layout is not None else ()),
                     critical,
                     level,
                     change,

@@ -7,6 +7,10 @@ HYDROLOGY_PRODUCTS = {
     "",
     "hydrology",
     "hydrology_daily",
+    # Official daily DOCX tables use the same river/station/Q/H schema as the
+    # legacy hydrology adapter.  The connector previously discovered them but
+    # the product discriminator incorrectly forced the generic fact extractor.
+    "mountain_rivers_hydrometeorology",
 }
 
 

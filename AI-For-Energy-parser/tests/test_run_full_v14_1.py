@@ -30,6 +30,7 @@ def test_v14_1_keeps_incremental_plan():
     )
 
     assert _names(plan) == [
+        "source-registry-ingestion",
         "web-refresh-project",
         "web-assets-run",
         "promote-web-assets",
@@ -65,6 +66,8 @@ def test_v14_1_apply_forwarded():
     )
 
     for stage in plan:
+        if stage.name == "graph-load-global":
+            continue
         assert "--apply" in stage.command
 
 

@@ -1,11 +1,11 @@
 {
   "schema": "ai-energy-research-snapshot/v1",
   "version": "v0.1",
-  "snapshot_id": "research-v0.1-a1a9304ab9e9d2be",
-  "created_at": "2026-09-21T06:03:54.315139+00:00",
+  "snapshot_id": "research-v0.1-e1cd2195ad3709cc",
+  "created_at": "2026-09-21T06:57:43.646227+00:00",
   "scope": "Ile-Balkhash Basin",
   "code": {
-    "commit": "2b9917c4461a8ee7457ca7ca3de3a38bbffa9a10",
+    "commit": "3e4ff85701998b06a02a704c814bd5febd6af7c8",
     "dirty": true
   },
   "source_registry": [
@@ -18,13 +18,13 @@
       "enabled": true,
       "scope": "Kazakhstan electricity system",
       "wave": "A",
-      "asset_count": 29,
-      "raw_assets": 29,
+      "asset_count": 34,
+      "raw_assets": 34,
       "record_count": 3,
       "normalized_records": 3,
       "canonical_facts": 3,
-      "last_attempt": "2026-09-07T15:15:23.793379Z",
-      "last_raw_saved": "2026-09-07T15:15:23.793379Z",
+      "last_attempt": "2026-09-21T06:35:54.978158Z",
+      "last_raw_saved": "2026-09-21T06:35:54.978158Z",
       "last_success": "2026-08-26T10:56:07.408839+00:00",
       "status": "READY",
       "version": null,
@@ -39,14 +39,14 @@
       "enabled": true,
       "scope": "Ile-Balkhash hydrology",
       "wave": "A",
-      "asset_count": 2359,
-      "raw_assets": 2359,
-      "record_count": 45963,
-      "normalized_records": 45963,
-      "canonical_facts": 45963,
-      "last_attempt": "2026-09-14T04:48:40.359735Z",
-      "last_raw_saved": "2026-09-14T04:48:40.359735Z",
-      "last_success": "2026-09-07T12:06:49.470254+00:00",
+      "asset_count": 2361,
+      "raw_assets": 2361,
+      "record_count": 46091,
+      "normalized_records": 46091,
+      "canonical_facts": 46091,
+      "last_attempt": "2026-09-21T06:14:39.669929Z",
+      "last_raw_saved": "2026-09-21T06:14:39.669929Z",
+      "last_success": "2026-09-21T06:21:36.206551+00:00",
       "status": "READY",
       "version": null,
       "license_usage_note": null
@@ -83,15 +83,15 @@
       "enabled": true,
       "scope": "Kazakhstan public water datasets",
       "wave": "A",
-      "asset_count": 5,
-      "raw_assets": 5,
+      "asset_count": 14,
+      "raw_assets": 14,
       "record_count": 23,
       "normalized_records": 23,
       "canonical_facts": 69,
-      "last_attempt": "2026-09-14T19:09:46.290711Z",
-      "last_raw_saved": "2026-09-14T19:09:46.290711Z",
-      "last_success": "2026-09-14T19:11:09.126233+00:00",
-      "status": "PARTIAL",
+      "last_attempt": "2026-09-21T06:52:09.481032Z",
+      "last_raw_saved": "2026-09-21T06:52:09.481032Z",
+      "last_success": "2026-09-21T06:52:15.910493+00:00",
+      "status": "READY",
       "version": null,
       "license_usage_note": null
     },
@@ -112,7 +112,7 @@
       "last_attempt": "2026-09-14T14:57:28.454978Z",
       "last_raw_saved": "2026-09-14T14:57:28.454978Z",
       "last_success": "2026-09-14T18:39:30.137548+00:00",
-      "status": "PARTIAL",
+      "status": "READY",
       "version": null,
       "license_usage_note": null
     },
@@ -141,20 +141,20 @@
       "source_id": "hydrolakes",
       "name": "HydroLAKES",
       "category": "SPATIAL_REFERENCE",
-      "base_url": null,
-      "adapter": null,
-      "enabled": false,
-      "scope": "Ile-Balkhash lake/reservoir polygons",
+      "base_url": "https://data.hydrosheds.org/file/hydrolakes/HydroLAKES_polys_v10_shp.zip",
+      "adapter": "src.hydrography.hydrolakes",
+      "enabled": true,
+      "scope": "Official v1.0 archive; Ile-Balkhash coarse-bbox polygon subset",
       "wave": "B",
-      "asset_count": 0,
-      "raw_assets": 0,
+      "asset_count": 1,
+      "raw_assets": 1,
       "record_count": 0,
       "normalized_records": 0,
       "canonical_facts": 0,
-      "last_attempt": null,
-      "last_raw_saved": null,
+      "last_attempt": "2026-09-21T06:31:31.863984Z",
+      "last_raw_saved": "2026-09-21T06:31:31.863984Z",
       "last_success": null,
-      "status": "DISABLED",
+      "status": "READY",
       "version": null,
       "license_usage_note": null
     },
@@ -162,7 +162,7 @@
       "source_id": "hydrorivers",
       "name": "HydroRIVERS",
       "category": "SPATIAL_REFERENCE",
-      "base_url": null,
+      "base_url": "https://www.hydrosheds.org/products/hydrorivers",
       "adapter": "hydrosheds_ingest:HydroRIVERS",
       "enabled": true,
       "scope": "Asia archive; Ile-Balkhash working subset",
@@ -175,7 +175,7 @@
       "last_attempt": "2026-09-14T04:54:26.545659Z",
       "last_raw_saved": "2026-09-14T04:54:26.545659Z",
       "last_success": null,
-      "status": "PARTIAL",
+      "status": "READY",
       "version": null,
       "license_usage_note": null
     },
@@ -183,7 +183,7 @@
       "source_id": "hydrobasins",
       "name": "HydroBASINS",
       "category": "SPATIAL_REFERENCE",
-      "base_url": null,
+      "base_url": "https://www.hydrosheds.org/products/hydrobasins",
       "adapter": "hydrosheds_ingest:HydroBASINS",
       "enabled": true,
       "scope": "Asia L7/L12; Ile-Balkhash working subset",
@@ -196,7 +196,7 @@
       "last_attempt": "2026-09-14T04:54:30.900286Z",
       "last_raw_saved": "2026-09-14T04:54:30.900286Z",
       "last_success": null,
-      "status": "PARTIAL",
+      "status": "READY",
       "version": null,
       "license_usage_note": null
     },
@@ -209,15 +209,36 @@
       "enabled": true,
       "scope": "Named Ile-Balkhash rivers, lakes and reservoirs; bounded Overpass snapshot",
       "wave": "B",
-      "asset_count": 0,
-      "raw_assets": 0,
+      "asset_count": 5,
+      "raw_assets": 5,
       "record_count": 0,
       "normalized_records": 0,
       "canonical_facts": 0,
-      "last_attempt": null,
-      "last_raw_saved": null,
+      "last_attempt": "2026-09-15T08:39:33.136240Z",
+      "last_raw_saved": "2026-09-15T08:39:33.136240Z",
       "last_success": null,
-      "status": "NEVER_RUN",
+      "status": "READY",
+      "version": null,
+      "license_usage_note": null
+    },
+    {
+      "source_id": "geonames",
+      "name": "GeoNames Kazakhstan hydro",
+      "category": "SPATIAL_REFERENCE",
+      "base_url": "https://download.geonames.org/export/dump/KZ.zip",
+      "adapter": "src.hydrography.geonames_kazakhstan",
+      "enabled": true,
+      "scope": "Kazakhstan hydro-object identity reference",
+      "wave": "B",
+      "asset_count": 1,
+      "raw_assets": 1,
+      "record_count": 0,
+      "normalized_records": 0,
+      "canonical_facts": 0,
+      "last_attempt": "2026-09-21T06:43:00.107987Z",
+      "last_raw_saved": "2026-09-21T06:43:00.107987Z",
+      "last_success": null,
+      "status": "READY",
       "version": null,
       "license_usage_note": null
     },
@@ -225,9 +246,11 @@
       "source_id": "global_dam_watch",
       "name": "Global Dam Watch",
       "category": "SPATIAL_REFERENCE",
-      "base_url": null,
+      "base_url": "https://www.globaldamwatch.org/database",
       "adapter": null,
       "enabled": false,
+      "declared_status": "FAILED",
+      "blocker": "The public download requires an interactive Google Form; no direct automatable dataset URL is published.",
       "scope": "Ile-Balkhash dams/reservoirs",
       "wave": "B",
       "asset_count": 0,
@@ -238,7 +261,7 @@
       "last_attempt": null,
       "last_raw_saved": null,
       "last_success": null,
-      "status": "DISABLED",
+      "status": "FAILED",
       "version": null,
       "license_usage_note": null
     },
@@ -259,7 +282,7 @@
       "last_attempt": "2026-09-03T19:09:48.263997Z",
       "last_raw_saved": "2026-09-03T19:09:48.263997Z",
       "last_success": "2026-08-26T10:56:07.408839+00:00",
-      "status": "PARTIAL",
+      "status": "READY",
       "version": null,
       "license_usage_note": null
     },
@@ -272,15 +295,15 @@
       "enabled": true,
       "scope": "Validated Ile-Balkhash basin geometry; bounded period",
       "wave": "C",
-      "asset_count": 0,
-      "raw_assets": 0,
+      "asset_count": 2,
+      "raw_assets": 2,
       "record_count": 0,
       "normalized_records": 0,
       "canonical_facts": 0,
-      "last_attempt": null,
-      "last_raw_saved": null,
+      "last_attempt": "2026-09-21T06:33:33.826660+00:00",
+      "last_raw_saved": "2026-09-21T06:33:33.826660+00:00",
       "last_success": null,
-      "status": "NEVER_RUN",
+      "status": "READY",
       "version": null,
       "license_usage_note": null
     }
@@ -292,33 +315,33 @@
       "views": 17,
       "counts": {
         "bridge_energy_relation": 115,
-        "bridge_entity_alias": 19128,
+        "bridge_entity_alias": 19179,
         "bridge_hydro_scope_entity": 236,
-        "dim_document": 1249,
+        "dim_document": 1260,
         "dim_energy_facility": 26,
         "dim_energy_unit": 4,
-        "dim_entity": 6150,
+        "dim_entity": 6167,
         "dim_hydro_registry_contact": 22,
         "dim_hydrological_station": 104,
         "dim_parameter": 27,
-        "dim_region": 29,
+        "dim_region": 30,
         "dim_source": 21,
-        "dwh_load_log": 1716,
+        "dwh_load_log": 1722,
         "fact_hydropower_generation_quarterly": 233,
         "fact_hydropower_tariff": 19,
         "fact_hydropower_workforce": 19,
-        "fact_observation": 50678,
-        "fact_provenance": 50678,
+        "fact_observation": 50806,
+        "fact_provenance": 51013,
         "fact_source_tabular_record": 192042,
         "source_tabular_import": 17
       }
     },
     "graphdb": {
       "status": "ok",
-      "semantic_triples": 2995,
-      "provenance_triples": 8795
+      "semantic_triples": 64636,
+      "provenance_triples": 136737
     },
-    "raw_assets": 2605,
+    "raw_assets": 2624,
     "bronze": {
       "normalized_records": 30
     },
@@ -327,13 +350,13 @@
     },
     "gis": {
       "status": "ok",
-      "features": 129,
+      "features": 6887,
       "counts": {
         "hpp": 24,
         "station": 72,
-        "river": 26,
-        "lake": 4,
-        "reservoir": 3
+        "river": 3921,
+        "lake": 2674,
+        "reservoir": 196
       }
     }
   },
@@ -13360,9 +13383,104 @@
         "sha256": "b2dbdcf8fa637c88b2016e941a7e473907b7d725566d3f41a3108be70c1b7152"
       },
       {
+        "path": "AI-For-Energy-parser/storage/bronze/manifests/2026/09/21/ing_03908d7f2c7f4ec4bbaefac1b2b84658.json",
+        "bytes": 3157,
+        "sha256": "83c512ac47dc0c702f97020e00ef622cbab3245b4b11144b0c48c15bcca1a494"
+      },
+      {
+        "path": "AI-For-Energy-parser/storage/bronze/manifests/2026/09/21/ing_057a9ccda4814089a6c17889ae12a6cf.json",
+        "bytes": 2559,
+        "sha256": "d057bebd8febd78a66696099acecedc4fdd30104099b3071ce154940f423c453"
+      },
+      {
+        "path": "AI-For-Energy-parser/storage/bronze/manifests/2026/09/21/ing_08557734791442b0b06fad17817dc8d4.json",
+        "bytes": 2559,
+        "sha256": "84ed524e7d6c739aae8507cecf010852161c8626fae69f566b11aefa1840bae7"
+      },
+      {
+        "path": "AI-For-Energy-parser/storage/bronze/manifests/2026/09/21/ing_09a064a9792c4d7785805895424ad58b.json",
+        "bytes": 3617,
+        "sha256": "55cb4ce0957826cc74ec9a48af66a04ff720f0737a5d4fe2253f970a1d65a70d"
+      },
+      {
+        "path": "AI-For-Energy-parser/storage/bronze/manifests/2026/09/21/ing_2a653c6439d6492ebe58bd556cb7016b.json",
+        "bytes": 2899,
+        "sha256": "6af5abe79a84eae5f190e1dfdb3469a2208c74318eb3ad0bb526b7c82c578cea"
+      },
+      {
+        "path": "AI-For-Energy-parser/storage/bronze/manifests/2026/09/21/ing_2ffe09c156f742e3a74226b0ecc7a427.json",
+        "bytes": 2497,
+        "sha256": "868f790eaa9535c7c4022a30c1b7477c6e86b910ec999359d3e0b65fe1891a0e"
+      },
+      {
+        "path": "AI-For-Energy-parser/storage/bronze/manifests/2026/09/21/ing_3d336e493cf148c196a1c912c0cb6172.json",
+        "bytes": 2559,
+        "sha256": "7eecfdeb705211f51bda61724c7452bf6c549764ad622fac59a2da0336b76193"
+      },
+      {
+        "path": "AI-For-Energy-parser/storage/bronze/manifests/2026/09/21/ing_42a9633b33e7403fbc3a62abad02c1f0.json",
+        "bytes": 2497,
+        "sha256": "1acb9efb10f146fd4f507e0219491556729ae8b8b57979cc459e786543ceae15"
+      },
+      {
+        "path": "AI-For-Energy-parser/storage/bronze/manifests/2026/09/21/ing_49d1e3e2071f4b68bf64e23b8ba5a68e.json",
+        "bytes": 2497,
+        "sha256": "3a679cbb49a74218c1bfb6dbda4ceee7c4b1a4c068e16929cf330746a2b2408b"
+      },
+      {
+        "path": "AI-For-Energy-parser/storage/bronze/manifests/2026/09/21/ing_5200e48cb0eb40f8b79462ffd76cc58e.json",
+        "bytes": 2080,
+        "sha256": "d6754470d17e44ff4d32b02a57c9b5d7ac648426f4bbdc443ea46f4a7d47695d"
+      },
+      {
+        "path": "AI-For-Energy-parser/storage/bronze/manifests/2026/09/21/ing_56ea6d69fbfc4dc2a8f916a7878064b6.json",
+        "bytes": 2562,
+        "sha256": "88b36727353154c3975a3c8d8cda12fb692c4e2be9f6f5d61549aaf40ecaf97f"
+      },
+      {
+        "path": "AI-For-Energy-parser/storage/bronze/manifests/2026/09/21/ing_7921570e3b4748ee9b171f08f4a3e986.json",
+        "bytes": 3157,
+        "sha256": "7c607a1a336c9872d54a665079b1b38ab0de6cad8d2912d640a8804fa1b23d61"
+      },
+      {
+        "path": "AI-For-Energy-parser/storage/bronze/manifests/2026/09/21/ing_7b3aa3de29084ac09fec09d5f91cf806.json",
+        "bytes": 2901,
+        "sha256": "41480802cc6447d1ae02ed214b67d61a071e92e44d1316c56a94bcd4e7a935e6"
+      },
+      {
+        "path": "AI-For-Energy-parser/storage/bronze/manifests/2026/09/21/ing_7c6c3cfa44d249beb39967518ab08318.json",
+        "bytes": 1327,
+        "sha256": "cb56529f2b3d34d6be6635f40e4625b2edd6e76fb088d1f6333b2f125cf68ff0"
+      },
+      {
+        "path": "AI-For-Energy-parser/storage/bronze/manifests/2026/09/21/ing_880db8dcf204434db1c42b81a1a6a3d1.json",
+        "bytes": 2562,
+        "sha256": "58d91af4d66eb4b46282581da97c9a99464163999cbf82f09add67569fc9de9a"
+      },
+      {
+        "path": "AI-For-Energy-parser/storage/bronze/manifests/2026/09/21/ing_8c22dd3b12ae4dee8ced39efd4485e4d.json",
+        "bytes": 2082,
+        "sha256": "d321e726cff616091894bfe31de93c4eff36a687749c0fb4e949620ee628be89"
+      },
+      {
+        "path": "AI-For-Energy-parser/storage/bronze/manifests/2026/09/21/ing_cea3c01a131246f58bd6dd7dc36c642d.json",
+        "bytes": 2562,
+        "sha256": "490dcf998eb5861d7f92a76db5a7ce1371076ed3eb6074a35e131063b29586e3"
+      },
+      {
+        "path": "AI-For-Energy-parser/storage/bronze/manifests/2026/09/21/ing_ea160608c5fd4c339104c4c771febbf8.json",
+        "bytes": 1365,
+        "sha256": "18ba6565ee78d7f76790e458079fd0d26267f84d3ac8bce9235b092aefab9691"
+      },
+      {
         "path": "AI-For-Energy-parser/storage/bronze/manifests/earth_observation/eo-b8ef89d79ea6372780858c2e.json",
         "bytes": 4902,
         "sha256": "3d08a4d1f2fecf4a38455a3ef77ff737fe1684ededb84968dc22dc0cf6463e3f"
+      },
+      {
+        "path": "AI-For-Energy-parser/storage/bronze/manifests/earth_observation/eo-bbb554de3d01032d32db99e1.json",
+        "bytes": 4956,
+        "sha256": "0850d06387f5dd32de828c4c82fdcd098151c9740caf3f6e3f225a96be324aed"
       }
     ],
     "canonical": [
@@ -16017,6 +16135,11 @@
         "sha256": "1c8612a437353e50a0558c6738b969d4f753362627ed384dd231f4223e4f08c8"
       },
       {
+        "path": "AI-For-Energy-parser/storage/canonical/assets/asset_726650d013f745eebac2c020f8176904/manifest.json",
+        "bytes": 566,
+        "sha256": "265cefbbb4ec3b6186ed0f63c5a08fe60840b9140ca638560dbb2699fd5a8363"
+      },
+      {
         "path": "AI-For-Energy-parser/storage/canonical/assets/asset_729a389df5ff4cfd8f47ed00abc0b7e3/manifest.json",
         "bytes": 390,
         "sha256": "d4d6005b76ebc5385a000f3fe2d2c82db75795920861a4eb0ef09f8bb18faa42"
@@ -16070,6 +16193,11 @@
         "path": "AI-For-Energy-parser/storage/canonical/assets/asset_748b3b316f4f43e78e454ce94bde3eb0/manifest.json",
         "bytes": 390,
         "sha256": "0686fe798a5928d11aad96d4d4d174dc3b111903760632aa1fdbc5dceba7c2a1"
+      },
+      {
+        "path": "AI-For-Energy-parser/storage/canonical/assets/asset_748e8b1d09c44a97bc5aa3248df6946f/manifest.json",
+        "bytes": 390,
+        "sha256": "6f1918531bcdccd14ad0de356ec1b5956813e228ac8924f097d879e17e4249af"
       },
       {
         "path": "AI-For-Energy-parser/storage/canonical/assets/asset_74a270183eff4f90913e1ff86b7ce541/manifest.json",
@@ -18582,6 +18710,11 @@
         "sha256": "3c6c550a04246ff54abb5752bf55ca6503c1217b51cc154ba9569b546d86d784"
       },
       {
+        "path": "AI-For-Energy-parser/storage/canonical/assets/asset_db1047d7024a461897d4cce928d5561c/manifest.json",
+        "bytes": 567,
+        "sha256": "f5fb14a297a1c092ce07f0542ccc11d6a51c4ef1108bf572c267462eea492f6a"
+      },
+      {
         "path": "AI-For-Energy-parser/storage/canonical/assets/asset_db6f64a7843e470595ff6250ae7cd1b3/manifest.json",
         "bytes": 821,
         "sha256": "db1f162eced02fdaf0cc6ffca757219de96656ca686cb8121f24ea25386dc8f4"
@@ -19402,6 +19535,11 @@
         "sha256": "fd170d941d6884ea3dbdddaa64eeea732c140832648cc33b996159aa26aee78b"
       },
       {
+        "path": "AI-For-Energy-parser/storage/canonical/assets/asset_fc1861ef63c34b1992234b97cdb99454/manifest.json",
+        "bytes": 390,
+        "sha256": "72cf67a800a09218ea0cc1c353001b228d09cb4d86fa4753a767d42f35d001e8"
+      },
+      {
         "path": "AI-For-Energy-parser/storage/canonical/assets/asset_fc2d41f8f41a46ed8cfaacfcf38e14eb/manifest.json",
         "bytes": 477,
         "sha256": "a81453939f1367b22c422c2d628c5465306c8d1b916a879ab85dbb05017e9720"
@@ -19528,35 +19666,35 @@
       },
       {
         "path": "AI-For-Energy-parser/storage/canonical/semantic/manifest.json",
-        "bytes": 674,
-        "sha256": "3abaf22184d99a349597af09a841c65e4350c0da23136217683c1ad212afea79"
+        "bytes": 1064,
+        "sha256": "fcd058a46a32cd72de8bade094ec8664244e81cf53d8a502db9758499cc5b1ff"
       }
     ],
     "knowledge_graph": [
       {
         "path": "AI-For-Energy-parser/storage/graph/export/manifest.json",
-        "bytes": 909,
-        "sha256": "a55b5f9422c7fcb1dc1ffeb092ff9107f123f83c2f793313018394d5764fa859"
+        "bytes": 916,
+        "sha256": "b42ef1a10e337a68b0504e7ba0994c75e0e88138269bb143c5f315f10f93ef96"
       },
       {
         "path": "AI-For-Energy-parser/storage/graph/export/provenance.nt",
-        "bytes": 1765360,
-        "sha256": "f1f0e14340475c991d519e04701b861c59bf6cd85f7cc899ff95c6d29291841f"
+        "bytes": 24208910,
+        "sha256": "c60b6bc39e8a59abe0e02eb64e134950ed04b3f1809191c37983e6e753754d86"
       },
       {
         "path": "AI-For-Energy-parser/storage/graph/export/semantic.nt",
-        "bytes": 466860,
-        "sha256": "10a6d3d95ade9864f72856340819f056290874ee6ff5b35ee46965041dd98677"
+        "bytes": 9498010,
+        "sha256": "cb6b4e4c5d8f4f8f78c47b04600d39171e544505d4ca442f72aacb71498692d9"
       },
       {
         "path": "AI-For-Energy-parser/storage/graph/export/web_assertions.nt",
         "bytes": 6063,
-        "sha256": "927913866b1d1417867b274c3b9c65b142868834be4d9ec3d1242500152909e5"
+        "sha256": "233899935667bd1e1056592df05f013de7cb860af068378969e50b27484f9008"
       },
       {
         "path": "AI-For-Energy-parser/storage/graph/export/web_relations.nt",
-        "bytes": 2548,
-        "sha256": "ff834997440b029bd9eafaab9202675095eac9f9d241cf90cd37b00dfa97d73f"
+        "bytes": 4680,
+        "sha256": "6b8de1c068b1a7a6c022bea71574050db3bb240a37648a0be3355149fff01ce4"
       }
     ],
     "spatial_registry": [
@@ -19571,9 +19709,24 @@
         "sha256": "b1b9b40eb982e35082d8123281042a4aef0683d4cd0aea9959d2922d6b36a894"
       },
       {
+        "path": "data/derived_gis/derived_vectors/eo-bbb554de3d01032d32db99e1.geojson",
+        "bytes": 116282,
+        "sha256": "bbb554de3d01032d32db99e1679a9fc60305b3626f1222da26f1eb51ebf365a4"
+      },
+      {
+        "path": "data/derived_gis/derived_vectors/eo-bbb554de3d01032d32db99e1.provenance.json",
+        "bytes": 3832,
+        "sha256": "869b619940c7741c0d283b7e2d4bd94146e82736b31568b216a9b548a0a59635"
+      },
+      {
         "path": "data/derived_gis/network_audit/eo-preview-289a9b3d205b71feb0099c72.json",
         "bytes": 1000,
         "sha256": "38ca4e968a623a2eca746f6e21a41899b3d00177cab0f04c860de89e2ed4a924"
+      },
+      {
+        "path": "data/derived_gis/network_audit/eo-preview-7cb8256ec978be258bb0bc5e.json",
+        "bytes": 1000,
+        "sha256": "e7ee255b04f1b8d70c4ec5d819ae5d98eed3792dfa5a5df430a626ec1ca4b40c"
       }
     ],
     "earth_observation": [
@@ -19581,6 +19734,11 @@
         "path": "data/derived_gis/processed_raster/eo-b8ef89d79ea6372780858c2e.tif",
         "bytes": 4658,
         "sha256": "5bcc0af16fc1b2c3c74d3fbe42e9561033ba48a221a81508ae93efb9e3fb5887"
+      },
+      {
+        "path": "data/derived_gis/processed_raster/eo-bbb554de3d01032d32db99e1.tif",
+        "bytes": 5692,
+        "sha256": "5ff744806c3ca9b02e6c9cf2469e02ebbe4d00535731837db8e8a4dde45bce96"
       }
     ],
     "database_exports": []

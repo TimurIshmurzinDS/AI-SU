@@ -306,6 +306,19 @@ def build_plan(
 
     stages: list[RunStage] = []
 
+    if source is None and not changed_only:
+        stages.append(
+            RunStage(
+                name="source-registry-ingestion",
+                command=[
+                    sys.executable,
+                    "-m",
+                    "src.orchestration.registry_ingest",
+                    *apply_flag,
+                ],
+            )
+        )
+
     if source:
         stages.append(
             RunStage(
@@ -395,6 +408,14 @@ def build_plan(
             ),
         )
     )
+
+    if apply and source is None and not changed_only:
+        stages.append(
+            RunStage(
+                name="graph-load-global",
+                command=_cli_command("graph-load"),
+            )
+        )
 
     return stages
 

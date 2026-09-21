@@ -17,6 +17,9 @@ def test_audited_layer_paths_and_ids():
     assert source_layer(asset("HydroBASINS", 12)) == (
         "hybas_as_lev12_v1c.shp", "HYBAS_ID", 12
     )
+    assert source_layer(asset("HydroLAKES")) == (
+        "HydroLAKES_polys_v10_shp/HydroLAKES_polys_v10.shp", "Hylak_id", None
+    )
 
 
 def test_unsupported_level_cannot_be_silently_used():
