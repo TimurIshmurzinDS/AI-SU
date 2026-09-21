@@ -2,10 +2,10 @@
   "schema": "ai-energy-research-snapshot/v1",
   "version": "v0.1",
   "snapshot_id": "research-v0.1-fefce13704f148b9",
-  "created_at": "2026-09-21T14:11:56.437555+00:00",
+  "created_at": "2026-09-21T14:14:50.807564+00:00",
   "scope": "Ile-Balkhash Basin",
   "code": {
-    "commit": "5d5f69ea30496e351a6dc11a138e9b6d9f3bb5df",
+    "commit": "ab34a9f93e4e0bd3c6c07fd349b9c153244f7747",
     "dirty": true
   },
   "source_registry": [
