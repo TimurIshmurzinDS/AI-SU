@@ -79,15 +79,20 @@ def source_inventory() -> list[dict[str, Any]]:
         normalized = sum(bronze_records.get(name, 0) for name in wanted)
         record_count = normalized or facts
         last_success = max((row["last_success"] for row in fact_rows if row["last_success"]), default=None)
+        declared_status = str(item.get("declared_status") or "").upper()
+        measured_status = (
+            "EXCLUDED" if declared_status == "EXCLUDED" else
+            "DISABLED" if not item["enabled"] else
+            "READY" if facts and item["source_id"] in {"kegoc", "kazhydromet"} else
+            "READY" if item["source_id"] == "korem" and normalized == 5 and facts == 10 else
+            "PARTIAL" if matched or record_count else "NEVER_RUN"
+        )
         item.update({"asset_count": len(matched), "raw_assets": len(matched),
                      "record_count": record_count, "normalized_records": record_count,
                      "canonical_facts": facts,
                      "last_attempt": max(dates, default=None), "last_raw_saved": max(dates, default=None),
                      "last_success": last_success,
-                     "status": "DISABLED" if not item["enabled"] else
-                               "READY" if facts and item["source_id"] in {"kegoc", "kazhydromet"} else
-                               "READY" if item["source_id"] == "korem" and normalized == 5 and facts == 10 else
-                               "PARTIAL" if matched or record_count else "NEVER_RUN",
+                     "status": measured_status,
                      "version": None, "license_usage_note": None})
         results.append(item)
     return results

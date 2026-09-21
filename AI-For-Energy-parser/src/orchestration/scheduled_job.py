@@ -10,6 +10,7 @@ import uuid
 from dataclasses import (
     asdict,
     dataclass,
+    field,
 )
 from datetime import (
     datetime,
@@ -42,6 +43,7 @@ class ScheduledJobResult:
     exit_code: int
 
     report_path: str | None = None
+    source_registry: list[dict] = field(default_factory=list)
 
 
 def _now_iso() -> str:
@@ -184,7 +186,24 @@ def _save_report(
     return str(path)
 
 
-def run_scheduled_job(
+def _source_registry_snapshot() -> list[dict]:
+    """Capture the operator-visible lifecycle state used by this run."""
+    from src.sources.registry import SourceRegistry
+
+    return [
+        {
+            "source_id": item["source_id"],
+            "status": item["status"],
+            "enabled": bool(item["enabled"]),
+            "automation_policy": item.get("automation_policy", "AUTOMATED"),
+            "asset_count": int(item.get("asset_count") or 0),
+            "last_success": item.get("last_success"),
+        }
+        for item in SourceRegistry().list_sources()
+    ]
+
+
+def _run_production_job(
     *,
     changed_only: bool = False,
     stage_timeout: int = 900,
@@ -207,6 +226,7 @@ def run_scheduled_job(
         pipeline_duration_seconds=0.0,
         acceptance_duration_seconds=0.0,
         exit_code=EXIT_BOTH_FAILED,
+        source_registry=_source_registry_snapshot(),
     )
 
     pipeline_command = (
@@ -476,3 +496,49 @@ def run_scheduled_job(
         )
 
     return result
+
+
+class ProductionRunner:
+    """Single production entry point shared by CLI, manual UI and scheduler.
+
+    The source-registry snapshot is persisted with every result.  Sources with
+    ``EXCLUDED`` lifecycle state are inventory-only and are never converted to
+    acquisition commands by this runner.
+    """
+
+    def __init__(
+        self,
+        *,
+        changed_only: bool = False,
+        stage_timeout: int = 900,
+        retries: int = 2,
+        retry_backoff: float = 3.0,
+    ) -> None:
+        self.changed_only = changed_only
+        self.stage_timeout = stage_timeout
+        self.retries = retries
+        self.retry_backoff = retry_backoff
+
+    def run(self) -> ScheduledJobResult:
+        return _run_production_job(
+            changed_only=self.changed_only,
+            stage_timeout=self.stage_timeout,
+            retries=self.retries,
+            retry_backoff=self.retry_backoff,
+        )
+
+
+def run_scheduled_job(
+    *,
+    changed_only: bool = False,
+    stage_timeout: int = 900,
+    retries: int = 2,
+    retry_backoff: float = 3.0,
+) -> ScheduledJobResult:
+    """Backward-compatible scheduler adapter for the canonical runner."""
+    return ProductionRunner(
+        changed_only=changed_only,
+        stage_timeout=stage_timeout,
+        retries=retries,
+        retry_backoff=retry_backoff,
+    ).run()

@@ -16,3 +16,6 @@ def test_registry_exposes_only_measured_assets_and_truthful_adapters():
     assert sources["kegoc"]["record_count"] is None
     assert sources["hydrolakes"]["status"] == "DISABLED"
     assert sources["copernicus"]["status"] == "NEVER_RUN"
+    assert sources["nisvr"]["status"] == "EXCLUDED"
+    assert sources["nisvr"]["enabled"] is False
+    assert sources["nisvr"]["automation_policy"] == "LOCAL_EXPORT_ONLY"

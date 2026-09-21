@@ -1873,15 +1873,15 @@ def production_run_command(
     ),
 ):
     from src.orchestration.scheduled_job import (
-        run_scheduled_job,
+        ProductionRunner,
     )
 
-    result = run_scheduled_job(
+    result = ProductionRunner(
         changed_only=changed_only,
         stage_timeout=stage_timeout,
         retries=retries,
         retry_backoff=retry_backoff,
-    )
+    ).run()
 
     if result.exit_code:
         raise typer.Exit(

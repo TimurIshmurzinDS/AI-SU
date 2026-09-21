@@ -1,7 +1,7 @@
 [
   {"source_id":"kegoc","name":"KEGOC","category":"KAZAKHSTAN_ENERGY","base_url":"https://www.kegoc.kz","adapter":"web_registry:kegoc","enabled":true,"scope":"Kazakhstan electricity system","wave":"A"},
   {"source_id":"kazhydromet","name":"Kazhydromet","category":"KAZAKHSTAN_WATER","base_url":null,"adapter":"kazhydromet","enabled":true,"scope":"Ile-Balkhash hydrology","wave":"A"},
-  {"source_id":"nisvr","name":"NISVR / qazsu.gov.kz","category":"KAZAKHSTAN_WATER","base_url":"https://qazsu.gov.kz","adapter":"nisvr:local_export","enabled":true,"scope":"Kazakhstan water registry exports","wave":"A"},
+  {"source_id":"nisvr","name":"NISVR / qazsu.gov.kz","category":"KAZAKHSTAN_WATER","base_url":"https://qazsu.gov.kz","adapter":"nisvr:local_export","enabled":false,"declared_status":"EXCLUDED","automation_policy":"LOCAL_EXPORT_ONLY","scope":"Authorized Kazakhstan water registry exports supplied as local files only; no automated access","wave":"A"},
   {"source_id":"data_egov","name":"data.egov.kz","category":"KAZAKHSTAN_WATER","base_url":"https://data.egov.kz","adapter":"web_registry:data-egov-water","enabled":true,"scope":"Kazakhstan public water datasets","wave":"A"},
   {"source_id":"samruk_energy","name":"Samruk-Energy","category":"KAZAKHSTAN_ENERGY","base_url":"https://samruk-energy.kz","adapter":"web_registry:samruk-energy-hydro","enabled":true,"scope":"Public HPP facts","wave":"A"},
   {"source_id":"korem","name":"KOREM / Ministry of Energy","category":"KAZAKHSTAN_ENERGY","base_url":"https://www.korem.kz","adapter":"web_registry:korem-hydro-auctions","enabled":true,"scope":"Hydropower auctions","wave":"A"},
