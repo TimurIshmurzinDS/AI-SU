@@ -2,13 +2,13 @@
   "schema": "ai-energy-baseline-evaluation/v1",
   "version": "v0.1-final",
   "created_at": "2026-09-27T20:20:00+05:00",
-  "git_commit": "6528bb52a79eb798b8519750ef5e8b52a3e7cbd4",
-  "snapshot_id": "research-v0.1-102dfe3e2df53781",
+  "git_commit": "504a9acdd0b4d817ab17092a8f1bc036e6ccdcc0",
+  "snapshot_id": "research-v0.1-23dbd9e08c4645ef",
   "benchmark": {
     "system_bench_path": "research/snapshots/v0.1-final/system_bench.jsonl",
-    "system_bench_sha256": "25be451b38ecff8529bc290c4b5c38bb38c509c9e407da21f282078b9123b158",
+    "system_bench_sha256": "1efddc4bb1f8635e7ca7a13ac6b3be2740b3170c29e692da1f391d28bd817ab5",
     "reasoning_eval_path": "research/snapshots/v0.1-final/reasoning_eval.json",
-    "reasoning_eval_sha256": "5fc756ff985ff4f20eefacfe1381f504b23e4553e4b3bc42229a90288e41c248",
+    "reasoning_eval_sha256": "6578b8b9763d9f9fdfd669e6f088422b62df3daca7de10194d1b6071d9ee9f0e",
     "frozen_after_model_evaluation_starts": true
   },
   "model": {

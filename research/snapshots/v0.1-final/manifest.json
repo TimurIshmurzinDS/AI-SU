@@ -1,12 +1,12 @@
 {
   "schema": "ai-energy-research-snapshot/v1",
   "version": "v0.1",
-  "snapshot_id": "research-v0.1-102dfe3e2df53781",
+  "snapshot_id": "research-v0.1-23dbd9e08c4645ef",
   "release_status": "FINAL",
-  "created_at": "2026-09-27T15:16:59.494823+00:00",
+  "created_at": "2026-09-27T15:21:50.072247+00:00",
   "scope": "Ile-Balkhash Basin",
   "code": {
-    "commit": "6528bb52a79eb798b8519750ef5e8b52a3e7cbd4",
+    "commit": "504a9acdd0b4d817ab17092a8f1bc036e6ccdcc0",
     "dirty": true
   },
   "source_registry": [
@@ -639,7 +639,7 @@
         "MISSING_VALIDATED_EO_ANALYSIS_ZONE": 2
       }
     },
-    "source_matrix_sha256": "fa35fbd0343bae183a76ee325e9921b9b09fc0ee65f673b9765610fae77940c4"
+    "source_matrix_sha256": "56bed9004c0e8e7b4b238d4b3f06cfce5cd9ee369de28b6dc7dd1dbe0285ff06"
   },
   "stores": {
     "dwh": {
@@ -37954,6 +37954,11 @@
         "sha256": "4924056c84da1e4ee0409cc4ac4e9dbe2f828fab66e73324181953aaa4e7bd33"
       },
       {
+        "path": "AI-For-Energy-parser/storage/orchestration/audit/idempotency_final.json",
+        "bytes": 1764,
+        "sha256": "f3324aefb520c340e885ab77c972cb59e13585e35a49cf9222e3127c9e8bb319"
+      },
+      {
         "path": "AI-For-Energy-parser/storage/orchestration/audit/kazhydromet_2024_asset_inventory.json",
         "bytes": 3452418,
         "sha256": "7b82c0df7863fb7859037b8ed2e99be4bbb7958e9553d22c509a01cdf3938991"
@@ -38236,7 +38241,7 @@
       {
         "path": "AI-For-Energy-parser/storage/orchestration/source_closure/source_matrix.json",
         "bytes": 20870,
-        "sha256": "fa35fbd0343bae183a76ee325e9921b9b09fc0ee65f673b9765610fae77940c4"
+        "sha256": "56bed9004c0e8e7b4b238d4b3f06cfce5cd9ee369de28b6dc7dd1dbe0285ff06"
       }
     ],
     "database_exports": []
@@ -38262,17 +38267,17 @@
       "train": {
         "path": "research\\snapshots\\v0.1-final\\sft\\train.jsonl",
         "examples": 3965,
-        "sha256": "893abf505b0fd30910fafded92d4c60fdf00b5dbc2348745f1dfea811bbc09bf"
+        "sha256": "2d64c4ebbf5a37b91b043bc75a3ac0e0747f9b5283de04d90346bf9cd3862530"
       },
       "validation": {
         "path": "research\\snapshots\\v0.1-final\\sft\\validation.jsonl",
         "examples": 15,
-        "sha256": "43ec90307b376a88b17311c1770e8f6db77e6ef9ffa5ca20a8f92f5871c32555"
+        "sha256": "849065590c471dd0335e27154d1c4570d8fab32d4797b885f2e6ec7f80955aa1"
       },
       "test": {
         "path": "research\\snapshots\\v0.1-final\\sft\\test.jsonl",
         "examples": 76,
-        "sha256": "1e34976578f031c82d47521982cde827967dbc4ab0eaa89a8d25039c4fd0e0c1"
+        "sha256": "8664c239e061b2e543da1322c2c2cf35124c4d0ddf97a5c697136cbf034cacf8"
       }
     },
     "synthetic_facts": 0,

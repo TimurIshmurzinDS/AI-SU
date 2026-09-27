@@ -1,8 +1,8 @@
 {
   "schema": "ai-energy-final-sft-audit/v1",
-  "generated_at": "2026-09-27T15:17:05.776522+00:00",
-  "snapshot_id": "research-v0.1-102dfe3e2df53781",
-  "dataset_manifest_sha256": "705d9683e9fca2d57d0ca04968509850888c60f3f65feec34ca8c1f0f95fe2f0",
+  "generated_at": "2026-09-27T15:21:56.276836+00:00",
+  "snapshot_id": "research-v0.1-23dbd9e08c4645ef",
+  "dataset_manifest_sha256": "585ef14efec120f07890fab315e7bde0faf885324a7921003d2e00bcdd84f95c",
   "examples": 4056,
   "task_distribution": {
     "ABSTENTION": 11,
