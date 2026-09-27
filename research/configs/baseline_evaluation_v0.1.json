@@ -1,0 +1,56 @@
+{
+  "schema": "ai-energy-baseline-evaluation/v1",
+  "version": "v0.1-final",
+  "created_at": "2026-09-27T20:20:00+05:00",
+  "git_commit": "6528bb52a79eb798b8519750ef5e8b52a3e7cbd4",
+  "snapshot_id": "research-v0.1-102dfe3e2df53781",
+  "benchmark": {
+    "system_bench_path": "research/snapshots/v0.1-final/system_bench.jsonl",
+    "system_bench_sha256": "25be451b38ecff8529bc290c4b5c38bb38c509c9e407da21f282078b9123b158",
+    "reasoning_eval_path": "research/snapshots/v0.1-final/reasoning_eval.json",
+    "reasoning_eval_sha256": "5fc756ff985ff4f20eefacfe1381f504b23e4553e4b3bc42229a90288e41c248",
+    "frozen_after_model_evaluation_starts": true
+  },
+  "model": {
+    "base_model": "Qwen/Qwen3-8B",
+    "revision": "PIN_BEFORE_RUN",
+    "temperature": 0.0,
+    "top_p": 1.0,
+    "seed": 20260927,
+    "max_new_tokens": 1024
+  },
+  "arms": [
+    {
+      "id": "A_BASE_NO_EVIDENCE",
+      "description": "Base local LLM without retrieval or project tools",
+      "retrieval": "disabled",
+      "evidence_pipeline": "disabled"
+    },
+    {
+      "id": "B_BASE_ORDINARY_RETRIEVAL",
+      "description": "Base local LLM with ordinary text retrieval",
+      "retrieval": "frozen_snapshot_text_index",
+      "evidence_pipeline": "disabled"
+    },
+    {
+      "id": "C_BASE_EVIDENCE_PIPELINE",
+      "description": "Base local LLM with the current evidence-aware pipeline",
+      "retrieval": "project_tools",
+      "evidence_pipeline": "enabled"
+    }
+  ],
+  "metrics": [
+    "decision_accuracy",
+    "retrieval_correctness",
+    "entity_resolution_accuracy",
+    "temporal_filter_accuracy",
+    "numeric_exact_match",
+    "required_store_accuracy",
+    "provenance_precision",
+    "grounded_answer_rate",
+    "abstention_accuracy",
+    "unsupported_assertion_rate"
+  ],
+  "output_directory": "research/runs/baseline-v0.1-final",
+  "status": "PREPARED_NOT_RUN"
+}

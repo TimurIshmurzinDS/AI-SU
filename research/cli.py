@@ -7,6 +7,7 @@ from pathlib import Path
 from .dataset_builder import build_examples, validate_examples
 from .reasoning_eval import build_cases
 from .snapshot import verify_manifest, write_manifest
+from .sft_dataset import build_sft_dataset, validate_sft_dataset
 from .system_bench import build_tasks, write_jsonl
 
 
@@ -36,14 +37,38 @@ def main() -> int:
         "".join(json.dumps(item, ensure_ascii=False, sort_keys=True) + "\n" for item in examples),
         encoding="utf-8",
     )
+    sft = build_sft_dataset(
+        args.output / "sft", snapshot_id=snapshot["snapshot_id"],
+        artifact_metadata={
+            "created_at": snapshot["created_at"],
+            "git_commit": snapshot["code"]["commit"],
+            "source_matrix_sha256": snapshot["evidence_closure"]["source_matrix_sha256"],
+        },
+    )
+    sft_errors = validate_sft_dataset(sft)
+    if sft_errors:
+        raise SystemExit("SFT dataset validation failed: " + "; ".join(sft_errors[:20]))
+    snapshot["training_dataset"] = {
+        "schema": sft["schema"],
+        "manifest": str(args.output / "sft" / "manifest.json"),
+        "examples": sft["examples"],
+        "temporal_window": sft["temporal_window"],
+        "files": sft["files"],
+        "synthetic_facts": sft["synthetic_facts"],
+        "hidden_reasoning": sft["hidden_reasoning"],
+    }
+    manifest_path.write_text(
+        json.dumps(snapshot, ensure_ascii=False, indent=2, default=str), encoding="utf-8"
+    )
     print(json.dumps({
         "snapshot_id": snapshot["snapshot_id"], "manifest": str(manifest_path),
         "system_bench_tasks": len(tasks), "reasoning_eval_cases": len(cases),
         "dataset_examples": len(examples),
+        "sft_examples": sft["examples"],
+        "sft_splits": {key: value["examples"] for key, value in sft["files"].items()},
     }, ensure_ascii=False, indent=2))
     return 0
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

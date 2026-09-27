@@ -1,0 +1,83 @@
+{
+  "schema": "ai-energy-grounded-sft/v1",
+  "version": "v0.1-final",
+  "snapshot_id": "research-v0.1-102dfe3e2df53781",
+  "created_at": "2026-09-27T15:16:59.494823+00:00",
+  "git_commit": "6528bb52a79eb798b8519750ef5e8b52a3e7cbd4",
+  "source_matrix_sha256": "fa35fbd0343bae183a76ee325e9921b9b09fc0ee65f673b9765610fae77940c4",
+  "scope": "Ile-Balkhash Basin",
+  "temporal_window": [
+    "2024-01-01",
+    "2026-09-27"
+  ],
+  "format": "chat-completions JSONL",
+  "split_policy": "connected canonical-entity/source-document components; deterministic 90/5/5 hash split",
+  "examples": 4056,
+  "files": {
+    "train": {
+      "path": "research\\snapshots\\v0.1-final\\sft\\train.jsonl",
+      "examples": 3965,
+      "sha256": "893abf505b0fd30910fafded92d4c60fdf00b5dbc2348745f1dfea811bbc09bf"
+    },
+    "validation": {
+      "path": "research\\snapshots\\v0.1-final\\sft\\validation.jsonl",
+      "examples": 15,
+      "sha256": "43ec90307b376a88b17311c1770e8f6db77e6ef9ffa5ca20a8f92f5871c32555"
+    },
+    "test": {
+      "path": "research\\snapshots\\v0.1-final\\sft\\test.jsonl",
+      "examples": 76,
+      "sha256": "1e34976578f031c82d47521982cde827967dbc4ab0eaa89a8d25039c4fd0e0c1"
+    }
+  },
+  "sources": {
+    "KEGOC": 57,
+    "Samruk-Energy": 1,
+    "canonical-registry": 12,
+    "copernicus": 25,
+    "datainfoparse-gem-energy": 24,
+    "geonames-kazakhstan-hydro": 25,
+    "hpp-closure-matrix": 36,
+    "hydroposts-ibb": 110,
+    "ili-balkhash-hydrography-v14.5q": 19,
+    "kazhydromet": 3631,
+    "kegoc": 10,
+    "kz-renewable-registry-hydro": 66,
+    "scope-classification": 40
+  },
+  "entity_types": {
+    "electricity_system": 1,
+    "hydrological_station": 3377,
+    "hydropower_plant": 196,
+    "lake": 18,
+    "organization": 1,
+    "reservoir": 143,
+    "river": 320
+  },
+  "task_types": {
+    "ABSTENTION": 11,
+    "ALIAS_RESOLUTION": 38,
+    "CONFLICT": 1,
+    "CROSS_STORE": 9,
+    "EARTH_OBSERVATION": 25,
+    "ENTITY_RESOLUTION": 28,
+    "HPP_CAPACITY": 26,
+    "HPP_GENERATION": 57,
+    "HPP_RELATION": 35,
+    "HYDROPOST_ANALYSIS": 676,
+    "MISSING_EVIDENCE": 12,
+    "NUMERIC_RETRIEVAL": 686,
+    "OUT_OF_SCOPE": 40,
+    "PARTIAL_EVIDENCE": 12,
+    "PROVENANCE": 690,
+    "RIVER_TOPOLOGY": 39,
+    "SPATIAL": 35,
+    "TEMPORAL_RETRIEVAL": 667,
+    "TIME_SERIES_SUMMARY": 634,
+    "WATERBODY_RELATION": 104,
+    "WATER_QUALITY": 231
+  },
+  "diversity_policy": "max 2 facts per entity/parameter/month/record-kind and max 240 per entity",
+  "synthetic_facts": 0,
+  "hidden_reasoning": false
+}

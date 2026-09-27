@@ -1,0 +1,110 @@
+{
+  "schema": "ai-energy-final-sft-audit/v1",
+  "generated_at": "2026-09-27T15:17:05.776522+00:00",
+  "snapshot_id": "research-v0.1-102dfe3e2df53781",
+  "dataset_manifest_sha256": "705d9683e9fca2d57d0ca04968509850888c60f3f65feec34ca8c1f0f95fe2f0",
+  "examples": 4056,
+  "task_distribution": {
+    "ABSTENTION": 11,
+    "ALIAS_RESOLUTION": 38,
+    "CONFLICT": 1,
+    "CROSS_STORE": 9,
+    "EARTH_OBSERVATION": 25,
+    "ENTITY_RESOLUTION": 28,
+    "HPP_CAPACITY": 26,
+    "HPP_GENERATION": 57,
+    "HPP_RELATION": 35,
+    "HYDROPOST_ANALYSIS": 676,
+    "MISSING_EVIDENCE": 12,
+    "NUMERIC_RETRIEVAL": 686,
+    "OUT_OF_SCOPE": 40,
+    "PARTIAL_EVIDENCE": 12,
+    "PROVENANCE": 690,
+    "RIVER_TOPOLOGY": 39,
+    "SPATIAL": 35,
+    "TEMPORAL_RETRIEVAL": 667,
+    "TIME_SERIES_SUMMARY": 634,
+    "WATERBODY_RELATION": 104,
+    "WATER_QUALITY": 231
+  },
+  "automatic_checks": {
+    "valid_jsonl": true,
+    "schema_valid": true,
+    "duplicate_fact_ids": 0,
+    "duplicate_questions": 0,
+    "duplicate_evidence_answer_pairs": 0,
+    "unknown_canonical_ids": 0,
+    "unknown_raw_asset_ids": 0,
+    "entity_leakage": 0,
+    "document_leakage": 0,
+    "synthetic_facts": 0,
+    "hidden_reasoning": false
+  },
+  "manual_audit": {
+    "seed": 20260927,
+    "random_requested": 100,
+    "random_reviewed": 100,
+    "rare_task_rule": "5 per task with population < 50; review entire population when fewer than 5 exist",
+    "rare_task_coverage": {
+      "ABSTENTION": {
+        "population": 11,
+        "reviewed": 5
+      },
+      "ALIAS_RESOLUTION": {
+        "population": 38,
+        "reviewed": 5
+      },
+      "CONFLICT": {
+        "population": 1,
+        "reviewed": 1
+      },
+      "CROSS_STORE": {
+        "population": 9,
+        "reviewed": 5
+      },
+      "EARTH_OBSERVATION": {
+        "population": 25,
+        "reviewed": 5
+      },
+      "ENTITY_RESOLUTION": {
+        "population": 28,
+        "reviewed": 5
+      },
+      "HPP_CAPACITY": {
+        "population": 26,
+        "reviewed": 5
+      },
+      "HPP_RELATION": {
+        "population": 35,
+        "reviewed": 5
+      },
+      "MISSING_EVIDENCE": {
+        "population": 12,
+        "reviewed": 5
+      },
+      "OUT_OF_SCOPE": {
+        "population": 40,
+        "reviewed": 5
+      },
+      "PARTIAL_EVIDENCE": {
+        "population": 12,
+        "reviewed": 5
+      },
+      "RIVER_TOPOLOGY": {
+        "population": 39,
+        "reviewed": 5
+      },
+      "SPATIAL": {
+        "population": 35,
+        "reviewed": 5
+      }
+    },
+    "unique_examples_reviewed": 161,
+    "failures": []
+  },
+  "limitations": [
+    "CONFLICT has only one source-backed example; it was reviewed in full instead of fabricating four examples"
+  ],
+  "errors": [],
+  "passed": true
+}
