@@ -663,8 +663,16 @@ export default function EnergyDataLake() {
           {sources.map((source) => <div key={source.source_id} className="lake-source-item">
             <strong>{source.name}</strong>
             <span>{source.category} · Wave {source.wave}</span>
-            <span>{source.status} · assets {source.asset_count} · records {source.record_count ?? "unverified"}</span>
-            <small>{source.scope} · last {source.last_attempt ?? "never"}</small>
+            <span>{source.status} · raw {source.asset_count} · normalized {source.normalized_records}</span>
+            <span>basin-linked {source.basin_records} · canonical {source.canonical_entities} · observations {source.observations} · spatial {source.spatial_features}</span>
+            <small>{source.blocker ?? source.scope} · last {source.last_attempt ?? "never"}</small>
+            <span title="Basin scope classification">
+              scope: direct {source.scope_breakdown.BASIN_DIRECT} / entity {source.scope_breakdown.BASIN_ENTITY_LINKED}
+              {source.scope_breakdown.NATIONAL_CONTEXT > 0 && <> / national {source.scope_breakdown.NATIONAL_CONTEXT}</>}
+              {source.scope_breakdown.GLOBAL_CONTEXT > 0 && <> / global {source.scope_breakdown.GLOBAL_CONTEXT}</>}
+              {source.scope_breakdown.OUT_OF_SCOPE > 0 && <> / out {source.scope_breakdown.OUT_OF_SCOPE}</>}
+              {source.scope_breakdown.UNRESOLVED_SCOPE > 0 && <> / unresolved {source.scope_breakdown.UNRESOLVED_SCOPE}</>}
+            </span>
           </div>)}
         </div>
       </section>

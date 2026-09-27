@@ -74,6 +74,12 @@ async function request<T>(
 export const analyticsApi = {
   sources: () => request<{sources: Array<{source_id: string; name: string; category: string;
     status: string; enabled: boolean; asset_count: number; record_count: number | null;
+    normalized_records: number; basin_records: number; canonical_entities: number;
+    scope_breakdown: {BASIN_DIRECT: number; BASIN_ENTITY_LINKED: number;
+      NATIONAL_CONTEXT: number; GLOBAL_CONTEXT: number; OUT_OF_SCOPE: number;
+      UNRESOLVED_SCOPE: number};
+    observations: number; spatial_features: number; completed_assets: number | null;
+    blocked_assets: number | null; blocker: string | null; readiness_evidence: boolean;
     last_attempt: string | null; scope: string; wave: string}>}>("/api/data/sources", { cache: "no-store" }),
   overview: () => request<any>("/api/analytics/overview"),
   catalog: () => request<any>("/api/analytics/catalog"),

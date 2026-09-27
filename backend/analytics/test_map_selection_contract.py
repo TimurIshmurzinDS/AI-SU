@@ -4,6 +4,12 @@ from backend.analytics import map_service
 import json
 
 
+def test_station_type_wins_when_label_mentions_hpp():
+    assert map_service._category(
+        "Иле - выше Капшагайской ГЭС", "HydrologicalStation", "graphdb"
+    ) == ("station", "Гидропост")
+
+
 def test_graph_map_point_exposes_canonical_identity_without_db_or_network(monkeypatch):
     iri = "https://aiforenergy.kz/id/entity/ent_fixture_reservoir"
     monkeypatch.setattr(map_service, "service_sparql", lambda _query: [{

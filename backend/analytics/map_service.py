@@ -185,6 +185,13 @@ def _merge_dwh_and_graph_feature(
         "dataset": f"{dwh_feature.get('dataset')} + {GRAPH_SEMANTIC}",
         "dataset_label": "DWH record + canonical Semantic Knowledge Graph entity",
         "properties": properties,
+        # The basin DWH carries the reviewed application coordinate and
+        # dataset category; GraphDB contributes identity and semantics.
+        "lat": dwh_feature.get("lat"),
+        "lon": dwh_feature.get("lon"),
+        "category": dwh_feature.get("category"),
+        "category_label": dwh_feature.get("category_label"),
+        "canonical_entity_id": dwh_feature.get("canonical_entity_id") or graph_feature.get("canonical_entity_id"),
     })
     return merged
 
@@ -230,12 +237,6 @@ def _category(
 
     if any(
         token in value
-        for token in ("hydropower", "hydroelectric", "гэс", "hpp")
-    ):
-        return "hpp", "ГЭС"
-
-    if any(
-        token in value
         for token in (
             "hydrologicalstation",
             "hydrological station",
@@ -247,6 +248,12 @@ def _category(
         )
     ):
         return "station", "Гидропост"
+
+    if any(
+        token in value
+        for token in ("hydropower", "hydroelectric", "гэс", "hpp")
+    ):
+        return "hpp", "ГЭС"
 
     if "reservoir" in value or "водохранили" in value:
         return "reservoir", "Водохранилище"
@@ -660,10 +667,16 @@ def map_features(limit: int = 7000) -> dict[str, Any]:
             for index, candidate in enumerate(merged)
             if candidate.get("source_kind") == "dwh"
             and (
-                candidate["label"].casefold(),
-                round(candidate["lat"] * 100000),
-                round(candidate["lon"] * 100000),
-            ) == signature
+                (
+                    item.get("canonical_entity_id")
+                    and candidate.get("canonical_entity_id") == item.get("canonical_entity_id")
+                )
+                or (
+                    candidate["label"].casefold(),
+                    round(candidate["lat"] * 100000),
+                    round(candidate["lon"] * 100000),
+                ) == signature
+            )
         ), None)
         if duplicate_index is not None:
             merged[duplicate_index] = _merge_dwh_and_graph_feature(
