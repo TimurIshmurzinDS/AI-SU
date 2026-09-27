@@ -1,10 +1,11 @@
 {
   "schema": "ai-energy-source-registry-consistency/v1",
-  "generated_at": "2026-09-27T20:59:40.147850+00:00",
+  "generated_at": "2026-09-27T21:03:25.441152+00:00",
   "sources": [
     {
       "source_id": "kegoc",
       "source_type": "KAZAKHSTAN_ENERGY",
+      "status_before": "READY_WITH_BLOCKERS",
       "raw_assets": 34,
       "parsed_records": 29,
       "normalized_records": 29,
@@ -41,6 +42,7 @@
       "eo": null,
       "status": "READY_WITH_BLOCKERS",
       "blockers": null,
+      "changes_made": "Split lifecycle, canonical linkage, specialized facts and relations.",
       "expected_metric_semantics": {
         "normalized_records": "structured facility/source rows",
         "observations": "canonical facts; one normalized row may produce several facts",
@@ -50,6 +52,7 @@
     {
       "source_id": "kazhydromet",
       "source_type": "KAZAKHSTAN_WATER",
+      "status_before": "READY_WITH_BLOCKERS",
       "raw_assets": 2363,
       "parsed_records": 69145,
       "normalized_records": 69145,
@@ -85,6 +88,7 @@
       "eo": null,
       "status": "READY_WITH_BLOCKERS",
       "blockers": "2935 records require basin-scope resolution",
+      "changes_made": "Fixed basin metric; separated 1167 evidence links from 44 application entities; audited 2935 unresolved.",
       "expected_metric_semantics": {
         "normalized_records": "validated structured source rows/facts entering canonical projection",
         "observations": "published DWH facts; specialized fact tables are reported separately",
@@ -94,6 +98,7 @@
     {
       "source_id": "nisvr",
       "source_type": "KAZAKHSTAN_WATER",
+      "status_before": "EXCLUDED",
       "raw_assets": 0,
       "parsed_records": 0,
       "normalized_records": 0,
@@ -118,6 +123,7 @@
       "eo": null,
       "status": "EXCLUDED",
       "blockers": null,
+      "changes_made": "Kept excluded with zero automated assets.",
       "expected_metric_semantics": {
         "normalized_records": "validated structured source rows/facts entering canonical projection",
         "observations": "published DWH facts; specialized fact tables are reported separately",
@@ -127,6 +133,7 @@
     {
       "source_id": "data_egov",
       "source_type": "KAZAKHSTAN_WATER",
+      "status_before": "READY",
       "raw_assets": 14,
       "parsed_records": 23,
       "normalized_records": 23,
@@ -151,6 +158,7 @@
       "eo": null,
       "status": "READY",
       "blockers": null,
+      "changes_made": "Kept 69 facts explicitly national, not basin evidence.",
       "expected_metric_semantics": {
         "normalized_records": "validated structured source rows/facts entering canonical projection",
         "observations": "published DWH facts; specialized fact tables are reported separately",
@@ -160,6 +168,7 @@
     {
       "source_id": "samruk_energy",
       "source_type": "KAZAKHSTAN_ENERGY",
+      "status_before": "READY",
       "raw_assets": 1,
       "parsed_records": 2,
       "normalized_records": 2,
@@ -184,6 +193,7 @@
       "eo": null,
       "status": "READY",
       "blockers": null,
+      "changes_made": "Exposed the existing canonical entity linked by its basin fact.",
       "expected_metric_semantics": {
         "normalized_records": "structured facility/source rows",
         "observations": "canonical facts; one normalized row may produce several facts",
@@ -193,6 +203,7 @@
     {
       "source_id": "korem",
       "source_type": "KAZAKHSTAN_ENERGY",
+      "status_before": "READY",
       "raw_assets": 1,
       "parsed_records": 5,
       "normalized_records": 5,
@@ -217,6 +228,7 @@
       "eo": null,
       "status": "READY",
       "blockers": null,
+      "changes_made": "Kept 10 facts explicitly national with no fabricated basin link.",
       "expected_metric_semantics": {
         "normalized_records": "structured facility/source rows",
         "observations": "canonical facts; one normalized row may produce several facts",
@@ -226,6 +238,7 @@
     {
       "source_id": "hydrolakes",
       "source_type": "SPATIAL_REFERENCE",
+      "status_before": "REFERENCE_READY",
       "raw_assets": 1,
       "parsed_records": 777,
       "normalized_records": 0,
@@ -261,6 +274,7 @@
       "eo": null,
       "status": "REFERENCE_READY",
       "blockers": null,
+      "changes_made": "Separated 777 reference polygons, five canonical links and application matches.",
       "expected_metric_semantics": {
         "normalized_records": "not generally applicable; source is measured as reference spatial features",
         "observations": "expected to be zero unless the same provider supplies explicit non-spatial facts",
@@ -271,6 +285,7 @@
     {
       "source_id": "hydrorivers",
       "source_type": "SPATIAL_REFERENCE",
+      "status_before": "REFERENCE_READY",
       "raw_assets": 1,
       "parsed_records": 14954,
       "normalized_records": 0,
@@ -295,6 +310,7 @@
       "eo": null,
       "status": "REFERENCE_READY",
       "blockers": null,
+      "changes_made": "Classified 14954 features as reference-only spatial evidence.",
       "expected_metric_semantics": {
         "normalized_records": "not generally applicable; source is measured as reference spatial features",
         "observations": "expected to be zero unless the same provider supplies explicit non-spatial facts",
@@ -305,6 +321,7 @@
     {
       "source_id": "hydrobasins",
       "source_type": "SPATIAL_REFERENCE",
+      "status_before": "REFERENCE_READY",
       "raw_assets": 2,
       "parsed_records": 2902,
       "normalized_records": 0,
@@ -329,6 +346,7 @@
       "eo": null,
       "status": "REFERENCE_READY",
       "blockers": null,
+      "changes_made": "Classified 2902 features as reference-only basin geometry.",
       "expected_metric_semantics": {
         "normalized_records": "not generally applicable; source is measured as reference spatial features",
         "observations": "expected to be zero unless the same provider supplies explicit non-spatial facts",
@@ -339,6 +357,7 @@
     {
       "source_id": "osm_eo_hydro",
       "source_type": "SPATIAL_REFERENCE",
+      "status_before": "READY",
       "raw_assets": 5,
       "parsed_records": 25,
       "normalized_records": 0,
@@ -363,6 +382,7 @@
       "eo": null,
       "status": "READY",
       "blockers": null,
+      "changes_made": "Exposed 25 canonical geometry links and 25 active application geometries.",
       "expected_metric_semantics": {
         "normalized_records": "not generally applicable; source is measured as reference spatial features",
         "observations": "expected to be zero unless the same provider supplies explicit non-spatial facts",
@@ -373,6 +393,7 @@
     {
       "source_id": "geonames",
       "source_type": "SPATIAL_REFERENCE",
+      "status_before": "REFERENCE_READY",
       "raw_assets": 2,
       "parsed_records": 1447,
       "normalized_records": 0,
@@ -410,6 +431,7 @@
       "eo": null,
       "status": "REFERENCE_READY",
       "blockers": null,
+      "changes_made": "Reconciled 1447 basin features into canonical/reference/application buckets.",
       "expected_metric_semantics": {
         "normalized_records": "not generally applicable; source is measured as reference spatial features",
         "observations": "expected to be zero unless the same provider supplies explicit non-spatial facts",
@@ -420,6 +442,7 @@
     {
       "source_id": "global_dam_watch",
       "source_type": "SPATIAL_REFERENCE",
+      "status_before": "BLOCKED",
       "raw_assets": 0,
       "parsed_records": 0,
       "normalized_records": 0,
@@ -444,6 +467,7 @@
       "eo": null,
       "status": "BLOCKED",
       "blockers": "The public download requires an interactive Google Form; no direct automatable dataset URL is published.",
+      "changes_made": "Retained verified interactive-download blocker.",
       "expected_metric_semantics": {
         "normalized_records": "not generally applicable; source is measured as reference spatial features",
         "observations": "expected to be zero unless the same provider supplies explicit non-spatial facts",
@@ -454,6 +478,7 @@
     {
       "source_id": "global_hydropower_tracker",
       "source_type": "SPATIAL_REFERENCE",
+      "status_before": "READY_WITH_BLOCKERS",
       "raw_assets": 2,
       "parsed_records": 0,
       "normalized_records": 11,
@@ -493,6 +518,7 @@
       "eo": null,
       "status": "READY_WITH_BLOCKERS",
       "blockers": "The facility-level dataset requires user contact/use-case submission, license acceptance and a capability token; automated form submission is not permitted.",
+      "changes_made": "Separated four basin facilities, seven out-of-basin facilities and update blocker.",
       "expected_metric_semantics": {
         "normalized_records": "not generally applicable; source is measured as reference spatial features",
         "observations": "expected to be zero unless the same provider supplies explicit non-spatial facts",
@@ -503,6 +529,7 @@
     {
       "source_id": "iha_outlook",
       "source_type": "RESEARCH_REFERENCE",
+      "status_before": "REFERENCE_READY",
       "raw_assets": 1,
       "parsed_records": 2,
       "normalized_records": 2,
@@ -527,6 +554,7 @@
       "eo": null,
       "status": "REFERENCE_READY",
       "blockers": null,
+      "changes_made": "Kept seven facts as global research context.",
       "expected_metric_semantics": {
         "normalized_records": "validated structured source rows/facts entering canonical projection",
         "observations": "published DWH facts; specialized fact tables are reported separately",
@@ -536,6 +564,7 @@
     {
       "source_id": "copernicus",
       "source_type": "EARTH_OBSERVATION_CATALOG",
+      "status_before": "READY_BOUNDED",
       "raw_assets": 2,
       "parsed_records": 2,
       "normalized_records": 0,
@@ -568,6 +597,7 @@
       },
       "status": "READY_BOUNDED",
       "blockers": null,
+      "changes_made": "Separated AOI assets from EO readiness, discoveries, scenes, artifacts and validation.",
       "expected_metric_semantics": {
         "raw_assets": "catalog/AOI source assets, not EO-covered entity count",
         "reference_spatial_features": "basin AOI inputs only",
@@ -1627,7 +1657,7 @@
         },
         {
           "fact_id": "cf_001cf9529bd45ad291a966644d9b6620",
-          "asset_id": "asset_753411ce92ce493c856aa36655c508e1",
+          "asset_id": "asset_79775f8adb7e4d39a916d8cee2b46e74",
           "entity_id": "ent_b15a9f200cbf512d96da8fbe0a30ebc0",
           "entity": "Киши Алматы - ГП ниже устья р. Сарысай",
           "station_source_id": null,
@@ -1675,7 +1705,7 @@
         },
         {
           "fact_id": "cf_00236d44bcac50c18038c3960d2906ea",
-          "asset_id": "asset_5443540b8e5448469a1cd6438c94143b",
+          "asset_id": "asset_8fec12822ecb4137a5c7c7e63ac4c66c",
           "entity_id": "ent_56d2656c0aac59bdbd64442bff357816",
           "entity": "р.Батарейка-д/о «Просвещенец»",
           "station_source_id": null,
@@ -1711,7 +1741,7 @@
         },
         {
           "fact_id": "cf_0032a36075dd52319a38a9a7a195777a",
-          "asset_id": "asset_88911cf95be44980926ac850fc00496c",
+          "asset_id": "asset_ed8501e9cd6a4dbeba81d5391f5c7ef9",
           "entity_id": "ent_828f94e8fe2c594f9d08313ca41edf0d",
           "entity": "Есик - ГП г. Есик",
           "station_source_id": null,
@@ -1771,7 +1801,7 @@
         },
         {
           "fact_id": "cf_004198d92ee3571fbdefcc8c1b473c9b",
-          "asset_id": "asset_c3722541191d4fadbf35392e3ed2c0e9",
+          "asset_id": "asset_5b18d77797504bdabdda0cacebecdf5a",
           "entity_id": "ent_832e2239d4785658a4b3d1a972e0e4a7",
           "entity": "Турген - ГП с. Таутурген",
           "station_source_id": null,

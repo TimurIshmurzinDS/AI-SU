@@ -21,6 +21,34 @@ OUT = PARSER_ROOT / "storage" / "orchestration" / "audit"
 JSON_PATH = OUT / "source_registry_consistency.json"
 MD_PATH = OUT / "source_registry_consistency.md"
 
+BASELINE_STATUS = {
+    "kegoc": "READY_WITH_BLOCKERS", "kazhydromet": "READY_WITH_BLOCKERS",
+    "nisvr": "EXCLUDED", "data_egov": "READY", "samruk_energy": "READY",
+    "korem": "READY", "hydrolakes": "REFERENCE_READY",
+    "hydrorivers": "REFERENCE_READY", "hydrobasins": "REFERENCE_READY",
+    "osm_eo_hydro": "READY", "geonames": "REFERENCE_READY",
+    "global_dam_watch": "BLOCKED", "global_hydropower_tracker": "READY_WITH_BLOCKERS",
+    "iha_outlook": "REFERENCE_READY", "copernicus": "READY_BOUNDED",
+}
+
+CHANGES_MADE = {
+    "kegoc": "Split lifecycle, canonical linkage, specialized facts and relations.",
+    "kazhydromet": "Fixed basin metric; separated 1167 evidence links from 44 application entities; audited 2935 unresolved.",
+    "nisvr": "Kept excluded with zero automated assets.",
+    "data_egov": "Kept 69 facts explicitly national, not basin evidence.",
+    "samruk_energy": "Exposed the existing canonical entity linked by its basin fact.",
+    "korem": "Kept 10 facts explicitly national with no fabricated basin link.",
+    "hydrolakes": "Separated 777 reference polygons, five canonical links and application matches.",
+    "hydrorivers": "Classified 14954 features as reference-only spatial evidence.",
+    "hydrobasins": "Classified 2902 features as reference-only basin geometry.",
+    "osm_eo_hydro": "Exposed 25 canonical geometry links and 25 active application geometries.",
+    "geonames": "Reconciled 1447 basin features into canonical/reference/application buckets.",
+    "global_dam_watch": "Retained verified interactive-download blocker.",
+    "global_hydropower_tracker": "Separated four basin facilities, seven out-of-basin facilities and update blocker.",
+    "iha_outlook": "Kept seven facts as global research context.",
+    "copernicus": "Separated AOI assets from EO readiness, discoveries, scenes, artifacts and validation.",
+}
+
 SCOPE_CASE = """
 CASE
  WHEN b.entity_id IS NOT NULL THEN 'BASIN_ENTITY_LINKED'
@@ -223,6 +251,7 @@ def main() -> None:
             invariant_errors.append(f"{item['source_id']}: basin metric does not reconcile")
         sources.append({
             "source_id": item["source_id"], "source_type": item["category"],
+            "status_before": BASELINE_STATUS.get(item["source_id"]),
             "raw_assets": item["raw_assets"], "parsed_records": item["parsed_records"],
             "normalized_records": item["normalized_records"],
             "scope_metric_unit": item["scope_metric_unit"],
@@ -239,6 +268,7 @@ def main() -> None:
             "application_spatial": item["active_application_geometries"],
             "application_entities": item["application_features"], "eo": item["eo_metrics"],
             "status": item["status"], "blockers": item["blocker"],
+            "changes_made": CHANGES_MADE.get(item["source_id"]),
             "expected_metric_semantics": item["expected_metric_semantics"],
         })
     excluded_clean = all(
@@ -292,10 +322,10 @@ def main() -> None:
     }
     OUT.mkdir(parents=True, exist_ok=True)
     JSON_PATH.write_text(json.dumps(payload, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
-    lines = ["# Source Registry consistency", "", "| Source | Status | Raw | Parsed | Normalized | Basin | Canonical linked | Facts | Specialized | Relations | Ref spatial | App spatial | Blocker |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
+    lines = ["# Source Registry consistency", "", "| Source | Status before → after | Raw | Parsed | Normalized | Basin | Canonical linked | Application | Facts | Specialized | Relations | Ref spatial | App spatial | Blocker |", "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
     for row in sources:
         basin = int(row["scope_direct"]) + int(row["scope_entity_linked"])
-        lines.append(f"| {row['source_id']} | {row['status']} | {row['raw_assets']} | {row['parsed_records']} | {row['normalized_records']} | {basin} | {row['canonical_linked']} | {row['observations']} | {row['specialized_facts']} | {row['relations']} | {row['reference_spatial']} | {row['application_spatial']} | {row['blockers'] or '—'} |")
+        lines.append(f"| {row['source_id']} | {row['status_before']} → {row['status']} | {row['raw_assets']} | {row['parsed_records']} | {row['normalized_records']} | {basin} | {row['canonical_linked']} | {row['application_entities']} | {row['observations']} | {row['specialized_facts']} | {row['relations']} | {row['reference_spatial']} | {row['application_spatial']} | {row['blockers'] or '—'} |")
     lines += ["", "## Invariants", "", f"- Registry metrics: {'PASS' if not invariant_errors else 'FAIL'}",
               f"- DWH scope reconciliation: {'PASS' if dwh_invariant['reconciled'] else 'FAIL'}",
               f"- Reference-only outside application: {'PASS' if not reference_only_application else 'FAIL'}",
