@@ -78,6 +78,25 @@ def test_official_posts_with_shared_waterbody_alias_are_both_retained():
     assert selected == {"station-14902", "station-14903"}
 
 
+def test_official_registry_water_object_survives_alias_deduplication():
+    reference = entity(
+        "reference", "river", "Aksu",
+        aliases=["Aksu River"], metadata={"reference_layer_only": True},
+    )
+    official = entity(
+        "official", "river", "Aksu River",
+        metadata={
+            "scope_status": "IN_SCOPE",
+            "semantic_origin": "hydropost_registry_water_object",
+            "water_object_code": "W-001",
+        },
+    )
+
+    selected = select_human_semantic_entity_ids([reference, official])
+
+    assert "official" in selected
+
+
 def test_lowercase_official_registry_station_is_not_treated_as_ocr_garbage():
     station = entity(
         "station-14902", "hydrological_station", "оз.Балхаш - site",

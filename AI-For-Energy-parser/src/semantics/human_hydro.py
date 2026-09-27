@@ -293,11 +293,17 @@ def select_human_semantic_entity_ids(
 ) -> set[str]:
     entities = list(entities)
 
-    eligible = [
-        entity
-        for entity in entities
-        if is_human_semantic_entity(entity)
-    ]
+    eligible = []
+    for entity in entities:
+        metadata = getattr(entity, "metadata", {}) or {}
+        official_water_object = (
+            getattr(entity, "entity_type", None) in {"river", "lake", "reservoir"}
+            and metadata.get("scope_status") == "IN_SCOPE"
+            and metadata.get("semantic_origin") == "hydropost_registry_water_object"
+            and metadata.get("water_object_code") is not None
+        )
+        if is_human_semantic_entity(entity) or official_water_object:
+            eligible.append(entity)
 
     alias_owners: dict[tuple[str, str], object] = {}
 
@@ -365,6 +371,20 @@ def select_human_semantic_entity_ids(
         # water-object alias and must not be collapsed by display-name dedup.
         metadata = getattr(entity, "metadata", {}) or {}
         if entity_type == "hydrological_station" and metadata.get("post_code") is not None:
+            if entity_id:
+                selected.add(entity_id)
+            continue
+
+        # An official basin hydropost registry water-object code is an
+        # authoritative identity, just like a station post code.  Do not hide
+        # such application objects merely because another reference source
+        # contributes the same display alias.
+        if (
+            entity_type in {"river", "lake", "reservoir"}
+            and metadata.get("scope_status") == "IN_SCOPE"
+            and metadata.get("semantic_origin") == "hydropost_registry_water_object"
+            and metadata.get("water_object_code") is not None
+        ):
             if entity_id:
                 selected.add(entity_id)
             continue

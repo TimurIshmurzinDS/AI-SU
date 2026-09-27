@@ -423,7 +423,15 @@ def compute_visible_entity_ids(
                                 parameter.entity_id
                             )
 
-    return visible
+    # Reference catalog features may be reached through canonical match or
+    # topology relations.  They remain useful canonical/GIS evidence, but the
+    # application bridge is an evidence-facing projection and must never
+    # absorb entities explicitly marked as reference-only.
+    return {
+        entity_id
+        for entity_id in visible
+        if not (entities[entity_id].metadata or {}).get("reference_layer_only")
+    }
 
 
 def _backup_scope_state(

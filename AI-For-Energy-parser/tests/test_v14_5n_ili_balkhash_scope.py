@@ -145,3 +145,22 @@ def test_scope_uses_explicit_source_or_topology_not_region_only():
     assert "lake" in visible
     assert "station" in visible
     assert "region-hpp" not in visible
+
+
+def test_reference_only_entity_never_enters_application_scope():
+    reference_lake = SimpleNamespace(
+        entity_id="reference-lake",
+        entity_type="lake",
+        canonical_name="Reference Lake",
+        metadata={
+            "source_name": "ili-balkhash-hydrography-v14.5q",
+            "scope_status": "IN_SCOPE",
+            "reference_layer_only": True,
+        },
+    )
+
+    visible = compute_visible_entity_ids(
+        {reference_lake.entity_id: reference_lake}, []
+    )
+
+    assert "reference-lake" not in visible
