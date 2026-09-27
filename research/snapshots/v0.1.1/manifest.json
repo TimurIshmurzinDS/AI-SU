@@ -3,10 +3,10 @@
   "version": "v0.1.1",
   "snapshot_id": "research-v0.1.1-9bb6988297ff95d8",
   "release_status": "FINAL",
-  "created_at": "2026-09-27T21:00:25.907906+00:00",
+  "created_at": "2026-09-27T21:02:05.867307+00:00",
   "scope": "Ile-Balkhash Basin",
   "code": {
-    "commit": "235d93250c05cb3f1a036da2661a4e9082782ce9",
+    "commit": "c4db378eb1bc97d9fbb774d964c34479ad5a86f5",
     "dirty": true
   },
   "source_registry": [
