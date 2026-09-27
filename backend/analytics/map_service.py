@@ -226,6 +226,19 @@ def _category(
     type_value: str,
     dataset: str,
 ) -> tuple[str, str]:
+    explicit_type = str(type_value or "").casefold().replace("_", "").replace(" ", "")
+    explicit_categories = {
+        "hydrologicalstation": ("station", "Гидропост"),
+        "station": ("station", "Гидропост"),
+        "hydropowerplant": ("hpp", "ГЭС"),
+        "hpp": ("hpp", "ГЭС"),
+        "reservoir": ("reservoir", "Водохранилище"),
+        "river": ("river", "Река"),
+        "lake": ("lake", "Озеро"),
+    }
+    if explicit_type in explicit_categories:
+        return explicit_categories[explicit_type]
+
     value = " ".join(
         [label or "", type_value or "", dataset or ""]
     ).lower()
@@ -549,6 +562,14 @@ def spatial_map_features(limit: int = 1000) -> list[dict[str, Any]]:
             geometry = shape(document["geometry"])
             point = geometry.representative_point()
             entity = entities[entity_id]
+            metadata = entity.get("metadata") or {}
+            # Reference-only and explicitly out-of-scope identities remain
+            # available to research/GIS audits, but are not application-map
+            # objects. Publishing them here inflated basin map counters.
+            if (metadata.get("reference_layer_only")
+                    or metadata.get("human_graph_hidden")
+                    or metadata.get("scope_status") == "OUT_OF_SCOPE"):
+                continue
             kind = str(document["entity_type"]).casefold()
             category, category_label = _category(entity["canonical_name"], kind, "spatial_registry")
         except (KeyError, TypeError, ValueError):
@@ -575,9 +596,10 @@ def spatial_map_features(limit: int = 1000) -> list[dict[str, Any]]:
 
 
 def graph_network_links(limit: int = 2000) -> list[dict[str, Any]]:
-    """Return only asserted energy links with coordinates at both endpoints."""
+    """Return asserted HPP/grid links with coordinates at both endpoints."""
     rows = service_sparql(
         f"""
+        PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
         PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
         PREFIX geo: <http://www.w3.org/2003/01/geo/wgs84_pos#>
         PREFIX ae: <https://aiforenergy.kz/ontology/>
@@ -588,12 +610,16 @@ def graph_network_links(limit: int = 2000) -> list[dict[str, Any]]:
                ?sourceLat ?sourceLon ?targetLat ?targetLon
         WHERE {{
           GRAPH <{GRAPH_SEMANTIC}> {{
-            VALUES ?predicate {{ ae:feeds ae:connectedTo }}
+            VALUES ?predicate {{ ae:feeds ae:connectedTo ae:locatedOn ae:usesReservoir }}
             ?source ?predicate ?target ;
                     geo:lat ?sourceLat ;
                     geo:long ?sourceLon .
             ?target geo:lat ?targetLat ;
                     geo:long ?targetLon .
+            FILTER(
+              ?predicate IN (ae:feeds, ae:connectedTo) ||
+              EXISTS {{ ?source rdf:type ae:HydropowerPlant }}
+            )
             OPTIONAL {{ ?source rdfs:label ?sourceLabelValue . }}
             OPTIONAL {{ ?target rdfs:label ?targetLabelValue . }}
           }}

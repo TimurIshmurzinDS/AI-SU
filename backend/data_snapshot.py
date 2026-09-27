@@ -56,7 +56,12 @@ def collect_counts(*, include_map: bool = True) -> dict[str, Any]:
             from backend.analytics.map_service import map_features
             mapped = map_features(limit=7000)
             result["gis"] = {"status": "ok", "features": len(mapped.get("features", [])),
-                             "counts": mapped.get("categories", {})}
+                             "counts": mapped.get("categories", {}),
+                             "canonical_entity_ids": sorted({
+                                 str(item["canonical_entity_id"])
+                                 for item in mapped.get("features", [])
+                                 if item.get("canonical_entity_id")
+                             })}
         except Exception:
             result["gis"] = {"status": "error", "features": None}
     return result

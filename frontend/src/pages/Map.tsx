@@ -865,7 +865,7 @@ export default function MapPage() {
             <strong>{categoryCounts.station ?? 0}</strong>
           </div>
           <div>
-            <span>Энергосвязи</span>
+            <span>Доказанные связи</span>
             <strong>{networkLinks.length}</strong>
           </div>
         </div>
@@ -974,7 +974,7 @@ export default function MapPage() {
                 onChange={(event) => setNetworkLinksEnabled(event.target.checked)}
               />
               <i style={{ background: "#f59e0b" }} />
-              <span className="energy-map-filter-name">Энергосвязи</span>
+              <span className="energy-map-filter-name">Доказанные связи</span>
               <b>{networkLinks.length}</b>
             </label>
             <label className={basinBorderEnabled && basinBoundary ? "active" : ""}>

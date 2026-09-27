@@ -74,6 +74,7 @@ CORE_PROPERTIES = (
     "type",
     "category",
     "category_label",
+    "canonical_entity_id",
     "source",
     "source_kind",
     "dataset",

@@ -10,6 +10,12 @@ def test_station_type_wins_when_label_mentions_hpp():
     ) == ("station", "Гидропост")
 
 
+def test_spatial_station_type_wins_when_label_mentions_hpp():
+    assert map_service._category(
+        "Иле - выше Капшагайской ГЭС", "station", "spatial_registry"
+    ) == ("station", "Гидропост")
+
+
 def test_graph_map_point_exposes_canonical_identity_without_db_or_network(monkeypatch):
     iri = "https://aiforenergy.kz/id/entity/ent_fixture_reservoir"
     monkeypatch.setattr(map_service, "service_sparql", lambda _query: [{
@@ -50,6 +56,32 @@ def test_spatial_registry_feature_is_selectable_before_graph_projection(tmp_path
     assert feature["category"] == "river"
     assert feature["source_kind"] == "spatial_registry"
     assert feature["geometry_type"] == "LineString"
+
+
+def test_reference_only_spatial_identity_is_not_published_on_application_map(
+    tmp_path, monkeypatch
+):
+    entity_id = "ent_reference_only_river"
+    entities = tmp_path / "entities.jsonl"
+    entities.write_text(json.dumps({
+        "entity_id": entity_id, "entity_type": "river",
+        "canonical_name": "Reference River", "aliases": [],
+        "metadata": {"reference_layer_only": True, "scope_status": "OUT_OF_SCOPE"},
+    }) + "\n", encoding="utf-8")
+    spatial = tmp_path / "spatial"
+    spatial.mkdir()
+    (spatial / "spatial-reference.json").write_text(json.dumps({
+        "spatial_id": "spatial-reference", "validation_status": "VALIDATED",
+        "geometry_role": "PHYSICAL_GEOMETRY", "entity_type": "river",
+        "canonical_entity_iri": f"https://aiforenergy.kz/id/entity/{entity_id}",
+        "geometry_type": "LineString",
+        "geometry": {"type": "LineString", "coordinates": [[77, 43], [78, 44]]},
+        "source_dataset": "Reference rivers", "source_feature_id": "way/2",
+    }), encoding="utf-8")
+    monkeypatch.setattr(map_service, "ENTITY_REGISTRY", entities)
+    monkeypatch.setattr(map_service, "SPATIAL_STORE", spatial)
+
+    assert map_service.spatial_map_features() == []
 
 
 def test_map_merges_graph_alias_duplicate_into_selectable_spatial_identity(
