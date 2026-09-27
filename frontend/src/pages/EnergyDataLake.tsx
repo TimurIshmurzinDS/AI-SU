@@ -664,7 +664,7 @@ export default function EnergyDataLake() {
             <strong>{source.name}</strong>
             <span>{source.category} · Wave {source.wave}</span>
             <span>{source.status} · raw {source.asset_count} · normalized {source.normalized_records}</span>
-            <span>basin-linked {source.basin_records} · canonical {source.canonical_entities} · observations {source.observations} · spatial {source.spatial_features}</span>
+            <span>basin-linked {source.basin_records} · application entities {source.application_entities} · facts {source.observations} · spatial {source.spatial_features}</span>
             <small>{source.blocker ?? source.scope} · last {source.last_attempt ?? "never"}</small>
             <span title="Basin scope classification">
               scope: direct {source.scope_breakdown.BASIN_DIRECT} / entity {source.scope_breakdown.BASIN_ENTITY_LINKED}
@@ -673,6 +673,19 @@ export default function EnergyDataLake() {
               {source.scope_breakdown.OUT_OF_SCOPE > 0 && <> / out {source.scope_breakdown.OUT_OF_SCOPE}</>}
               {source.scope_breakdown.UNRESOLVED_SCOPE > 0 && <> / unresolved {source.scope_breakdown.UNRESOLVED_SCOPE}</>}
             </span>
+            <details>
+              <summary>Metric details</summary>
+              <span>lifecycle: raw {source.asset_count} / parsed {source.parsed_records} / normalized {source.normalized_records}</span>
+              <span>canonical: created {source.canonical_created_entities} / linked {source.canonical_linked_entities} / reference {source.reference_entities}</span>
+              <span>application entities: {source.application_entities} · scope unit: {source.scope_metric_unit}</span>
+              <span>facts: observations {source.observations} / specialized {source.specialized_facts} / relations {source.relations}</span>
+              <span>spatial: reference {source.reference_spatial_features} / canonical links {source.canonical_spatial_links} / active application {source.active_application_geometries}</span>
+              {source.eo_metrics && <span>
+                EO: ready {source.eo_metrics.eo_ready_entities} / discoveries {source.eo_metrics.scene_discoveries}
+                {" / scenes "}{source.eo_metrics.scene_assets} / artifacts {source.eo_metrics.derived_artifacts}
+                {" / validated "}{source.eo_metrics.validated_results}
+              </span>}
+            </details>
           </div>)}
         </div>
       </section>
