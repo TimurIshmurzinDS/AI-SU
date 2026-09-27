@@ -39,6 +39,7 @@ def main() -> int:
     )
     sft = build_sft_dataset(
         args.output / "sft", snapshot_id=snapshot["snapshot_id"],
+        version=args.version,
         artifact_metadata={
             "created_at": snapshot["created_at"],
             "git_commit": snapshot["code"]["commit"],

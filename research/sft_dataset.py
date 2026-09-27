@@ -413,6 +413,7 @@ def _sha256(path: Path) -> str:
 def build_sft_dataset(
     output: Path, *, snapshot_id: str, end_date: date | None = None,
     artifact_metadata: dict[str, Any] | None = None,
+    version: str = "v0.1-final",
 ) -> dict[str, Any]:
     end = end_date or date.today()
     with engine().connect() as connection:
@@ -482,7 +483,7 @@ def build_sft_dataset(
 
     manifest = {
         "schema": "ai-energy-grounded-sft/v1",
-        "version": "v0.1-final",
+        "version": version,
         "snapshot_id": snapshot_id,
         "created_at": (artifact_metadata or {}).get("created_at"),
         "git_commit": (artifact_metadata or {}).get("git_commit"),
