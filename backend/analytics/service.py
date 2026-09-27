@@ -511,7 +511,6 @@ SELECT DISTINCT ?s ?sLabel ?o ?oLabel WHERE {{
     ?s rdf:type ?o .
     ?o rdf:type owl:Class .
     FILTER(?s != ?o)
-    FILTER(?o != <https://aiforenergy.kz/ontology/ObservationSummary>)
     FILTER NOT EXISTS {{
       ?s rdf:type ?moreSpecific .
       ?moreSpecific rdfs:subClassOf+ ?o .
@@ -545,8 +544,6 @@ SELECT DISTINCT ?s ?sLabel ?sType ?p ?o ?oLabel ?oType WHERE {{
     ?o rdf:type ?oType .
     ?sType rdf:type owl:Class .
     ?oType rdf:type owl:Class .
-    FILTER(?sType != <https://aiforenergy.kz/ontology/ObservationSummary>)
-    FILTER(?oType != <https://aiforenergy.kz/ontology/ObservationSummary>)
     FILTER NOT EXISTS {{
       ?s rdf:type ?moreSpecificS .
       ?moreSpecificS rdfs:subClassOf+ ?sType .
@@ -750,8 +747,6 @@ SELECT DISTINCT ?s ?sLabel ?sType ?p ?o ?oLabel ?oType WHERE {{
            ?p NOT IN (rdf:type, rdfs:subClassOf, rdfs:label, rdfs:domain, rdfs:range))
     OPTIONAL {{ ?s rdf:type ?sType }}
     OPTIONAL {{ ?o rdf:type ?oType }}
-    FILTER(!BOUND(?sType) || ?sType != <https://aiforenergy.kz/ontology/ObservationSummary>)
-    FILTER(!BOUND(?oType) || ?oType != <https://aiforenergy.kz/ontology/ObservationSummary>)
     OPTIONAL {{ ?s rdfs:label ?sLabel }}
     OPTIONAL {{ ?o rdfs:label ?oLabel }}
   }}

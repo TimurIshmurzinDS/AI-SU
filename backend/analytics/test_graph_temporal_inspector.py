@@ -51,7 +51,7 @@ def test_hydropost_observations_reads_bounded_postgres_series(monkeypatch):
     assert [row["value_numeric"] for row in result["observations"]] == [148, 101]
 
 
-def test_graph_explorer_query_excludes_observation_summaries(monkeypatch):
+def test_graph_explorer_query_includes_observation_summaries(monkeypatch):
     queries: list[str] = []
     monkeypatch.setattr(service, "graph_summary", lambda: {"available": True})
 
@@ -64,7 +64,7 @@ def test_graph_explorer_query_excludes_observation_summaries(monkeypatch):
 
     assert result["nodes"] == []
     assert result["edges"] == []
-    assert sum("ObservationSummary" in query for query in queries) == 2
+    assert all("ObservationSummary" not in query for query in queries)
 
 
 def test_energy_network_links_require_asserted_predicate_and_both_coordinates(monkeypatch):

@@ -272,7 +272,10 @@ export default function EnergyDataLake() {
   useEffect(() => {
     if (tab !== "graph" || graph) return;
     let active = true;
-    analyticsApi.graphExplorer(250)
+    // The current basin graph contains more than 250 asserted domain edges.
+    // Request the endpoint's full bounded ABox page so Whole Graph does not
+    // render artificial isolated components caused by LIMIT truncation.
+    analyticsApi.graphExplorer(1000)
       .then((response) => { if (active) setGraph(response.data); })
       .catch(() => { if (active) setError("GraphDB не ответил. PostgreSQL доступен."); });
     return () => { active = false; };
