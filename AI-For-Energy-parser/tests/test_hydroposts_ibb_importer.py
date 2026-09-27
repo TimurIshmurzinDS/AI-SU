@@ -1,9 +1,25 @@
 from src.dwh.hydroposts_ibb import (
     _coordinate,
     _month,
+    _split_river_station_descriptor,
     _water_entity_type,
     _water_name_key,
 )
+
+
+def test_combined_river_station_descriptor_is_split_without_fuzzy_matching():
+    assert _split_river_station_descriptor("р. Коргас – в 11 км выше с. Баскуншы") == (
+        "Коргас",
+        "в 11 км выше с. Баскуншы",
+    )
+    assert _split_river_station_descriptor("Коргас") == (None, None)
+
+
+def test_lake_station_descriptor_is_split_from_explicit_registry_label():
+    assert _split_river_station_descriptor("оз. Сасыкколь – с. Сагат") == (
+        "Сасыкколь",
+        "с. Сагат",
+    )
 
 
 def test_coordinate_supports_decimal_and_dd_mm_ss_notation():

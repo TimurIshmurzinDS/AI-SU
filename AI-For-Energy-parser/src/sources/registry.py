@@ -14,6 +14,7 @@ ASSET_NAMES = {
     "samruk_energy": {"samruk-energy-hydro"},
     "korem": {"korem-hydro-auctions"},
     "global_hydropower_tracker": {"gem-hydropower", "Global Hydropower Tracker"},
+    "iha_outlook": {"iha-outlook-2025"},
     "hydrolakes": {"HydroLAKES"},
     "hydrorivers": {"HydroRIVERS"},
     "hydrobasins": {"HydroBASINS"},
@@ -48,12 +49,15 @@ class SourceRegistry:
             declared_status = str(item.get("declared_status") or "").upper()
             if declared_status == "EXCLUDED":
                 status = "EXCLUDED"
-            elif declared_status == "FAILED":
-                status = "FAILED"
+            elif declared_status == "BLOCKED":
+                status = "BLOCKED"
             elif not item["enabled"]:
                 status = "DISABLED"
             else:
-                status = "READY" if matched else "NEVER_RUN"
+                # Raw presence is acquisition evidence, not end-to-end
+                # readiness. The application inventory promotes this status
+                # only after normalized/canonical/DWH/GIS requirements pass.
+                status = "RAW_ONLY" if matched else "NEVER_RUN"
             item.update({
                 "last_attempt": last.isoformat() if last else None,
                 "last_success": last.isoformat() if last else None,

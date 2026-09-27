@@ -4,19 +4,14 @@ from datetime import date
 
 from src.core.enums import AssetFormat, IngestionStatus
 from src.ingestion.service import IngestionService
-from src.sources.temporal_window import clamp_to_current_window
 from src.storage.catalog import AssetCatalog
 
 
 def run() -> dict[str, int]:
-    start, end = clamp_to_current_window(None, None)
     assets = [
         asset
         for asset in AssetCatalog().find_by_source("kazhydromet")
-        if asset.publication_date is not None
-        and start <= asset.publication_date <= end
-        and str(asset.region_hint or "").casefold().strip() in {"almaty", "jetisu"}
-        and asset.detected_format == AssetFormat.ZIP
+        if asset.detected_format == AssetFormat.ZIP
         and (
             asset.original_filename.casefold().endswith(".docx")
             or "wordprocessingml" in str(asset.detected_mime or "").casefold()

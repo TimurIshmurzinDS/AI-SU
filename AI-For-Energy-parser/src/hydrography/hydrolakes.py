@@ -7,14 +7,96 @@ import json
 from pathlib import Path
 
 from src.core.enums import SourceOrigin
-from src.hydrography.hydrosheds_ingest import extract_working_subset
+from src.hydrography.hydrosheds_ingest import extract_basin_subset, extract_working_subset
 from src.ingestion.service import IngestionService
 from src.sources.automatic.downloader import HTTPDownloader
 from src.storage.catalog import AssetCatalog
+from src.canonical.entity_registry import EntityRegistry, _identity_name_key
 
 
 SOURCE_NAME = "HydroLAKES"
 SOURCE_URL = "https://data.hydrosheds.org/file/hydrolakes/HydroLAKES_polys_v10_shp.zip"
+
+
+def resolve_named_basin_features() -> dict:
+    """Attach uniquely named HydroLAKES features to curated basin waters.
+
+    Unnamed polygons remain in the basin GIS reference layer; they are not
+    promoted to thousands of low-value canonical entities.
+    """
+    root = Path("storage/bronze/derived/hydro_wave1")
+    manifests = []
+    for path in root.glob("*_basin_subset.json"):
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if payload.get("source_name") == SOURCE_NAME:
+            manifests.append((path, payload))
+    if not manifests:
+        raise RuntimeError("HYDROLAKES_BASIN_SUBSET_MISSING")
+    manifest_path, manifest = max(manifests, key=lambda item: item[0].stat().st_mtime)
+    geojson_path = manifest_path.with_suffix(".geojson")
+    collection = json.loads(geojson_path.read_text(encoding="utf-8"))
+
+    registry = EntityRegistry()
+    name_index: dict[tuple[str, str], set[str]] = {}
+    for entity in registry.all():
+        if entity.entity_type not in {"lake", "reservoir"}:
+            continue
+        if (entity.metadata or {}).get("human_graph_hidden"):
+            continue
+        for name in [entity.canonical_name, *entity.aliases]:
+            key = (entity.entity_type, _identity_name_key(entity.entity_type, name))
+            name_index.setdefault(key, set()).add(entity.entity_id)
+
+    named = matched = ambiguous = unmatched = 0
+    records = []
+    for feature in collection.get("features", []):
+        props = feature.get("properties") or {}
+        raw_name = str(props.get("Lake_name") or "").strip()
+        if not raw_name or raw_name == "-999":
+            continue
+        named += 1
+        entity_type = "reservoir" if int(props.get("Lake_type") or 1) == 2 else "lake"
+        candidates = name_index.get((entity_type, _identity_name_key(entity_type, raw_name)), set())
+        if len(candidates) != 1:
+            ambiguous += int(len(candidates) > 1)
+            unmatched += int(len(candidates) == 0)
+            records.append({"name": raw_name, "status": "AMBIGUOUS" if candidates else "UNMATCHED"})
+            continue
+        existing = registry.entities[next(iter(candidates))]
+        entity, _ = registry.get_or_create(
+            raw_name=raw_name,
+            identity_name=existing.canonical_name,
+            entity_type=entity_type,
+            region=existing.region,
+            asset_id=str(manifest["source_asset_id"]),
+            source_name=SOURCE_NAME,
+            evidence_ids=[f"Hylak_id:{props.get('Hylak_id')}"] ,
+            metadata_updates={
+                "hydrolakes_id": props.get("Hylak_id"),
+                "hydrolakes_area_km2": props.get("Lake_area"),
+                "hydrolakes_volume_mcm": props.get("Vol_total"),
+                "hydrolakes_elevation_m": props.get("Elevation"),
+            },
+        )
+        matched += 1
+        records.append({"name": raw_name, "entity_id": entity.entity_id, "status": "MATCHED"})
+
+    registry.save()
+    report = {
+        "source_name": SOURCE_NAME,
+        "source_asset_id": manifest["source_asset_id"],
+        "basin_features": int(manifest.get("feature_count") or 0),
+        "named_features": named,
+        "canonical_matches": matched,
+        "ambiguous": ambiguous,
+        "unmatched": unmatched,
+        "unnamed_reference_features": int(manifest.get("feature_count") or 0) - named,
+        "records": records,
+    }
+    output = Path("storage/orchestration/source_closure/hydrolakes_resolution.json")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    return report
 
 
 def _existing_asset():
@@ -53,20 +135,23 @@ def harvest(*, apply: bool) -> dict:
         downloaded = True
 
     subset = None
-    expected_manifest = (
+    bbox_manifest = (
         Path("storage/bronze/derived/hydro_wave1")
         / f"{asset.asset_id}_bbox_subset.json"
     )
-    if apply and not expected_manifest.exists():
-        subset = extract_working_subset(asset.asset_id)
-    elif expected_manifest.exists():
-        subset = json.loads(expected_manifest.read_text(encoding="utf-8"))
+    basin_manifest = bbox_manifest.with_name(f"{asset.asset_id}_basin_subset.json")
+    if apply and not bbox_manifest.exists():
+        extract_working_subset(asset.asset_id)
+    if apply and not basin_manifest.exists():
+        extract_basin_subset(bbox_manifest.with_suffix(".geojson"))
+    if basin_manifest.exists():
+        subset = json.loads(basin_manifest.read_text(encoding="utf-8"))
 
     return {
         "apply": apply,
         "source": SOURCE_NAME,
         "source_url": SOURCE_URL,
-        "status": "READY" if subset else "RAW_READY",
+        "status": "READY_EXACT_BASIN" if subset else "RAW_READY",
         "downloaded": downloaded,
         "asset_id": asset.asset_id,
         "sha256": asset.sha256,

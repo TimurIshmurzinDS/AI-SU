@@ -5,7 +5,7 @@ from src.core.enums import AssetFormat, SourceOrigin
 from src.ingestion.format_detector import FormatDetector
 from src.ingestion.models import SourceAsset
 from src.parsers.documents.docx_parser import DOCXParser
-from src.sources.automatic.downloader import _safe_filename
+from src.sources.automatic.downloader import CONTENT_TYPE_EXTENSIONS, _safe_filename
 
 
 DOCUMENT_XML = b'''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -44,6 +44,12 @@ def test_url_encoded_download_filename_is_decoded_and_bounded():
     assert filename.endswith(".pdf")
     assert len(filename) <= 120
     assert "%D0" not in filename
+
+
+def test_docx_content_type_preserves_docx_extension_before_magic_detection():
+    assert CONTENT_TYPE_EXTENSIONS[
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    ] == ".docx"
 
 
 def test_binary_doc_is_not_misclassified_as_xls(tmp_path):

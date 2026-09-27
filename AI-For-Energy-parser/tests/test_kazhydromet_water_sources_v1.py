@@ -125,6 +125,45 @@ def test_current_mountain_river_wide_table_is_extracted():
     assert observation.discharge_m3_s == 0.74
     assert observation.water_level_change_cm == 1
 
+
+def test_mountain_river_wide_table_without_danger_level_is_extracted():
+    from src.core.enums import SourceOrigin
+    from src.domain.kazhydromet.extractor import KazhydrometHydrologyExtractor
+    from src.extraction.models import ExtractedDocument, ExtractedTable, ExtractedValue
+    from src.ingestion.models import SourceAsset
+
+    headers = [
+        "№", "Река", "Пункт", "Высота,м", "Температура воздуха, С",
+        "column_6", "column_7", "Осадки,мм", "column_9",
+        "Уровень воды, см", "column_11", "Расход воды, м3/с",
+        "column_13", "column_14", "Изменение уровня за сутки (8 час.), см",
+        "Мутность",
+    ]
+    row = [
+        "1", "Киши Алматы", "ГП Мынжилки", "3017", "", "", "6.0",
+        "", "", "265", "262", "1.13", "1.64", "0.74", "+1", "*",
+    ]
+    table = ExtractedTable(
+        columns=headers,
+        rows=[[ExtractedValue(raw_value=value) for value in row]],
+    )
+    asset = SourceAsset(
+        source_origin=SourceOrigin.AUTO_DOWNLOAD,
+        original_filename="mountain-without-danger-level.docx",
+        source_name="kazhydromet",
+        publication_date=date(2026, 6, 18),
+    )
+    result = KazhydrometHydrologyExtractor().extract(
+        asset, ExtractedDocument(asset_id=asset.asset_id, tables=[table])
+    )
+
+    assert len(result.hydrology) == 1
+    observation = result.hydrology[0]
+    assert observation.critical_level_cm is None
+    assert observation.water_level_cm == 262
+    assert observation.discharge_m3_s == 0.74
+    assert observation.water_level_change_cm == 1
+
 def test_ecology_parser_supports_icon_only_download_links():
     html = """
     <html><body>

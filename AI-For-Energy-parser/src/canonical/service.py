@@ -17,7 +17,7 @@ class CanonicalizationService:
         self.builder = CanonicalBuilder(self.registry)
         self.store = CanonicalStore()
 
-    def build_asset(self, asset_id: str):
+    def build_asset(self, asset_id: str, *, persist_registry: bool = True):
         asset = self.catalog.find_asset(asset_id)
         items = self.validated.load(asset_id)
 
@@ -30,6 +30,7 @@ class CanonicalizationService:
         facts, stats = self.builder.build(
             asset=asset,
             validated_items=items,
+            persist_registry=persist_registry,
         )
 
         outputs = self.store.save_asset(

@@ -100,13 +100,6 @@ class GraphProjector:
             if relation.relation_id not in dangling_relation_ids
         ]
 
-        relation_map = {
-            relation.relation_id:
-            relation
-            for relation
-            in relations
-        }
-
         semantic = set()
         provenance = set()
 
@@ -120,6 +113,15 @@ class GraphProjector:
                 entities.values()
             )
         )
+        human_relations = [
+            relation for relation in relations
+            if relation.subject_entity_id in human_semantic_entity_ids
+            and relation.object_entity_id in human_semantic_entity_ids
+        ]
+        relation_map = {
+            relation.relation_id: relation for relation in human_relations
+        }
+        all_relation_ids = {relation.relation_id for relation in relations}
 
         for entity in (
             entities.values()
@@ -135,7 +137,7 @@ class GraphProjector:
                 entity,
             )
 
-        for relation in relations:
+        for relation in human_relations:
             predicate_iri = (
                 vocab.PREDICATE_BY_NAME
                 .get(
@@ -173,12 +175,7 @@ class GraphProjector:
                 provenance,
                 relation,
                 predicate_iri,
-                include_semantic=(
-                    relation.subject_entity_id
-                    in human_semantic_entity_ids
-                    and relation.object_entity_id
-                    in human_semantic_entity_ids
-                ),
+                include_semantic=True,
             )
 
             predicate_counts[
@@ -186,6 +183,7 @@ class GraphProjector:
             ] += 1
 
         orphan_assertions = 0
+        scope_excluded_assertions = 0
         projected_assertions = 0
 
         for assertion in assertions:
@@ -194,7 +192,10 @@ class GraphProjector:
             )
 
             if relation is None:
-                orphan_assertions += 1
+                if assertion.relation_id in all_relation_ids:
+                    scope_excluded_assertions += 1
+                else:
+                    orphan_assertions += 1
                 continue
 
             self._project_assertion(
@@ -235,10 +236,13 @@ class GraphProjector:
 
         manifest = {
             "entities":
+            len(human_semantic_entity_ids),
+
+            "source_entities":
             len(entities),
 
             "relations":
-            len(relations),
+            len(human_relations),
 
             "assertions":
             projected_assertions,
@@ -246,6 +250,8 @@ class GraphProjector:
             "integrity_cleanup": {
                 "dangling_relations_skipped": len(dangling_relations),
                 "orphan_assertions_skipped": orphan_assertions,
+                "scope_excluded_relations": len(relations) - len(human_relations),
+                "scope_excluded_assertions": scope_excluded_assertions,
             },
 
             "semantic_triples":
@@ -294,12 +300,8 @@ class GraphProjector:
         )
 
         return GraphProjectionResult(
-            entities=len(
-                entities
-            ),
-            relations=len(
-                relations
-            ),
+            entities=len(human_semantic_entity_ids),
+            relations=len(human_relations),
             assertions=projected_assertions,
             semantic_triples=len(
                 semantic

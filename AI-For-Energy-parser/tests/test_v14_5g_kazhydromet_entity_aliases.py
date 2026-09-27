@@ -63,3 +63,21 @@ def test_unknown_kazhydromet_reservoir_is_untouched():
         )
         == raw
     )
+
+
+def test_storage_comparison_labels_resolve_only_reviewed_basin_reservoirs():
+    assert kazhydromet_entity_identity(
+        source_name="kazhydromet",
+        entity_type="reservoir",
+        name="Капшагайское (Алматин. обл.)",
+    ) == "Қапшағай су қоймасы"
+    assert kazhydromet_entity_identity(
+        source_name="kazhydromet",
+        entity_type="reservoir",
+        name="Бартогайское (Алматин. обл.)",
+    ) == "Bartogay Reservoir"
+    assert kazhydromet_entity_identity(
+        source_name="kazhydromet",
+        entity_type="reservoir",
+        name="Куртинское (Алматин. обл.)",
+    ) == "Куртинское (Алматин. обл.)"

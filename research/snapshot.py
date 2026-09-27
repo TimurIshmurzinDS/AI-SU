@@ -73,6 +73,7 @@ def build_manifest(version: str = "v0.1") -> dict[str, Any]:
         "canonical": _files(
             [
                 "AI-For-Energy-parser/storage/canonical/**/*.json",
+                "AI-For-Energy-parser/storage/canonical/**/*.jsonl",
                 "AI-For-Energy-parser/storage/entities/**/*.json",
             ]
         ),
@@ -83,7 +84,11 @@ def build_manifest(version: str = "v0.1") -> dict[str, Any]:
             ]
         ),
         "spatial_registry": _files(
-            ["data/derived_gis/**/*.json", "data/derived_gis/**/*.geojson"]
+            [
+                "AI-For-Energy-parser/storage/bronze/spatial_representations/*.json",
+                "data/derived_gis/**/*.json", "data/derived_gis/**/*.geojson",
+                "qgis/data/generated/*.geojson",
+            ]
         ),
         "earth_observation": _files(
             [
@@ -91,13 +96,26 @@ def build_manifest(version: str = "v0.1") -> dict[str, Any]:
                 "data/derived_gis/**/*.tif",
             ]
         ),
+        "acceptance_evidence": _files(
+            [
+                "AI-For-Energy-parser/storage/orchestration/basin_coverage/latest.json",
+                "AI-For-Energy-parser/storage/orchestration/source_closure/source_matrix.json",
+                "AI-For-Energy-parser/storage/orchestration/runs/full_*.json",
+                "AI-For-Energy-parser/storage/orchestration/audit/*.json",
+            ]
+        ),
         "database_exports": _files([f"research/exports/{version}/**/*"]),
     }
     content_basis = json.dumps(groups, sort_keys=True, separators=(",", ":"))
+    closure_path = ROOT / "AI-For-Energy-parser/storage/orchestration/source_closure/source_matrix.json"
+    closure = json.loads(closure_path.read_text(encoding="utf-8")) if closure_path.is_file() else {}
+    if not closure.get("final_snapshot_allowed"):
+        raise RuntimeError("FINAL_SNAPSHOT_BLOCKED_BY_EVIDENCE_CLOSURE_GATE")
     return {
         "schema": "ai-energy-research-snapshot/v1",
         "version": version,
         "snapshot_id": f"research-{version}-{hashlib.sha256(content_basis.encode()).hexdigest()[:16]}",
+        "release_status": "FINAL",
         "created_at": datetime.now(timezone.utc).isoformat(),
         "scope": "Ile-Balkhash Basin",
         "code": {
@@ -105,11 +123,18 @@ def build_manifest(version: str = "v0.1") -> dict[str, Any]:
             "dirty": bool(_git("status", "--porcelain")),
         },
         "source_registry": _source_registry(),
+        "evidence_closure": {
+            "evidence_layer_closed": closure.get("evidence_layer_closed"),
+            "final_snapshot_allowed": closure.get("final_snapshot_allowed"),
+            "closure_checks": closure.get("closure_checks"),
+            "terminal_blockers": closure.get("terminal_blockers"),
+            "source_matrix_sha256": _sha256(closure_path),
+        },
         "stores": _live_counts(),
         "artifacts": groups,
         "temporal_semantics": {
             "historical_dwh": "preserved full available range",
-            "application_window": "2024-2026",
+            "application_window": "2024-01-01 through latest available date at snapshot creation",
         },
         "limitations": [
             "A manifest is not a database dump; database_exports records any operator-provided read-only exports.",
@@ -140,4 +165,3 @@ def verify_manifest(payload: dict[str, Any]) -> list[str]:
             elif _sha256(path) != record.get("sha256"):
                 errors.append(f"{group}: checksum mismatch {record.get('path')}")
     return errors
-

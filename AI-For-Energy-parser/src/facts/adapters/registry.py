@@ -6,6 +6,9 @@ from src.facts.adapters.base import (
 from src.facts.adapters.kazhydromet import (
     KazhydrometFactAdapter,
 )
+from src.facts.adapters.kazhydromet_water_quality import (
+    KazhydrometWaterQualityFactAdapter,
+)
 from src.ingestion.models import SourceAsset
 
 
@@ -19,6 +22,7 @@ class SourceFactAdapterRegistry:
         self.adapters = sorted(
             adapters
             or [
+                KazhydrometWaterQualityFactAdapter(),
                 KazhydrometFactAdapter(),
             ],
             key=lambda item: (

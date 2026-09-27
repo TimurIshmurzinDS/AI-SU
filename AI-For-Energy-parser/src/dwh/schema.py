@@ -223,4 +223,47 @@ CREATE INDEX IF NOT EXISTS idx_bridge_entity_alias_lookup
 
 CREATE INDEX IF NOT EXISTS idx_bridge_entity_alias_asset
     ON bridge_entity_alias(asset_id);
+
+CREATE TABLE IF NOT EXISTS fact_water_quality_summary (
+    summary_fact_id TEXT PRIMARY KEY,
+    subject_entity_id TEXT NOT NULL REFERENCES dim_entity(entity_id),
+    parameter_id TEXT NOT NULL REFERENCES dim_parameter(parameter_id),
+    subject_granularity TEXT NOT NULL CHECK (subject_granularity = 'WATERBODY_REPORTING_PERIOD'),
+    reporting_period_start DATE NOT NULL,
+    reporting_period_end DATE NOT NULL,
+    period_granularity TEXT NOT NULL CHECK (period_granularity IN ('MONTH','QUARTER')),
+    sampling_date DATE,
+    value_numeric DOUBLE PRECISION,
+    value_text TEXT,
+    unit TEXT,
+    qualifier TEXT,
+    quality_class INTEGER,
+    scope_status TEXT NOT NULL CHECK (scope_status = 'BASIN_ENTITY_LINKED'),
+    confidence DOUBLE PRECISION NOT NULL,
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CHECK (reporting_period_end >= reporting_period_start),
+    CHECK (sampling_date IS NULL),
+    CHECK (quality_class IS NULL OR quality_class BETWEEN 1 AND 5)
+);
+
+CREATE INDEX IF NOT EXISTS idx_wq_summary_subject_period
+    ON fact_water_quality_summary(subject_entity_id, reporting_period_start, reporting_period_end);
+CREATE INDEX IF NOT EXISTS idx_wq_summary_parameter_period
+    ON fact_water_quality_summary(parameter_id, reporting_period_start, reporting_period_end);
+
+CREATE TABLE IF NOT EXISTS fact_water_quality_provenance (
+    summary_fact_id TEXT NOT NULL REFERENCES fact_water_quality_summary(summary_fact_id) ON DELETE CASCADE,
+    asset_id TEXT NOT NULL REFERENCES dim_document(asset_id),
+    evidence_id TEXT NOT NULL,
+    source_locator JSONB NOT NULL,
+    validation_score DOUBLE PRECISION NOT NULL,
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY(summary_fact_id, asset_id, evidence_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_wq_provenance_asset
+    ON fact_water_quality_provenance(asset_id);
 """

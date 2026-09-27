@@ -63,6 +63,30 @@ def test_bilingual_alias_owner_hides_standalone_duplicate():
     assert "duplicate" not in selected
 
 
+def test_official_posts_with_shared_waterbody_alias_are_both_retained():
+    first = entity(
+        "station-14902", "hydrological_station", "Lake - site A",
+        aliases=["Lake"], metadata={"post_code": 14902},
+    )
+    second = entity(
+        "station-14903", "hydrological_station", "Lake - site B",
+        aliases=["Lake"], metadata={"post_code": 14903},
+    )
+
+    selected = select_human_semantic_entity_ids([first, second])
+
+    assert selected == {"station-14902", "station-14903"}
+
+
+def test_lowercase_official_registry_station_is_not_treated_as_ocr_garbage():
+    station = entity(
+        "station-14902", "hydrological_station", "оз.Балхаш - site",
+        metadata={"post_code": 14902, "source_type": "hydroposts-ibb"},
+    )
+
+    assert is_human_semantic_entity(station) is True
+
+
 def test_known_ocr_typo_is_hidden():
     typo = entity(
         "typo",

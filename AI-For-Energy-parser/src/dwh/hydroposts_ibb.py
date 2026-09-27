@@ -181,6 +181,22 @@ def _json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, default=str)
 
 
+def _split_river_station_descriptor(value: Any) -> tuple[str | None, str | None]:
+    """Split an explicit water-object / station registry label."""
+    text_value = str(value or "").strip()
+    parts = re.split(r"\s+[\-\u2013\u2014]\s+", text_value, maxsplit=1)
+    if len(parts) != 2:
+        return None, None
+    water_object = re.sub(
+        r"^(?:\u0440\.?|\u0440\u0435\u043a\u0430|\u043e\u0437\.?|\u043e\u0437\u0435\u0440\u043e|\u0432\u0434\u0445\u0440\.?|\u0432\u043e\u0434\u043e\u0445\u0440\u0430\u043d\u0438\u043b\u0438\u0449\u0435)\s*",
+        "",
+        parts[0],
+        flags=re.I,
+    ).strip()
+    station = parts[1].strip()
+    return (water_object or None), (station or None)
+
+
 def _clean(value: Any) -> Any:
     if value is None:
         return None
@@ -415,6 +431,9 @@ class HydroPostsIBBBundleReader:
             raw_name = _text(row.get("Водный объект"))
             if raw_name:
                 item.setdefault("aliases", []).append(raw_name)
+                water_object, station = _split_river_station_descriptor(raw_name)
+                item["water_object_name"] = item.get("water_object_name") or water_object
+                item["station_name"] = item.get("station_name") or station
             item.setdefault("source_rows", {})["river_details"] = row_number
 
         lake_details = pd.read_excel(files["lake_details"])
@@ -437,6 +456,9 @@ class HydroPostsIBBBundleReader:
             raw_name = _text(row.get("Местоположение поста"))
             if raw_name:
                 item.setdefault("aliases", []).append(raw_name)
+                water_object, station = _split_river_station_descriptor(raw_name)
+                item["water_object_name"] = item.get("water_object_name") or water_object
+                item["station_name"] = item.get("station_name") or station
             item.setdefault("source_rows", {})["lake_details"] = row_number
 
         discharge_rows = self._read_observations(

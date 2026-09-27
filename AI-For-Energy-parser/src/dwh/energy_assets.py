@@ -19,6 +19,7 @@ FACILITY_TYPES = {
 SUPPORTING_TYPES = {
     "energy_unit",
     "river",
+    "lake",
     "reservoir",
     "region",
     "settlement",

@@ -131,6 +131,13 @@ def is_human_semantic_entity(entity) -> bool:
     if entity_type in NON_HUMAN_ENTITY_TYPES:
         return False
 
+    is_registry_station = (
+        entity_type == "hydrological_station"
+        and metadata.get("post_code") is not None
+        and str(metadata.get("source_type") or metadata.get("source_name") or "").casefold()
+        in {"curated_hydropost_registry", "hydroposts-ibb"}
+    )
+
     if _has_foreign_marker(entity):
         return False
 
@@ -139,7 +146,7 @@ def is_human_semantic_entity(entity) -> bool:
         or ""
     ).strip()
 
-    if _looks_like_ocr_garbage(name):
+    if _looks_like_ocr_garbage(name) and not is_registry_station:
         return False
 
     if (
@@ -149,17 +156,6 @@ def is_human_semantic_entity(entity) -> bool:
         metadata = (
             getattr(entity, "metadata", {})
             or {}
-        )
-        is_registry_station = (
-            metadata.get("post_code") is not None
-            and str(
-                metadata.get("source_type")
-                or metadata.get("source_name")
-                or ""
-            ).casefold() in {
-                "curated_hydropost_registry",
-                "hydroposts-ibb",
-            }
         )
         if (
             metadata.get("semantic_origin")
@@ -363,6 +359,15 @@ def select_human_semantic_entity_ids(
                 "",
             )
         )
+
+        # A hydrological post code is an authoritative source identity.
+        # Multiple official lake/river posts legitimately share the same
+        # water-object alias and must not be collapsed by display-name dedup.
+        metadata = getattr(entity, "metadata", {}) or {}
+        if entity_type == "hydrological_station" and metadata.get("post_code") is not None:
+            if entity_id:
+                selected.add(entity_id)
+            continue
 
         if (
             entity_type == "reservoir"

@@ -89,37 +89,37 @@ class EntityRegistry:
         self.hydrological_station_lookup = {}
 
         for entity in self.entities.values():
-            region_key = normalized_region(entity.region)
+            self._index_entity(entity)
 
-            for ref in entity.source_refs:
-                self.source_asset_lookup.setdefault(ref.asset_id, set()).add(
-                    entity.entity_id
-                )
+    def _index_entity(self, entity: CanonicalEntity) -> None:
+        """Refresh lookup entries touched by one entity.
 
-            for name in [entity.canonical_name, *entity.aliases]:
-                key = (
-                    entity.entity_type,
-                    _identity_name_key(entity.entity_type, name),
-                    region_key,
-                )
-                self.lookup[key] = entity.entity_id
-                global_key = (
-                    entity.entity_type,
-                    _identity_name_key(entity.entity_type, name),
-                )
-                self.global_name_lookup.setdefault(global_key, set()).add(
-                    entity.entity_id
-                )
-
-                if (
-                    entity.entity_type == "hydrological_station"
-                    and entity.metadata.get("post_code") is not None
-                ):
-                    station_key = normalized_hydrological_station_name(name)
-                    if station_key:
-                        self.hydrological_station_lookup.setdefault(
-                            station_key, set()
-                        ).add(entity.entity_id)
+        Canonical builds can attach dozens of facts to the same entity.  A
+        full registry rebuild per fact made source closure quadratic while no
+        identity decision changed.  Historical names remain valid aliases, so
+        adding the current keys is sufficient between full load/cleanup
+        rebuilds.
+        """
+        region_key = normalized_region(entity.region)
+        for ref in entity.source_refs:
+            self.source_asset_lookup.setdefault(ref.asset_id, set()).add(
+                entity.entity_id
+            )
+        for name in [entity.canonical_name, *entity.aliases]:
+            name_key = _identity_name_key(entity.entity_type, name)
+            self.lookup[(entity.entity_type, name_key, region_key)] = entity.entity_id
+            self.global_name_lookup.setdefault(
+                (entity.entity_type, name_key), set()
+            ).add(entity.entity_id)
+            if (
+                entity.entity_type == "hydrological_station"
+                and entity.metadata.get("post_code") is not None
+            ):
+                station_key = normalized_hydrological_station_name(name)
+                if station_key:
+                    self.hydrological_station_lookup.setdefault(
+                        station_key, set()
+                    ).add(entity.entity_id)
 
     def _stable_id(
         self,
@@ -187,15 +187,34 @@ class EntityRegistry:
             if not str(asset_id).startswith("asset_")
             else set()
         )
-        existing = (
-            self.entities[next(iter(source_matches))]
-            if len(source_matches) == 1
-            else self.resolve_exact(
+        existing = self.entities[next(iter(source_matches))] if len(source_matches) == 1 else None
+
+        # A reviewed source-specific identity mapping is stronger than the
+        # source row's generic/unknown region.  Prefer a single explicitly
+        # in-scope canonical target even if an older unscoped duplicate with
+        # the same display name exists for that region.
+        if existing is None and identity_name != raw_name:
+            identity_matches = self.global_name_lookup.get(
+                (entity_type, _identity_name_key(entity_type, identity_name)),
+                set(),
+            )
+            scoped_matches = [
+                entity_id
+                for entity_id in identity_matches
+                if str(
+                    (self.entities[entity_id].metadata or {}).get("scope_status") or ""
+                ).upper() == "IN_SCOPE"
+                and not (self.entities[entity_id].metadata or {}).get("reference_layer_only")
+            ]
+            if len(scoped_matches) == 1:
+                existing = self.entities[scoped_matches[0]]
+
+        if existing is None:
+            existing = self.resolve_exact(
                 raw_name=identity_name,
                 entity_type=entity_type,
                 region=region,
             )
-        )
 
         if existing is None and identity_name != raw_name:
             existing = self.resolve_exact(
@@ -281,7 +300,7 @@ class EntityRegistry:
             )
 
             if rebuild_lookup:
-                self._rebuild_lookup()
+                self._index_entity(existing)
             return existing, False
 
         display = canonical_display_name(identity_name)
@@ -318,7 +337,7 @@ class EntityRegistry:
 
         self.entities[entity.entity_id] = entity
         if rebuild_lookup:
-            self._rebuild_lookup()
+            self._index_entity(entity)
         return entity, True
 
     def cleanup_existing(

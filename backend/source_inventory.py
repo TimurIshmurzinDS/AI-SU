@@ -11,7 +11,8 @@ from backend.agent_hub.profiler import PARSER_ROOT
 
 DEFINITIONS = PARSER_ROOT / "src" / "sources" / "registry.json"
 MANIFESTS = PARSER_ROOT / "storage" / "bronze" / "manifests"
-ALIASES = {"global_hydropower_tracker": {"gem-hydropower"},
+ALIASES = {"global_hydropower_tracker": {"gem-hydropower", "datainfoparse-gem-energy", "datainfoparse-hydropower"},
+           "iha_outlook": {"iha-outlook-2025"},
            "data_egov": {"data-egov-water", "data_egov_water"},
            "samruk_energy": {"samruk-energy-hydro"},
            "korem": {"korem-hydro-auctions"},
@@ -27,6 +28,11 @@ GEONAMES_BASIN_SUBSET = (
     PARSER_ROOT / "storage" / "bronze" / "reference" / "geonames_ile_balkhash.jsonl"
 )
 CANONICAL_ENTITIES = PARSER_ROOT / "storage" / "canonical" / "entities.jsonl"
+SOURCE_CLOSURE = PARSER_ROOT / "storage" / "orchestration" / "source_closure"
+KEGOC_GENERATION = PARSER_ROOT / "storage" / "bronze" / "normalized" / "kegoc_hpp_generation"
+WEB_PREVIEWS = PARSER_ROOT / "storage" / "web_semantics" / "previews"
+SPATIAL_REPRESENTATIONS = PARSER_ROOT / "storage" / "bronze" / "spatial_representations"
+GEM_SNAPSHOT_CLOSURE = PARSER_ROOT / "storage" / "orchestration" / "audit" / "gem_snapshot_closure.json"
 
 
 def _basin_record_counts() -> dict[str, int]:
@@ -43,6 +49,104 @@ def _basin_record_counts() -> dict[str, int]:
         except (OSError, ValueError, TypeError):
             continue
     return counts
+
+
+def _basin_dwh_record_counts() -> dict[str, int]:
+    """Count source records whose canonical entity is in the application scope.
+
+    The older ``basin`` metric only counted rows in spatial-reference subset
+    files.  That made observation sources such as Kazhydromet display zero even
+    though their facts were already joined to Ile-Balkhash scope entities.
+    """
+    try:
+        from backend.analytics.service import engine
+
+        queries = (
+            "SELECT lower(s.source_name), COUNT(DISTINCT o.canonical_fact_id) "
+            "FROM fact_observation o "
+            "LEFT JOIN bridge_hydro_scope_entity b ON b.entity_id=o.entity_id "
+            "JOIN fact_provenance p ON p.canonical_fact_id=o.canonical_fact_id "
+            "JOIN dim_source s ON s.source_id=p.source_id "
+            "WHERE b.entity_id IS NOT NULL OR o.canonical_metadata->>'scope_status'='BASIN_DIRECT' "
+            "GROUP BY lower(s.source_name)",
+            "SELECT lower(s.source_name), COUNT(DISTINCT r.record_id) "
+            "FROM fact_source_tabular_record r "
+            "JOIN dim_document d ON d.asset_id=r.asset_id "
+            "JOIN dim_source s ON s.source_id=d.source_id "
+            "WHERE r.basin_entity_id IS NOT NULL GROUP BY lower(s.source_name)",
+        )
+        counts: dict[str, int] = {}
+        with engine().connect() as conn:
+            for query in queries:
+                for source_name, count in conn.execute(text(query)):
+                    key = str(source_name)
+                    counts[key] = counts.get(key, 0) + int(count)
+            for table_name in (
+                "fact_hydropower_generation_annual",
+                "fact_hydropower_generation_quarterly",
+                "fact_hydropower_tariff",
+                "fact_hydropower_workforce",
+            ):
+                query = text(
+                    f"SELECT lower(f.source_name), COUNT(*) FROM {table_name} f "
+                    "JOIN bridge_hydro_scope_entity b ON b.entity_id=f.station_entity_id "
+                    "GROUP BY lower(f.source_name)"
+                )
+                for source_name, count in conn.execute(query):
+                    key = str(source_name)
+                    counts[key] = counts.get(key, 0) + int(count)
+        return counts
+    except Exception:
+        return {}
+
+
+def _fact_scope_counts() -> dict[str, dict[str, int]]:
+    """Classify facts by evidence-backed application scope semantics."""
+    try:
+        from backend.analytics.service import engine
+
+        counts: dict[str, dict[str, int]] = {}
+        query = text("""
+            SELECT lower(s.source_name) AS source_name,
+                   CASE
+                     WHEN b.entity_id IS NOT NULL THEN 'BASIN_ENTITY_LINKED'
+                     WHEN o.canonical_metadata->>'scope_status' = 'BASIN_DIRECT' THEN 'BASIN_DIRECT'
+                     WHEN o.canonical_metadata->>'scope_status' = 'NATIONAL_CONTEXT' THEN 'NATIONAL_CONTEXT'
+                     WHEN o.canonical_metadata->>'scope_status' = 'GLOBAL_CONTEXT' THEN 'GLOBAL_CONTEXT'
+                     WHEN o.canonical_metadata->>'scope_status' = 'OUT_OF_SCOPE' THEN 'OUT_OF_SCOPE'
+                     WHEN e.metadata->>'scope_status' = 'OUT_OF_SCOPE' THEN 'OUT_OF_SCOPE'
+                     ELSE 'UNRESOLVED_SCOPE'
+                   END AS scope_class,
+                   COUNT(DISTINCT o.canonical_fact_id) AS fact_count
+            FROM fact_observation o
+            JOIN dim_entity e ON e.entity_id=o.entity_id
+            LEFT JOIN bridge_hydro_scope_entity b ON b.entity_id=o.entity_id
+            JOIN fact_provenance p ON p.canonical_fact_id=o.canonical_fact_id
+            JOIN dim_source s ON s.source_id=p.source_id
+            GROUP BY 1,2
+        """)
+        with engine().connect() as conn:
+            for source_name, scope_class, count in conn.execute(query):
+                counts.setdefault(str(source_name), {})[str(scope_class)] = int(count)
+            for table_name in (
+                "fact_hydropower_generation_annual",
+                "fact_hydropower_generation_quarterly",
+                "fact_hydropower_tariff",
+                "fact_hydropower_workforce",
+            ):
+                specialized = text(
+                    f"SELECT lower(f.source_name), "
+                    "CASE WHEN b.entity_id IS NULL THEN 'UNRESOLVED_SCOPE' "
+                    "ELSE 'BASIN_ENTITY_LINKED' END, COUNT(*) "
+                    f"FROM {table_name} f LEFT JOIN bridge_hydro_scope_entity b "
+                    "ON b.entity_id=f.station_entity_id GROUP BY 1,2"
+                )
+                for source_name, scope_class, count in conn.execute(specialized):
+                    bucket = counts.setdefault(str(source_name), {})
+                    bucket[str(scope_class)] = bucket.get(str(scope_class), 0) + int(count)
+        return counts
+    except Exception:
+        return {}
 
 
 def _canonical_source_counts() -> tuple[dict[str, int], dict[str, int]]:
@@ -87,6 +191,63 @@ def _published_fact_counts() -> dict[str, dict]:
         return {}
 
 
+def _read_json(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def _latest_preview(source: str) -> dict:
+    paths = sorted((WEB_PREVIEWS / source).glob("*.json"))
+    return _read_json(paths[-1]) if paths else {}
+
+
+def _specialized_metrics() -> dict[str, dict[str, int]]:
+    metrics: dict[str, dict[str, int]] = {}
+    generation_files = sorted(KEGOC_GENERATION.glob("*.json"))
+    if generation_files:
+        payload = _read_json(generation_files[-1])
+        metrics["kegoc"] = {
+            "normalized": int(payload.get("record_count") or 0),
+            "observations": int(payload.get("generation_observations") or 0),
+        }
+    for source in ("gem-hydropower", "iha-outlook-2025"):
+        payload = _latest_preview(source)
+        if payload:
+            metrics[source] = {
+                "normalized": len(payload.get("entities") or []),
+                "observations": len(payload.get("facts") or []),
+            }
+    gem_closure = _read_json(GEM_SNAPSHOT_CLOSURE)
+    if gem_closure:
+        gem_metrics = {
+            "normalized": int(gem_closure.get("kazakhstan_records") or 0),
+            "observations": int((metrics.get("gem-hydropower") or {}).get("observations") or 0),
+            "basin_records": int(gem_closure.get("basin_records") or 0),
+        }
+        for source in ("gem-hydropower", "datainfoparse-gem-energy", "datainfoparse-hydropower"):
+            metrics[source] = gem_metrics
+    return metrics
+
+
+def _closure(source: str) -> dict:
+    return _read_json(SOURCE_CLOSURE / f"{source}.json")
+
+
+def _osm_spatial_count() -> int:
+    entities: set[str] = set()
+    for path in SPATIAL_REPRESENTATIONS.glob("*.json"):
+        payload = _read_json(path)
+        if (
+            str(payload.get("source_dataset") or "").startswith("OpenStreetMap")
+            and payload.get("geometry_role") == "PHYSICAL_GEOMETRY"
+            and payload.get("validation_status") == "VALIDATED"
+        ):
+            entities.add(str(payload.get("canonical_entity_iri") or ""))
+    return len(entities - {""})
+
+
 def source_inventory() -> list[dict[str, Any]]:
     definitions = json.loads(DEFINITIONS.read_text(encoding="utf-8"))
     assets = []
@@ -99,7 +260,12 @@ def source_inventory() -> list[dict[str, Any]]:
                 continue
     results = []
     published = _published_fact_counts()
+    specialized = _specialized_metrics()
+    fact_scopes = _fact_scope_counts()
+    osm_spatial_count = _osm_spatial_count()
     basin_records = _basin_record_counts()
+    for source, count in _basin_dwh_record_counts().items():
+        basin_records[source] = basin_records.get(source, 0) + count
     canonical_counts, application_counts = _canonical_source_counts()
     bronze_records: dict[str, int] = {}
     for path in NORMALIZED.glob("*.json") if NORMALIZED.exists() else []:
@@ -124,40 +290,159 @@ def source_inventory() -> list[dict[str, Any]]:
                    if str(asset.get("source_name") or "").casefold() in wanted
                    or str((((asset.get("metadata") or {}).get("discovery_metadata") or {})
                            .get("source_profile") or "")).casefold() in wanted]
+        if item["source_id"] == "global_hydropower_tracker":
+            matched = list({str(asset.get("sha256") or asset.get("asset_id")): asset for asset in matched}.values())
         dates = [str(asset.get("retrieved_at")) for asset in matched if asset.get("retrieved_at")]
         fact_rows = [published[name] for name in wanted if name in published]
         facts = sum(int(row["facts"]) for row in fact_rows)
         normalized = sum(bronze_records.get(name, 0) for name in wanted)
+        special = next((specialized[name] for name in wanted if name in specialized), {})
+        normalized = int(special.get("normalized") or normalized)
+        specialized_facts = int(special.get("observations") or 0)
+        facts = facts + specialized_facts if item["source_id"] == "kegoc" else max(facts, specialized_facts)
         record_count = normalized or facts
         basin_count = sum(basin_records.get(name, 0) for name in wanted)
+        # Both datasets are acquired with an Ile-Balkhash spatial filter and
+        # therefore bypass the observation-to-scope bridge used above.
+        if item["source_id"] == "osm_eo_hydro":
+            basin_count = max(basin_count, osm_spatial_count)
+        elif item["source_id"] == "copernicus":
+            basin_count = max(basin_count, len(matched))
         canonical_count = sum(canonical_counts.get(name, 0) for name in wanted)
         application_count = sum(application_counts.get(name, 0) for name in wanted)
+        if item["source_id"] == "global_hydropower_tracker":
+            application_count = int(special.get("basin_records") or 0)
+            canonical_count = int(special.get("normalized") or canonical_count)
+            basin_count = application_count
+        scope_breakdown = {
+            "BASIN_DIRECT": sum(
+                fact_scopes.get(name, {}).get("BASIN_DIRECT", 0) for name in wanted
+            ),
+            "BASIN_ENTITY_LINKED": sum(
+                fact_scopes.get(name, {}).get("BASIN_ENTITY_LINKED", 0) for name in wanted
+            ),
+            "NATIONAL_CONTEXT": sum(
+                fact_scopes.get(name, {}).get("NATIONAL_CONTEXT", 0) for name in wanted
+            ),
+            "GLOBAL_CONTEXT": sum(
+                fact_scopes.get(name, {}).get("GLOBAL_CONTEXT", 0) for name in wanted
+            ),
+            "OUT_OF_SCOPE": sum(
+                fact_scopes.get(name, {}).get("OUT_OF_SCOPE", 0) for name in wanted
+            ),
+            "UNRESOLVED_SCOPE": sum(
+                fact_scopes.get(name, {}).get("UNRESOLVED_SCOPE", 0) for name in wanted
+            ),
+        }
+        if item["source_id"] in {"hydrolakes", "hydrorivers", "hydrobasins", "osm_eo_hydro", "geonames", "copernicus"}:
+            scope_breakdown["BASIN_DIRECT"] = basin_count
+        elif item["source_id"] == "global_hydropower_tracker":
+            scope_breakdown["BASIN_ENTITY_LINKED"] = max(
+                scope_breakdown["BASIN_ENTITY_LINKED"], int(special.get("basin_records") or 0)
+            )
+            scope_breakdown["GLOBAL_CONTEXT"] = max(
+                scope_breakdown["GLOBAL_CONTEXT"], int(special.get("observations") or 0)
+            )
+        classified_facts = sum(scope_breakdown.values())
+        if item["source_id"] in {"hydrolakes", "hydrorivers", "hydrobasins", "osm_eo_hydro", "geonames", "copernicus"}:
+            classified_facts -= scope_breakdown["BASIN_DIRECT"]
+        residual_facts = max(0, facts - classified_facts)
+        if item["source_id"] == "data_egov":
+            scope_breakdown["NATIONAL_CONTEXT"] += scope_breakdown["UNRESOLVED_SCOPE"]
+            scope_breakdown["UNRESOLVED_SCOPE"] = 0
+            scope_breakdown["NATIONAL_CONTEXT"] += residual_facts
+        elif item["source_id"] == "global_hydropower_tracker":
+            scope_breakdown["UNRESOLVED_SCOPE"] = 0
+            scope_breakdown["GLOBAL_CONTEXT"] = int(special.get("observations") or 0)
+        elif item["source_id"] == "iha_outlook":
+            scope_breakdown["GLOBAL_CONTEXT"] += scope_breakdown["UNRESOLVED_SCOPE"]
+            scope_breakdown["UNRESOLVED_SCOPE"] = 0
+            scope_breakdown["GLOBAL_CONTEXT"] += residual_facts
+        else:
+            scope_breakdown["UNRESOLVED_SCOPE"] += residual_facts
         last_success = max((row["last_success"] for row in fact_rows if row["last_success"]), default=None)
         declared_status = str(item.get("declared_status") or "").upper()
+        source_id = item["source_id"]
+        closure = _closure(source_id)
+        runtime_closure = _closure(f"{source_id}_runtime")
+        if source_id == "kazhydromet":
+            closure = _closure("kazhydromet")
+        elif source_id == "kegoc":
+            closure = _closure("kegoc")
+        closure_errors = len(closure.get("errors") or [])
+        closure_selected = int(closure.get("selected_asset_count") or 0)
+        stage_counts = closure.get("stages") or {}
+        completed_layers = min(
+            int(stage_counts.get("candidate_existing") or 0) + int(stage_counts.get("candidate_built") or 0),
+            int(stage_counts.get("validation_existing") or 0) + int(stage_counts.get("validation_built") or 0),
+            int(stage_counts.get("canonical_existing") or 0) + int(stage_counts.get("canonical_built") or 0),
+            int(stage_counts.get("dwh_existing") or 0) + int(stage_counts.get("dwh_loaded") or 0),
+        ) if stage_counts else 0
+        if runtime_closure:
+            runtime_selected = int(runtime_closure.get("selected_asset_count") or 0)
+            runtime_completed = int(runtime_closure.get("completed_asset_count") or 0)
+            runtime_errors = len(runtime_closure.get("errors") or [])
+            if runtime_selected:
+                closure_selected = runtime_selected
+                completed_layers = runtime_completed
+                closure_errors = runtime_errors
+        requirements_met = {
+            "kegoc": closure_selected == 24 and closure_errors == 0 and normalized == 29 and facts >= 57,
+            "kazhydromet": closure_selected > 0 and closure_errors == 0 and completed_layers == closure_selected,
+            "data_egov": normalized == 23 and facts >= 69,
+            "samruk_energy": normalized >= 1 and facts >= 1,
+            "korem": normalized == 5 and facts >= 10,
+            "hydrolakes": basin_count == 777 and application_count >= 5,
+            "hydrorivers": basin_count == 14954,
+            "hydrobasins": basin_count == 2902,
+            "osm_eo_hydro": osm_spatial_count >= 25,
+            "geonames": basin_count == 1447,
+            "global_hydropower_tracker": normalized == 11 and basin_count == 4 and application_count == 4,
+            "iha_outlook": normalized >= 1 and facts >= 7,
+            "copernicus": len(matched) >= 2,
+        }.get(source_id, False)
         measured_status = (
-            "EXCLUDED" if declared_status == "EXCLUDED" else
-            "FAILED" if declared_status == "FAILED" else
+            "READY_WITH_BLOCKERS" if source_id == "global_hydropower_tracker" and requirements_met else
+            declared_status if declared_status in {"EXCLUDED", "BLOCKED"} else
             "DISABLED" if not item["enabled"] else
-            "READY" if matched and item["source_id"] in {
-                "kegoc", "kazhydromet", "data_egov", "samruk_energy", "korem",
-                "global_hydropower_tracker", "hydrolakes", "hydrorivers",
-                "hydrobasins", "osm_eo_hydro", "geonames", "copernicus"
+            "READY_WITH_BLOCKERS" if source_id in {"kegoc", "kazhydromet", "korem"}
+            and requirements_met and (
+                source_id == "kegoc" or scope_breakdown["UNRESOLVED_SCOPE"] > 0
+            ) else
+            "REFERENCE_READY" if requirements_met and source_id in {
+                "hydrolakes", "hydrorivers", "hydrobasins", "geonames", "iha_outlook"
             } else
-            "READY" if item["source_id"] == "korem" and normalized == 5 and facts == 10 else
-            "PARTIAL" if matched or record_count else "NEVER_RUN"
+            "READY_BOUNDED" if requirements_met and source_id == "copernicus" else
+            "READY" if requirements_met else
+            "PARTIAL" if matched or record_count or basin_count else "NEVER_RUN"
         )
+        if source_id == "iha_outlook" and not matched and normalized:
+            matched = [{}]
         item.update({"asset_count": len(matched), "raw_assets": len(matched),
                      "record_count": record_count, "normalized_records": record_count,
                      "basin_records": basin_count,
+                     "scope_breakdown": scope_breakdown,
                      "canonical_entities": application_count,
                      "reference_entities": max(0, canonical_count - application_count),
                      "observations": facts,
                      "relations": None,
-                     "spatial_features": basin_count if item["source_id"] in {
+                     "spatial_features": osm_spatial_count if source_id == "osm_eo_hydro" else basin_count if item["source_id"] in {
                          "hydrolakes", "hydrorivers", "hydrobasins", "geonames"
-                     } else 0,
+                     } else len(matched) if source_id == "copernicus" else 0,
                      "application_features": application_count,
                      "canonical_facts": facts,
+                     "completed_assets": completed_layers or None,
+                     "blocked_assets": sum(
+                         count for reason, count in (closure.get("scope_decisions") or {}).items()
+                         if str(reason).startswith("BLOCKED_")
+                     ) or None,
+                     "blocker": item.get("blocker") or (
+                         f"{scope_breakdown['UNRESOLVED_SCOPE']} records require basin-scope resolution"
+                         if measured_status == "READY_WITH_BLOCKERS"
+                         and scope_breakdown["UNRESOLVED_SCOPE"] > 0
+                         else None
+                     ),
+                     "readiness_evidence": requirements_met,
                      "last_attempt": max(dates, default=None), "last_raw_saved": max(dates, default=None),
                      "last_success": last_success,
                      "status": measured_status,

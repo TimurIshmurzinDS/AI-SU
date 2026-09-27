@@ -142,6 +142,7 @@ def clean_reservoir_name(
     return (
         normalize_text(raw)
         .strip()
+        .rstrip("*")
         .rstrip(".")
         .strip()
     )
@@ -307,7 +308,6 @@ def _mountain_river_layout(
     if None in {
         river,
         station,
-        critical,
         level_parent,
         discharge_parent,
         change,
@@ -324,16 +324,53 @@ def _mountain_river_layout(
     return {
         "river": int(river),
         "station": int(station),
-        "critical": int(critical),
+        # Older mountain-river bulletins do not carry a dangerous-level
+        # column.  An out-of-range index is intentionally read as missing;
+        # the remaining named columns retain the same deterministic layout.
+        "critical": int(critical) if critical is not None else len(table.columns),
         "level": level,
         "discharge": discharge,
         "change": int(change),
     }
 
 
+def _reservoir_storage_layout(
+    table: ExtractedTable,
+) -> dict[str, int] | None:
+    """Recognize the DOCX table comparing current reservoir storage by year.
+
+    The merged Word header is emitted as five generic columns.  Its first two
+    rows still provide a deterministic signature: full capacity, date, and
+    the current/previous-year volumes.  This is not a hydrological-post table.
+    """
+    if len(table.columns) != 5 or len(table.rows) < 3:
+        return None
+
+    header = _header_text(table)
+    row0 = [normalize_header(_cell_value(table.rows[0], i)) for i in range(5)]
+    row1 = [normalize_header(_cell_value(table.rows[1], i)) for i in range(5)]
+    signature = " | ".join([header, *row0, *row1])
+    if not (
+        "водохранилищ" in signature
+        and "полный объем" in signature
+        and "дата" in signature
+    ):
+        return None
+
+    return {
+        "name": 0,
+        "normal_volume": 1,
+        "date": 2,
+        "actual_volume": 3,
+    }
+
+
 def is_hydrology_table(
     table: ExtractedTable,
 ) -> bool:
+    if _reservoir_storage_layout(table) is not None:
+        return False
+
     if _mountain_river_layout(table) is not None:
         return True
 
@@ -391,6 +428,9 @@ def is_hydrology_table(
 def is_reservoir_table(
     table: ExtractedTable,
 ) -> bool:
+    if _reservoir_storage_layout(table) is not None:
+        return True
+
     text = _header_text(
         table
     )
@@ -925,6 +965,8 @@ class KazhydrometHydrologyExtractor:
                 )
             )
 
+            storage_layout = _reservoir_storage_layout(table)
+
             for row in table.rows:
                 if not row:
                     continue
@@ -933,7 +975,7 @@ class KazhydrometHydrologyExtractor:
                     normalize_text(
                         _cell_value(
                             row,
-                            0,
+                            storage_layout["name"] if storage_layout else 0,
                         )
                     )
                 )
@@ -941,22 +983,32 @@ class KazhydrometHydrologyExtractor:
                 if not raw_name:
                     continue
 
-                values = [
-                    parse_number(
-                        _cell_value(
-                            row,
-                            index,
+                if storage_layout:
+                    values = [
+                        None,
+                        parse_number(_cell_value(row, storage_layout["normal_volume"])),
+                        None,
+                        parse_number(_cell_value(row, storage_layout["actual_volume"])),
+                        None,
+                        None,
+                    ]
+                else:
+                    values = [
+                        parse_number(
+                            _cell_value(
+                                row,
+                                index,
+                            )
                         )
-                    )
-                    for index
-                    in range(
-                        1,
-                        min(
-                            7,
-                            len(row),
-                        ),
-                    )
-                ]
+                        for index
+                        in range(
+                            1,
+                            min(
+                                7,
+                                len(row),
+                            ),
+                        )
+                    ]
 
                 while (
                     len(values)
@@ -985,6 +1037,16 @@ class KazhydrometHydrologyExtractor:
 
                 flags = []
 
+                if storage_layout:
+                    observed_day_month = normalize_text(
+                        _cell_value(row, storage_layout["date"])
+                    ).lstrip("0")
+                    expected_day_month = asset.publication_date.strftime("%d.%m").lstrip("0")
+                    if observed_day_month != expected_day_month:
+                        # A year-comparison row is safe only when its explicit
+                        # day/month agrees with the source publication date.
+                        continue
+
                 if (
                     actual_level is None
                     and actual_volume is None
@@ -994,20 +1056,32 @@ class KazhydrometHydrologyExtractor:
                         "RESERVOIR_STATE"
                     )
 
-                raw_numeric_cells = [
-                    _cell_value(row, i)
-                    for i in range(
-                        1,
-                        min(
-                            7,
-                            len(row),
-                        ),
-                    )
-                ]
+                raw_numeric_cells = (
+                    [
+                        _cell_value(row, storage_layout["normal_volume"]),
+                        _cell_value(row, storage_layout["actual_volume"]),
+                    ]
+                    if storage_layout
+                    else [
+                        _cell_value(row, i)
+                        for i in range(
+                            1,
+                            min(
+                                7,
+                                len(row),
+                            ),
+                        )
+                    ]
+                )
 
+                parsed_numeric_cells = (
+                    [normal_volume, actual_volume]
+                    if storage_layout
+                    else values
+                )
                 for raw_cell, parsed_cell in zip(
                     raw_numeric_cells,
-                    values,
+                    parsed_numeric_cells,
                 ):
                     if (
                         raw_cell

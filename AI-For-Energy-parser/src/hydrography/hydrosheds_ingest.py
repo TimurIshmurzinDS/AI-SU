@@ -14,6 +14,7 @@ from pathlib import Path
 import pyogrio
 from shapely.geometry import shape
 from shapely.ops import unary_union
+from shapely.validation import make_valid
 
 from src.core.config import settings
 from src.storage.catalog import AssetCatalog
@@ -116,7 +117,17 @@ def extract_basin_subset(
     frame = pyogrio.read_dataframe(source)
     if frame.crs is None or frame.crs.to_epsg() != 4326:
         raise ValueError("Expected coarse subset CRS EPSG:4326")
+    invalid_source = ~frame.geometry.is_valid
+    repaired_source_geometries = int(invalid_source.sum())
+    if repaired_source_geometries:
+        frame.loc[invalid_source, "geometry"] = frame.loc[invalid_source, "geometry"].apply(make_valid)
     selected = frame[frame.geometry.intersects(boundary)].copy()
+    invalid_selected = ~selected.geometry.is_valid
+    repaired_selected_geometries = int(invalid_selected.sum())
+    if repaired_selected_geometries:
+        selected.loc[invalid_selected, "geometry"] = selected.loc[invalid_selected, "geometry"].apply(make_valid)
+    if not selected.geometry.is_valid.all():
+        raise ValueError("Basin subset contains invalid geometries after make_valid")
     target = source.with_name(source.name.replace("_bbox_subset", "_basin_subset"))
     manifest_path = target.with_suffix(".json")
     pyogrio.write_dataframe(selected, target, driver="GeoJSON")
@@ -129,6 +140,9 @@ def extract_basin_subset(
         "geometry_counts": geometry_counts,
         "scope_status": "ILE_BALKHASH_POLYGON_INTERSECTION",
         "spatial_predicate": "intersects",
+        "geometry_validation": "shapely.make_valid",
+        "repaired_source_geometries": repaired_source_geometries,
+        "repaired_selected_geometries": repaired_selected_geometries,
         "boundary_source": "mapshape/basin_data.shp",
         "boundary_crs_source": "EPSG:3857",
         "boundary_crs_filter": "EPSG:4326",

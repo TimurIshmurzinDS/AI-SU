@@ -147,6 +147,8 @@ class DWHLoader:
         self.catalog = AssetCatalog()
         self.canonical = CanonicalStore()
         self.entities = EntityRegistry()
+        self._known_dwh_documents: dict[str, bool] = {}
+        self._loaded_entity_dimensions: set[str] = set()
 
     def init_schema(self):
         with connect(
@@ -278,6 +280,7 @@ class DWHLoader:
         }
 
         loaded_entities = set()
+        dimension_entities_this_asset: set[str] = set()
         loaded_facts = 0
         loaded_provenance = 0
 
@@ -326,35 +329,34 @@ class DWHLoader:
                         if entity is None:
                             entity = _dwh_only_entity_for_fact(fact)
 
-                        entity_reg_id = region_id(
-                            entity.region
-                        )
-
-                        if entity_reg_id:
-                            self._upsert_region(
+                        # One asset commonly carries 4-6 parameters for the
+                        # same station.  Entity and alias dimensions are
+                        # invariant within this transaction; repeating their
+                        # upsert for every fact becomes quadratic after a
+                        # station accumulates hundreds of source references.
+                        if (
+                            entity.entity_id not in self._loaded_entity_dimensions
+                            and entity.entity_id not in dimension_entities_this_asset
+                        ):
+                            entity_reg_id = region_id(entity.region)
+                            if entity_reg_id:
+                                self._upsert_region(
+                                    cur,
+                                    region_id_value=entity_reg_id,
+                                    region_name=(entity.region or "Unknown"),
+                                )
+                            self._upsert_entity(
                                 cur,
+                                entity=entity,
                                 region_id_value=entity_reg_id,
-                                region_name=(
-                                    entity.region
-                                    or "Unknown"
-                                ),
                             )
-
-                        self._upsert_entity(
-                            cur,
-                            entity=entity,
-                            region_id_value=entity_reg_id,
-                        )
-
-                        loaded_entities.add(
-                            entity.entity_id
-                        )
-
-                        self._upsert_aliases(
-                            cur,
-                            entity=entity,
-                            source_id_value=src_id,
-                        )
+                            self._upsert_aliases(
+                                cur,
+                                entity=entity,
+                                source_id_value=src_id,
+                            )
+                            dimension_entities_this_asset.add(entity.entity_id)
+                        loaded_entities.add(entity.entity_id)
 
                         param_id = parameter_id(
                             fact.domain,
@@ -499,6 +501,7 @@ class DWHLoader:
                     )
 
                 conn.commit()
+                self._loaded_entity_dimensions.update(dimension_entities_this_asset)
 
             except Exception:
                 conn.rollback()
@@ -778,6 +781,21 @@ class DWHLoader:
         for alias, asset_id_value in (
             aliases_with_asset
         ):
+            # Reference registries may use stable pseudo locators such as
+            # ``geonames:1519947``.  They are valid canonical provenance but
+            # are not dim_document keys.  Keep the alias while avoiding an
+            # invalid FK in the analytical warehouse.
+            if asset_id_value:
+                exists = self._known_dwh_documents.get(asset_id_value)
+                if exists is None:
+                    cur.execute(
+                        "SELECT EXISTS(SELECT 1 FROM dim_document WHERE asset_id = %s)",
+                        (asset_id_value,),
+                    )
+                    exists = bool(cur.fetchone()[0])
+                    self._known_dwh_documents[asset_id_value] = exists
+                if not exists:
+                    asset_id_value = None
             normalized = (
                 normalized_entity_name(
                     alias

@@ -40,13 +40,39 @@ class AssetCatalog:
                     )
                 )
 
-                yield (
-                    SourceAsset
-                    .model_validate(data)
-                )
+                asset = SourceAsset.model_validate(data)
+                self._relocate_stored_path(asset)
+                yield asset
 
             except Exception:
                 continue
+
+    def _relocate_stored_path(self, asset: SourceAsset) -> None:
+        """Resolve content-addressed objects after a workspace relocation.
+
+        Historic manifests intentionally retain their original absolute paths,
+        but parsing must not depend on the checkout living at that location.
+        The SHA-addressed object under the active Bronze root is authoritative.
+        """
+        if asset.stored_path and Path(asset.stored_path).is_file():
+            return
+        if not asset.sha256:
+            return
+
+        object_dir = self.root.parent / "objects" / asset.sha256[:2] / asset.sha256
+        if not object_dir.is_dir():
+            return
+
+        suffixes = []
+        for value in (asset.stored_path, asset.original_filename):
+            suffix = Path(value or "").suffix.casefold()
+            if suffix and suffix not in suffixes:
+                suffixes.append(suffix)
+        candidates = [object_dir / f"original{suffix}" for suffix in suffixes]
+        candidates.extend(sorted(object_dir.glob("original.*")))
+        relocated = next((path for path in candidates if path.is_file()), None)
+        if relocated is not None:
+            asset.stored_path = str(relocated.resolve())
 
     def find_asset(
         self,

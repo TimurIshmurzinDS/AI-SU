@@ -20,6 +20,7 @@ CONTENT_TYPE_EXTENSIONS = {
     "text/csv": ".csv",
     "text/plain": ".txt",
     "application/zip": ".zip",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
     "application/vnd.ms-excel": ".xls",
     "image/png": ".png",

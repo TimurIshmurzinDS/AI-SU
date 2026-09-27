@@ -47,6 +47,9 @@ UNIT_ALIASES = {
 
     "%": "%",
     "percent": "%",
+    "mg/dm3": "mg/dm3",
+    "mg/dm³": "mg/dm3",
+    "РјРі/РґРј3": "mg/dm3",
 }
 
 
@@ -145,6 +148,29 @@ NUMERIC_RULES: dict[str, NumericRule] = {
         negative_is_error=True,
     ),
 }
+
+for _water_quality_parameter in (
+    "magnesium", "chemical_oxygen_demand", "sulphates",
+    "total_phosphorus", "biochemical_oxygen_demand_5d",
+    "suspended_solids", "ammonium", "total_iron",
+    "total_dissolved_solids", "mineralization", "copper",
+    "dissolved_copper", "zinc", "nitrite", "petroleum_products",
+    "lead", "sum_ions",
+):
+    NUMERIC_RULES[_water_quality_parameter] = NumericRule(
+        parameter=_water_quality_parameter,
+        expected_units=("mg/dm3",),
+        minimum=0,
+        maximum=1_000_000,
+        negative_is_error=True,
+    )
+
+NUMERIC_RULES["water_quality_class"] = NumericRule(
+    parameter="water_quality_class",
+    expected_units=(),
+    minimum=1,
+    maximum=5,
+)
 
 
 BLOCKING_NUMERIC_FLAGS = {

@@ -52,18 +52,21 @@ def plan(*, apply: bool, start: date, end: date) -> list[Stage]:
             "src.orchestration.source_runtime", "finalize-kazhydromet",
             "--from-date", window[0], "--to-date", window[1],
         )),
+        Stage("kegoc", "publish-basin-hpp-generation", _module(
+            "src.orchestration.source_runtime", "kegoc-generation",
+        )),
         Stage("data-egov", "acquire", _cli("harvest-data-egov-water")),
         Stage("data-egov", "publish", _cli("load-data-egov-water")),
         Stage("samruk-energy", "discover", _cli(
             "harvest-web", "samruk-energy-hydro", "--max-depth", "1",
             "--max-pages", "8", "--max-resources", "30",
-            "--start-date", f"{end.year}-01-01", "--end-date", window[1],
+            "--start-date", "2024-01-01", "--end-date", window[1],
             "--kind", "page_snapshot", "--kind", "file",
         ), required=False),
         Stage("korem", "discover", _cli(
             "harvest-web", "korem-hydro-auctions", "--max-depth", "1",
             "--max-pages", "8", "--max-resources", "30",
-            "--start-date", f"{end.year}-01-01", "--end-date", window[1],
+            "--start-date", "2024-01-01", "--end-date", window[1],
             "--kind", "page_snapshot", "--kind", "file",
         ), required=False),
         Stage("samruk-energy+korem", "publish", _module(
@@ -92,9 +95,22 @@ def plan(*, apply: bool, start: date, end: date) -> list[Stage]:
     return stages
 
 
-def run(*, apply: bool, days: int = 7) -> dict:
-    end = date.today()
-    start = end - timedelta(days=max(days - 1, 0))
+def run(
+    *, apply: bool, days: int | None = None,
+    from_date: date | None = None, to_date: date | None = None,
+) -> dict:
+    end = to_date or date.today()
+    if from_date is not None:
+        start = from_date
+    elif days is not None:
+        start = end - timedelta(days=max(days - 1, 0))
+    else:
+        # The application/research contract is explicitly 2024+.  A normal
+        # production run must therefore revisit that entire window; source
+        # checksum and canonical keys keep the operation idempotent.
+        start = date(2024, 1, 1)
+    if start > end:
+        raise ValueError("from_date must not be after to_date")
     stages = plan(apply=apply, start=start, end=end)
     for stage in stages:
         if stage.status == "SKIPPED":
@@ -128,9 +144,14 @@ def run(*, apply: bool, days: int = 7) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--apply", action="store_true")
-    parser.add_argument("--days", type=int, default=7)
+    parser.add_argument("--days", type=int)
+    parser.add_argument("--from-date", type=date.fromisoformat)
+    parser.add_argument("--to-date", type=date.fromisoformat)
     args = parser.parse_args()
-    result = run(apply=args.apply, days=args.days)
+    result = run(
+        apply=args.apply, days=args.days,
+        from_date=args.from_date, to_date=args.to_date,
+    )
     return 1 if result["failed_required"] else 0
 
 

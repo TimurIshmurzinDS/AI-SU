@@ -69,6 +69,7 @@ class CanonicalBuilder:
         *,
         asset: SourceAsset,
         validated_items: list[ValidatedFact],
+        persist_registry: bool = True,
     ) -> tuple[list[CanonicalFact], dict]:
         facts = []
         skipped = Counter()
@@ -201,7 +202,8 @@ class CanonicalBuilder:
                 unique[fact.fact_key] = fact
 
         facts = list(unique.values())
-        self.registry.save()
+        if persist_registry:
+            self.registry.save()
 
         stats = {
             "validated_input": sum(
