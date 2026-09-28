@@ -19,6 +19,7 @@ export interface MapFeature {
   canonical_entity_id?: string | null;
   geometry_type?: string;
   geometry_role?: string;
+  geometry?: GeoJSON.Geometry;
   aliases?: string[];
   label: string;
   type: string;

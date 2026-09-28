@@ -41,6 +41,8 @@ const BASEMAP_PANE = "energy-basemap";
 const QGIS_PANE = "energy-qgis";
 const BASIN_BORDER_PANE = "energy-basin-border";
 const ENERGY_NETWORK_PANE = "energy-network";
+const APP_GEOMETRIES_PANE = "energy-app-geometries";
+const APP_GEOMETRY_HIT_PANE = "energy-app-geometry-hit";
 const HYBRID_LABELS_PANE = "energy-hybrid-labels";
 const APP_MARKERS_PANE = "energy-app-markers";
 const APP_TOOLTIPS_PANE = "energy-app-tooltips";
@@ -176,6 +178,7 @@ export default function MapPage() {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
+  const applicationGeometryLayerRef = useRef<L.LayerGroup | null>(null);
   const physicalLayerRef = useRef<L.GeoJSON | null>(null);
   const selectedMarkerLayerRef = useRef<L.CircleMarker | null>(null);
   const basinBoundsRef = useRef<L.LatLngBounds | null>(null);
@@ -396,7 +399,12 @@ export default function MapPage() {
     if (!map || !selected) return;
     selectedMarkerLayerRef.current = L.circleMarker(
       [selected.lat, selected.lon],
-      { ...markerStyle(selected, true), pane: SELECTED_GEOMETRY_PANE, radius: 13 }
+      {
+        ...markerStyle(selected, true),
+        pane: SELECTED_GEOMETRY_PANE,
+        radius: 13,
+        interactive: false,
+      }
     ).addTo(map);
     return () => {
       selectedMarkerLayerRef.current?.remove();
@@ -525,9 +533,11 @@ export default function MapPage() {
     configurePane(map, "energy-eo-derived", 370);
     configurePane(map, HYBRID_LABELS_PANE, 350, "none");
     configurePane(map, ENERGY_NETWORK_PANE, 400);
+    configurePane(map, APP_GEOMETRIES_PANE, 420);
+    configurePane(map, APP_GEOMETRY_HIT_PANE, 440);
     configurePane(map, APP_MARKERS_PANE, 450);
     configurePane(map, APP_TOOLTIPS_PANE, 650, "none");
-    configurePane(map, SELECTED_GEOMETRY_PANE, 700);
+    configurePane(map, SELECTED_GEOMETRY_PANE, 700, "none");
 
     // V25 basemap switching owns the tile layer.
 
@@ -555,15 +565,18 @@ export default function MapPage() {
     });
 
     const layer = L.layerGroup().addTo(map);
+    const geometryLayer = L.layerGroup().addTo(map);
     const markerRegistry = markersRef.current;
 
     mapRef.current = map;
     markerLayerRef.current = layer;
+    applicationGeometryLayerRef.current = geometryLayer;
 
     return () => {
       map.remove();
       mapRef.current = null;
       markerLayerRef.current = null;
+      applicationGeometryLayerRef.current = null;
       markerRegistry.clear();
     };
   }, []);
@@ -714,6 +727,62 @@ export default function MapPage() {
     };
   }, [networkLinks, networkLinksEnabled]);
 
+  useEffect(() => {
+    const map = mapRef.current;
+    const layer = applicationGeometryLayerRef.current;
+    if (!map || !layer) return;
+    layer.clearLayers();
+
+    for (const feature of visibleFeatures) {
+      if (
+        feature.geometry_role !== "PHYSICAL_GEOMETRY"
+        || !feature.geometry
+        || !["LineString", "MultiLineString", "Polygon", "MultiPolygon"].includes(
+          feature.geometry.type
+        )
+      ) continue;
+
+      const color = categoryMeta(feature.category).color;
+      const select = (event: L.LeafletMouseEvent) => {
+        L.DomEvent.stopPropagation(event);
+        focusFeature(feature);
+      };
+
+      // The visible geometry remains faithful to its physical role.  A second,
+      // almost transparent layer supplies a usable hit target for thin river
+      // lines and polygon interiors without changing the displayed geometry.
+      L.geoJSON(feature.geometry as GeoJSON.GeoJsonObject, {
+        pane: APP_GEOMETRIES_PANE,
+        interactive: true,
+        bubblingMouseEvents: false,
+        style: {
+          color,
+          weight: feature.geometry.type.includes("Line") ? 3 : 2,
+          opacity: .92,
+          fillColor: color,
+          fillOpacity: feature.geometry.type.includes("Polygon") ? .18 : 0,
+        },
+      }).on("click", select).addTo(layer);
+
+      L.geoJSON(feature.geometry as GeoJSON.GeoJsonObject, {
+        pane: APP_GEOMETRY_HIT_PANE,
+        interactive: true,
+        bubblingMouseEvents: false,
+        style: {
+          color,
+          weight: feature.geometry.type.includes("Line") ? 16 : 8,
+          opacity: .001,
+          fillColor: color,
+          fillOpacity: feature.geometry.type.includes("Polygon") ? .001 : 0,
+        },
+      }).on("click", select).addTo(layer);
+    }
+
+    return () => {
+      layer.clearLayers();
+    };
+  }, [focusFeature, visibleFeatures]);
+
 
   useEffect(() => {
     const map = mapRef.current;
@@ -726,9 +795,27 @@ export default function MapPage() {
     const bounds: L.LatLngExpression[] = [];
 
     for (const feature of visibleFeatures) {
+      const select = (event: L.LeafletMouseEvent) => {
+        L.DomEvent.stopPropagation(event);
+        focusFeature(feature);
+      };
+      L.circleMarker([feature.lat, feature.lon], {
+        pane: APP_MARKERS_PANE,
+        radius: 15,
+        stroke: false,
+        fill: true,
+        fillOpacity: .001,
+        interactive: true,
+        bubblingMouseEvents: false,
+      }).on("click", select).addTo(layer);
+
       const marker = L.circleMarker(
         [feature.lat, feature.lon],
-        markerStyle(feature, feature.id === selectedId)
+        {
+          ...markerStyle(feature, feature.id === selectedId),
+          interactive: true,
+          bubblingMouseEvents: false,
+        }
       );
 
       marker
@@ -739,7 +826,7 @@ export default function MapPage() {
             pane: APP_TOOLTIPS_PANE,
           }
         )
-        .on("click", () => focusFeature(feature))
+        .on("click", select)
         .addTo(layer);
 
       markersRef.current.set(feature.id, marker);
