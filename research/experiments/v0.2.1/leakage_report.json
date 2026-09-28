@@ -1,0 +1,23 @@
+{
+  "schema": "ai-energy-leakage-audit/v1",
+  "dataset_manifest_sha256": "415136c2771a8546dc4b5dff5d34d07077b50a9b5c0f53175dfd7085b0c1e4e6",
+  "benchmark_manifest_sha256": "75e7440fe3f670c71a13ee089c866d76e8564d1772c3d1e5e56522fb2c19a046",
+  "entity_leakage_internal": {},
+  "document_leakage_internal": {},
+  "fact_leakage_internal": {},
+  "time_series_leakage_internal": {},
+  "exact_question_leakage": {},
+  "template_reuse_across_splits": 6,
+  "template_reuse_interpretation": "Template reuse alone is not evidence leakage; entity/document/fact/time-series isolation is enforced.",
+  "benchmark_dev_entity_overlap_with_sft_train": [],
+  "benchmark_test_entity_overlap_with_sft_train": [],
+  "entity_leakage_by_required_type": {
+    "hydrological_station": [],
+    "hydropower_plant": [],
+    "river": [],
+    "reservoir": []
+  },
+  "hpp_system_chain_policy": "all referenced HPP/river/reservoir/station entities are unioned before split",
+  "lineage_errors": {},
+  "source_asset_contract": "Every evidence reference resolves either to an immutable Bronze SourceAsset or to an existing checksummed derived artifact; placeholder and unknown asset IDs fail the audit."
+}

@@ -1,0 +1,81 @@
+{
+  "schema": "ai-energy-grounded-sft/v1",
+  "version": "v0.2.1",
+  "snapshot_id": "research-v0.2-9a38b76d8f5d0228",
+  "derivation": "frozen v0.2 SFT plus deterministic renderings of frozen HPP closure evidence",
+  "base_manifest": "research/snapshots/v0.2/sft/manifest.json",
+  "base_manifest_sha256": "48167500c456e89480abf2f0531a88f91db6627e675f25099cc0611933b7b84b",
+  "hpp_closure_sha256": "56fa3fbb3ef51cd421c41249b47e9f00bef2a6863d0baf248c9c7b78637c817d",
+  "source_asset_lineage": {
+    "path": "research/datasets/sft-v0.2.1/source_asset_lineage.json",
+    "sha256": "78d562b320d94a7a629c56c368c5993c698f263b3eb7d82e625e8b127becf29f",
+    "entries": 2
+  },
+  "scope": "Ile-Balkhash Basin",
+  "temporal_window": [
+    "2024-01-01",
+    "2026-09-28"
+  ],
+  "format": "chat-completions JSONL",
+  "split_policy": "connected components across all resolved entities and source documents; deterministic 90/5/5",
+  "examples": 3836,
+  "added_cross_domain_examples": 100,
+  "removed_for_benchmark_entity_holdout": 398,
+  "benchmark_manifest": "research/benchmarks/v0.2.1/manifest.json",
+  "benchmark_manifest_sha256": "75e7440fe3f670c71a13ee089c866d76e8564d1772c3d1e5e56522fb2c19a046",
+  "evaluation_holdout_entities": 36,
+  "files": {
+    "train": {
+      "path": "research/datasets/sft-v0.2.1/train.jsonl",
+      "examples": 3750,
+      "sha256": "28a763294df2842b36be98728c5a1ff9458b59a703a1f27446ed2924b73ebff4"
+    },
+    "validation": {
+      "path": "research/datasets/sft-v0.2.1/validation.jsonl",
+      "examples": 10,
+      "sha256": "acb0a5ee001e6a53af057783a99f203290622d3a87a7cded3c4847acff9c190c"
+    },
+    "test": {
+      "path": "research/datasets/sft-v0.2.1/test.jsonl",
+      "examples": 76,
+      "sha256": "3c6070697495dc5eabb4ec9f1b7bad72b5a744708447536b640462c04b293446"
+    }
+  },
+  "frozen_association_rows": {
+    "path": "research/datasets/sft-v0.2.1/frozen_association_rows.json",
+    "rows": 46,
+    "sha256": "4f10a06ac2cf81d3134d1d00cf0a0950a72fd69cbcdd9daa94a03d2218f08c57"
+  },
+  "task_types": {
+    "ABSTENTION": 1,
+    "ALIAS_RESOLUTION": 34,
+    "CONFLICT": 1,
+    "CROSS_STORE": 1,
+    "CROSS_STORE_HPP_HYDROLOGY": 14,
+    "EARTH_OBSERVATION": 22,
+    "ENTITY_RESOLUTION": 24,
+    "HPP_CAPACITY": 4,
+    "HPP_GENERATION": 6,
+    "HPP_RELATION": 10,
+    "HPP_RESERVOIR_RESOLUTION": 4,
+    "HPP_RIVER_RESOLUTION": 4,
+    "HPP_STATION_SELECTION": 4,
+    "HYDROLOGY_GENERATION_ALIGNMENT": 14,
+    "HYDROPOST_ANALYSIS": 654,
+    "LAGGED_ASSOCIATION": 46,
+    "MISSING_EVIDENCE": 1,
+    "NUMERIC_RETRIEVAL": 665,
+    "OUT_OF_SCOPE": 40,
+    "PARTIAL_EVIDENCE": 1,
+    "PROVENANCE": 669,
+    "RIVER_TOPOLOGY": 21,
+    "SPATIAL": 6,
+    "TEMPORAL_OVERLAP": 14,
+    "TEMPORAL_RETRIEVAL": 654,
+    "TIME_SERIES_SUMMARY": 614,
+    "WATERBODY_RELATION": 103,
+    "WATER_QUALITY": 205
+  },
+  "synthetic_facts": 0,
+  "hidden_reasoning": false
+}

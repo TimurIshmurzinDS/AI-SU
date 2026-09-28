@@ -1,0 +1,30 @@
+{
+  "schema": "ai-energy-hpp-relation-source-assets/v1",
+  "purpose": "Resolve canonical assertion source keys to immutable Bronze SourceAssets.",
+  "entries": {
+    "web:ili-balkhash-hydrography-v14.5q:moynak_official": {
+      "asset_id": "asset_e15ae785116e46209ccaedc08d3c3544",
+      "source_name": "Samruk-Energy",
+      "source_url": "https://samruk-energy.kz/en/company/group-of-companies/ao-mojnakskaya-gidroelektrostantsiya-imeni-u-d-kantaeva",
+      "sha256": "b77f0ea865fac0acf76923ce56d576989cb2acd296a083194fd1be26d2ca22d3",
+      "size_bytes": 41106,
+      "retrieved_at": "2026-09-28T06:05:44.405044+00:00",
+      "publication_date": null,
+      "stored_path": "storage/bronze/objects/b7/b77f0ea865fac0acf76923ce56d576989cb2acd296a083194fd1be26d2ca22d3/original.html",
+      "ingestion_id": "ing_a7a6c3d00ccc4dbd859b4ccc2e3ffb73",
+      "status": "raw_saved"
+    },
+    "web:ili-balkhash-hydrography-v14.5q:samruk_water_sources": {
+      "asset_id": "asset_83fc5752bdd04140aded76cf5badc77c",
+      "source_name": "Samruk-Energy",
+      "source_url": "https://ar2019.samruk-energy.kz/en/ecology_category.php",
+      "sha256": "3df22dab45ef2182900a09eca354f5de9eaffdd46276ad0ce2b7f8a7760b24ea",
+      "size_bytes": 1723746,
+      "retrieved_at": "2026-09-28T06:05:45.314327+00:00",
+      "publication_date": null,
+      "stored_path": "storage/bronze/objects/3d/3df22dab45ef2182900a09eca354f5de9eaffdd46276ad0ce2b7f8a7760b24ea/original.php",
+      "ingestion_id": "ing_23c74f32f8ef4137889544a85449163f",
+      "status": "raw_saved"
+    }
+  }
+}
