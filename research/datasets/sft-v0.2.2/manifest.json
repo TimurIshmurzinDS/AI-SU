@@ -1,7 +1,7 @@
 {
   "schema": "ai-energy-grounded-sft/v2",
   "version": "v0.2.2",
-  "created_at": "2026-09-28T11:39:05.865036+00:00",
+  "created_at": "2026-09-28T11:47:02.321541+00:00",
   "snapshot_id": "research-v0.2-9a38b76d8f5d0228",
   "derivation": "Evidence-conditioned response-contract correction from leakage-safe v0.2.1 TRAIN universe",
   "source_dataset": "research/datasets/sft-v0.2.1",
@@ -10,7 +10,7 @@
   "response_contract": "research/training/v0.2.2/response_contract.json",
   "response_contract_sha256": "7fd5fed4ab2766866691a3cc09a1f0ecbe556f9d804b8d877d7b5ace18406997",
   "builder": "scripts/build_sft_v022.py",
-  "builder_sha256": "35e1a04eaf09164d1032f1fc370a1d5e63f5209f98eec0bbb65b3a92fe46919c",
+  "builder_sha256": "75c87597f53b0aa722bbf6b6e54620739d4d51be6e573ed19c86f1501b6e5430",
   "dev_used_for_generation": false,
   "final_test_used": false,
   "synthetic_facts": 0,
@@ -28,34 +28,30 @@
     "train_candidates": 4996,
     "validation_candidates": 40,
     "train_excluded_by_token_gate": {
-      "sequence_over_throughput_gate_400": 30,
-      "sequence_over_throughput_gate_420": 43
+      "sequence_over_throughput_gate_380": 158
     },
     "validation_excluded_by_token_gate": {},
     "training_max_sequence_tokens": 512,
-    "candidate_throughput_gate_tokens": {
-      "default": 400,
-      "hpp_hydrology": 420
-    },
+    "candidate_throughput_gate_tokens": 380,
     "max_target_tokens": 192
   },
   "files": {
     "train": {
       "path": "research/datasets/sft-v0.2.2/train.jsonl",
-      "examples": 4923,
-      "sha256": "9a20aeb7c1b610a304d1b64971e0fbb77f82c62242502f13a5b5aac97fe90343"
+      "examples": 4838,
+      "sha256": "d23b0abfb67adb8516998c4989ac1f36626540c01c3952cabee705918419cb93"
     },
     "validation": {
       "path": "research/datasets/sft-v0.2.2/validation.jsonl",
       "examples": 40,
-      "sha256": "aa1a4e7713596336c9b9a20cbdb094ec8a875ac9b32c054ee727a550cbf066ce"
+      "sha256": "2d4fbdf4d2b8c2339231fea30d21ac81f2f22a39a7c712462228cd6bc84739d1"
     }
   },
   "behavior_distribution": {
     "ABSTAIN": 634,
-    "ANSWER": 3456,
+    "ANSWER": 3464,
     "PARTIAL": 3,
-    "RETRIEVE_MORE": 830
+    "RETRIEVE_MORE": 737
   },
   "task_family_distribution": {
     "ABSTENTION": 4,
@@ -67,23 +63,23 @@
     "HPP_CAPACITY": 16,
     "HPP_GENERATION": 16,
     "HPP_RELATION": 40,
-    "HPP_RESERVOIR_RESOLUTION": 13,
-    "HPP_RIVER_RESOLUTION": 13,
-    "HPP_STATION_SELECTION": 13,
-    "HYDROLOGY_GENERATION_ALIGNMENT": 56,
-    "HYDROPOST_ANALYSIS": 598,
-    "LAGGED_ASSOCIATION": 150,
+    "HPP_RESERVOIR_RESOLUTION": 9,
+    "HPP_RIVER_RESOLUTION": 11,
+    "HPP_STATION_SELECTION": 10,
+    "HYDROLOGY_GENERATION_ALIGNMENT": 55,
+    "HYDROPOST_ANALYSIS": 600,
+    "LAGGED_ASSOCIATION": 66,
     "MISSING_EVIDENCE": 4,
-    "NUMERIC_RETRIEVAL": 596,
+    "NUMERIC_RETRIEVAL": 600,
     "OUT_OF_SCOPE": 144,
     "PARTIAL_EVIDENCE": 4,
-    "PROVENANCE": 599,
+    "PROVENANCE": 600,
     "RIVER_TOPOLOGY": 60,
     "SPATIAL": 24,
     "TEMPORAL_OVERLAP": 56,
     "TEMPORAL_RETRIEVAL": 600,
-    "TIME_SERIES_SUMMARY": 599,
-    "WATERBODY_RELATION": 366,
+    "TIME_SERIES_SUMMARY": 600,
+    "WATERBODY_RELATION": 367,
     "WATER_QUALITY": 600
   },
   "domain_distribution": {
@@ -92,13 +88,13 @@
     "entity_resolution": 220,
     "hpp": 56,
     "hpp_generation": 16,
-    "hpp_hydrology": 357,
-    "lakes_reservoirs": 366,
+    "hpp_hydrology": 263,
+    "lakes_reservoirs": 367,
     "negative": 12,
     "out_of_scope": 144,
-    "provenance": 599,
+    "provenance": 600,
     "spatial": 24,
-    "station_hydrology": 2393,
+    "station_hydrology": 2400,
     "topology": 60,
     "water_quality": 600
   }

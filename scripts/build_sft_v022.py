@@ -142,14 +142,13 @@ def prompt(query: str, evidence_mode: str, items: list[dict[str, Any]]) -> list[
     )
     return [
         {"role": "system", "content": (
-            "AI-For-Energy Ile-Balkhash planner. Return JSON only; no chain-of-thought. Use only supplied "
-            "evidence, cite factual claims, never infer identity by similarity/proximity, and never treat "
-            "missing as zero. Decisions: SATISFIED, INSUFFICIENT, CONFLICTING, NOT_APPLICABLE."
+            "AI-For-Energy. JSON only; no CoT. Use and cite supplied evidence. Missing is not zero; "
+            "never infer identity. decision: SATISFIED, INSUFFICIENT, CONFLICTING, or NOT_APPLICABLE."
         )},
         {"role": "user", "content": (
             f"Question: {query}\nEvidence mode: {evidence_mode}\nEvidence:\n"
             f"{context if context else '[none supplied]'}\n"
-            "Return exact six-key production JSON; answer <=35 words."
+            "Return the exact six-key production JSON."
         )},
     ]
 
@@ -269,7 +268,7 @@ def enforce_frozen_token_limits(rows: list[dict[str, Any]]) -> tuple[list[dict[s
         if target_tokens > 192:
             reasons["target_over_192"] += 1
         else:
-            throughput_gate = 420 if row.get("domain") == "hpp_hydrology" else 400
+            throughput_gate = 380
             if len(sequence["input_ids"]) > throughput_gate:
                 reasons[f"sequence_over_throughput_gate_{throughput_gate}"] += 1
             else:
@@ -312,7 +311,7 @@ def main() -> int:
                       "train_excluded_by_token_gate": train_excluded,
                       "validation_excluded_by_token_gate": validation_excluded,
                       "training_max_sequence_tokens": 512,
-                      "candidate_throughput_gate_tokens": {"default": 400, "hpp_hydrology": 420},
+                      "candidate_throughput_gate_tokens": 380,
                       "max_target_tokens": 192},
         "files": {
             "train": {"path": train_path.relative_to(ROOT).as_posix(), "examples": len(train), "sha256": file_sha(train_path)},
