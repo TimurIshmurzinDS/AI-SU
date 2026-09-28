@@ -68,6 +68,7 @@ def dwh_snapshot() -> dict[str, Any]:
         tables = sorted(inspector.get_table_names())
         views = sorted(inspector.get_view_names())
         counts: dict[str, int | None] = {}
+        view_counts: dict[str, int | None] = {}
 
         with engine.connect() as conn:
             for name in tables:
@@ -79,6 +80,15 @@ def dwh_snapshot() -> dict[str, Any]:
                     )
                 except Exception:
                     counts[name] = None
+            for name in views:
+                try:
+                    view_counts[name] = int(
+                        conn.execute(
+                            text(f"SELECT COUNT(*) FROM {_quote(engine, name)}")
+                        ).scalar_one()
+                    )
+                except Exception:
+                    view_counts[name] = None
 
         observation_range = None
         observation_columns: list[str] = []
@@ -128,6 +138,7 @@ def dwh_snapshot() -> dict[str, Any]:
             "table_names": tables,
             "view_names": views,
             "counts": counts,
+            "view_counts": view_counts,
             "fact_observation_columns": observation_columns,
             "observation_range": observation_range,
         }

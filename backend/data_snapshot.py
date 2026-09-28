@@ -41,9 +41,21 @@ def _normalized_count() -> int:
 def collect_counts(*, include_map: bool = True) -> dict[str, Any]:
     dwh = dwh_snapshot()
     graph = graph_snapshot()
+    view_names = list(dwh.get("view_names") or [])
+    view_counts = dict(dwh.get("view_counts") or {})
+    hpp_hydrology_views = {
+        name: view_counts.get(name)
+        for name in view_names
+        if name.startswith("vw_hpp_hydrology_")
+    }
     result: dict[str, Any] = {
         "dwh": {"status": dwh.get("status"), "tables": dwh.get("tables"),
-                "views": dwh.get("views"), "counts": dwh.get("counts", {})},
+                "views": dwh.get("views"),
+                "table_names": list(dwh.get("table_names") or []),
+                "view_names": view_names,
+                "counts": dwh.get("counts", {}),
+                "view_counts": view_counts,
+                "hpp_hydrology_analytical_views": hpp_hydrology_views},
         "graphdb": {"status": graph.get("status"),
                     "semantic_triples": graph.get("semantic_triples"),
                     "provenance_triples": graph.get("provenance_triples")},
