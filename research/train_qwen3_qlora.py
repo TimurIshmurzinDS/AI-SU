@@ -27,6 +27,7 @@ from transformers import (
     AutoTokenizer,
     BitsAndBytesConfig,
     Trainer,
+    TrainerCallback,
     TrainingArguments,
     set_seed,
 )
@@ -89,6 +90,18 @@ class AssistantOnlyCollator:
         return {key: torch.tensor(value, dtype=torch.long) for key, value in result.items()}
 
 
+class StopAtStepCallback(TrainerCallback):
+    """Stop a process at a chunk boundary without changing scheduler horizon."""
+    def __init__(self, stop_at_step: int):
+        self.stop_at_step = stop_at_step
+
+    def on_step_end(self, args, state, control, **kwargs):
+        if state.global_step >= self.stop_at_step:
+            control.should_save = True
+            control.should_training_stop = True
+        return control
+
+
 def latest_checkpoint(output_dir: Path) -> Path | None:
     checkpoints = []
     for path in output_dir.glob("checkpoint-*"):
@@ -123,6 +136,7 @@ def main() -> int:
     parser.add_argument("--eval-steps", type=int)
     parser.add_argument("--resume", choices=("none", "auto"), default="none")
     parser.add_argument("--run-kind", choices=("smoke", "full"), default="full")
+    parser.add_argument("--stop-at-step", type=int)
     args = parser.parse_args()
     config = json.loads(args.config.read_text(encoding="utf-8"))
     output_dir = (args.output_dir or ROOT / config["outputs"]["checkpoint_directory"]).resolve()
@@ -217,6 +231,7 @@ def main() -> int:
             model=model, args=train_args, train_dataset=train_set, eval_dataset=eval_set,
             data_collator=AssistantOnlyCollator(tokenizer.pad_token_id),
             processing_class=tokenizer,
+            callbacks=([StopAtStepCallback(args.stop_at_step)] if args.stop_at_step else None),
         )
         result = trainer.train(resume_from_checkpoint=str(resume_checkpoint) if resume_checkpoint else None)
         final_adapter = output_dir / "final-adapter"
