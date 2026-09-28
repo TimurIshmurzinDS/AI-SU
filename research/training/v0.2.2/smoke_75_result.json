@@ -1,0 +1,44 @@
+{
+  "schema": "ai-energy-qlora-smoke-result/v1",
+  "version": "v0.2.2-pre-correction",
+  "status": "DEV_GATE_FAILED",
+  "checkpoint": 75,
+  "checkpoint_tree_sha256": "97e6d2a729d6060cbdc47cef8d5f34cd8cd4a8d88f7f1be7af712fc3423eafd0",
+  "adapter_sha256": "201952b8f1b4c72ed265d6fc7cc53356dd1d20d61f287a03eee9cdfac6494054",
+  "training": {
+    "unique_optimizer_steps": 75,
+    "mean_train_loss": 1.8945546666666666,
+    "first_10_mean_loss": 3.20073,
+    "last_10_mean_loss": 1.3227,
+    "sft_validation_loss": 1.2056041955947876,
+    "peak_vram_bytes": 10737805312
+  },
+  "frozen_dev": {
+    "evaluation_contract_commit": "e832848f6352935fd8d9dea5ba2184c5acfe443d",
+    "final_test_used": false,
+    "raw_predictions_sha256": "83969ea4900fe55d41281a9f4f1a4827148259b6869b45bfdd980afd2aee97d7",
+    "summary_sha256": "35605b1d34cdbd0b350d03efb07aff2a76c24249ad35f3b3eaa606a6a0ba8158",
+    "D_QLORA_NO_EVIDENCE": {
+      "decision_correct": 0.0,
+      "answer_correct": 0.0,
+      "faithful": 0.0,
+      "abstention_f1": 0.8181818181818181,
+      "unsupported_assertion_rate": 1.0
+    },
+    "E_QLORA_EVIDENCE_PIPELINE": {
+      "decision_correct": 0.7307692307692307,
+      "answer_correct": 0.5,
+      "provenance_correct": 0.6538461538461539,
+      "faithful": 0.6538461538461539,
+      "abstention_f1": 0.823529411764706,
+      "unsupported_assertion_rate": 0.34615384615384615
+    },
+    "non_json_or_truncated_outputs": 3,
+    "gate_reasons": [
+      "D_DECISION_AND_ANSWER_ZERO",
+      "D_NOT_APPLICABLE_TEMPLATE_COLLAPSE_26_OF_26",
+      "E_TRUNCATED_OUTPUT_3_OF_26"
+    ]
+  },
+  "action": "FULL_TRAINING_NOT_STARTED; training-design correction and repeat smoke required"
+}

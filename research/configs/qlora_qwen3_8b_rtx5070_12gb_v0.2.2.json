@@ -4,10 +4,10 @@
   "snapshot_id": "research-v0.2-9a38b76d8f5d0228",
   "dataset": {
     "manifest": "research/datasets/sft-v0.2.2/manifest.json",
-    "manifest_sha256": "393ecd1ae7608f0b4e6546f65fc4a1f8e174c3d0c16a7d8368d80598d0650c64",
+    "manifest_sha256": "b44b3d622c1651fd70db6704598cbbb8de3e55668aa1ca1038726fe6c58c2fcb",
     "train": "research/datasets/sft-v0.2.2/train.jsonl",
     "validation": "research/datasets/sft-v0.2.2/validation.jsonl",
-    "train_examples": 4828,
+    "train_examples": 4711,
     "validation_examples": 40,
     "leakage_safe_grouping": "inherited v0.2.1 connected components; zero entity/asset/evidence/derivation overlap"
   },
@@ -60,9 +60,10 @@
     "packing": false,
     "train_on_assistant_responses_only": true,
     "hidden_chain_of_thought": false,
-    "audit_p99_sequence_tokens": 343,
-    "audit_max_sequence_tokens": 350,
-    "audit_max_target_tokens": 155
+    "audit_p99_sequence_tokens": 452,
+    "audit_max_sequence_tokens": 480,
+    "audit_max_target_tokens": 157,
+    "inference_context_note": "The adapter does not reduce the base model context capability; 8K production context is an inference budget and is not allocated as padding during 12 GB single-GPU SFT."
   },
   "training": {
     "seed": 20260928,
@@ -89,14 +90,14 @@
     "resume_from_checkpoint": "AUTO_IF_PRESENT"
   },
   "smoke": {
-    "optimizer_steps": 75,
-    "save_steps": 75,
-    "eval_steps": 75,
+    "optimizer_steps": 100,
+    "save_steps": 100,
+    "eval_steps": 100,
     "full_training_requires_dev_gate": true
   },
   "outputs": {
     "checkpoint_directory": "research/checkpoints/qwen3-8b-qlora-v0.2.2",
     "logging_directory": "research/runs/qwen3-8b-qlora-v0.2.2"
   },
-  "status": "AUDITED_READY_FOR_SMOKE"
+  "status": "AUDITED_READY_FOR_REPEAT_SMOKE_AFTER_DEV_DIAGNOSTIC"
 }

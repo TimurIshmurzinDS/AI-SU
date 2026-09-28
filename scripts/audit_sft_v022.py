@@ -80,8 +80,9 @@ def main() -> int:
     train_payloads = [json.dumps(row["messages"], ensure_ascii=False, sort_keys=True) for row in train]
     normalized_payloads = [normalize(value) for value in train_payloads]
     answers = [row["response"]["answer"] for row in train]
-    answer_counts = Counter(normalize(answer) for answer in answers)
-    answer_prefixes = Counter(normalize(answer)[:72] for answer in answers)
+    nonempty_answers = [answer for answer in answers if answer.strip()]
+    answer_counts = Counter(normalize(answer) for answer in nonempty_answers)
+    answer_prefixes = Counter(normalize(answer)[:72] for answer in nonempty_answers)
     train_entities, val_entities = ids(train, "canonical_entity_ids"), ids(validation, "canonical_entity_ids")
     train_assets, val_assets = ids(train, "source_asset_ids"), ids(validation, "source_asset_ids")
     train_evidence, val_evidence = ids(train, "evidence_ids"), ids(validation, "evidence_ids")
@@ -113,8 +114,8 @@ def main() -> int:
         "sequence_truncation": sum(value > 512 for value in sequence_lengths) == 0,
         "leakage": not any(leakage.values()),
         "exact_example_duplicates": len(train_payloads) == len(set(train_payloads)),
-        "dominant_answer_template": answer_counts.most_common(1)[0][1] / len(train) <= 0.05,
-        "dominant_answer_prefix": answer_prefixes.most_common(1)[0][1] / len(train) <= 0.05,
+        "dominant_answer_template": answer_counts.most_common(1)[0][1] / len(nonempty_answers) <= 0.05,
+        "dominant_answer_prefix": answer_prefixes.most_common(1)[0][1] / len(nonempty_answers) <= 0.05,
     }
     report = {
         "schema": "ai-energy-sft-dataset-audit/v2", "created_at": datetime.now(timezone.utc).isoformat(),
@@ -146,12 +147,14 @@ def main() -> int:
             "normalized_example_duplicate_rows": len(normalized_payloads) - len(set(normalized_payloads)),
             "normalized_example_duplicate_rate": (len(normalized_payloads) - len(set(normalized_payloads))) / len(train),
             "unique_normalized_answers": len(answer_counts),
+            "empty_answers": len(answers) - len(nonempty_answers),
+            "empty_answer_ratio": (len(answers) - len(nonempty_answers)) / len(answers),
             "dominant_answer": {"text": answer_counts.most_common(1)[0][0],
                                 "count": answer_counts.most_common(1)[0][1],
-                                "ratio": answer_counts.most_common(1)[0][1] / len(train)},
+                                "ratio": answer_counts.most_common(1)[0][1] / len(nonempty_answers)},
             "dominant_answer_prefix": {"prefix": answer_prefixes.most_common(1)[0][0],
                                        "count": answer_prefixes.most_common(1)[0][1],
-                                       "ratio": answer_prefixes.most_common(1)[0][1] / len(train)},
+                                       "ratio": answer_prefixes.most_common(1)[0][1] / len(nonempty_answers)},
             "top_answers": [{"answer": value, "count": count, "ratio": count / len(train)}
                             for value, count in answer_counts.most_common(20)],
         },

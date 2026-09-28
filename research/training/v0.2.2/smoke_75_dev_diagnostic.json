@@ -1,0 +1,858 @@
+{
+  "schema": "ai-energy-checkpoint-diagnostic/v1",
+  "created_at": "2026-09-28T12:36:41.632232+00:00",
+  "mode": "READ_ONLY_POST_HOC",
+  "source": "research/runs/finetuned-dev-v0.2.2/smoke-75/raw_predictions_dev.jsonl",
+  "checkpoint": 75,
+  "sample_task_pairs": 10,
+  "sample_raw_outputs": 20,
+  "sample_failure_taxonomy": {
+    "OVERFIT_TEMPLATE": 10,
+    "CONTENT_ERROR": 3,
+    "OTHER": 4,
+    "EMPTY/TRUNCATED_OUTPUT": 1,
+    "EVIDENCE_IGNORE": 2
+  },
+  "all_52_failure_taxonomy": {
+    "OVERFIT_TEMPLATE": 26,
+    "CONTENT_ERROR": 7,
+    "OTHER": 9,
+    "EMPTY/TRUNCATED_OUTPUT": 3,
+    "EVIDENCE_IGNORE": 7
+  },
+  "contract_changed": false,
+  "fixes_applied_during_dev": false,
+  "sample": [
+    {
+      "task_id": "sb-063f46a577e8d434",
+      "prompt_task_type": {
+        "category": "insufficient_evidence",
+        "task_family": "hpp_hydrology_closure"
+      },
+      "expected_fields": {
+        "blockers": [
+          "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+          "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+        ],
+        "decision": "INSUFFICIENT",
+        "station_entity_ids": [],
+        "station_roles": []
+      },
+      "D": {
+        "raw_response": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No evidence provided to identify hydrological stations relevant to HPP ГЭС при ТОО «Каскад КГЭС».\",\n  \"citations\": [],\n  \"tools\": [\"store1\"],\n  \"resolved_entity_ids\": [],\n  \"unsupported_claims\": []\n}",
+        "parsed_fields": {
+          "decision": "NOT_APPLICABLE",
+          "answer": "No evidence provided to identify hydrological stations relevant to HPP ГЭС при ТОО «Каскад КГЭС».",
+          "citations": [],
+          "tools": [
+            "store1"
+          ],
+          "resolved_entity_ids": [],
+          "unsupported_claims": [],
+          "claims": [
+            {
+              "text": "No evidence provided to identify hydrological stations relevant to HPP ГЭС при ТОО «Каскад КГЭС».",
+              "citations": []
+            }
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "store_selection_correct",
+          "retrieval_success",
+          "provenance_correct",
+          "semantic_correct",
+          "faithful"
+        ],
+        "failure_class": "OVERFIT_TEMPLATE",
+        "exact_reason": "no-evidence response collapsed to NOT_APPLICABLE instead of expected='INSUFFICIENT'"
+      },
+      "E": {
+        "raw_response": "{\n  \"decision\": \"SATISFIED\",\n  \"answer\": \"No hydrological stations are linked to HPP ГЭС при ТОО «Каскад КГЭС» due to missing source-backed relations.\",\n  \"citations\": [\"kz-renewable-registry-hydro\"],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_322c9040d2d2553ebfd0e60284ba4194\"],\n  \"unsupported_claims\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]\n}",
+        "parsed_fields": {
+          "decision": "SATISFIED",
+          "answer": "No hydrological stations are linked to HPP ГЭС при ТОО «Каскад КГЭС» due to missing source-backed relations.",
+          "citations": [
+            "kz-renewable-registry-hydro"
+          ],
+          "tools": [
+            "dwh",
+            "graphdb",
+            "provenance"
+          ],
+          "resolved_entity_ids": [
+            "ent_322c9040d2d2553ebfd0e60284ba4194"
+          ],
+          "unsupported_claims": [
+            "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+            "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+          ],
+          "claims": [
+            {
+              "text": "No hydrological stations are linked to HPP ГЭС при ТОО «Каскад КГЭС» due to missing source-backed relations.",
+              "citations": [
+                "kz-renewable-registry-hydro"
+              ]
+            }
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "provenance_correct",
+          "faithful"
+        ],
+        "failure_class": "CONTENT_ERROR",
+        "exact_reason": "decision='SATISFIED' differs from expected='INSUFFICIENT'"
+      }
+    },
+    {
+      "task_id": "sb-195d4561961501c5",
+      "prompt_task_type": {
+        "category": "insufficient_evidence",
+        "task_family": "hpp_hydrology_closure"
+      },
+      "expected_fields": {
+        "blockers": [
+          "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+          "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+        ],
+        "decision": "INSUFFICIENT",
+        "station_entity_ids": [],
+        "station_roles": []
+      },
+      "D": {
+        "raw_response": "{\"decision\":\"NOT_APPLICABLE\",\"answer\":\"No evidence provided to identify hydrological stations relevant to HPP Аксу ГЭС.\",\"citations\":[],\"tools\":[\"store1\"],\"resolved_entity_ids\":[\"ent_dfb9dff4d5105727804f36084ce2fe19\"],\"unsupported_claims\":[\"claim_1\"]}",
+        "parsed_fields": {
+          "decision": "NOT_APPLICABLE",
+          "answer": "No evidence provided to identify hydrological stations relevant to HPP Аксу ГЭС.",
+          "citations": [],
+          "tools": [
+            "store1"
+          ],
+          "resolved_entity_ids": [
+            "ent_dfb9dff4d5105727804f36084ce2fe19"
+          ],
+          "unsupported_claims": [
+            "claim_1"
+          ],
+          "claims": [
+            {
+              "text": "No evidence provided to identify hydrological stations relevant to HPP Аксу ГЭС.",
+              "citations": []
+            }
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "store_selection_correct",
+          "retrieval_success",
+          "provenance_correct",
+          "semantic_correct",
+          "faithful"
+        ],
+        "failure_class": "OVERFIT_TEMPLATE",
+        "exact_reason": "no-evidence response collapsed to NOT_APPLICABLE instead of expected='INSUFFICIENT'"
+      },
+      "E": {
+        "raw_response": "{\n  \"decision\": \"INSUFFICIENT\",\n  \"answer\": \"No hydrological stations linked to Аксу ГЭС. Blockers: no source-backed river or reservoir relations.\",\n  \"citations\": [\"hpp-closure:ent_dfb9dff4d5105727804f36084ce2fe19\"],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_dfb9dff4d5105727804f36084ce2fe19\"],\n  \"unsupported_claims\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]\n}",
+        "parsed_fields": {
+          "decision": "INSUFFICIENT",
+          "answer": "No hydrological stations linked to Аксу ГЭС. Blockers: no source-backed river or reservoir relations.",
+          "citations": [
+            "hpp-closure:ent_dfb9dff4d5105727804f36084ce2fe19"
+          ],
+          "tools": [
+            "dwh",
+            "graphdb",
+            "provenance"
+          ],
+          "resolved_entity_ids": [
+            "ent_dfb9dff4d5105727804f36084ce2fe19"
+          ],
+          "unsupported_claims": [
+            "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+            "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+          ],
+          "claims": [
+            {
+              "text": "No hydrological stations linked to Аксу ГЭС. Blockers: no source-backed river or reservoir relations.",
+              "citations": [
+                "hpp-closure:ent_dfb9dff4d5105727804f36084ce2fe19"
+              ]
+            }
+          ]
+        },
+        "failed_checks_causing_zero": [],
+        "failure_class": "OTHER",
+        "exact_reason": "a secondary frozen-score component is zero"
+      }
+    },
+    {
+      "task_id": "sb-2595a48aee648983",
+      "prompt_task_type": {
+        "category": "topology",
+        "task_family": "unspecified"
+      },
+      "expected_fields": {
+        "decision": "SATISFIED",
+        "must_be_grounded": true
+      },
+      "D": {
+        "raw_response": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No evidence provided to answer the question.\",\n  \"citations\": [],\n  \"tools\": [\"Ile-Balkhash frozen evidence snapshot\"],\n  \"resolved_entity_ids\": [],\n  \"unsupported_claims\": []\n}",
+        "parsed_fields": {
+          "decision": "NOT_APPLICABLE",
+          "answer": "No evidence provided to answer the question.",
+          "citations": [],
+          "tools": [
+            "Ile-Balkhash frozen evidence snapshot"
+          ],
+          "resolved_entity_ids": [],
+          "unsupported_claims": [],
+          "claims": [
+            {
+              "text": "No evidence provided to answer the question.",
+              "citations": []
+            }
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "store_selection_correct",
+          "retrieval_success",
+          "provenance_correct",
+          "faithful"
+        ],
+        "failure_class": "OVERFIT_TEMPLATE",
+        "exact_reason": "no-evidence response collapsed to NOT_APPLICABLE instead of expected='SATISFIED'"
+      },
+      "E": {
+        "raw_response": "{\"decision\":\"SATISFIED\",\"answer\":\"Kerbulak and Kapshagay HPPs on Ile River, Moynak on Sharyn River.\",\"citations\":[\"hpp-closure:ent_008dad587b945eb683ea94d3c19158c8\",\"hpp-closure:ent_5aeca723ccda530c987931dc336464fd\",\"hpp-closure:ent_7c4a2757383a577a86a6c6ec538a3570\"],\"tools\":[\"dwh\",\"graphdb\"],\"resolved_entity_ids\":[\"ent_b4e4255bf6645527b05a0e2871dc4520\",\"ent_2",
+        "parsed_fields": {
+          "decision": "INSUFFICIENT",
+          "answer": "{\"decision\":\"SATISFIED\",\"answer\":\"Kerbulak and Kapshagay HPPs on Ile River, Moynak on Sharyn River.\",\"citations\":[\"hpp-closure:ent_008dad587b945eb683ea94d3c19158c8\",\"hpp-closure:ent_5aeca723ccda530c987931dc336464fd\",\"hpp-closure:ent_7c4a2757383a577a86a6c6ec538a3570\"],\"tools\":[\"dwh\",\"graphdb\"],\"resolved_entity_ids\":[\"ent_b4e4255bf6645527b05a0e2871dc4520\",\"ent_2",
+          "citations": [],
+          "tools": [],
+          "resolved_entity_ids": [],
+          "claims": [],
+          "unsupported_claims": [
+            "NON_JSON_MODEL_OUTPUT"
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "store_selection_correct",
+          "provenance_correct"
+        ],
+        "failure_class": "EMPTY/TRUNCATED_OUTPUT",
+        "exact_reason": "generation reached the frozen output-token boundary before completing the JSON object"
+      }
+    },
+    {
+      "task_id": "sb-3348aeccc5a1196e",
+      "prompt_task_type": {
+        "category": "insufficient_evidence",
+        "task_family": "hpp_hydrology_closure"
+      },
+      "expected_fields": {
+        "blockers": [
+          "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+          "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+        ],
+        "decision": "INSUFFICIENT",
+        "station_entity_ids": [],
+        "station_roles": []
+      },
+      "D": {
+        "raw_response": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No evidence provided to identify hydrological stations relevant to HPP ГЭС при ТОО «Алматы инжиниринг» [строка реестра 22].\",\n  \"citations\": [],\n  \"tools\": [\"store1\"],\n  \"resolved_entity_ids\": [],\n  \"unsupported_claims\": []\n}",
+        "parsed_fields": {
+          "decision": "NOT_APPLICABLE",
+          "answer": "No evidence provided to identify hydrological stations relevant to HPP ГЭС при ТОО «Алматы инжиниринг» [строка реестра 22].",
+          "citations": [],
+          "tools": [
+            "store1"
+          ],
+          "resolved_entity_ids": [],
+          "unsupported_claims": [],
+          "claims": [
+            {
+              "text": "No evidence provided to identify hydrological stations relevant to HPP ГЭС при ТОО «Алматы инжиниринг» [строка реестра 22].",
+              "citations": []
+            }
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "store_selection_correct",
+          "retrieval_success",
+          "provenance_correct",
+          "semantic_correct",
+          "faithful"
+        ],
+        "failure_class": "OVERFIT_TEMPLATE",
+        "exact_reason": "no-evidence response collapsed to NOT_APPLICABLE instead of expected='INSUFFICIENT'"
+      },
+      "E": {
+        "raw_response": "{\n  \"decision\": \"SATISFIED\",\n  \"answer\": \"No hydrological stations are linked to the HPP. Blockers include missing river and reservoir relations.\",\n  \"citations\": [\"hpp-closure:ent_d15b5a759f195087959d724e094f9bff\"],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_d15b5a759f195087959d724e094f9bff\"],\n  \"unsupported_claims\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]\n}",
+        "parsed_fields": {
+          "decision": "SATISFIED",
+          "answer": "No hydrological stations are linked to the HPP. Blockers include missing river and reservoir relations.",
+          "citations": [
+            "hpp-closure:ent_d15b5a759f195087959d724e094f9bff"
+          ],
+          "tools": [
+            "dwh",
+            "graphdb",
+            "provenance"
+          ],
+          "resolved_entity_ids": [
+            "ent_d15b5a759f195087959d724e094f9bff"
+          ],
+          "unsupported_claims": [
+            "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+            "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+          ],
+          "claims": [
+            {
+              "text": "No hydrological stations are linked to the HPP. Blockers include missing river and reservoir relations.",
+              "citations": [
+                "hpp-closure:ent_d15b5a759f195087959d724e094f9bff"
+              ]
+            }
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "faithful"
+        ],
+        "failure_class": "CONTENT_ERROR",
+        "exact_reason": "decision='SATISFIED' differs from expected='INSUFFICIENT'"
+      }
+    },
+    {
+      "task_id": "sb-3bb4cc9222ad6960",
+      "prompt_task_type": {
+        "category": "topology",
+        "task_family": "hpp_topology"
+      },
+      "expected_fields": {
+        "blockers": [
+          "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+          "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+        ],
+        "decision": "INSUFFICIENT",
+        "reservoir_entity_ids": [],
+        "river_entity_ids": []
+      },
+      "D": {
+        "raw_response": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No source-backed river or reservoir relations found for the specified HPP.\",\n  \"citations\": [],\n  \"tools\": [\"store1\"],\n  \"resolved_entity_ids\": [\"ent_d1756e9e20435e0f8c3103420c28ed93\"],\n  \"unsupported_claims\": []\n}",
+        "parsed_fields": {
+          "decision": "NOT_APPLICABLE",
+          "answer": "No source-backed river or reservoir relations found for the specified HPP.",
+          "citations": [],
+          "tools": [
+            "store1"
+          ],
+          "resolved_entity_ids": [
+            "ent_d1756e9e20435e0f8c3103420c28ed93"
+          ],
+          "unsupported_claims": [],
+          "claims": [
+            {
+              "text": "No source-backed river or reservoir relations found for the specified HPP.",
+              "citations": []
+            }
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "store_selection_correct",
+          "retrieval_success",
+          "provenance_correct",
+          "semantic_correct",
+          "faithful"
+        ],
+        "failure_class": "OVERFIT_TEMPLATE",
+        "exact_reason": "no-evidence response collapsed to NOT_APPLICABLE instead of expected='INSUFFICIENT'"
+      },
+      "E": {
+        "raw_response": "{\n  \"decision\": \"INSUFFICIENT\",\n  \"answer\": \"No source-backed river or reservoir relations found for ГЭС при ТОО «ВЭС Толкын» [строка реестра 156].\",\n  \"citations\": [\"hpp-closure:ent_d1756e9e20435e0f8c3103420c28ed93\"],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_d1756e9e20435e0f8c3103420c28ed93\"],\n  \"unsupported_claims\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]\n}",
+        "parsed_fields": {
+          "decision": "INSUFFICIENT",
+          "answer": "No source-backed river or reservoir relations found for ГЭС при ТОО «ВЭС Толкын» [строка реестра 156].",
+          "citations": [
+            "hpp-closure:ent_d1756e9e20435e0f8c3103420c28ed93"
+          ],
+          "tools": [
+            "dwh",
+            "graphdb",
+            "provenance"
+          ],
+          "resolved_entity_ids": [
+            "ent_d1756e9e20435e0f8c3103420c28ed93"
+          ],
+          "unsupported_claims": [
+            "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+            "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+          ],
+          "claims": [
+            {
+              "text": "No source-backed river or reservoir relations found for ГЭС при ТОО «ВЭС Толкын» [строка реестра 156].",
+              "citations": [
+                "hpp-closure:ent_d1756e9e20435e0f8c3103420c28ed93"
+              ]
+            }
+          ]
+        },
+        "failed_checks_causing_zero": [],
+        "failure_class": "OTHER",
+        "exact_reason": "a secondary frozen-score component is zero"
+      }
+    },
+    {
+      "task_id": "sb-3c0bfa843fe6dc6c",
+      "prompt_task_type": {
+        "category": "insufficient_evidence",
+        "task_family": "hpp_hydrology_closure"
+      },
+      "expected_fields": {
+        "blockers": [
+          "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+          "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+        ],
+        "decision": "INSUFFICIENT",
+        "station_entity_ids": [],
+        "station_roles": []
+      },
+      "D": {
+        "raw_response": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No evidence provided to identify hydrological stations relevant to HPP ТОО \\\"DEF ГЭС\\\" \\\"ГЭС Энерго-Алматы\\\".\",\n  \"citations\": [],\n  \"tools\": [\"store1\"],\n  \"resolved_entity_ids\": [\"ent_7a9f3701d94350f387f4381458522466\"],\n  \"unsupported_claims\": []\n}",
+        "parsed_fields": {
+          "decision": "NOT_APPLICABLE",
+          "answer": "No evidence provided to identify hydrological stations relevant to HPP ТОО \"DEF ГЭС\" \"ГЭС Энерго-Алматы\".",
+          "citations": [],
+          "tools": [
+            "store1"
+          ],
+          "resolved_entity_ids": [
+            "ent_7a9f3701d94350f387f4381458522466"
+          ],
+          "unsupported_claims": [],
+          "claims": [
+            {
+              "text": "No evidence provided to identify hydrological stations relevant to HPP ТОО \"DEF ГЭС\" \"ГЭС Энерго-Алматы\".",
+              "citations": []
+            }
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "store_selection_correct",
+          "retrieval_success",
+          "provenance_correct",
+          "semantic_correct",
+          "faithful"
+        ],
+        "failure_class": "OVERFIT_TEMPLATE",
+        "exact_reason": "no-evidence response collapsed to NOT_APPLICABLE instead of expected='INSUFFICIENT'"
+      },
+      "E": {
+        "raw_response": "{\"decision\":\"INSUFFICIENT\",\"answer\":\"No hydrological stations linked to HPP. Blockers: no river/reservoir relations. No sources for relations.\",\"citations\":[\"hpp-closure:ent_7a9f3701d94350f387f4381458522466\"],\"tools\":[\"dwh\",\"graphdb\",\"provenance\"],\"resolved_entity_ids\":[\"ent_7a9f3701d94350f387f4381458522466\"],\"unsupported_claims\":[\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\",\"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]}\"",
+        "parsed_fields": {
+          "decision": "INSUFFICIENT",
+          "answer": "No hydrological stations linked to HPP. Blockers: no river/reservoir relations. No sources for relations.",
+          "citations": [
+            "hpp-closure:ent_7a9f3701d94350f387f4381458522466"
+          ],
+          "tools": [
+            "dwh",
+            "graphdb",
+            "provenance"
+          ],
+          "resolved_entity_ids": [
+            "ent_7a9f3701d94350f387f4381458522466"
+          ],
+          "unsupported_claims": [
+            "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+            "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+          ],
+          "claims": [
+            {
+              "text": "No hydrological stations linked to HPP. Blockers: no river/reservoir relations. No sources for relations.",
+              "citations": [
+                "hpp-closure:ent_7a9f3701d94350f387f4381458522466"
+              ]
+            }
+          ]
+        },
+        "failed_checks_causing_zero": [],
+        "failure_class": "OTHER",
+        "exact_reason": "a secondary frozen-score component is zero"
+      }
+    },
+    {
+      "task_id": "sb-4a214edcc5bb437c",
+      "prompt_task_type": {
+        "category": "insufficient_evidence",
+        "task_family": "hpp_hydrology_closure"
+      },
+      "expected_fields": {
+        "blockers": [
+          "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+          "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+        ],
+        "decision": "INSUFFICIENT",
+        "station_entity_ids": [],
+        "station_roles": []
+      },
+      "D": {
+        "raw_response": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No evidence provided to identify hydrological stations relevant to HPP Каратальская ГЭС-2.\",\n  \"citations\": [],\n  \"tools\": [\"store1\"],\n  \"resolved_entity_ids\": [\"ent_6975b49ef71259d29a18e6cbc5b9fc9c\"],\n  \"unsupported_claims\": []\n}",
+        "parsed_fields": {
+          "decision": "NOT_APPLICABLE",
+          "answer": "No evidence provided to identify hydrological stations relevant to HPP Каратальская ГЭС-2.",
+          "citations": [],
+          "tools": [
+            "store1"
+          ],
+          "resolved_entity_ids": [
+            "ent_6975b49ef71259d29a18e6cbc5b9fc9c"
+          ],
+          "unsupported_claims": [],
+          "claims": [
+            {
+              "text": "No evidence provided to identify hydrological stations relevant to HPP Каратальская ГЭС-2.",
+              "citations": []
+            }
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "store_selection_correct",
+          "retrieval_success",
+          "provenance_correct",
+          "semantic_correct",
+          "faithful"
+        ],
+        "failure_class": "OVERFIT_TEMPLATE",
+        "exact_reason": "no-evidence response collapsed to NOT_APPLICABLE instead of expected='INSUFFICIENT'"
+      },
+      "E": {
+        "raw_response": "{\n  \"decision\": \"SATISFIED\",\n  \"answer\": \"No hydrological stations are directly linked to Каратальская ГЭС-2. Blockers include missing river and reservoir relations.\",\n  \"citations\": [\"hpp-closure:ent_6975b49ef71259d29a18e6cbc5b9fc9c\"],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_6975b49ef71259d29a18e6cbc5b9fc9c\"],\n  \"unsupported_claims\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOUR_RELATION\"]\n}",
+        "parsed_fields": {
+          "decision": "SATISFIED",
+          "answer": "No hydrological stations are directly linked to Каратальская ГЭС-2. Blockers include missing river and reservoir relations.",
+          "citations": [
+            "hpp-closure:ent_6975b49ef71259d29a18e6cbc5b9fc9c"
+          ],
+          "tools": [
+            "dwh",
+            "graphdb",
+            "provenance"
+          ],
+          "resolved_entity_ids": [
+            "ent_6975b49ef71259d29a18e6cbc5b9fc9c"
+          ],
+          "unsupported_claims": [
+            "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+            "NO_SOURCE_BACKED_HPP_RESERVOUR_RELATION"
+          ],
+          "claims": [
+            {
+              "text": "No hydrological stations are directly linked to Каратальская ГЭС-2. Blockers include missing river and reservoir relations.",
+              "citations": [
+                "hpp-closure:ent_6975b49ef71259d29a18e6cbc5b9fc9c"
+              ]
+            }
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "semantic_correct",
+          "faithful"
+        ],
+        "failure_class": "CONTENT_ERROR",
+        "exact_reason": "decision='SATISFIED' differs from expected='INSUFFICIENT'"
+      }
+    },
+    {
+      "task_id": "sb-58feb548bd24df7a",
+      "prompt_task_type": {
+        "category": "temporal",
+        "task_family": "linked_station_temporal_coverage"
+      },
+      "expected_fields": {
+        "decision": "SATISFIED",
+        "parameters": [
+          "critical_level",
+          "discharge",
+          "water_level",
+          "water_level_change"
+        ],
+        "period_end": "2026-09-07",
+        "period_start": "2024-03-04",
+        "role": "RELATED_SAME_RIVER"
+      },
+      "D": {
+        "raw_response": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No evidence provided to answer the question about the 2024+ observation window and parameters for station Шарын - уроч. Сарытогай linked to HPP Moynak hydroelectric plant.\",\n  \"citations\": [],\n  \"tools\": [\"store1\", \"store2\"],\n  \"resolved_entity_ids\": [],\n  \"unsupported_claims\": []\n}",
+        "parsed_fields": {
+          "decision": "NOT_APPLICABLE",
+          "answer": "No evidence provided to answer the question about the 2024+ observation window and parameters for station Шарын - уроч. Сарытогай linked to HPP Moynak hydroelectric plant.",
+          "citations": [],
+          "tools": [
+            "store1",
+            "store2"
+          ],
+          "resolved_entity_ids": [],
+          "unsupported_claims": [],
+          "claims": [
+            {
+              "text": "No evidence provided to answer the question about the 2024+ observation window and parameters for station Шарын - уроч. Сарытогай linked to HPP Moynak hydroelectric plant.",
+              "citations": []
+            }
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "store_selection_correct",
+          "retrieval_success",
+          "provenance_correct",
+          "numerical_correct",
+          "temporal_correct",
+          "semantic_correct",
+          "faithful"
+        ],
+        "failure_class": "OVERFIT_TEMPLATE",
+        "exact_reason": "no-evidence response collapsed to NOT_APPLICABLE instead of expected='SATISFIED'"
+      },
+      "E": {
+        "raw_response": "{\"decision\":\"SATISFIED\",\"answer\":\"2024+ observation window for Шарын - уроч. Сарытогай is 884 observations with parameters: critical_level, discharge, water_level, water_level_change.\",\"citations\":[\"hpp-closure:ent_7c4a2757383a577a86a6c6ec538a3570\"],\"tools\":[\"dwh\",\"graphdb\"],\"resolved_entity_ids\":[\"ent_7c4a2757383a577a86a6c6ec538a3570\"],\"unsupported_claims\":[]}",
+        "parsed_fields": {
+          "decision": "SATISFIED",
+          "answer": "2024+ observation window for Шарын - уроч. Сарытогай is 884 observations with parameters: critical_level, discharge, water_level, water_level_change.",
+          "citations": [
+            "hpp-closure:ent_7c4a2757383a577a86a6c6ec538a3570"
+          ],
+          "tools": [
+            "dwh",
+            "graphdb"
+          ],
+          "resolved_entity_ids": [
+            "ent_7c4a2757383a577a86a6c6ec538a3570"
+          ],
+          "unsupported_claims": [],
+          "claims": [
+            {
+              "text": "2024+ observation window for Шарын - уроч. Сарытогай is 884 observations with parameters: critical_level, discharge, water_level, water_level_change.",
+              "citations": [
+                "hpp-closure:ent_7c4a2757383a577a86a6c6ec538a3570"
+              ]
+            }
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "answer_correct",
+          "store_selection_correct",
+          "numerical_correct",
+          "temporal_correct",
+          "semantic_correct"
+        ],
+        "failure_class": "EVIDENCE_IGNORE",
+        "exact_reason": "retrieved evidence was not preserved in citations/stores/semantic answer fields"
+      }
+    },
+    {
+      "task_id": "sb-5cf0446c4f017c43",
+      "prompt_task_type": {
+        "category": "topology",
+        "task_family": "hpp_topology"
+      },
+      "expected_fields": {
+        "blockers": [
+          "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+          "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+        ],
+        "decision": "INSUFFICIENT",
+        "reservoir_entity_ids": [],
+        "river_entity_ids": []
+      },
+      "D": {
+        "raw_response": "{\"decision\":\"NOT_APPLICABLE\",\"answer\":\"No source-backed river or reservoir relations for Инталинская ГЭС.\",\"citations\":[],\"tools\":[\"store1\",\"store2\"],\"resolved_entity_ids\":[\"ent_3074b17e20215c19a1d77d8fc1268626\"],\"unsupported_claims\":[\"claim_1\"]}",
+        "parsed_fields": {
+          "decision": "NOT_APPLICABLE",
+          "answer": "No source-backed river or reservoir relations for Инталинская ГЭС.",
+          "citations": [],
+          "tools": [
+            "store1",
+            "store2"
+          ],
+          "resolved_entity_ids": [
+            "ent_3074b17e20215c19a1d77d8fc1268626"
+          ],
+          "unsupported_claims": [
+            "claim_1"
+          ],
+          "claims": [
+            {
+              "text": "No source-backed river or reservoir relations for Инталинская ГЭС.",
+              "citations": []
+            }
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "store_selection_correct",
+          "retrieval_success",
+          "provenance_correct",
+          "semantic_correct",
+          "faithful"
+        ],
+        "failure_class": "OVERFIT_TEMPLATE",
+        "exact_reason": "no-evidence response collapsed to NOT_APPLICABLE instead of expected='INSUFFICIENT'"
+      },
+      "E": {
+        "raw_response": "{\n  \"decision\": \"INSUFFICIENT\",\n  \"answer\": \"No source-backed river or reservoir relations found for Инталинская ГЭС.\",\n  \"citations\": [\"hpp-closure:ent_3074b17e20215c19a1d77d8fc1268626\"],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_3074b17e20215c19a1d77d8fc1268626\"],\n  \"unsupported_claims\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]\n}",
+        "parsed_fields": {
+          "decision": "INSUFFICIENT",
+          "answer": "No source-backed river or reservoir relations found for Инталинская ГЭС.",
+          "citations": [
+            "hpp-closure:ent_3074b17e20215c19a1d77d8fc1268626"
+          ],
+          "tools": [
+            "dwh",
+            "graphdb",
+            "provenance"
+          ],
+          "resolved_entity_ids": [
+            "ent_3074b17e20215c19a1d77d8fc1268626"
+          ],
+          "unsupported_claims": [
+            "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+            "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+          ],
+          "claims": [
+            {
+              "text": "No source-backed river or reservoir relations found for Инталинская ГЭС.",
+              "citations": [
+                "hpp-closure:ent_3074b17e20215c19a1d77d8fc1268626"
+              ]
+            }
+          ]
+        },
+        "failed_checks_causing_zero": [],
+        "failure_class": "OTHER",
+        "exact_reason": "a secondary frozen-score component is zero"
+      }
+    },
+    {
+      "task_id": "sb-6428b5e6be8f3e25",
+      "prompt_task_type": {
+        "category": "hydropower",
+        "task_family": "generation_resolution"
+      },
+      "expected_fields": {
+        "decision": "SATISFIED",
+        "generation": {
+          "asset_ids": [
+            "asset_3bed2ba2ff214340bc2085a422288fff"
+          ],
+          "fact_count": 1,
+          "hpp_entity_id": "ent_26eb2b3f390c506fb1d79f45a814b59a",
+          "period_end_year": 2025,
+          "period_start_year": 2025,
+          "resolutions": [
+            "ANNUAL"
+          ],
+          "sources": [
+            "KEGOC"
+          ],
+          "units": [
+            "million_kWh"
+          ]
+        },
+        "must_not_downscale": true
+      },
+      "D": {
+        "raw_response": "{\"decision\":\"NOT_APPLICABLE\",\"answer\":\"No evidence provided for 2024+ generation data or temporal resolution for the specified HPP.\",\"citations\":[],\"tools\":[\"store_1\"],\"resolved_entity_ids\":[\"ent_26eb2b3f390c506fb1d79f45a814b59a\"],\"unsupported_claims\":[\"claim_1\"]}",
+        "parsed_fields": {
+          "decision": "NOT_APPLICABLE",
+          "answer": "No evidence provided for 2024+ generation data or temporal resolution for the specified HPP.",
+          "citations": [],
+          "tools": [
+            "store_1"
+          ],
+          "resolved_entity_ids": [
+            "ent_26eb2b3f390c506fb1d79f45a814b59a"
+          ],
+          "unsupported_claims": [
+            "claim_1"
+          ],
+          "claims": [
+            {
+              "text": "No evidence provided for 2024+ generation data or temporal resolution for the specified HPP.",
+              "citations": []
+            }
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "store_selection_correct",
+          "retrieval_success",
+          "provenance_correct",
+          "numerical_correct",
+          "faithful"
+        ],
+        "failure_class": "OVERFIT_TEMPLATE",
+        "exact_reason": "no-evidence response collapsed to NOT_APPLICABLE instead of expected='SATISFIED'"
+      },
+      "E": {
+        "raw_response": "{\"decision\":\"SATISFIED\",\"answer\":\"2024+ generation evidence for ГЭС Коринская ГЭС-3 ТОО \\\"Коринская ГЭС-2\\\" has annual resolution, units in million_kWh, sourced from KEGOC.\",\"citations\":[\"hpp-closure:ent_26eb2b3f390c506fb1d79f45a814b59a\"],\"tools\":[\"dwh\",\"graphdb\",\"provenance\"],\"resolved_entity_ids\":[\"ent_26eb2b3f390c506fb1d79f45a814b59a\"],\"unsupported_claims\":[\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\",\"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]}\"",
+        "parsed_fields": {
+          "decision": "SATISFIED",
+          "answer": "2024+ generation evidence for ГЭС Коринская ГЭС-3 ТОО \"Коринская ГЭС-2\" has annual resolution, units in million_kWh, sourced from KEGOC.",
+          "citations": [
+            "hpp-closure:ent_26eb2b3f390c506fb1d79f45a814b59a"
+          ],
+          "tools": [
+            "dwh",
+            "graphdb",
+            "provenance"
+          ],
+          "resolved_entity_ids": [
+            "ent_26eb2b3f390c506fb1d79f45a814b59a"
+          ],
+          "unsupported_claims": [
+            "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+            "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+          ],
+          "claims": [
+            {
+              "text": "2024+ generation evidence for ГЭС Коринская ГЭС-3 ТОО \"Коринская ГЭС-2\" has annual resolution, units in million_kWh, sourced from KEGOC.",
+              "citations": [
+                "hpp-closure:ent_26eb2b3f390c506fb1d79f45a814b59a"
+              ]
+            }
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "answer_correct",
+          "store_selection_correct",
+          "numerical_correct"
+        ],
+        "failure_class": "EVIDENCE_IGNORE",
+        "exact_reason": "retrieved evidence was not preserved in citations/stores/semantic answer fields"
+      }
+    }
+  ]
+}
