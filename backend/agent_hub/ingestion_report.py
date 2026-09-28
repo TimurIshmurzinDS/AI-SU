@@ -13,7 +13,8 @@ def create_ingestion_report(*, job_id: int, trigger_type: str, user_id: int | No
                             after: dict[str, Any] | None,
                             snapshot_id: str | None = None,
                             started_at: str | None = None,
-                            sources: list[str] | None = None) -> dict[str, Any]:
+                            sources: list[str] | None = None,
+                            source_registry: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     after = after or before
     deltas = _deltas(before, after)
     measured = [value for value in deltas.values() if value is not None]
@@ -36,7 +37,13 @@ def create_ingestion_report(*, job_id: int, trigger_type: str, user_id: int | No
     if any(value is None for value in deltas.values()):
         warnings.append("One or more stores could not be counted; their changes remain unverified.")
     finished_at = datetime.now(timezone.utc).isoformat()
-    lines = [f"# Ingestion job {job_id}", "", f"Sources: {', '.join(sources or []) or 'unverified'}",
+    registry_rows = source_registry or []
+    actual_sources = sources or [str(row.get("source_id")) for row in registry_rows if row.get("source_id")]
+    source_summary = ", ".join(
+        f"{row.get('source_id')} [{row.get('status') or 'UNVERIFIED'}]"
+        for row in registry_rows if row.get("source_id")
+    ) or ", ".join(actual_sources) or "unverified"
+    lines = [f"# Ingestion job {job_id}", "", f"Sources: {source_summary}",
              f"Started: {started_at or 'unknown'}", f"Finished: {finished_at}",
              f"Parser return code: {returncode}",
              f"Snapshot: {snapshot_id or 'not published'}", "", "## Stage audit", ""]
@@ -50,14 +57,15 @@ def create_ingestion_report(*, job_id: int, trigger_type: str, user_id: int | No
         summary=("Measured data changed" if changed else "No measured data change")
                 if returncode == 0 else f"Parser failed with code {returncode}",
         content_markdown="\n".join(lines),
-        content_json={"job_id": job_id, "sources": sources or [],
+        content_json={"job_id": job_id, "sources": actual_sources,
+                      "source_registry": registry_rows,
                       "started_at": started_at, "finished_at": finished_at,
                       "before": before, "after": after,
                       "deltas": deltas, "stages": stages, "warnings": warnings,
                       "snapshot_id": snapshot_id, "returncode": returncode},
         agent_name="Ingestion Orchestrator", provider="deterministic", model=None,
         trigger_type=trigger_type, status="completed" if returncode == 0 else "failed",
-        source_refs=[{"type": "source", "source_id": source} for source in (sources or [])],
+        source_refs=[{"type": "source", "source_id": source} for source in actual_sources],
         metrics={"deltas": deltas, "snapshot_id": snapshot_id},
         created_by_user_id=user_id,
     )

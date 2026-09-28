@@ -21,11 +21,27 @@ from .db import (
 from .digest import create_data_digest_report
 from .ingestion_report import create_ingestion_report
 from backend.data_snapshot import collect_counts, publish_snapshot
+from backend.source_inventory import source_inventory
 
 
 ROOT = Path(__file__).resolve().parents[2]
 PARSER_ROOT = ROOT / "AI-For-Energy-parser"
 LOCK_ID = 92734011
+
+
+def _report_source_registry() -> list[dict[str, Any]]:
+    """Return the same live registry projection used by the Data Lake UI."""
+    rows = source_inventory()
+    return [
+        {
+            "source_id": row.get("source_id"),
+            "name": row.get("name"),
+            "wave": row.get("wave"),
+            "status": row.get("status"),
+        }
+        for row in rows
+        if row.get("source_id") and row.get("status") != "EXCLUDED"
+    ]
 
 
 def _tail(value: str | None, limit: int = 12000) -> str:
@@ -173,7 +189,8 @@ def run_ingestion_cycle(
             command_text,
         )
         started_at = datetime.now(timezone.utc).isoformat()
-        sources = ["kegoc", "gem-hydropower", "iha-outlook-2025"]
+        source_registry = _report_source_registry()
+        sources = [str(row["source_id"]) for row in source_registry]
         before_counts = collect_counts()
 
         mark_schedule_started()
@@ -248,6 +265,7 @@ def run_ingestion_cycle(
                     job_id=run_id, trigger_type=trigger_type, user_id=user_id,
                     returncode=returncode, before=before_counts,
                     after=collect_counts(), started_at=started_at, sources=sources,
+                    source_registry=source_registry,
                 )
 
                 finish_run(
@@ -300,7 +318,7 @@ def run_ingestion_cycle(
                 job_id=run_id, trigger_type=trigger_type, user_id=user_id,
                 returncode=0, before=before_counts, after=after_counts,
                 snapshot_id=snapshot["snapshot_id"],
-                started_at=started_at, sources=sources,
+                started_at=started_at, sources=sources, source_registry=source_registry,
             )
             # Digest is created ONLY after a real parser success (exit 0).
             report = create_data_digest_report(
@@ -360,7 +378,7 @@ def run_ingestion_cycle(
             ingestion_report = create_ingestion_report(
                 job_id=run_id, trigger_type=trigger_type, user_id=user_id,
                 returncode=124, before=before_counts, after=collect_counts(),
-                started_at=started_at, sources=sources,
+                started_at=started_at, sources=sources, source_registry=source_registry,
             )
 
             stdout = (
@@ -425,7 +443,7 @@ def run_ingestion_cycle(
             ingestion_report = create_ingestion_report(
                 job_id=run_id, trigger_type=trigger_type, user_id=user_id,
                 returncode=1, before=before_counts, after=collect_counts(),
-                started_at=started_at, sources=sources,
+                started_at=started_at, sources=sources, source_registry=source_registry,
             )
 
             finish_run(
