@@ -25,6 +25,14 @@ def main() -> int:
 
     tasks = build_tasks(snapshot)
     write_jsonl(args.output / "system_bench.jsonl", tasks)
+    write_jsonl(
+        args.output / "system_bench_dev.jsonl",
+        [task for task in tasks if task["evaluation_split"] == "dev"],
+    )
+    write_jsonl(
+        args.output / "system_bench_test.jsonl",
+        [task for task in tasks if task["evaluation_split"] == "test"],
+    )
     cases = build_cases(tasks)
     (args.output / "reasoning_eval.json").write_text(
         json.dumps(cases, ensure_ascii=False, indent=2), encoding="utf-8"
