@@ -10,6 +10,24 @@ from typing import Any
 DECISIONS = {"SATISFIED", "INSUFFICIENT", "CONFLICTING", "NOT_APPLICABLE"}
 
 
+def bound_evidence(
+    evidence: list[dict[str, Any]], tokenizer: Any, total_token_budget: int
+) -> list[dict[str, Any]]:
+    """Keep retrieval identity/stores while bounding quadratic attention memory."""
+    if not evidence:
+        return []
+    per_item = max(1, total_token_budget // len(evidence))
+    bounded = []
+    for item in evidence:
+        content_ids = tokenizer.encode(str(item.get("content") or ""), add_special_tokens=False)
+        copy = dict(item)
+        copy["content"] = tokenizer.decode(content_ids[:per_item], skip_special_tokens=True)
+        copy["content_truncated"] = len(content_ids) > per_item
+        copy["original_content_tokens"] = len(content_ids)
+        bounded.append(copy)
+    return bounded
+
+
 def expected_decision(task: dict[str, Any]) -> str:
     return str((task.get("expected") or {}).get("decision") or "SATISFIED")
 

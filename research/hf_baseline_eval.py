@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from research.baseline_eval import _evidence_corpus, _ordinary_retrieval, _structured_retrieval  # noqa: E402
-from research.evaluation import score_prediction  # noqa: E402
+from research.evaluation import bound_evidence, score_prediction  # noqa: E402
 
 ARMS = ("A_BASE_NO_EVIDENCE", "B_BASE_ORDINARY_RETRIEVAL", "C_BASE_EVIDENCE_PIPELINE")
 DEFAULT_CONFIG = ROOT / "research/configs/baseline_evaluation_v0.2.1.json"
@@ -162,11 +162,17 @@ def main() -> int:
             evidence = ([] if arm == ARMS[0] else
                         _ordinary_retrieval(task["query"], corpus) if arm == ARMS[1] else
                         _structured_retrieval(task, corpus))
+            evidence = bound_evidence(evidence, tokenizer, int(model_config["evidence_token_budget"]))
             messages = prompt(task, arm, evidence)
             input_ids = tokenizer.apply_chat_template(
                 messages, tokenize=True, add_generation_prompt=True,
                 enable_thinking=False, return_tensors="pt",
             ).to("cuda")
+            if input_ids.shape[1] > int(model_config["max_input_tokens"]):
+                raise RuntimeError(
+                    f"bounded prompt exceeds max_input_tokens: {input_ids.shape[1]} > "
+                    f"{model_config['max_input_tokens']} for {task['task_id']} {arm}"
+                )
             attention_mask = torch.ones_like(input_ids)
             started = time.perf_counter()
             with torch.inference_mode():
@@ -186,6 +192,7 @@ def main() -> int:
                 "evaluation_split": args.split, "arm": arm,
                 "model_id": model_config["model_id"], "revision": model_config["revision"],
                 "retrieved_evidence_ids": [item["evidence_id"] for item in evidence],
+                "input_tokens": int(input_ids.shape[1]),
                 "evidence": evidence, "raw_response": raw, "prediction": prediction,
                 "score": score_prediction(task, prediction, evidence),
                 "generation_seconds": duration,

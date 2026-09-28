@@ -13,6 +13,8 @@
     "temperature": 0.0,
     "do_sample": false,
     "max_new_tokens": 192,
+    "max_input_tokens": 2048,
+    "evidence_token_budget": 1400,
     "enable_thinking": false,
     "seed": 20260928
   },

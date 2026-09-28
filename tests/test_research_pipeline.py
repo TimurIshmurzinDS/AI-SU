@@ -3,7 +3,7 @@ from research.reasoning_eval import build_cases, score_case
 from research.system_bench import CATEGORIES, build_tasks
 from research.sft_dataset import _split
 from research.baseline_eval import _ordinary_retrieval, _structured_retrieval
-from research.evaluation import score_prediction
+from research.evaluation import bound_evidence, score_prediction
 
 
 def _snapshot():
@@ -88,3 +88,23 @@ def test_unsupported_scorer_flags_uncited_factual_claim():
     score = score_prediction(task, prediction, [])
     assert score["unsupported_assertion_count"] > 0
     assert score["faithful"] == 0
+
+
+def test_evidence_budget_preserves_identity_and_bounds_each_document():
+    class Tokenizer:
+        @staticmethod
+        def encode(value, add_special_tokens=False):
+            return value.split()
+
+        @staticmethod
+        def decode(value, skip_special_tokens=True):
+            return " ".join(value)
+
+    evidence = [
+        {"evidence_id": "a", "stores": ["dwh"], "content": "one two three four"},
+        {"evidence_id": "b", "stores": ["graphdb"], "content": "five six seven eight"},
+    ]
+    bounded = bound_evidence(evidence, Tokenizer(), 4)
+    assert [item["evidence_id"] for item in bounded] == ["a", "b"]
+    assert [item["content"] for item in bounded] == ["one two", "five six"]
+    assert all(item["content_truncated"] for item in bounded)

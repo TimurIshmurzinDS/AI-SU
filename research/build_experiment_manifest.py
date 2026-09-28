@@ -62,6 +62,8 @@ def main() -> int:
             "ordinary": "deterministic token-overlap top-4",
             "evidence_pipeline": "exact canonical facility/station identity followed by task-bound structured evidence",
             "corpus": "frozen snapshot-derived evidence corpus",
+            "evidence_token_budget": evaluation["model"]["evidence_token_budget"],
+            "max_input_tokens": evaluation["model"]["max_input_tokens"],
         },
         "seed": training["training"]["seed"],
         "generation": {key: evaluation["model"][key] for key in ("temperature", "do_sample", "max_new_tokens", "enable_thinking")},
