@@ -1,6 +1,6 @@
 {
   "schema": "ai-energy-source-registry-consistency/v1",
-  "generated_at": "2026-09-27T21:03:25.441152+00:00",
+  "generated_at": "2026-09-28T02:48:06.374636+00:00",
   "sources": [
     {
       "source_id": "kegoc",
@@ -63,28 +63,29 @@
       "global_context": 0,
       "out_of_scope": 34825,
       "unresolved_scope": 2935,
-      "canonical_created": 1124,
-      "canonical_linked": 1167,
-      "reference_entities": 1123,
+      "canonical_created": 1179,
+      "canonical_linked": 1222,
+      "reference_entities": 1178,
       "canonical_breakdown": {
         "by_entity_type": {
           "hydrological_station": 1053,
+          "observation_summary": 55,
           "reservoir": 114
         },
         "application": 44,
-        "reference": 1123,
-        "created": 1124,
+        "reference": 1178,
+        "created": 1179,
         "evidence_sources": {
-          "kazhydromet": 19611
+          "kazhydromet": 19666
         }
       },
       "observations": 69145,
       "specialized_facts": 234,
-      "relations": 0,
+      "relations": 375,
       "reference_spatial": 0,
       "canonical_spatial_links": 0,
       "application_spatial": 0,
-      "application_entities": 44,
+      "application_entities": 99,
       "eo": null,
       "status": "READY_WITH_BLOCKERS",
       "blockers": "2935 records require basin-scope resolution",
@@ -1657,7 +1658,7 @@
         },
         {
           "fact_id": "cf_001cf9529bd45ad291a966644d9b6620",
-          "asset_id": "asset_79775f8adb7e4d39a916d8cee2b46e74",
+          "asset_id": "asset_8c69de0d255147c3a5cc510ef1842da6",
           "entity_id": "ent_b15a9f200cbf512d96da8fbe0a30ebc0",
           "entity": "Киши Алматы - ГП ниже устья р. Сарысай",
           "station_source_id": null,
@@ -1717,7 +1718,7 @@
         },
         {
           "fact_id": "cf_0024e1193b6f501a8eac3d567dc2f3b5",
-          "asset_id": "asset_6ed1d987a51042f8b26bcc46762e41bb",
+          "asset_id": "asset_1ebebd063de547d2b0ea8d645c314306",
           "entity_id": "ent_a30bb507802053ca90b5e244062edabb",
           "entity": "Киши Алматы - ГП Медеу",
           "station_source_id": null,
@@ -1741,7 +1742,7 @@
         },
         {
           "fact_id": "cf_0032a36075dd52319a38a9a7a195777a",
-          "asset_id": "asset_ed8501e9cd6a4dbeba81d5391f5c7ef9",
+          "asset_id": "asset_8a2f497da0214ced90d7ce74f74162eb",
           "entity_id": "ent_828f94e8fe2c594f9d08313ca41edf0d",
           "entity": "Есик - ГП г. Есик",
           "station_source_id": null,
@@ -1801,7 +1802,7 @@
         },
         {
           "fact_id": "cf_004198d92ee3571fbdefcc8c1b473c9b",
-          "asset_id": "asset_5b18d77797504bdabdda0cacebecdf5a",
+          "asset_id": "asset_9761678a524f4376ba5c5965b2124604",
           "entity_id": "ent_832e2239d4785658a4b3d1a972e0e4a7",
           "entity": "Турген - ГП с. Таутурген",
           "station_source_id": null,
@@ -2041,7 +2042,7 @@
         },
         {
           "fact_id": "cf_00694ee552d65ceba663cf0f5c19d379",
-          "asset_id": "asset_db53af15bd6748079813d74ef0754004",
+          "asset_id": "asset_b920efc25f4f4cab9758e41e4165a9c3",
           "entity_id": "ent_a6e822d4da715160ae446615934cd22e",
           "entity": "Кумбель - ГП устье",
           "station_source_id": null,
@@ -2089,7 +2090,7 @@
         },
         {
           "fact_id": "cf_006f41cbe3e6510e80ba3a7252f7941d",
-          "asset_id": "asset_80f519ab20404da4acd20c1f4c02862c",
+          "asset_id": "asset_53f5183aa72b480ba845f0cf11669ae8",
           "entity_id": "ent_9b3e9bf5a529508d8f72e85bd39f59c0",
           "entity": "Улкен Алматы - ГП 1.1 км выше озера",
           "station_source_id": null,
@@ -3933,9 +3934,10 @@
     }
   },
   "kazhydromet_canonical": {
-    "total_source_linked": 1167,
+    "total_source_linked": 1222,
     "by_entity_type": {
       "hydrological_station": 1053,
+      "observation_summary": 55,
       "reservoir": 114
     },
     "legacy_registry_canonical_176_breakdown": {
@@ -3946,18 +3948,20 @@
         "reservoir": 29
       },
       "current_equivalent_after_scope_cleanup": {
-        "total": 44,
+        "total": 99,
         "by_entity_type": {
           "hydrological_station": 42,
+          "observation_summary": 55,
           "reservoir": 2
         }
       }
     },
     "by_application_reference": {
       "APPLICATION": 44,
-      "REFERENCE": 1123
+      "REFERENCE": 1178
     },
     "by_semantic_origin": {
+      "dwh_observation_evidence": 55,
       "hydropost_registry": 42,
       "unspecified": 1125
     },
@@ -13438,6 +13442,501 @@
         "application": false,
         "human_graph_hidden": true,
         "semantic_origin": null,
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_cf9fd34bc2ea509fbbd627969e17f9cf",
+        "entity_type": "observation_summary",
+        "canonical_name": "Discharge - Аксу - с.Аксу",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_69061bf6f89a5e07b0913158bc0f4efe",
+        "entity_type": "observation_summary",
+        "canonical_name": "Discharge - Теректы - с. Шатырбай",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_bf9c7bab8f65592a9002b95aedaa4abc",
+        "entity_type": "observation_summary",
+        "canonical_name": "Water Level - Аксу - с.Аксу",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_23dfcad1b9495c3f96accd86b299fd9f",
+        "entity_type": "observation_summary",
+        "canonical_name": "Water Level - Дос - ж.-д. ст. Айнабулак",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_a52999212099564b9f4d527e3aa01131",
+        "entity_type": "observation_summary",
+        "canonical_name": "Water Level - Нарынкол - с. Нарынкол",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_0d1a7b49c92e5e5280323182ee770062",
+        "entity_type": "observation_summary",
+        "canonical_name": "Water Level - Теректы - с. Шатырбай",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_384a7bb2353f54cb9290150e1baaa442",
+        "entity_type": "observation_summary",
+        "canonical_name": "critical level - Аксу - ж. - д. ст. Матай",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_fef49a728166588aaba397021d395785",
+        "entity_type": "observation_summary",
+        "canonical_name": "critical level - Аксу - с.Аксу",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_f3c0375403155d8da314ea6eab329dc9",
+        "entity_type": "observation_summary",
+        "canonical_name": "critical level - Баскан - с. Екиаша",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_a1317e588ecf50d6ba227a88f4e88f4d",
+        "entity_type": "observation_summary",
+        "canonical_name": "critical level - Батарейка - д. о. \"Просвещенец\"",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_9c2cfbfb834c5d1588121af1d2286de0",
+        "entity_type": "observation_summary",
+        "canonical_name": "critical level - Вдхр. Капшагайское - г.Капшагай",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_e4c62c1920f95609a3048db17ed2fb1c",
+        "entity_type": "observation_summary",
+        "canonical_name": "critical level - Дос - ж.-д. ст. Айнабулак",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_ab86e61fab715687919098759a5e7109",
+        "entity_type": "observation_summary",
+        "canonical_name": "critical level - Караой - г. Текели",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_79f1da41d29353908d8077d7c5ba1c1e",
+        "entity_type": "observation_summary",
+        "canonical_name": "critical level - Каратал - г. Уштобе",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_972a0227b0de5aba912487a130e4c751",
+        "entity_type": "observation_summary",
+        "canonical_name": "critical level - Коксу - с. Коксу",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_9ace056b37f9523691d9cc5a91483e70",
+        "entity_type": "observation_summary",
+        "canonical_name": "critical level - Коктал - с. Аралтобе",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_d6079b92e8fe58f3a3eb50ec4be27c1f",
+        "entity_type": "observation_summary",
+        "canonical_name": "critical level - Нарынкол - с. Нарынкол",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_3c9a65e243535be5b3d80c83058fd0f4",
+        "entity_type": "observation_summary",
+        "canonical_name": "critical level - Сарыкан - г. Сарканд",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_22e08bc03b165d4985929c7f3aaa101e",
+        "entity_type": "observation_summary",
+        "canonical_name": "critical level - Текели - г. Текели",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_09937f8e96e45f5585d792b648a752db",
+        "entity_type": "observation_summary",
+        "canonical_name": "critical level - Тентек - а. Сапак",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_34d077cfa6f05cf280d8567df59ff644",
+        "entity_type": "observation_summary",
+        "canonical_name": "critical level - Теректы - с. Шатырбай",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_152b4911dd6754c0b87bf06980d82ace",
+        "entity_type": "observation_summary",
+        "canonical_name": "critical level - Шыжын - г. Текели",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_cf5cb795da145f20893ef369ba7149f8",
+        "entity_type": "observation_summary",
+        "canonical_name": "critical level - Шынжалы - аул Акжар",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_7864fbbf603656579b0960411e90aff7",
+        "entity_type": "observation_summary",
+        "canonical_name": "water state - Аксу - ж. - д. ст. Матай",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_c082dddc72d756549788cff78acb7c9e",
+        "entity_type": "observation_summary",
+        "canonical_name": "water state - Баскан - с. Екиаша",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_76f14bd94e065853ae3f8b394b8d68fe",
+        "entity_type": "observation_summary",
+        "canonical_name": "water state - Батарейка - д. о. \"Просвещенец\"",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_a6955ba6a0915f9398b45b4ee433dd32",
+        "entity_type": "observation_summary",
+        "canonical_name": "water state - Вдхр. Капшагайское - г.Капшагай",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_cd6ba1d04d515462a514ac417278ae63",
+        "entity_type": "observation_summary",
+        "canonical_name": "water state - Дос - ж.-д. ст. Айнабулак",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_9b41701eb995561987fe27cfd3f8fa83",
+        "entity_type": "observation_summary",
+        "canonical_name": "water state - Караой - г. Текели",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_300e7722c5d45d3f9f7b8d315ec2d7fa",
+        "entity_type": "observation_summary",
+        "canonical_name": "water state - Каратал - г. Уштобе",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_2f9235f6713054e2acc3ceae2e4cea5f",
+        "entity_type": "observation_summary",
+        "canonical_name": "water state - Коксу - с. Коксу",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_9f26709b66d155eba5bd1cf8b2cb65e1",
+        "entity_type": "observation_summary",
+        "canonical_name": "water state - Коктал - с. Аралтобе",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_9cb7a515f4b554b6a4f8f98b4d338ba9",
+        "entity_type": "observation_summary",
+        "canonical_name": "water state - Нарынкол - с. Нарынкол",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_296fdf3fb1d95f058c380329a53d1a01",
+        "entity_type": "observation_summary",
+        "canonical_name": "water state - Сарыкан - г. Сарканд",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_6d06bc38f5bd5be9b5dc58e824ae7084",
+        "entity_type": "observation_summary",
+        "canonical_name": "water state - Текели - г. Текели",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_b87dd001d75b565c844783beb49ba41a",
+        "entity_type": "observation_summary",
+        "canonical_name": "water state - Тентек - а. Сапак",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_15c6b4a0075a5a778d0ac1d4eb5acd97",
+        "entity_type": "observation_summary",
+        "canonical_name": "water state - Шыжын - г. Текели",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_9aaa6d9c94355352a42c0089a5b13c6e",
+        "entity_type": "observation_summary",
+        "canonical_name": "water state - Шынжалы - аул Акжар",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_43cf5ebd052f5bbfa2e0ec5401f032ed",
+        "entity_type": "observation_summary",
+        "canonical_name": "Изменение уровня воды - Аксу - ж. - д. ст. Матай",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_61bd3a031bdc576382ec29b6b0a38605",
+        "entity_type": "observation_summary",
+        "canonical_name": "Изменение уровня воды - Аксу - с.Аксу",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_cde985c8a9c9591aa2601733dfb3e9d4",
+        "entity_type": "observation_summary",
+        "canonical_name": "Изменение уровня воды - Баскан - с. Екиаша",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_a1c19891461351e5bbb8cb5961719d7f",
+        "entity_type": "observation_summary",
+        "canonical_name": "Изменение уровня воды - Батарейка - д. о. \"Просвещенец\"",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_6e241c0b07345a21b655f8c54b42a1df",
+        "entity_type": "observation_summary",
+        "canonical_name": "Изменение уровня воды - Вдхр. Капшагайское - г.Капшагай",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_883c77803024585bbb664385844e5577",
+        "entity_type": "observation_summary",
+        "canonical_name": "Изменение уровня воды - Дос - ж.-д. ст. Айнабулак",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_25f91628c0175430bea1b1d328851e56",
+        "entity_type": "observation_summary",
+        "canonical_name": "Изменение уровня воды - Караой - г. Текели",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_2432b4ad21ac50bfad7a8dff1cfb0069",
+        "entity_type": "observation_summary",
+        "canonical_name": "Изменение уровня воды - Каратал - г. Уштобе",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_b01e851a06105954a1c75c86b367e8e0",
+        "entity_type": "observation_summary",
+        "canonical_name": "Изменение уровня воды - Коксу - с. Коксу",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_77cb23b5708c527c9268e309d8a30ca1",
+        "entity_type": "observation_summary",
+        "canonical_name": "Изменение уровня воды - Коктал - с. Аралтобе",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_31a6684471cf5731b1e1cfe43f209f8d",
+        "entity_type": "observation_summary",
+        "canonical_name": "Изменение уровня воды - Нарынкол - с. Нарынкол",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_452c7cf7a1ea5aa5986f08d44b1325b8",
+        "entity_type": "observation_summary",
+        "canonical_name": "Изменение уровня воды - Сарыкан - г. Сарканд",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_47ad4d6bb462547b97225c1691b5c49d",
+        "entity_type": "observation_summary",
+        "canonical_name": "Изменение уровня воды - Текели - г. Текели",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_07ce7ce061495635abd84d12d7577571",
+        "entity_type": "observation_summary",
+        "canonical_name": "Изменение уровня воды - Тентек - а. Сапак",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_91df56ae1e285c19bd3b575056cc2cbe",
+        "entity_type": "observation_summary",
+        "canonical_name": "Изменение уровня воды - Теректы - с. Шатырбай",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_8b57943e1fe053338e87eee286595537",
+        "entity_type": "observation_summary",
+        "canonical_name": "Изменение уровня воды - Шыжын - г. Текели",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
+        "source_reference_count": 1
+      },
+      {
+        "entity_id": "ent_e0bfae4cf888540287b28bde8449a6b0",
+        "entity_type": "observation_summary",
+        "canonical_name": "Изменение уровня воды - Шынжалы - аул Акжар",
+        "application": false,
+        "human_graph_hidden": false,
+        "semantic_origin": "dwh_observation_evidence",
         "source_reference_count": 1
       },
       {

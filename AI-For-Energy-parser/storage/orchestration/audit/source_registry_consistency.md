@@ -3,7 +3,7 @@
 | Source | Status before → after | Raw | Parsed | Normalized | Basin | Canonical linked | Application | Facts | Specialized | Relations | Ref spatial | App spatial | Blocker |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | kegoc | READY_WITH_BLOCKERS → READY_WITH_BLOCKERS | 34 | 29 | 29 | 57 | 30 | 30 | 60 | 57 | 10 | 0 | 0 | — |
-| kazhydromet | READY_WITH_BLOCKERS → READY_WITH_BLOCKERS | 2363 | 69145 | 69145 | 31385 | 1167 | 44 | 69145 | 234 | 0 | 0 | 0 | 2935 records require basin-scope resolution |
+| kazhydromet | READY_WITH_BLOCKERS → READY_WITH_BLOCKERS | 2363 | 69145 | 69145 | 31385 | 1222 | 99 | 69145 | 234 | 375 | 0 | 0 | 2935 records require basin-scope resolution |
 | nisvr | EXCLUDED → EXCLUDED | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | — |
 | data_egov | READY → READY | 14 | 23 | 23 | 0 | 0 | 0 | 69 | 0 | 0 | 0 | 0 | — |
 | samruk_energy | READY → READY | 1 | 2 | 2 | 1 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | — |
@@ -30,7 +30,7 @@
 
 - Unresolved: 2935 → 2935
 - Blocker: `JAMBYL_PARTIAL_REGION_WITHOUT_ALLOWED_DISTRICT_EVIDENCE`; weak name/OCR inference was not used.
-- Canonical evidence links: 1167 ({'hydrological_station': 1053, 'reservoir': 114}); application/reference: {'APPLICATION': 44, 'REFERENCE': 1123}.
+- Canonical evidence links: 1222 ({'hydrological_station': 1053, 'observation_summary': 55, 'reservoir': 114}); application/reference: {'APPLICATION': 44, 'REFERENCE': 1178}.
 - Historical `canonical=176` meant 147 stations + 29 reservoirs visible before strict scope cleanup; it was not an application membership count. The current application count is 44.
 
 ## GeoNames reconciliation
