@@ -1,0 +1,259 @@
+"""Reproducible single-GPU QLoRA runner for the frozen AI-For-Energy SFT set."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
+os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+import platform
+import random
+import subprocess
+import sys
+import time
+import traceback
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import torch
+from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+from torch.utils.data import Dataset
+from transformers import (
+    AutoModelForCausalLM,
+    AutoTokenizer,
+    BitsAndBytesConfig,
+    Trainer,
+    TrainingArguments,
+    set_seed,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from research.qlora_data import training_sequence  # noqa: E402
+
+
+DEFAULT_CONFIG = ROOT / "research/configs/qlora_qwen3_8b_rtx5070_12gb_v0.2.1.json"
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def git_commit() -> str:
+    return subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+    ).strip()
+
+
+def read_jsonl(path: Path) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+
+
+class TokenizedDataset(Dataset):
+    def __init__(self, rows: list[dict[str, Any]], tokenizer: Any, max_length: int):
+        self.examples = []
+        for row in rows:
+            sequence = training_sequence(tokenizer, row["messages"])
+            if len(sequence["input_ids"]) > max_length:
+                raise ValueError(f"UNEXPECTED_TRUNCATION_REQUIRED:{row.get('task_type')}")
+            self.examples.append(sequence)
+
+    def __len__(self) -> int:
+        return len(self.examples)
+
+    def __getitem__(self, index: int) -> dict[str, list[int]]:
+        return self.examples[index]
+
+
+class AssistantOnlyCollator:
+    def __init__(self, pad_token_id: int):
+        self.pad_token_id = pad_token_id
+
+    def __call__(self, examples: list[dict[str, list[int]]]) -> dict[str, torch.Tensor]:
+        width = max(len(row["input_ids"]) for row in examples)
+        result = {"input_ids": [], "attention_mask": [], "labels": []}
+        for row in examples:
+            padding = width - len(row["input_ids"])
+            result["input_ids"].append(row["input_ids"] + [self.pad_token_id] * padding)
+            result["attention_mask"].append(row["attention_mask"] + [0] * padding)
+            result["labels"].append(row["labels"] + [-100] * padding)
+        return {key: torch.tensor(value, dtype=torch.long) for key, value in result.items()}
+
+
+def latest_checkpoint(output_dir: Path) -> Path | None:
+    checkpoints = []
+    for path in output_dir.glob("checkpoint-*"):
+        try:
+            checkpoints.append((int(path.name.rsplit("-", 1)[1]), path))
+        except ValueError:
+            continue
+    return max(checkpoints, default=(0, None))[1]
+
+
+def versions() -> dict[str, Any]:
+    import accelerate
+    import bitsandbytes
+    import peft
+    import transformers
+    import trl
+    return {
+        "python": platform.python_version(), "torch": torch.__version__,
+        "cuda": torch.version.cuda, "transformers": transformers.__version__,
+        "peft": peft.__version__, "trl": trl.__version__,
+        "accelerate": accelerate.__version__, "bitsandbytes": bitsandbytes.__version__,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+    parser.add_argument("--output-dir", type=Path)
+    parser.add_argument("--cache-dir", type=Path, default=ROOT / "research/model-cache")
+    parser.add_argument("--max-steps", type=int, default=-1)
+    parser.add_argument("--save-steps", type=int)
+    parser.add_argument("--eval-steps", type=int)
+    parser.add_argument("--resume", choices=("none", "auto"), default="none")
+    parser.add_argument("--run-kind", choices=("smoke", "full"), default="full")
+    args = parser.parse_args()
+    config = json.loads(args.config.read_text(encoding="utf-8"))
+    output_dir = (args.output_dir or ROOT / config["outputs"]["checkpoint_directory"]).resolve()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    manifest_path = output_dir / "run_manifest.json"
+    prior = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {}
+    sessions = list(prior.get("sessions") or [])
+    resume_checkpoint = latest_checkpoint(output_dir) if args.resume == "auto" else None
+    session = {
+        "started_at": utc_now(), "status": "RUNNING", "run_kind": args.run_kind,
+        "requested_max_steps": args.max_steps,
+        "resume_checkpoint": str(resume_checkpoint) if resume_checkpoint else None,
+    }
+    sessions.append(session)
+    manifest = {
+        "schema": "ai-energy-qlora-run/v1", "status": "RUNNING",
+        "snapshot_id": config["snapshot_id"], "config": args.config.relative_to(ROOT).as_posix(),
+        "config_sha256": sha(args.config), "dataset_manifest_sha256": config["dataset"]["manifest_sha256"],
+        "benchmark_manifest_sha256": config["benchmark"]["manifest_sha256"],
+        "base_model": config["model"]["base_model"], "model_revision": config["model"]["revision"],
+        "tokenizer_revision": config["model"]["tokenizer_revision"],
+        "git_commit": git_commit(), "seed": config["training"]["seed"],
+        "hardware": {}, "software": versions(), "sessions": sessions,
+    }
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    started = time.perf_counter()
+    try:
+        if not torch.cuda.is_available():
+            raise RuntimeError("CUDA_REQUIRED")
+        seed = int(config["training"]["seed"])
+        random.seed(seed)
+        np.random.seed(seed)
+        set_seed(seed, deterministic=True)
+        torch.cuda.empty_cache()
+        torch.cuda.reset_peak_memory_stats()
+        tokenizer = AutoTokenizer.from_pretrained(
+            config["model"]["base_model"], revision=config["model"]["tokenizer_revision"],
+            cache_dir=args.cache_dir, trust_remote_code=config["model"]["trust_remote_code"],
+        )
+        if tokenizer.pad_token_id is None:
+            tokenizer.pad_token = tokenizer.eos_token
+        quant = config["quantization"]
+        model = AutoModelForCausalLM.from_pretrained(
+            config["model"]["base_model"], revision=config["model"]["revision"],
+            cache_dir=args.cache_dir,
+            quantization_config=BitsAndBytesConfig(
+                load_in_4bit=quant["load_in_4bit"],
+                bnb_4bit_quant_type=quant["bnb_4bit_quant_type"],
+                bnb_4bit_use_double_quant=quant["bnb_4bit_use_double_quant"],
+                bnb_4bit_compute_dtype=torch.bfloat16,
+            ),
+            dtype=torch.bfloat16, device_map={"": 0},
+            attn_implementation=config["model"]["attn_implementation"],
+            trust_remote_code=config["model"]["trust_remote_code"], low_cpu_mem_usage=True,
+        )
+        model.config.use_cache = False
+        model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
+        lora = config["lora"]
+        model = get_peft_model(model, LoraConfig(
+            r=lora["r"], lora_alpha=lora["lora_alpha"], lora_dropout=lora["lora_dropout"],
+            bias=lora["bias"], task_type=lora["task_type"], target_modules=lora["target_modules"],
+        ))
+        max_length = int(config["tokenization"]["max_sequence_length"])
+        train_set = TokenizedDataset(read_jsonl(ROOT / config["dataset"]["train"]), tokenizer, max_length)
+        eval_set = TokenizedDataset(read_jsonl(ROOT / config["dataset"]["validation"]), tokenizer, max_length)
+        training = config["training"]
+        save_steps = args.save_steps or int(training["save_steps"])
+        eval_steps = args.eval_steps or int(training["eval_steps"])
+        train_args = TrainingArguments(
+            output_dir=str(output_dir), overwrite_output_dir=False,
+            num_train_epochs=float(training["num_train_epochs"]), max_steps=args.max_steps,
+            per_device_train_batch_size=int(training["per_device_train_batch_size"]),
+            per_device_eval_batch_size=int(training["per_device_eval_batch_size"]),
+            gradient_accumulation_steps=int(training["gradient_accumulation_steps"]),
+            gradient_checkpointing=bool(training["gradient_checkpointing"]),
+            gradient_checkpointing_kwargs={"use_reentrant": False},
+            learning_rate=float(training["learning_rate"]),
+            lr_scheduler_type=training["lr_scheduler_type"], warmup_ratio=float(training["warmup_ratio"]),
+            weight_decay=float(training["weight_decay"]), max_grad_norm=float(training["max_grad_norm"]),
+            optim=training["optim"], bf16=bool(training["bf16"]), fp16=bool(training["fp16"]),
+            eval_strategy="steps", eval_steps=eval_steps,
+            save_strategy="steps", save_steps=save_steps,
+            save_total_limit=int(training["save_total_limit"]),
+            logging_strategy="steps", logging_steps=1, report_to=[],
+            seed=seed, data_seed=seed, full_determinism=True,
+            remove_unused_columns=False, dataloader_pin_memory=False,
+            load_best_model_at_end=False, save_safetensors=True,
+        )
+        trainer = Trainer(
+            model=model, args=train_args, train_dataset=train_set, eval_dataset=eval_set,
+            data_collator=AssistantOnlyCollator(tokenizer.pad_token_id),
+            processing_class=tokenizer,
+        )
+        result = trainer.train(resume_from_checkpoint=str(resume_checkpoint) if resume_checkpoint else None)
+        final_adapter = output_dir / "final-adapter"
+        trainer.save_model(str(final_adapter))
+        tokenizer.save_pretrained(str(final_adapter))
+        state = trainer.state
+        session.update({
+            "status": "COMPLETED", "ended_at": utc_now(), "duration_seconds": time.perf_counter() - started,
+            "global_step": state.global_step, "epoch": state.epoch,
+            "train_loss": result.training_loss,
+            "log_history": state.log_history,
+            "peak_vram_bytes": torch.cuda.max_memory_allocated(),
+            "final_adapter": str(final_adapter.relative_to(ROOT)),
+        })
+        manifest.update({
+            "status": "COMPLETED", "ended_at": session["ended_at"],
+            "global_step": state.global_step, "epoch": state.epoch,
+            "train_loss": result.training_loss, "peak_vram_bytes": session["peak_vram_bytes"],
+            "hardware": {"gpu": torch.cuda.get_device_name(0),
+                         "vram_bytes": torch.cuda.get_device_properties(0).total_memory},
+            "checkpoints": [str(path.relative_to(ROOT)) for path in sorted(output_dir.glob("checkpoint-*"))],
+            "final_adapter": str(final_adapter.relative_to(ROOT)), "sessions": sessions,
+        })
+        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(json.dumps({key: manifest[key] for key in (
+            "status", "global_step", "epoch", "train_loss", "peak_vram_bytes", "final_adapter"
+        )}, ensure_ascii=False, indent=2))
+        return 0
+    except Exception as exc:
+        session.update({
+            "status": "FAILED", "ended_at": utc_now(), "duration_seconds": time.perf_counter() - started,
+            "error_type": type(exc).__name__, "error": str(exc), "traceback": traceback.format_exc(),
+        })
+        manifest.update({"status": "FAILED", "ended_at": session["ended_at"], "sessions": sessions})
+        if torch.cuda.is_available():
+            manifest["peak_vram_bytes"] = torch.cuda.max_memory_allocated()
+        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+        raise
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

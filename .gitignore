@@ -5,6 +5,7 @@
 __pycache__/
 *.py[cod]
 .venv/
+.venv-qlora/
 venv/
 
 # IDE
@@ -30,6 +31,8 @@ Thumbs.db
 .test-tmp/
 _pytest*_tmp*/
 frontend/dist/
+research/checkpoints/
+research/model-cache/
 
 # QGIS publication snapshots are generated from the parser source of truth
 qgis/data/generated/*

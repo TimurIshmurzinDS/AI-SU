@@ -1,0 +1,29 @@
+{
+  "schema": "ai-energy-4bit-smoke/v1",
+  "created_at": "2026-09-28T07:00:08.693372+00:00",
+  "passed": true,
+  "config_sha256": "fe98f9f4c3eceef186b70b3722bca884b5d35e015e56d5969d2312e25fb60159",
+  "model_id": "Qwen/Qwen3-8B",
+  "revision": "b968826d9c46dd6066d109eabc6255188de91218",
+  "quantization": {
+    "load_in_4bit": true,
+    "bnb_4bit_quant_type": "nf4",
+    "bnb_4bit_use_double_quant": true,
+    "bnb_4bit_compute_dtype": "bfloat16"
+  },
+  "input_tokens": 197,
+  "generated_tokens": 6,
+  "finite_logits": true,
+  "lora_trainable_parameters": 7667712,
+  "total_parameters_visible": 8198403072,
+  "trainable_percentage": 0.09352689703910182,
+  "gpu": "NVIDIA GeForce RTX 5070",
+  "vram_allocated_bytes": 8692653568,
+  "vram_peak_bytes": 9907691008,
+  "duration_seconds": 18.140070000000037,
+  "software": {
+    "python": "3.12.10",
+    "torch": "2.8.0+cu128",
+    "cuda": "12.8"
+  }
+}
