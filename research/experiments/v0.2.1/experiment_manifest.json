@@ -1,7 +1,7 @@
 {
   "schema": "ai-energy-experiment-manifest/v1",
   "experiment_id": "ai-energy-qwen3-8b-qlora-v0.2.1",
-  "created_at": "2026-09-28T07:17:13.577336+00:00",
+  "created_at": "2026-09-28T07:22:55.166017+00:00",
   "status": "FROZEN_PRE_TRAINING",
   "scope": "Ile-Balkhash basin; evidence snapshot through 2026-09-26; no NISVR",
   "snapshot": {
@@ -149,7 +149,7 @@
     "checkpoint_selection": "DEV_ONLY",
     "final_test_usage": "A/B/C baseline once before training; selected D/E once after DEV-only selection"
   },
-  "git_commit": "966da2ee2d5bd69c8eff9d7ee0cb453015ca46c5",
+  "git_commit": "e832848f6352935fd8d9dea5ba2184c5acfe443d",
   "model": {
     "model_id": "Qwen/Qwen3-8B",
     "revision": "b968826d9c46dd6066d109eabc6255188de91218",
@@ -158,13 +158,15 @@
     "temperature": 0.0,
     "do_sample": false,
     "max_new_tokens": 192,
+    "max_input_tokens": 2048,
+    "evidence_token_budget": 1400,
     "enable_thinking": false,
     "seed": 20260928
   },
   "configs": {
     "evaluation": {
       "path": "research/configs/baseline_evaluation_v0.2.1.json",
-      "sha256": "6a666ff09b054fe9962afd233f5be934b0acddcb5a9e20b15fba88046e196aed"
+      "sha256": "2c2576add2b023bf4140719e2fd6d5e680abf2d20dd07e3670adaa295b36e0c8"
     },
     "training": {
       "path": "research/configs/qlora_qwen3_8b_rtx5070_12gb_v0.2.1.json",
@@ -172,13 +174,15 @@
     },
     "scoring": {
       "path": "research/evaluation.py",
-      "sha256": "73cb7a4e9913ea347817afae973ca3ce77be69fe876134bbf7b9d7fdab90a892"
+      "sha256": "33eed02fab37e668ec5326d2073404a736aa9cf4d156ef8b3ff00b5f9494e9f0"
     }
   },
   "retrieval": {
     "ordinary": "deterministic token-overlap top-4",
     "evidence_pipeline": "exact canonical facility/station identity followed by task-bound structured evidence",
-    "corpus": "frozen snapshot-derived evidence corpus"
+    "corpus": "frozen snapshot-derived evidence corpus",
+    "evidence_token_budget": 1400,
+    "max_input_tokens": 2048
   },
   "seed": 20260928,
   "generation": {
