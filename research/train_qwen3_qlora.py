@@ -21,7 +21,7 @@ from typing import Any
 import numpy as np
 import torch
 from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
-from torch.utils.data import Dataset
+from torch.utils.data import Dataset, WeightedRandomSampler
 from transformers import (
     AutoModelForCausalLM,
     AutoTokenizer,
@@ -59,14 +59,29 @@ def read_jsonl(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
 
 
+def row_sampling_weight(row: dict[str, Any], policy: dict[str, Any] | None) -> float:
+    if not policy or not policy.get("enabled"):
+        return 1.0
+    weight = float((policy.get("domain_weights") or {}).get(row.get("domain"), 1.0))
+    user_prompt = str(row.get("messages", [{}, {}])[1].get("content") or "")
+    if "Evidence mode: E_QLORA_EVIDENCE_PIPELINE" in user_prompt:
+        weight *= float(policy.get("evidence_mode_e_multiplier", 1.0))
+    if weight <= 0:
+        raise ValueError(f"INVALID_SAMPLING_WEIGHT:{row.get('example_id')}:{weight}")
+    return weight
+
+
 class TokenizedDataset(Dataset):
-    def __init__(self, rows: list[dict[str, Any]], tokenizer: Any, max_length: int):
+    def __init__(self, rows: list[dict[str, Any]], tokenizer: Any, max_length: int,
+                 sampling_policy: dict[str, Any] | None = None):
         self.examples = []
+        self.weights = []
         for row in rows:
             sequence = training_sequence(tokenizer, row["messages"])
             if len(sequence["input_ids"]) > max_length:
                 raise ValueError(f"UNEXPECTED_TRUNCATION_REQUIRED:{row.get('task_type')}")
             self.examples.append(sequence)
+            self.weights.append(row_sampling_weight(row, sampling_policy))
 
     def __len__(self) -> int:
         return len(self.examples)
@@ -100,6 +115,21 @@ class StopAtStepCallback(TrainerCallback):
             control.should_save = True
             control.should_training_stop = True
         return control
+
+
+class DeterministicWeightedTrainer(Trainer):
+    """Seed-pinned replacement sampler that is reproducible across resumes."""
+
+    def _get_train_sampler(self, train_dataset: Dataset | None = None):
+        dataset = train_dataset if train_dataset is not None else self.train_dataset
+        if dataset is None or not hasattr(dataset, "weights"):
+            return super()._get_train_sampler(train_dataset)
+        generator = torch.Generator()
+        generator.manual_seed(int(self.args.data_seed if self.args.data_seed is not None else self.args.seed))
+        return WeightedRandomSampler(
+            torch.as_tensor(dataset.weights, dtype=torch.double),
+            num_samples=len(dataset), replacement=True, generator=generator,
+        )
 
 
 def latest_checkpoint(output_dir: Path) -> Path | None:
@@ -200,7 +230,10 @@ def main() -> int:
             bias=lora["bias"], task_type=lora["task_type"], target_modules=lora["target_modules"],
         ))
         max_length = int(config["tokenization"]["max_sequence_length"])
-        train_set = TokenizedDataset(read_jsonl(ROOT / config["dataset"]["train"]), tokenizer, max_length)
+        sampling_policy = config.get("sampling") or {}
+        train_set = TokenizedDataset(
+            read_jsonl(ROOT / config["dataset"]["train"]), tokenizer, max_length, sampling_policy
+        )
         eval_set = TokenizedDataset(read_jsonl(ROOT / config["dataset"]["validation"]), tokenizer, max_length)
         training = config["training"]
         save_steps = args.save_steps or int(training["save_steps"])
@@ -227,7 +260,8 @@ def main() -> int:
             remove_unused_columns=False, dataloader_pin_memory=False,
             load_best_model_at_end=False, save_safetensors=True,
         )
-        trainer = Trainer(
+        trainer_class = DeterministicWeightedTrainer if sampling_policy.get("enabled") else Trainer
+        trainer = trainer_class(
             model=model, args=train_args, train_dataset=train_set, eval_dataset=eval_set,
             data_collator=AssistantOnlyCollator(tokenizer.pad_token_id),
             processing_class=tokenizer,
@@ -245,6 +279,7 @@ def main() -> int:
             "log_history": state.log_history,
             "peak_vram_bytes": torch.cuda.max_memory_allocated(),
             "final_adapter": str(final_adapter.relative_to(ROOT)),
+            "sampling_policy": sampling_policy,
         })
         manifest.update({
             "status": "COMPLETED", "ended_at": session["ended_at"],

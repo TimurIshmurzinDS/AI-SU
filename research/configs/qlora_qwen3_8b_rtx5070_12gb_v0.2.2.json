@@ -52,6 +52,20 @@
     "target_modules": ["q_proj", "k_proj", "v_proj", "o_proj"],
     "rationale": "Preserve the memory-safe v0.2.1 adapter capacity; correct the response/evidence training design first."
   },
+  "sampling": {
+    "enabled": true,
+    "method": "deterministic_weighted_random_with_replacement",
+    "domain_weights": {
+      "hpp_hydrology": 5.0,
+      "hpp_generation": 4.0,
+      "hpp": 3.0,
+      "negative": 5.0,
+      "conflict": 5.0,
+      "station_hydrology": 0.6
+    },
+    "evidence_mode_e_multiplier": 1.5,
+    "rationale": "Correct TRAIN-only HPP underrepresentation and expose full six-key E targets more often without duplicating dataset rows or using DEV content."
+  },
   "tokenization": {
     "use_model_chat_template": true,
     "enable_thinking": false,
