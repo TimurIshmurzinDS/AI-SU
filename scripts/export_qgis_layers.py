@@ -187,27 +187,38 @@ def build_network_collection(payload: Mapping[str, Any]) -> dict[str, Any]:
     for link in raw_links:
         if not isinstance(link, Mapping):
             continue
-        try:
-            coordinates = [
-                [float(link["source_lon"]), float(link["source_lat"])],
-                [float(link["target_lon"]), float(link["target_lat"])],
-            ]
-        except (KeyError, TypeError, ValueError):
+        geometry = link.get("geometry")
+        if not (
+            isinstance(geometry, Mapping)
+            and geometry.get("type") in {"LineString", "MultiLineString"}
+            and isinstance(geometry.get("coordinates"), Sequence)
+        ):
+            try:
+                geometry = {"type": "LineString", "coordinates": [
+                    [float(link["source_lon"]), float(link["source_lat"])],
+                    [float(link["target_lon"]), float(link["target_lat"])],
+                ]}
+            except (KeyError, TypeError, ValueError):
+                continue
+        if not geometry.get("coordinates"):
             continue
-        if any(not (-180 <= lon <= 180 and -90 <= lat <= 90) for lon, lat in coordinates):
-            continue
-        properties = {
-            key: value
-            for key in (
+        properties = {}
+        for key in (
                 "id", "source_iri", "target_iri", "source_label",
                 "target_label", "predicate", "provenance",
-                "geometry_semantics", "not_physical_infrastructure",
-            )
-            if (value := _safe_scalar(link.get(key))) is not None
-        }
+                "relation_type", "evidence_type", "geometry_semantics",
+                "rendering_mode", "station_role", "shared_river",
+                "temporal_start", "temporal_end", "map_status", "blocker",
+                "not_physical_infrastructure",
+        ):
+            raw_value = link.get(key)
+            if key == "provenance" and isinstance(raw_value, (Mapping, list)):
+                raw_value = json.dumps(raw_value, ensure_ascii=False, sort_keys=True)
+            if (value := _safe_scalar(raw_value)) is not None:
+                properties[key] = value
         collection["features"].append({
             "type": "Feature",
-            "geometry": {"type": "LineString", "coordinates": coordinates},
+            "geometry": geometry,
             "properties": properties,
         })
     return collection

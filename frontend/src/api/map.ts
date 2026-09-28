@@ -52,10 +52,38 @@ export interface MapNetworkLink {
   source_lon: number;
   target_lat: number;
   target_lon: number;
-  provenance: string;
+  relation_type:
+    | "HPP_STATION"
+    | "HPP_RIVER"
+    | "HPP_RESERVOIR"
+    | "STATION_RIVER"
+    | "RIVER_TRIBUTARY"
+    | "RIVER_FLOWS_INTO";
+  evidence_type: "DIRECT" | "COMPUTED" | "INFERRED" | string;
+  provenance: unknown;
+  geometry?: GeoJSON.Geometry;
   geometry_semantics?: "SEMANTIC_RELATION" | string;
+  rendering_mode?: string;
   not_physical_infrastructure?: boolean;
+  shared_river?: string;
+  shared_river_iri?: string;
+  station_role?: string;
+  available_parameters?: string[];
+  temporal_start?: string | null;
+  temporal_end?: string | null;
+  map_status?: string;
+  blocker?: string | null;
 }
+
+export type MapEvidenceRelation = Omit<
+  MapNetworkLink,
+  "source_lat" | "source_lon" | "target_lat" | "target_lon"
+> & {
+  source_lat: number | null;
+  source_lon: number | null;
+  target_lat: number | null;
+  target_lon: number | null;
+};
 
 export interface QgisPublishedLayer {
   name: string;

@@ -11,6 +11,8 @@ from typing import Any
 from sqlalchemy import text
 from shapely.geometry import shape
 
+from .evidence_map import project_evidence_relations
+
 from .service import (
     GRAPH_SEMANTIC,
     catalog as service_catalog,
@@ -602,73 +604,17 @@ def spatial_map_features(limit: int = 1000) -> list[dict[str, Any]]:
     return features
 
 
-def graph_network_links(limit: int = 2000) -> list[dict[str, Any]]:
-    """Return asserted HPP/grid links with coordinates at both endpoints."""
-    rows = service_sparql(
-        f"""
-        PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-        PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-        PREFIX geo: <http://www.w3.org/2003/01/geo/wgs84_pos#>
-        PREFIX ae: <https://aiforenergy.kz/ontology/>
-
-        SELECT ?source ?target ?predicate
-               (SAMPLE(?sourceLabelValue) AS ?sourceLabel)
-               (SAMPLE(?targetLabelValue) AS ?targetLabel)
-               ?sourceLat ?sourceLon ?targetLat ?targetLon
-        WHERE {{
-          GRAPH <{GRAPH_SEMANTIC}> {{
-            VALUES ?predicate {{ ae:feeds ae:connectedTo ae:locatedOn ae:usesReservoir }}
-            ?source ?predicate ?target ;
-                    geo:lat ?sourceLat ;
-                    geo:long ?sourceLon .
-            ?target geo:lat ?targetLat ;
-                    geo:long ?targetLon .
-            FILTER(
-              ?predicate IN (ae:feeds, ae:connectedTo) ||
-              EXISTS {{ ?source rdf:type ae:HydropowerPlant }}
-            )
-            OPTIONAL {{ ?source rdfs:label ?sourceLabelValue . }}
-            OPTIONAL {{ ?target rdfs:label ?targetLabelValue . }}
-          }}
-        }}
-        GROUP BY ?source ?target ?predicate
-                 ?sourceLat ?sourceLon ?targetLat ?targetLon
-        LIMIT {max(1, min(limit, 5000))}
-        """
+def graph_network_links(
+    application_features: list[dict[str, Any]], limit: int = 2000,
+) -> dict[str, Any]:
+    """Project asserted evidence relations onto existing application geometry."""
+    return project_evidence_relations(
+        application_features,
+        sparql=service_sparql,
+        semantic_graph=GRAPH_SEMANTIC,
+        engine_factory=service_engine,
+        limit=limit,
     )
-    links: list[dict[str, Any]] = []
-    for index, row in enumerate(rows):
-        try:
-            source_lat = float(row.get("sourceLat"))
-            source_lon = float(row.get("sourceLon"))
-            target_lat = float(row.get("targetLat"))
-            target_lon = float(row.get("targetLon"))
-        except (TypeError, ValueError):
-            continue
-        if not (
-            -90 <= source_lat <= 90 and -180 <= source_lon <= 180
-            and -90 <= target_lat <= 90 and -180 <= target_lon <= 180
-        ):
-            continue
-        source = row.get("source") or ""
-        target = row.get("target") or ""
-        predicate = row.get("predicate") or ""
-        links.append({
-            "id": f"network:{index}:{source}:{target}",
-            "source_iri": source,
-            "target_iri": target,
-            "source_label": row.get("sourceLabel") or service_short_iri(source),
-            "target_label": row.get("targetLabel") or service_short_iri(target),
-            "predicate": service_short_iri(predicate),
-            "source_lat": source_lat,
-            "source_lon": source_lon,
-            "target_lat": target_lat,
-            "target_lon": target_lon,
-            "provenance": "GraphDB asserted semantic relation",
-            "geometry_semantics": "SEMANTIC_RELATION",
-            "not_physical_infrastructure": True,
-        })
-    return links
 
 
 def map_features(limit: int = 7000) -> dict[str, Any]:
@@ -679,13 +625,14 @@ def map_features(limit: int = 7000) -> dict[str, Any]:
 
     graph_features: list[dict[str, Any]] = []
     spatial_features = spatial_map_features(limit)
-    network_links: list[dict[str, Any]] = []
+    relation_projection: dict[str, Any] = {
+        "links": [], "inventory": [], "coverage": {}, "blockers": {},
+    }
     graph_error = None
 
     try:
         if remaining:
             graph_features = graph_map_features(remaining)
-        network_links = graph_network_links()
     except Exception as exc:
         graph_error = str(exc)
 
@@ -768,6 +715,11 @@ def map_features(limit: int = 7000) -> dict[str, Any]:
             item["category_label"] = "River representative point"
             item["geometry_role"] = "REPRESENTATIVE_POINT"
 
+    try:
+        relation_projection = graph_network_links(merged)
+    except Exception as exc:
+        graph_error = "; ".join(filter(None, [graph_error, str(exc)]))
+
     counts: dict[str, int] = {}
     for item in merged:
         counts[item["category"]] = counts.get(item["category"], 0) + 1
@@ -779,7 +731,10 @@ def map_features(limit: int = 7000) -> dict[str, Any]:
         "dwh_count": len(dwh_features),
         "graph_count": len(graph_features),
         "spatial_count": len(spatial_features),
-        "network_links": network_links,
-        "network_link_count": len(network_links),
+        "network_links": relation_projection["links"],
+        "network_link_count": len(relation_projection["links"]),
+        "evidence_relation_inventory": relation_projection["inventory"],
+        "evidence_relation_coverage": relation_projection["coverage"],
+        "evidence_relation_blockers": relation_projection["blockers"],
         "graph_error": graph_error,
     }

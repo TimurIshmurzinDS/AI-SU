@@ -14,6 +14,7 @@ import {
   eoPlanPayload,
   mapApi,
   type MapFeature,
+  type MapEvidenceRelation,
   type MapNetworkLink,
   type QgisPublishedLayer,
   type EOArtifact,
@@ -29,6 +30,7 @@ import {
   type EOPlanSummary,
 } from "./eoSelection";
 import { agentHubApi } from "../api/agentHub";
+import { filterRenderedRelations, relationTouchesEntity } from "./mapRelations";
 
 import "./Map.css";
 
@@ -47,6 +49,17 @@ const HYBRID_LABELS_PANE = "energy-hybrid-labels";
 const APP_MARKERS_PANE = "energy-app-markers";
 const APP_TOOLTIPS_PANE = "energy-app-tooltips";
 const SELECTED_GEOMETRY_PANE = "energy-selected-geometry";
+
+const RELATION_META: Record<MapNetworkLink["relation_type"], {
+  label: string; color: string; dashArray?: string;
+}> = {
+  HPP_STATION: { label: "ГЭС ↔ гидрология", color: "#f59e0b", dashArray: "7 7" },
+  HPP_RIVER: { label: "ГЭС → река", color: "#f97316", dashArray: "4 6" },
+  HPP_RESERVOIR: { label: "ГЭС → водохранилище", color: "#a855f7", dashArray: "4 6" },
+  STATION_RIVER: { label: "Пост → река", color: "#22c55e", dashArray: "3 6" },
+  RIVER_TRIBUTARY: { label: "Приток → река", color: "#06b6d4" },
+  RIVER_FLOWS_INTO: { label: "Река → водный объект", color: "#0ea5e9" },
+};
 
 type MapCategory = MapFeature["category"];
 
@@ -99,29 +112,18 @@ function networkTooltip(link: MapNetworkLink) {
   const label = document.createElement("strong");
   label.textContent = `${link.source_label} → ${link.target_label}`;
   content.append(label, document.createElement("br"));
-  content.append(document.createTextNode(link.predicate));
+  content.append(document.createTextNode(
+    `${RELATION_META[link.relation_type]?.label ?? link.relation_type} · ${link.evidence_type}`
+  ));
+  if (link.shared_river) {
+    content.append(document.createElement("br"));
+    content.append(document.createTextNode(`Общая река: ${link.shared_river}`));
+  }
   content.append(document.createElement("br"));
   content.append(document.createTextNode(
-    "Доказанная семантическая связь, не точная физическая трасса"
+    `${link.rendering_mode ?? "SEMANTIC_RELATION"} · не физическая инфраструктура`
   ));
   return content;
-}
-
-function semanticRelationCurve(link: MapNetworkLink): L.LatLngExpression[] {
-  const lat1 = link.source_lat;
-  const lon1 = link.source_lon;
-  const lat2 = link.target_lat;
-  const lon2 = link.target_lon;
-  const dx = lon2 - lon1;
-  const dy = lat2 - lat1;
-  const length = Math.hypot(dx, dy) || 1;
-  const offset = Math.min(length * 0.16, 0.12);
-  return [
-    [lat1, lon1],
-    [(lat1 + lat2) / 2 + (dx / length) * offset,
-      (lon1 + lon2) / 2 - (dy / length) * offset],
-    [lat2, lon2],
-  ];
 }
 
 function configurePane(
@@ -187,7 +189,12 @@ export default function MapPage() {
   const [features, setFeatures] = useState<MapFeature[]>([]);
   const publishedSnapshot = useRef<string | null>(null);
   const [networkLinks, setNetworkLinks] = useState<MapNetworkLink[]>([]);
+  const [relationInventory, setRelationInventory] = useState<MapEvidenceRelation[]>([]);
   const [networkLinksEnabled, setNetworkLinksEnabled] = useState(true);
+  const [activeRelationTypes, setActiveRelationTypes] = useState<Set<string>>(
+    new Set(Object.keys(RELATION_META))
+  );
+  const [selectedRelationId, setSelectedRelationId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedGeometryState, setSelectedGeometryState] = useState<
     "idle" | "loading" | "validated" | "unavailable" | "error"
@@ -272,6 +279,7 @@ export default function MapPage() {
       .then((response) => {
         setFeatures(response.data?.features ?? []);
         setNetworkLinks(response.data?.network_links ?? []);
+        setRelationInventory(response.data?.evidence_relation_inventory ?? []);
         if (response.data?.graph_error) {
           setGraphWarning(response.data.graph_error);
         }
@@ -299,6 +307,7 @@ export default function MapPage() {
         if (!active) return;
         setFeatures(response.data?.features ?? []);
         setNetworkLinks(response.data?.network_links ?? []);
+        setRelationInventory(response.data?.evidence_relation_inventory ?? []);
       } catch {
         // The existing map remains usable if snapshot polling is unavailable.
       }
@@ -384,6 +393,14 @@ export default function MapPage() {
   const selected = useMemo(
     () => features.find((feature) => feature.id === selectedId) ?? null,
     [features, selectedId]
+  );
+  const selectedRelation = useMemo(
+    () => networkLinks.find((link) => link.id === selectedRelationId) ?? null,
+    [networkLinks, selectedRelationId]
+  );
+  const visibleNetworkLinks = useMemo(
+    () => filterRenderedRelations(networkLinks, networkLinksEnabled, activeRelationTypes),
+    [activeRelationTypes, networkLinks, networkLinksEnabled]
   );
   const selectedCanonicalId = selected?.canonical_entity_id
     ?? canonicalEntityId(selected?.iri);
@@ -498,6 +515,7 @@ export default function MapPage() {
   const selectedEoDetails = eoArtifacts.find((item) => item.artifact_id === selectedEoArtifact) ?? null;
 
   const focusFeature = useCallback((feature: MapFeature) => {
+    setSelectedRelationId(null);
     setGraphDetails(null);
     setSelectedId(feature.id);
 
@@ -519,6 +537,19 @@ export default function MapPage() {
     }
   }, [features]);
 
+  const focusRelation = useCallback((link: MapNetworkLink) => {
+    setSelectedId(null);
+    setGraphDetails(null);
+    setSelectedRelationId(link.id);
+    const map = mapRef.current;
+    if (!map) return;
+    const bounds = L.latLngBounds([
+      [link.source_lat, link.source_lon],
+      [link.target_lat, link.target_lon],
+    ]);
+    if (bounds.isValid()) map.fitBounds(bounds.pad(.3), { animate: true, maxZoom: 12 });
+  }, []);
+
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
 
@@ -532,10 +563,13 @@ export default function MapPage() {
     configurePane(map, BASIN_BORDER_PANE, 390, "none");
     configurePane(map, "energy-eo-derived", 370);
     configurePane(map, HYBRID_LABELS_PANE, 350, "none");
-    configurePane(map, ENERGY_NETWORK_PANE, 400);
+    // Relation hit targets sit above physical geometries but below point
+    // markers, so river-aligned evidence paths remain clickable without
+    // stealing clicks from HPP/station markers.
+    configurePane(map, ENERGY_NETWORK_PANE, 460);
     configurePane(map, APP_GEOMETRIES_PANE, 420);
     configurePane(map, APP_GEOMETRY_HIT_PANE, 440);
-    configurePane(map, APP_MARKERS_PANE, 450);
+    configurePane(map, APP_MARKERS_PANE, 480);
     configurePane(map, APP_TOOLTIPS_PANE, 650, "none");
     configurePane(map, SELECTED_GEOMETRY_PANE, 700, "none");
 
@@ -703,29 +737,72 @@ export default function MapPage() {
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !networkLinksEnabled || networkLinks.length === 0) return;
+    if (!map || visibleNetworkLinks.length === 0) return;
     const layer = L.layerGroup().addTo(map);
-    for (const link of networkLinks) {
-      L.polyline(
-        semanticRelationCurve(link),
-        {
-          pane: ENERGY_NETWORK_PANE,
-          color: "#f59e0b",
-          weight: 2.5,
-          opacity: 0.75,
-          dashArray: "4 8",
-        }
-      )
+    for (const link of visibleNetworkLinks) {
+      if (!link.geometry) continue;
+      const meta = RELATION_META[link.relation_type];
+      const selectedLink = link.id === selectedRelationId;
+      const relatedToObject = relationTouchesEntity(link, selected?.iri);
+      const select = (event: L.LeafletMouseEvent) => {
+        L.DomEvent.stopPropagation(event);
+        focusRelation(link);
+      };
+      L.geoJSON(link.geometry as GeoJSON.GeoJsonObject, {
+        pane: ENERGY_NETWORK_PANE,
+        interactive: true,
+        bubblingMouseEvents: false,
+        style: {
+          color: meta?.color ?? "#f59e0b",
+          weight: selectedLink ? 6 : relatedToObject ? 4 : 2.5,
+          opacity: selectedLink || relatedToObject ? 1 : .72,
+          dashArray: meta?.dashArray,
+        },
+      })
         .bindTooltip(networkTooltip(link), {
           direction: "top",
           pane: APP_TOOLTIPS_PANE,
         })
+        .on("click", select)
         .addTo(layer);
+      L.geoJSON(link.geometry as GeoJSON.GeoJsonObject, {
+        pane: ENERGY_NETWORK_PANE,
+        interactive: true,
+        bubblingMouseEvents: false,
+        style: { color: meta?.color ?? "#f59e0b", weight: 15, opacity: .001 },
+      }).on("click", select).addTo(layer);
+      if (selectedLink || relatedToObject) {
+        for (const [lat, lon] of [
+          [link.source_lat, link.source_lon], [link.target_lat, link.target_lon],
+        ]) {
+          L.circleMarker([lat, lon], {
+            pane: SELECTED_GEOMETRY_PANE, radius: selectedLink ? 11 : 9,
+            color: meta?.color ?? "#f59e0b", weight: selectedLink ? 4 : 3,
+            fillColor: "#fff", fillOpacity: .92, interactive: false,
+          }).addTo(layer);
+        }
+      }
+      if (selectedLink) {
+        const contextIris = new Set([
+          link.shared_river_iri,
+          link.relation_type === "HPP_RIVER" || link.relation_type === "HPP_RESERVOIR"
+            ? link.target_iri : undefined,
+        ].filter(Boolean));
+        for (const feature of features) {
+          if (!feature.iri || !contextIris.has(feature.iri) || !feature.geometry
+              || feature.geometry_role !== "PHYSICAL_GEOMETRY") continue;
+          L.geoJSON(feature.geometry as GeoJSON.GeoJsonObject, {
+            pane: SELECTED_GEOMETRY_PANE, interactive: false,
+            style: { color: meta?.color ?? "#f59e0b", weight: 6, opacity: .95,
+              fillColor: meta?.color ?? "#f59e0b", fillOpacity: .2 },
+          }).addTo(layer);
+        }
+      }
     }
     return () => {
       layer.remove();
     };
-  }, [networkLinks, networkLinksEnabled]);
+  }, [features, focusRelation, selected?.iri, selectedRelationId, visibleNetworkLinks]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -884,6 +961,15 @@ export default function MapPage() {
     setActiveCategories(new Set());
   }
 
+  function toggleRelationType(relationType: string) {
+    setActiveRelationTypes((current) => {
+      const next = new Set(current);
+      if (next.has(relationType)) next.delete(relationType);
+      else next.add(relationType);
+      return next;
+    });
+  }
+
   function toggleQgisLayer(layerName: string) {
     const next = new Set(selectedQgisLayers);
 
@@ -973,6 +1059,17 @@ export default function MapPage() {
     }
     return result;
   }, [features]);
+  const relationCounts = useMemo(() => {
+    const result: Record<string, number> = {};
+    for (const link of networkLinks) {
+      result[link.relation_type] = (result[link.relation_type] ?? 0) + 1;
+    }
+    return result;
+  }, [networkLinks]);
+  const blockedRelations = useMemo(
+    () => relationInventory.filter((link) => link.map_status === "RELATION_EXISTS_SPATIAL_RENDER_BLOCKED"),
+    [relationInventory]
+  );
 
   const qgisMasterDisabled =
     qgisLoading
@@ -1031,7 +1128,7 @@ export default function MapPage() {
           </div>
           <div>
             <span>Доказанные связи</span>
-            <strong>{networkLinks.length}</strong>
+            <strong>{visibleNetworkLinks.length}</strong>
           </div>
         </div>
       </header>
@@ -1140,11 +1237,35 @@ export default function MapPage() {
               />
               <i style={{ background: "#f59e0b" }} />
               <span className="energy-map-filter-name">Доказанные связи</span>
-              <b>{networkLinks.length}</b>
+              <b>{visibleNetworkLinks.length}</b>
             </label>
+            {Object.entries(RELATION_META).map(([key, meta]) => (
+              <label key={key} className={networkLinksEnabled && activeRelationTypes.has(key) ? "active" : ""}>
+                <input type="checkbox" checked={activeRelationTypes.has(key)}
+                  disabled={!networkLinksEnabled || !(relationCounts[key] ?? 0)}
+                  onChange={() => toggleRelationType(key)} />
+                <i style={{ background: meta.color }} />
+                <span className="energy-map-filter-name">{meta.label}</span>
+                <b>{relationCounts[key] ?? 0}</b>
+              </label>
+            ))}
             <small className="energy-map-semantic-note">
-              Условные semantic relations между representative points; не физические трассы.
+              Evidence-backed semantic overlays. Snapping задаёт только точную отрисовку и не выводит identity. Линии не являются физической инфраструктурой.
             </small>
+            {!!blockedRelations.length && (
+              <details className="energy-map-relation-blockers">
+                <summary>Не отображены: {blockedRelations.length} · показать blockers</summary>
+                <div>
+                  {blockedRelations.map((link) => (
+                    <span key={link.id}>
+                      <b>{RELATION_META[link.relation_type]?.label ?? link.relation_type}</b>
+                      {link.source_label} → {link.target_label}
+                      <code>{link.blocker ?? "RELATION_EXISTS_SPATIAL_RENDER_BLOCKED"}</code>
+                    </span>
+                  ))}
+                </div>
+              </details>
+            )}
             <label className={basinBorderEnabled && basinBoundary ? "active" : ""}>
               <input
                 type="checkbox"
@@ -1472,7 +1593,31 @@ export default function MapPage() {
         </main>
 
         <aside className="energy-object-panel">
-          {!selected ? (
+          {selectedRelation ? (
+            <div className="energy-relation-card">
+              <span className="energy-relation-kicker">EVIDENCE RELATION</span>
+              <h2>{RELATION_META[selectedRelation.relation_type]?.label ?? selectedRelation.relation_type}</h2>
+              <div className="energy-relation-endpoints">
+                <strong>{selectedRelation.source_label}</strong>
+                <span>→</span>
+                <strong>{selectedRelation.target_label}</strong>
+              </div>
+              <dl>
+                <dt>Relation type</dt><dd>{selectedRelation.relation_type}</dd>
+                <dt>Predicate</dt><dd>{selectedRelation.predicate}</dd>
+                <dt>Evidence</dt><dd>{selectedRelation.evidence_type}</dd>
+                <dt>Shared river</dt><dd>{selectedRelation.shared_river ?? "—"}</dd>
+                <dt>Station role</dt><dd>{selectedRelation.station_role ?? "—"}</dd>
+                <dt>Parameters</dt><dd>{selectedRelation.available_parameters?.join(", ") || "—"}</dd>
+                <dt>Temporal validity</dt><dd>{selectedRelation.temporal_start || selectedRelation.temporal_end
+                  ? `${selectedRelation.temporal_start ?? "—"} – ${selectedRelation.temporal_end ?? "—"}` : "—"}</dd>
+                <dt>Rendering</dt><dd>{selectedRelation.rendering_mode ?? "—"}</dd>
+                <dt>Provenance</dt><dd><code>{typeof selectedRelation.provenance === "string"
+                  ? selectedRelation.provenance : JSON.stringify(selectedRelation.provenance)}</code></dd>
+              </dl>
+              <p>Это semantic analytical connection, не физическая инфраструктура.</p>
+            </div>
+          ) : !selected ? (
             <div className="energy-object-empty">
               <span>⌖</span>
               <strong>Выберите объект</strong>

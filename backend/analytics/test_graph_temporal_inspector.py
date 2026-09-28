@@ -67,30 +67,8 @@ def test_graph_explorer_query_includes_observation_summaries(monkeypatch):
     assert all("ObservationSummary" not in query for query in queries)
 
 
-def test_energy_network_links_require_asserted_predicate_and_both_coordinates(monkeypatch):
-    queries: list[str] = []
+def test_energy_network_links_delegate_to_evidence_projection(monkeypatch):
+    expected = {"links": [], "inventory": [], "coverage": {}, "blockers": {}}
+    monkeypatch.setattr(map_service, "project_evidence_relations", lambda features, **_: expected)
 
-    def fake_sparql(query: str):
-        queries.append(query)
-        return [{
-            "source": "https://example.test/hpp",
-            "target": "https://example.test/substation",
-            "predicate": "https://aiforenergy.kz/ontology/feeds",
-            "sourceLabel": "HPP",
-            "targetLabel": "Substation",
-            "sourceLat": "43.5",
-            "sourceLon": "77.1",
-            "targetLat": "43.7",
-            "targetLon": "77.4",
-        }]
-
-    monkeypatch.setattr(map_service, "service_sparql", fake_sparql)
-    links = map_service.graph_network_links()
-
-    assert len(links) == 1
-    assert links[0]["predicate"] == "feeds"
-    assert links[0]["source_lon"] == 77.1
-    assert links[0]["geometry_semantics"] == "SEMANTIC_RELATION"
-    assert links[0]["not_physical_infrastructure"] is True
-    assert "VALUES ?predicate { ae:feeds ae:connectedTo ae:locatedOn ae:usesReservoir }" in queries[0]
-    assert "rdf:type ae:HydropowerPlant" in queries[0]
+    assert map_service.graph_network_links([{"id": "fixture"}]) == expected
