@@ -1,0 +1,554 @@
+{
+  "schema": "ai-energy-qlora-failure-analysis/v1",
+  "created_at": "2026-09-28T11:05:17.275659+00:00",
+  "mode": "READ_ONLY_FORENSIC",
+  "version": "v0.2.1",
+  "inputs": {
+    "research/datasets/sft-v0.2.1/train.jsonl": "28a763294df2842b36be98728c5a1ff9458b59a703a1f27446ed2924b73ebff4",
+    "research/datasets/sft-v0.2.1/validation.jsonl": "acb0a5ee001e6a53af057783a99f203290622d3a87a7cded3c4847acff9c190c",
+    "research/runs/finetuned-dev/checkpoint-300/raw_predictions_dev.jsonl": "76ae83ab4326df42b51d4bcdd3b763bbb0c41faed03fbb1822872827e4e7c987",
+    "research/experiments/v0.2.1/checkpoint300_dev_diagnostic_sample.json": "01860e63344c62b8dfa7b0099d65927b9b228180fb14aa07c0217228316c3b6e",
+    "research/experiments/v0.2.1/model_pin.json": "3f8a24b82f7db07e72f9a2e7804b7cacd4690e18d554a9c54e8297c446f5dca6",
+    "research/configs/qlora_qwen3_8b_rtx5070_12gb_v0.2.1.json": "fe98f9f4c3eceef186b70b3722bca884b5d35e015e56d5969d2312e25fb60159"
+  },
+  "base_model": {
+    "model_id": "Qwen/Qwen3-8B",
+    "revision": "b968826d9c46dd6066d109eabc6255188de91218",
+    "tokenizer_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+    "pin": {
+      "schema": "ai-energy-hf-model-pin/v1",
+      "model_id": "Qwen/Qwen3-8B",
+      "model_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+      "tokenizer_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+      "resolved_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+      "resolved_at": "2026-09-28T06:21:08.927663+00:00",
+      "library_name": "transformers",
+      "pipeline_tag": "text-generation",
+      "files": {
+        "config.json": {
+          "sha256": "f7c4eadfbbf522470667b797a3c89be2524832d2d599797248dc304fff447c30",
+          "bytes": 728
+        },
+        "generation_config.json": {
+          "sha256": "2325da0f15bb848e018c5ae071b7943332e9f871d6b60e2ed22ca97d4cb993d2",
+          "bytes": 239
+        },
+        "tokenizer_config.json": {
+          "sha256": "d5d09f07b48c3086c508b30d1c9114bd1189145b74e982a265350c923acd8101",
+          "bytes": 9732
+        },
+        "tokenizer.json": {
+          "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+          "bytes": 11422654
+        },
+        "vocab.json": {
+          "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910",
+          "bytes": 2776833
+        },
+        "merges.txt": {
+          "sha256": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+          "bytes": 1671853
+        }
+      }
+    }
+  },
+  "chat_template": {
+    "roles": {
+      "system/user/assistant": 3750
+    },
+    "enable_thinking_train": false,
+    "enable_thinking_eval": false,
+    "add_generation_prompt_train": true,
+    "add_generation_prompt_eval": true,
+    "pad_token_id": 151643,
+    "eos_token_id": 151645,
+    "bos_token_id": null,
+    "assistant_eos_supervised_rows": 3750
+  },
+  "assistant_only_masking": {
+    "rows": 3750,
+    "zero_supervised_token_rows": 0,
+    "mean_masked_fraction": 0.4799893037836639,
+    "target_tokens": {
+      "p50": 157,
+      "p90": 164,
+      "p95": 167,
+      "p99": 170,
+      "max": 200
+    }
+  },
+  "target_structure": {
+    "free_text_targets": 3750,
+    "json_targets": 0,
+    "exact_six_key_targets": 0,
+    "grounded_answer_equal": 3750,
+    "exact_duplicate_rows": 86,
+    "normalized_duplicate_rows": 90,
+    "top_normalized_prefixes": [
+      {
+        "prefix": "для объекта «киши алматы - альпбаза \"туюксу\"» на <id>-<id>-<id> значение показат",
+        "count": 114,
+        "ratio": 0.0304
+      },
+      {
+        "prefix": "для объекта «киши алматы - ниже устья р. сарысай» на <id>-<id>-<id> значение пок",
+        "count": 111,
+        "ratio": 0.0296
+      },
+      {
+        "prefix": "для объекта «батарейка - д. о. \"просвещенец\"» на <id>-<id>-<id> значение показат",
+        "count": 110,
+        "ratio": 0.029333333333333333
+      },
+      {
+        "prefix": "для объекта «узын каргалы - п. фабричный» на <id>-<id>-<id> значение показателя ",
+        "count": 110,
+        "ratio": 0.029333333333333333
+      },
+      {
+        "prefix": "для объекта «иле - в <id> км выше капшагайской гэс» на <id>-<id>-<id> значение п",
+        "count": 106,
+        "ratio": 0.028266666666666666
+      },
+      {
+        "prefix": "для объекта «шилик - выше вдхр бартогай» на <id>-<id>-<id> значение показателя «",
+        "count": 106,
+        "ratio": 0.028266666666666666
+      },
+      {
+        "prefix": "для объекта «киши алматы - мп медеу» на <id>-<id>-<id> значение показателя «wate",
+        "count": 58,
+        "ratio": 0.015466666666666667
+      },
+      {
+        "prefix": "для объекта «киши алматы - г. алматы» на <id>-<id>-<id> значение показателя «wat",
+        "count": 58,
+        "ratio": 0.015466666666666667
+      },
+      {
+        "prefix": "для объекта «каскелен - г. каскелен» на <id>-<id>-<id> значение показателя «wate",
+        "count": 58,
+        "ratio": 0.015466666666666667
+      },
+      {
+        "prefix": "для объекта «каркара - у выхода из гор» на <id>-<id>-<id> значение показателя «w",
+        "count": 58,
+        "ratio": 0.015466666666666667
+      },
+      {
+        "prefix": "для объекта «иле - уроч. капшагай» на <id>-<id>-<id> значение показателя «water_",
+        "count": 57,
+        "ratio": 0.0152
+      },
+      {
+        "prefix": "для объекта «курты - ленинский мост» на <id>-<id>-<id> значение показателя «wate",
+        "count": 56,
+        "ratio": 0.014933333333333333
+      },
+      {
+        "prefix": "для объекта «вдхр. капшагайское - г.капшагай» на <id>-<id>-<id> значение показат",
+        "count": 56,
+        "ratio": 0.014933333333333333
+      },
+      {
+        "prefix": "для объекта «темирлик - с. темирлик» на <id>-<id>-<id> значение показателя «wate",
+        "count": 55,
+        "ratio": 0.014666666666666666
+      },
+      {
+        "prefix": "для объекта «талгар - г. талгар» на <id>-<id>-<id> значение показателя «water_le",
+        "count": 52,
+        "ratio": 0.013866666666666666
+      },
+      {
+        "prefix": "для объекта «проходная - устье» на <id>-<id>-<id> значение показателя «water_lev",
+        "count": 52,
+        "ratio": 0.013866666666666666
+      },
+      {
+        "prefix": "для объекта «каскелен - устье» на <id>-<id>-<id> значение показателя «water_leve",
+        "count": 52,
+        "ratio": 0.013866666666666666
+      },
+      {
+        "prefix": "для объекта «бутак - с. бутак» на <id>-<id>-<id> значение показателя «water_leve",
+        "count": 52,
+        "ratio": 0.013866666666666666
+      },
+      {
+        "prefix": "для объекта «иле - пристань добын» на <id>-<id>-<id> значение показателя «water_",
+        "count": 52,
+        "ratio": 0.013866666666666666
+      },
+      {
+        "prefix": "для объекта «турген - с. таутурген» на <id>-<id>-<id> значение показателя «water",
+        "count": 52,
+        "ratio": 0.013866666666666666
+      }
+    ],
+    "ngram_concentration": {
+      "1": {
+        "total": 81515,
+        "top": [
+          {
+            "ngram": "<id>",
+            "count": 6759,
+            "concentration": 0.08291725449303809
+          },
+          {
+            "ngram": "на",
+            "count": 3516,
+            "concentration": 0.04313316567502914
+          },
+          {
+            "ngram": "для",
+            "count": 3474,
+            "concentration": 0.04261792308164142
+          },
+          {
+            "ngram": "evidence",
+            "count": 3444,
+            "concentration": 0.042249892657793046
+          },
+          {
+            "ngram": "<id>-<id>-<id>",
+            "count": 3437,
+            "concentration": 0.04216401889222843
+          },
+          {
+            "ngram": "значение",
+            "count": 3411,
+            "concentration": 0.041845059191559834
+          },
+          {
+            "ngram": "объекта",
+            "count": 3407,
+            "concentration": 0.041795988468380056
+          },
+          {
+            "ngram": "показателя",
+            "count": 3407,
+            "concentration": 0.041795988468380056
+          },
+          {
+            "ngram": "составляет",
+            "count": 3407,
+            "concentration": 0.041795988468380056
+          },
+          {
+            "ngram": "источник",
+            "count": 3407,
+            "concentration": 0.041795988468380056
+          }
+        ]
+      },
+      "2": {
+        "total": 77765,
+        "top": [
+          {
+            "ngram": "для объекта",
+            "count": 3407,
+            "concentration": 0.04381148331511606
+          },
+          {
+            "ngram": "на <id>-<id>-<id>",
+            "count": 3407,
+            "concentration": 0.04381148331511606
+          },
+          {
+            "ngram": "<id>-<id>-<id> значение",
+            "count": 3407,
+            "concentration": 0.04381148331511606
+          },
+          {
+            "ngram": "значение показателя",
+            "count": 3407,
+            "concentration": 0.04381148331511606
+          },
+          {
+            "ngram": "asset <id>",
+            "count": 3407,
+            "concentration": 0.04381148331511606
+          },
+          {
+            "ngram": "<id> evidence",
+            "count": 3407,
+            "concentration": 0.04381148331511606
+          },
+          {
+            "ngram": "источник kazhydromet",
+            "count": 3401,
+            "concentration": 0.043734327782421395
+          },
+          {
+            "ngram": "kazhydromet asset",
+            "count": 3401,
+            "concentration": 0.043734327782421395
+          },
+          {
+            "ngram": "составляет <id>",
+            "count": 3057,
+            "concentration": 0.03931074390792773
+          },
+          {
+            "ngram": "cm источник",
+            "count": 2241,
+            "concentration": 0.02881759146145438
+          }
+        ]
+      },
+      "3": {
+        "total": 74015,
+        "top": [
+          {
+            "ngram": "на <id>-<id>-<id> значение",
+            "count": 3407,
+            "concentration": 0.04603120988988719
+          },
+          {
+            "ngram": "<id>-<id>-<id> значение показателя",
+            "count": 3407,
+            "concentration": 0.04603120988988719
+          },
+          {
+            "ngram": "asset <id> evidence",
+            "count": 3407,
+            "concentration": 0.04603120988988719
+          },
+          {
+            "ngram": "источник kazhydromet asset",
+            "count": 3401,
+            "concentration": 0.04595014524082956
+          },
+          {
+            "ngram": "kazhydromet asset <id>",
+            "count": 3401,
+            "concentration": 0.04595014524082956
+          },
+          {
+            "ngram": "cm источник kazhydromet",
+            "count": 2241,
+            "concentration": 0.030277646423022362
+          },
+          {
+            "ngram": "составляет <id> cm",
+            "count": 2019,
+            "concentration": 0.027278254407890293
+          },
+          {
+            "ngram": "<id> cm источник",
+            "count": 2019,
+            "concentration": 0.027278254407890293
+          },
+          {
+            "ngram": "значение показателя water_level_change",
+            "count": 747,
+            "concentration": 0.01009254880767412
+          },
+          {
+            "ngram": "показателя water_level_change составляет",
+            "count": 747,
+            "concentration": 0.01009254880767412
+          }
+        ]
+      },
+      "4": {
+        "total": 70265,
+        "top": [
+          {
+            "ngram": "на <id>-<id>-<id> значение показателя",
+            "count": 3407,
+            "concentration": 0.04848786735928272
+          },
+          {
+            "ngram": "источник kazhydromet asset <id>",
+            "count": 3401,
+            "concentration": 0.04840247633957162
+          },
+          {
+            "ngram": "kazhydromet asset <id> evidence",
+            "count": 3401,
+            "concentration": 0.04840247633957162
+          },
+          {
+            "ngram": "cm источник kazhydromet asset",
+            "count": 2241,
+            "concentration": 0.0318935458620935
+          },
+          {
+            "ngram": "составляет <id> cm источник",
+            "count": 2019,
+            "concentration": 0.028734078132783034
+          },
+          {
+            "ngram": "<id> cm источник kazhydromet",
+            "count": 2019,
+            "concentration": 0.028734078132783034
+          },
+          {
+            "ngram": "<id>-<id>-<id> значение показателя water_level_change",
+            "count": 747,
+            "concentration": 0.010631181954031168
+          },
+          {
+            "ngram": "значение показателя water_level_change составляет",
+            "count": 747,
+            "concentration": 0.010631181954031168
+          },
+          {
+            "ngram": "<id>-<id>-<id> значение показателя water_level",
+            "count": 747,
+            "concentration": 0.010631181954031168
+          },
+          {
+            "ngram": "значение показателя water_level составляет",
+            "count": 747,
+            "concentration": 0.010631181954031168
+          }
+        ]
+      }
+    }
+  },
+  "token_lengths": {
+    "max_sequence_length_contract": 512,
+    "sequence": {
+      "p50": 287,
+      "p90": 301,
+      "p95": 305,
+      "p99": 310,
+      "max": 348
+    },
+    "prompt": {
+      "p50": 131,
+      "p90": 138,
+      "p95": 139,
+      "p99": 141,
+      "max": 168
+    },
+    "target": {
+      "p50": 157,
+      "p90": 164,
+      "p95": 167,
+      "p99": 170,
+      "max": 200
+    },
+    "training_rows_over_limit": 0,
+    "dev_output_tokens": {
+      "p50": 123,
+      "p90": 169,
+      "p95": 192,
+      "p99": 192,
+      "max": 192
+    },
+    "dev_outputs_near_192_token_cap": 4,
+    "empty_or_truncated_diagnostic": 4
+  },
+  "findings": [
+    {
+      "id": "F01_RESPONSE_CONTRACT_MISMATCH",
+      "severity": "CRITICAL",
+      "evidence": {
+        "train_examples": 3750,
+        "assistant_targets_parse_as_json": 0,
+        "assistant_targets_exact_six_key_schema": 0,
+        "targets_equal_free_text_grounded_answer": 3750,
+        "evaluator_required_keys": [
+          "answer",
+          "citations",
+          "decision",
+          "resolved_entity_ids",
+          "tools",
+          "unsupported_claims"
+        ]
+      },
+      "conclusion": "Every v0.2.1 assistant target is free text while inference requires a six-key JSON object."
+    },
+    {
+      "id": "F02_EVIDENCE_NOT_IN_TRAINING_MESSAGES",
+      "severity": "CRITICAL",
+      "evidence": {
+        "rows_with_structured_evidence_items": 3750,
+        "rows_with_provenance": 3750,
+        "rows_with_retrieval_plan": 3750,
+        "user_prompts_with_evidence_payload": 0
+      },
+      "conclusion": "Evidence metadata exists beside messages but is absent from the tokenized prompt and target."
+    },
+    {
+      "id": "F03_DECISION_VOCABULARY_NOT_TRAINED",
+      "severity": "CRITICAL",
+      "evidence": {
+        "dataset_decision_values": {
+          "ANSWER": 3626,
+          "ABSTAIN": 124
+        },
+        "evaluator_allowed_values": [
+          "CONFLICTING",
+          "INSUFFICIENT",
+          "NOT_APPLICABLE",
+          "SATISFIED"
+        ],
+        "decision_field_present_in_assistant_json_targets": 0
+      },
+      "conclusion": "Dataset control labels are not serialized into the assistant target and use a different vocabulary."
+    },
+    {
+      "id": "F04_MASKING_IS_FUNCTIONAL",
+      "severity": "PASS",
+      "evidence": {
+        "zero_supervised_token_rows": 0,
+        "rows_with_eos_supervised": 3750,
+        "mean_masked_fraction": 0.4799893037836639
+      },
+      "conclusion": "Assistant-only masking supervises target tokens and EOS; it is not the collapse cause."
+    },
+    {
+      "id": "F05_INFERENCE_TEMPLATE_COMPATIBLE_BUT_TARGET_INCOMPATIBLE",
+      "severity": "HIGH",
+      "evidence": {
+        "train_enable_thinking": false,
+        "eval_enable_thinking": false,
+        "train_add_generation_prompt": true,
+        "eval_add_generation_prompt": true,
+        "train_target_eos_appended": true,
+        "eval_eos_token_configured": true,
+        "train_system_prompt_unique": 1,
+        "dominant_train_system_prompt_ratio": 1.0,
+        "evaluator_system_excerpt": "You are the AI-For-Energy planner/synthesizer for the Ile-Balkhash frozen evidence snapshot. Return one JSON object only and no chain-of-thought."
+      },
+      "conclusion": "Chat mechanics agree, but system instructions and serialized assistant behavior do not."
+    },
+    {
+      "id": "F06_TEMPLATE_COLLAPSE_OBSERVED",
+      "severity": "CRITICAL",
+      "evidence": {
+        "diagnostic_raw_outputs": 20,
+        "failure_taxonomy": {
+          "OVERFIT_TEMPLATE": 15,
+          "EMPTY/TRUNCATED_OUTPUT": 4,
+          "DECISION_SCHEMA_ERROR": 1
+        },
+        "dev_json_parse_rate": 0.9230769230769231,
+        "dev_exact_schema_rate": 0.9230769230769231,
+        "dev_invalid_decisions": 9
+      },
+      "conclusion": "The adapter emits repetitive unsupported templates and malformed/invalid decision outputs on DEV."
+    }
+  ],
+  "root_cause": {
+    "primary": "SFT assistant targets do not implement the production/evaluator response contract.",
+    "secondary": [
+      "Evidence, provenance, store routing and decision labels were not serialized into training messages.",
+      "The adapter optimized low-loss free-text answer patterns, then was asked to emit an unseen six-key JSON behavior.",
+      "Repeated free-text formulations encouraged template reuse; max_new_tokens exposed malformed/truncated JSON when the adapter attempted the unseen schema."
+    ],
+    "ruled_out": [
+      "zero-label assistant masking",
+      "thinking-mode mismatch",
+      "missing supervised EOS",
+      "training-sequence truncation"
+    ]
+  },
+  "contract_changed": false,
+  "data_changed": false
+}
