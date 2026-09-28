@@ -12,7 +12,6 @@ import io
 import json
 import re
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 
 from sqlalchemy import text
@@ -390,9 +389,17 @@ def collect_and_load() -> dict:
               WHERE coverage_ratio < 0 OR coverage_ratio > 1
             """)).scalar_one()),
         }
+        data_revision_at = connection.execute(text("""
+          SELECT MAX(value) FROM (
+            SELECT MAX(updated_at) AS value FROM bridge_energy_relation
+            UNION ALL SELECT MAX(updated_at) FROM bridge_hpp_hydrology_station
+            UNION ALL SELECT MAX(updated_at) FROM fact_observation
+            UNION ALL SELECT MAX(updated_at) FROM fact_hydropower_generation_quarterly
+          ) revisions
+        """)).scalar_one()
 
     payload = {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": data_revision_at.isoformat() if data_revision_at else None,
         "scope": "Ile-Balkhash Basin",
         "period_start": "2024-01-01",
         "contract": {
@@ -443,6 +450,11 @@ def _csv(payload: dict) -> str:
 def main() -> int:
     payload = collect_and_load()
     OUT.mkdir(parents=True, exist_ok=True)
+    # ``generated_at`` is the immutable creation time of this audit artifact,
+    # not the execution time of an idempotent refresh. Preserve it on rebuild.
+    if JSON_PATH.is_file():
+        existing = json.loads(JSON_PATH.read_text(encoding="utf-8"))
+        payload["generated_at"] = existing.get("generated_at") or payload["generated_at"]
     JSON_PATH.write_text(
         json.dumps(payload, ensure_ascii=False, indent=2, default=str) + "\n",
         encoding="utf-8",

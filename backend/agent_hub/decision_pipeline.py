@@ -1021,6 +1021,15 @@ SPECIAL HYDROPOWER GENERATION RULE:
   those columns exist.
 
 SPECIAL ILI-BALKHASH HYDROLOGY RULE:
+- For HPP-to-hydrology questions prefer vw_hpp_hydrology_closure and the
+  vw_hpp_hydrology_daily/monthly/quarterly views. These views contain only
+  links derived from a shared source-backed canonical river.
+- Join generation only at its native quarterly resolution through
+  vw_hpp_hydrology_quarterly. Never downscale quarterly generation to daily
+  or monthly values.
+- Treat vw_hpp_hydrology_quarterly_association as statistical association,
+  never as evidence of causality. Respect meets_coverage_threshold and the
+  exact-previous-quarter flag before using aggregate or lagged values.
 - For hydropost time series prefer vw_hydropost_observations. Its entity_id is
   the stable join key shared with GraphDB entity IRIs.
 - In that view basin is the human project scope (for example

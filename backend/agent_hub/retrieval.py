@@ -30,6 +30,7 @@ GRAPH_TIMEOUT_SECONDS = 20.0
 # Nationwide/raw warehouse tables remain preserved but are not agent-queryable.
 DWH_RAG_DATASETS = {
     "bridge_energy_relation",
+    "bridge_hpp_hydrology_station",
     "bridge_hydro_scope_entity",
     "dim_energy_facility",
     "dim_energy_unit",
@@ -44,6 +45,12 @@ DWH_RAG_DATASETS = {
     "vw_hydropower_tariff_registry",
     "vw_hydropower_topology",
     "vw_hydropower_workforce_registry",
+    "vw_hpp_hydrology_closure",
+    "vw_hpp_hydrology_daily",
+    "vw_hpp_hydrology_monthly",
+    "vw_hpp_hydrology_quarterly",
+    "vw_hpp_hydrology_quarterly_features",
+    "vw_hpp_hydrology_quarterly_association",
 }
 
 SQL_WRITE_WORDS = {

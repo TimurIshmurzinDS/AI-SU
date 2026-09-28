@@ -28,6 +28,7 @@ GRAPH_PROVENANCE = os.getenv("GRAPHDB_PROVENANCE_GRAPH", "https://aiforenergy.kz
 
 TABLE_LABELS = {
     "bridge_energy_relation": "Связи энергетических объектов",
+    "bridge_hpp_hydrology_station": "Evidence-backed HPP to hydrological station links",
     "bridge_entity_alias": "Альтернативные названия сущностей",
     "bridge_hydro_scope_entity": "Сущности гидрологического охвата",
     "dim_document": "Документы",
@@ -52,6 +53,12 @@ TABLE_LABELS = {
     "vw_hydropower_tariff_registry": "Тарифы ГЭС — сводный вид",
     "vw_hydropower_topology": "Гидрологическая топология",
     "vw_hydropower_workforce_registry": "Рабочая сила ГЭС — сводный вид",
+    "vw_hpp_hydrology_closure": "HPP hydrology evidence closure",
+    "vw_hpp_hydrology_daily": "HPP-linked daily hydrology observations",
+    "vw_hpp_hydrology_monthly": "HPP-linked monthly hydrology aggregates",
+    "vw_hpp_hydrology_quarterly": "HPP hydrology and generation by exact quarter",
+    "vw_hpp_hydrology_quarterly_features": "Resolution-safe quarterly lag features",
+    "vw_hpp_hydrology_quarterly_association": "Non-causal quarterly associations",
 }
 COLUMN_LABELS = {
     "relation_id": "ID связи", "subject_entity_id": "Исходная сущность",

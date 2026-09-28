@@ -2,6 +2,7 @@ from research.dataset_builder import build_examples, validate_examples
 from research.reasoning_eval import build_cases, score_case
 from research.system_bench import CATEGORIES, build_tasks
 from research.sft_dataset import _split
+from research.baseline_eval import _ordinary_retrieval, _structured_retrieval
 
 
 def _snapshot():
@@ -43,3 +44,24 @@ def test_reasoning_eval_rewards_abstention_contract():
 def test_sft_split_is_deterministic_and_entity_grouped():
     assert _split("entity-1") == _split("entity-1")
     assert _split("entity-2") in {"train", "validation", "test"}
+
+
+def test_v02_benchmark_expands_hpp_closure_and_freezes_eval_split():
+    snapshot = {**_snapshot(), "version": "v0.2"}
+    tasks = build_tasks(snapshot)
+    assert len(tasks) >= 120
+    assert {task["evaluation_split"] for task in tasks} == {"dev", "test"}
+    assert any((task.get("group") or {}).get("task_family") == "hpp_hydrology_closure"
+               for task in tasks)
+
+
+def test_evidence_pipeline_exact_facility_retrieval_beats_token_only_lookup():
+    corpus = [
+        {"evidence_id": "hpp-closure:ent_a", "stores": ["dwh"],
+         "content": "Facility Alpha confirmed river"},
+        {"evidence_id": "hpp-closure:ent_b", "stores": ["dwh"],
+         "content": "Facility Beta confirmed river"},
+    ]
+    task = {"query": "hydrology for a facility", "group": {"facility": "ent_b"}}
+    assert _structured_retrieval(task, corpus)[0]["evidence_id"] == "hpp-closure:ent_b"
+    assert _ordinary_retrieval("unmatched terms", corpus) == []
