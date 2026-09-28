@@ -1,7 +1,11 @@
 
 import * as echarts from "echarts";
 import { useEffect, useRef, useState } from "react";
-import { analyticsApi, type AnalyticsDataset } from "../api/analytics";
+import {
+  analyticsApi,
+  type AnalyticsColumn,
+  type AnalyticsDataset,
+} from "../api/analytics";
 import "./Analytics.css";
 
 type ChartType = "bar" | "line" | "area" | "scatter" | "pie" | "donut" | "table" | "kpi";
@@ -43,6 +47,73 @@ const AGGS: Array<{ id: Aggregation; label: string }> = [
   { id: "none", label: "Без агрегации" },
 ];
 
+const PROVENANCE_FIELD = /^(source(_|$)|metadata$|updated_at$|created_at$|ingested_at$)/i;
+const TEMPORAL_DIMENSION = /(^|_)(year|quarter|month|week|day|date|period)(_|$)/i;
+const NON_MEASURE_NUMERIC = /(^|_)(id|row|latitude|longitude|year|quarter|month)(_|$)/i;
+const MAX_PIE_SLICES = 12;
+
+function isProvenanceField(column: AnalyticsColumn) {
+  return PROVENANCE_FIELD.test(column.name);
+}
+
+function isDimension(column: AnalyticsColumn) {
+  if (column.kind === "json" || isProvenanceField(column)) return false;
+  return column.kind !== "numeric" || TEMPORAL_DIMENSION.test(column.name);
+}
+
+function isMeasure(column: AnalyticsColumn) {
+  return column.kind === "numeric"
+    && !isProvenanceField(column)
+    && !NON_MEASURE_NUMERIC.test(column.name);
+}
+
+function compatibleFields(ds?: AnalyticsDataset) {
+  return {
+    dimensions: ds?.columns.filter(isDimension) ?? [],
+    measures: ds?.columns.filter(isMeasure) ?? [],
+  };
+}
+
+function normalizeVisual(v: VisualState, datasets: AnalyticsDataset[]): VisualState {
+  const ds = datasets.find((item) => item.name === v.dataset);
+  if (!ds || v.chartType === "table") return v;
+  const { dimensions, measures } = compatibleFields(ds);
+  const isKpi = v.chartType === "kpi";
+  const xFields = v.chartType === "scatter" ? measures : dimensions;
+  return {
+    ...v,
+    xField: isKpi
+      ? v.xField
+      : xFields.some((column) => column.name === v.xField)
+        ? v.xField
+        : xFields[0]?.name ?? "",
+    yField: measures.some((column) => column.name === v.yField)
+      ? v.yField
+      : measures[0]?.name ?? "",
+    groupField: v.chartType === "pie" || v.chartType === "donut" ? "" : v.groupField,
+    result: undefined,
+    error: undefined,
+  };
+}
+
+function pieData(rows: Array<Record<string, unknown>>, field: string) {
+  const totals = new Map<string, number>();
+  rows.forEach((row) => {
+    const name = String(row[field] ?? "Нет значения");
+    const value = Number(row.value);
+    if (Number.isFinite(value)) totals.set(name, (totals.get(name) ?? 0) + value);
+  });
+  const sorted = Array.from(totals, ([name, value]) => ({ name, value }))
+    .sort((a, b) => b.value - a.value);
+  if (sorted.length <= MAX_PIE_SLICES) return sorted;
+  const visible = sorted.slice(0, MAX_PIE_SLICES - 1);
+  visible.push({
+    name: `Прочие (${sorted.length - visible.length})`,
+    value: sorted.slice(MAX_PIE_SLICES - 1).reduce((sum, item) => sum + item.value, 0),
+  });
+  return visible;
+}
+
 function fmt(value: unknown) {
   if (value === null || value === undefined || value === "") return "—";
   const n = Number(value);
@@ -75,8 +146,9 @@ function makeVisual(datasets: AnalyticsDataset[]): VisualState {
     datasets.find((x) => x.kind === "view") ??
     datasets[0];
 
-  const dimension = ds?.columns.find((x) => x.kind !== "numeric" && x.kind !== "json");
-  const measure = ds?.columns.find((x) => x.kind === "numeric");
+  const { dimensions, measures } = compatibleFields(ds);
+  const dimension = dimensions[0];
+  const measure = measures[0];
 
   return {
     id: crypto.randomUUID(),
@@ -105,10 +177,8 @@ function optionFor(v: VisualState, ds?: AnalyticsDataset): echarts.EChartsOption
       series: [{
         type: "pie",
         radius: v.chartType === "donut" ? ["42%", "70%"] : "70%",
-        data: rows.map((r) => ({
-          name: String(r[v.xField] ?? "Нет значения"),
-          value: Number(r.value ?? 0),
-        })),
+        data: pieData(rows, v.xField),
+        label: { formatter: "{b}: {d}%" },
       }],
     };
   }
@@ -198,7 +268,7 @@ export default function Analytics() {
           try {
             const parsed = JSON.parse(saved);
             if (Array.isArray(parsed) && parsed.length) {
-              setVisuals(parsed);
+              setVisuals(parsed.map((visual: VisualState) => normalizeVisual(visual, items)));
               return;
             }
           } catch {}
@@ -220,8 +290,9 @@ export default function Analytics() {
 
   function changeDataset(v: VisualState, datasetName: string) {
     const ds = datasets.find((x) => x.name === datasetName);
-    const dimension = ds?.columns.find((x) => x.kind !== "numeric" && x.kind !== "json");
-    const measure = ds?.columns.find((x) => x.kind === "numeric");
+    const { dimensions, measures } = compatibleFields(ds);
+    const dimension = dimensions[0];
+    const measure = measures[0];
     update(v.id, {
       dataset: datasetName,
       title: ds?.label ?? v.title,
@@ -252,8 +323,20 @@ export default function Analytics() {
         });
       } else {
         if (!v.xField || !v.yField) throw new Error("Выберите оси X и Y");
+        const ds = datasets.find((item) => item.name === v.dataset);
+        const { dimensions: allowedDimensions, measures: allowedMeasures } = compatibleFields(ds);
+        const allowedX = v.chartType === "scatter" ? allowedMeasures : allowedDimensions;
+        if (!allowedX.some((column) => column.name === v.xField)) {
+          throw new Error(v.chartType === "scatter"
+            ? "Для оси X точечной диаграммы выберите числовую меру"
+            : "Для категории выберите категориальное поле, а не числовой показатель или provenance");
+        }
+        if (!allowedMeasures.some((column) => column.name === v.yField)) {
+          throw new Error("Для показателя выберите числовую аналитическую меру");
+        }
         dimensions.push(v.xField);
-        if (v.groupField && v.groupField !== v.xField) dimensions.push(v.groupField);
+        if (v.chartType !== "pie" && v.chartType !== "donut"
+          && v.groupField && v.groupField !== v.xField) dimensions.push(v.groupField);
         measures.push({ field: v.yField, aggregation: v.aggregation, alias: "value" });
       }
 
@@ -263,7 +346,9 @@ export default function Analytics() {
         measures,
         filters: [],
         order_by: [],
-        limit: v.limit,
+        limit: v.chartType === "pie" || v.chartType === "donut"
+          ? Math.min(v.limit, 100)
+          : v.limit,
       });
       update(v.id, { result: response.data, loading: false });
     } catch (e) {
@@ -385,8 +470,8 @@ export default function Analytics() {
         const v = visuals.find((x) => x.id === editingId);
         if (!v) return null;
         const ds = datasets.find((x) => x.name === v.dataset);
-        const dimensions = ds?.columns.filter((x) => x.kind !== "json") ?? [];
-        const measures = ds?.columns.filter((x) => x.kind === "numeric") ?? [];
+        const { dimensions, measures } = compatibleFields(ds);
+        const xFields = v.chartType === "scatter" ? measures : dimensions;
 
         return (
           <div className="eda-modal-backdrop" onMouseDown={(e) => {
@@ -418,7 +503,23 @@ export default function Analytics() {
                     <button
                       key={item.id}
                       className={v.chartType === item.id ? "active" : ""}
-                      onClick={() => update(v.id, { chartType: item.id, result: undefined })}
+                      onClick={() => {
+                        const candidateXFields = item.id === "scatter" ? measures : dimensions;
+                        const xField = candidateXFields.some((column) => column.name === v.xField)
+                          ? v.xField
+                          : candidateXFields[0]?.name ?? "";
+                        const yField = measures.some((column) => column.name === v.yField)
+                          ? v.yField
+                          : measures[0]?.name ?? "";
+                        update(v.id, {
+                          chartType: item.id,
+                          xField,
+                          yField,
+                          groupField: item.id === "pie" || item.id === "donut" ? "" : v.groupField,
+                          result: undefined,
+                          error: undefined,
+                        });
+                      }}
                     >
                       <b>{item.icon}</b><span>{item.label}</span>
                     </button>
@@ -431,7 +532,7 @@ export default function Analytics() {
                   <span>Ось X / категория</span>
                   <select value={v.xField} onChange={(e) => update(v.id, { xField: e.target.value, result: undefined })}>
                     <option value="">Не выбрано</option>
-                    {dimensions.map((c) => <option key={c.name} value={c.name}>{c.label}</option>)}
+                    {xFields.map((c) => <option key={c.name} value={c.name}>{c.label}</option>)}
                   </select>
                 </label>
                 <label>
@@ -450,13 +551,15 @@ export default function Analytics() {
                     {AGGS.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
                   </select>
                 </label>
-                <label>
-                  <span>Группировка / легенда</span>
-                  <select value={v.groupField} onChange={(e) => update(v.id, { groupField: e.target.value, result: undefined })}>
-                    <option value="">Без группировки</option>
-                    {dimensions.map((c) => <option key={c.name} value={c.name}>{c.label}</option>)}
-                  </select>
-                </label>
+                {v.chartType !== "pie" && v.chartType !== "donut" ? (
+                  <label>
+                    <span>Группировка / легенда</span>
+                    <select value={v.groupField} onChange={(e) => update(v.id, { groupField: e.target.value, result: undefined })}>
+                      <option value="">Без группировки</option>
+                      {dimensions.filter((c) => c.name !== v.xField).map((c) => <option key={c.name} value={c.name}>{c.label}</option>)}
+                    </select>
+                  </label>
+                ) : <div />}
               </div>
 
               <label>
