@@ -142,17 +142,14 @@ def prompt(query: str, evidence_mode: str, items: list[dict[str, Any]]) -> list[
     )
     return [
         {"role": "system", "content": (
-            "You are the AI-For-Energy planner/synthesizer for the Ile-Balkhash frozen evidence snapshot. "
-            "Return one JSON object only and no chain-of-thought. Use only supplied evidence. Never infer "
-            "identity from proximity/name similarity and never treat missing values as zero. Decisions are "
-            "SATISFIED, INSUFFICIENT, CONFLICTING, NOT_APPLICABLE. Each factual claim must cite supplied evidence."
+            "AI-For-Energy Ile-Balkhash planner. Return JSON only; no chain-of-thought. Use only supplied "
+            "evidence, cite factual claims, never infer identity by similarity/proximity, and never treat "
+            "missing as zero. Decisions: SATISFIED, INSUFFICIENT, CONFLICTING, NOT_APPLICABLE."
         )},
         {"role": "user", "content": (
             f"Question: {query}\nEvidence mode: {evidence_mode}\nEvidence:\n"
             f"{context if context else '[none supplied]'}\n"
-            "Return exactly six keys: decision, answer, citations, tools, resolved_entity_ids, unsupported_claims. "
-            "Be compact: answer <=35 words. citations and tools are arrays of strings only. "
-            "tools must contain exactly the stores needed to answer."
+            "Return exact six-key production JSON; answer <=35 words."
         )},
     ]
 
