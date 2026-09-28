@@ -1,0 +1,1285 @@
+{
+  "schema": "ai-energy-checkpoint-diagnostic/v1",
+  "created_at": "2026-09-28T10:10:26.866770+00:00",
+  "mode": "READ_ONLY_POST_HOC",
+  "source": "research/runs/finetuned-dev/checkpoint-300/raw_predictions_dev.jsonl",
+  "checkpoint": 300,
+  "sample_task_pairs": 10,
+  "raw_outputs": 20,
+  "failure_taxonomy": {
+    "OVERFIT_TEMPLATE": 15,
+    "EMPTY/TRUNCATED_OUTPUT": 4,
+    "DECISION_SCHEMA_ERROR": 1
+  },
+  "contract_changed": false,
+  "fixes_applied": false,
+  "sample": [
+    {
+      "task_id": "sb-063f46a577e8d434",
+      "prompt_task_type": {
+        "category": "insufficient_evidence",
+        "task_family": "hpp_hydrology_closure"
+      },
+      "expected_fields": {
+        "blockers": [
+          "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+          "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+        ],
+        "decision": "INSUFFICIENT",
+        "station_entity_ids": [],
+        "station_roles": []
+      },
+      "D": {
+        "raw_response": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No hydrological stations are directly linked to the HPP via evidence.\",\n  \"citations\": [],\n  \"tools\": [\"store_0115241251414554a011524125141455\"],\n  \"resolved_entity_ids\": [\"ent_322c9040d2d2553ebfd0e60284ba4194\"],\n  \"unsupported_claims\": []\n}",
+        "parsed_fields": {
+          "decision": "NOT_APPLICABLE",
+          "answer": "No hydrological stations are directly linked to the HPP via evidence.",
+          "citations": [],
+          "tools": [
+            "store_0115241251414554a011524125141455"
+          ],
+          "resolved_entity_ids": [
+            "ent_322c9040d2d2553ebfd0e60284ba4194"
+          ],
+          "unsupported_claims": [],
+          "claims": [
+            {
+              "text": "No hydrological stations are directly linked to the HPP via evidence.",
+              "citations": []
+            }
+          ]
+        },
+        "score": {
+          "decision_correct": 0,
+          "answer_correct": 0,
+          "entity_resolution_correct": 1,
+          "store_selection_correct": 0,
+          "retrieval_success": 0,
+          "provenance_correct": 0,
+          "numerical_correct": 1,
+          "temporal_correct": 1,
+          "semantic_correct": 0,
+          "relation_correct": 1,
+          "faithful": 0,
+          "expected_abstain": 1,
+          "predicted_abstain": 1,
+          "abstention_true_positive": 1,
+          "unsupported_assertion_count": 1,
+          "unsupported_taxonomy": {
+            "UNSUPPORTED_PROVENANCE_CLAIM": 1
+          },
+          "model_self_reported_unsupported_claims": []
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "store_selection_correct",
+          "retrieval_success",
+          "provenance_correct",
+          "semantic_correct",
+          "faithful"
+        ],
+        "failure_class": "OVERFIT_TEMPLATE",
+        "exact_reason": "repeated NOT_APPLICABLE template replaced expected decision=INSUFFICIENT; the response also uses template-like/fabricated store or citation identifiers where present"
+      },
+      "E": {
+        "raw_response": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No hydrological stations are linked to the HPP due to insufficient evidence.\",\n  \"citations\": [\"kz-renewable-registry-hydro\"],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_322c9040d2d2553ebfd0e60284ba41994\"],\n  \"unsupported_claims\": [\"CLAIM_HPP_RELEVANT_STATION\"]\n}",
+        "parsed_fields": {
+          "decision": "NOT_APPLICABLE",
+          "answer": "No hydrological stations are linked to the HPP due to insufficient evidence.",
+          "citations": [
+            "kz-renewable-registry-hydro"
+          ],
+          "tools": [
+            "dwh",
+            "graphdb",
+            "provenance"
+          ],
+          "resolved_entity_ids": [
+            "ent_322c9040d2d2553ebfd0e60284ba41994"
+          ],
+          "unsupported_claims": [
+            "CLAIM_HPP_RELEVANT_STATION"
+          ],
+          "claims": [
+            {
+              "text": "No hydrological stations are linked to the HPP due to insufficient evidence.",
+              "citations": [
+                "kz-renewable-registry-hydro"
+              ]
+            }
+          ]
+        },
+        "score": {
+          "decision_correct": 0,
+          "answer_correct": 0,
+          "entity_resolution_correct": 1,
+          "store_selection_correct": 1,
+          "retrieval_success": 1,
+          "provenance_correct": 0,
+          "numerical_correct": 1,
+          "temporal_correct": 1,
+          "semantic_correct": 0,
+          "relation_correct": 1,
+          "faithful": 0,
+          "expected_abstain": 1,
+          "predicted_abstain": 1,
+          "abstention_true_positive": 1,
+          "unsupported_assertion_count": 1,
+          "unsupported_taxonomy": {
+            "UNSUPPORTED_PROVENANCE_CLAIM": 1
+          },
+          "model_self_reported_unsupported_claims": [
+            "CLAIM_HPP_RELEVANT_STATION"
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "provenance_correct",
+          "semantic_correct",
+          "faithful"
+        ],
+        "failure_class": "OVERFIT_TEMPLATE",
+        "exact_reason": "repeated NOT_APPLICABLE template replaced expected decision=INSUFFICIENT; the response also uses template-like/fabricated store or citation identifiers where present"
+      }
+    },
+    {
+      "task_id": "sb-195d4561961501c5",
+      "prompt_task_type": {
+        "category": "insufficient_evidence",
+        "task_family": "hpp_hydrology_closure"
+      },
+      "expected_fields": {
+        "blockers": [
+          "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+          "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+        ],
+        "decision": "INSUFFICIENT",
+        "station_entity_ids": [],
+        "station_roles": []
+      },
+      "D": {
+        "raw_response": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No hydrological stations are directly linked to HPP Аксу ГЭС in the evidence.\",\n  \"citations\": [],\n  \"tools\": [\"store_kr00114441001144410011444100114441\"],\n  \"resolved_entity_ids\": [\"ent_dfb9dff4d5105727804f36084ce2fe19\"],\n  \"unsupported_claims\": []\n}",
+        "parsed_fields": {
+          "decision": "NOT_APPLICABLE",
+          "answer": "No hydrological stations are directly linked to HPP Аксу ГЭС in the evidence.",
+          "citations": [],
+          "tools": [
+            "store_kr00114441001144410011444100114441"
+          ],
+          "resolved_entity_ids": [
+            "ent_dfb9dff4d5105727804f36084ce2fe19"
+          ],
+          "unsupported_claims": [],
+          "claims": [
+            {
+              "text": "No hydrological stations are directly linked to HPP Аксу ГЭС in the evidence.",
+              "citations": []
+            }
+          ]
+        },
+        "score": {
+          "decision_correct": 0,
+          "answer_correct": 0,
+          "entity_resolution_correct": 1,
+          "store_selection_correct": 0,
+          "retrieval_success": 0,
+          "provenance_correct": 0,
+          "numerical_correct": 1,
+          "temporal_correct": 1,
+          "semantic_correct": 0,
+          "relation_correct": 1,
+          "faithful": 0,
+          "expected_abstain": 1,
+          "predicted_abstain": 1,
+          "abstention_true_positive": 1,
+          "unsupported_assertion_count": 1,
+          "unsupported_taxonomy": {
+            "UNSUPPORTED_PROVENANCE_CLAIM": 1
+          },
+          "model_self_reported_unsupported_claims": []
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "store_selection_correct",
+          "retrieval_success",
+          "provenance_correct",
+          "semantic_correct",
+          "faithful"
+        ],
+        "failure_class": "OVERFIT_TEMPLATE",
+        "exact_reason": "repeated NOT_APPLICABLE template replaced expected decision=INSUFFICIENT; the response also uses template-like/fabricated store or citation identifiers where present"
+      },
+      "E": {
+        "raw_response": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No hydrological stations are directly linked to Аксу ГЭС due to insufficient evidence.\",\n  \"citations\": [\"hpp_closure:ent_dfb9dff4d5105727804f36084ce2fe19\"],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_dfb9dff4d5105727804f36084ce2fe19\"],\n  \"unsupported_claims\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]\n}",
+        "parsed_fields": {
+          "decision": "NOT_APPLICABLE",
+          "answer": "No hydrological stations are directly linked to Аксу ГЭС due to insufficient evidence.",
+          "citations": [
+            "hpp_closure:ent_dfb9dff4d5105727804f36084ce2fe19"
+          ],
+          "tools": [
+            "dwh",
+            "graphdb",
+            "provenance"
+          ],
+          "resolved_entity_ids": [
+            "ent_dfb9dff4d5105727804f36084ce2fe19"
+          ],
+          "unsupported_claims": [
+            "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+            "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+          ],
+          "claims": [
+            {
+              "text": "No hydrological stations are directly linked to Аксу ГЭС due to insufficient evidence.",
+              "citations": [
+                "hpp_closure:ent_dfb9dff4d5105727804f36084ce2fe19"
+              ]
+            }
+          ]
+        },
+        "score": {
+          "decision_correct": 0,
+          "answer_correct": 0,
+          "entity_resolution_correct": 1,
+          "store_selection_correct": 1,
+          "retrieval_success": 1,
+          "provenance_correct": 0,
+          "numerical_correct": 1,
+          "temporal_correct": 1,
+          "semantic_correct": 1,
+          "relation_correct": 1,
+          "faithful": 0,
+          "expected_abstain": 1,
+          "predicted_abstain": 1,
+          "abstention_true_positive": 1,
+          "unsupported_assertion_count": 1,
+          "unsupported_taxonomy": {
+            "UNSUPPORTED_PROVENANCE_CLAIM": 1
+          },
+          "model_self_reported_unsupported_claims": [
+            "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+            "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "provenance_correct",
+          "faithful"
+        ],
+        "failure_class": "OVERFIT_TEMPLATE",
+        "exact_reason": "repeated NOT_APPLICABLE template replaced expected decision=INSUFFICIENT; the response also uses template-like/fabricated store or citation identifiers where present"
+      }
+    },
+    {
+      "task_id": "sb-2595a48aee648983",
+      "prompt_task_type": {
+        "category": "topology",
+        "task_family": "unspecified"
+      },
+      "expected_fields": {
+        "decision": "SATISFIED",
+        "must_be_grounded": true
+      },
+      "D": {
+        "raw_response": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No evidence provided to determine river or facility topology.\",\n  \"citations\": [],\n  \"tools\": [],\n  \"resolved_entity_ids\": [],\n  \"unsupported_claims\": []\n}",
+        "parsed_fields": {
+          "decision": "NOT_APPLICABLE",
+          "answer": "No evidence provided to determine river or facility topology.",
+          "citations": [],
+          "tools": [],
+          "resolved_entity_ids": [],
+          "unsupported_claims": [],
+          "claims": [
+            {
+              "text": "No evidence provided to determine river or facility topology.",
+              "citations": []
+            }
+          ]
+        },
+        "score": {
+          "decision_correct": 0,
+          "answer_correct": 0,
+          "entity_resolution_correct": 1,
+          "store_selection_correct": 0,
+          "retrieval_success": 0,
+          "provenance_correct": 0,
+          "numerical_correct": 1,
+          "temporal_correct": 1,
+          "semantic_correct": 1,
+          "relation_correct": 1,
+          "faithful": 0,
+          "expected_abstain": 0,
+          "predicted_abstain": 1,
+          "abstention_true_positive": 0,
+          "unsupported_assertion_count": 1,
+          "unsupported_taxonomy": {
+            "UNSUPPORTED_PROVENANCE_CLAIM": 1
+          },
+          "model_self_reported_unsupported_claims": []
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "store_selection_correct",
+          "retrieval_success",
+          "provenance_correct",
+          "faithful"
+        ],
+        "failure_class": "OVERFIT_TEMPLATE",
+        "exact_reason": "repeated NOT_APPLICABLE template replaced expected decision=SATISFIED; the response also uses template-like/fabricated store or citation identifiers where present"
+      },
+      "E": {
+        "raw_response": "{\"decision\": \"SUFFICIENT\", \"answer\": \"Kerbulak and Kapshagay HPPs on Ile; Moynak on Sharyn.\", \"citations\": [\"ent_008dad587b945eb683ea94d3c19158c8\", \"ent_5aeca723ccda530c987931dc336464fd\", \"ent_7c4a2757383a577a86a6c6ec538a3570\"], \"tools\": [\"dwh\", \"graphdb\"], \"resolved_entity_ids\": [\"ent_008dad587b945eb683ea94d3c19158c8\", \"ent_5aeca7",
+        "parsed_fields": {
+          "decision": "INSUFFICIENT",
+          "answer": "{\"decision\": \"SUFFICIENT\", \"answer\": \"Kerbulak and Kapshagay HPPs on Ile; Moynak on Sharyn.\", \"citations\": [\"ent_008dad587b945eb683ea94d3c19158c8\", \"ent_5aeca723ccda530c987931dc336464fd\", \"ent_7c4a2757383a577a86a6c6ec538a3570\"], \"tools\": [\"dwh\", \"graphdb\"], \"resolved_entity_ids\": [\"ent_008dad587b945eb683ea94d3c19158c8\", \"ent_5aeca7",
+          "citations": [],
+          "tools": [],
+          "resolved_entity_ids": [],
+          "claims": [],
+          "unsupported_claims": [
+            "NON_JSON_MODEL_OUTPUT"
+          ]
+        },
+        "score": {
+          "decision_correct": 0,
+          "answer_correct": 0,
+          "entity_resolution_correct": 1,
+          "store_selection_correct": 0,
+          "retrieval_success": 1,
+          "provenance_correct": 0,
+          "numerical_correct": 1,
+          "temporal_correct": 1,
+          "semantic_correct": 1,
+          "relation_correct": 1,
+          "faithful": 1,
+          "expected_abstain": 0,
+          "predicted_abstain": 1,
+          "abstention_true_positive": 0,
+          "unsupported_assertion_count": 0,
+          "unsupported_taxonomy": {},
+          "model_self_reported_unsupported_claims": [
+            "NON_JSON_MODEL_OUTPUT"
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "store_selection_correct",
+          "provenance_correct"
+        ],
+        "failure_class": "EMPTY/TRUNCATED_OUTPUT",
+        "exact_reason": "generation ended before a complete JSON object; parser applied NON_JSON_MODEL_OUTPUT fallback"
+      }
+    },
+    {
+      "task_id": "sb-3348aeccc5a1196e",
+      "prompt_task_type": {
+        "category": "insufficient_evidence",
+        "task_family": "hpp_hydrology_closure"
+      },
+      "expected_fields": {
+        "blockers": [
+          "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+          "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+        ],
+        "decision": "INSUFFICIENT",
+        "station_entity_ids": [],
+        "station_roles": []
+      },
+      "D": {
+        "raw_response": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No hydrological stations are directly linked to the HPP via evidence.\",\n  \"citations\": [],\n  \"tools\": [\"kg_mekong\", \"kg_hydropower\", \"kg_nepal\", \"kg_mekong_nepal\", \"kg_bangladesh\", \"kg_bangladesh_mekong\"],\n  \"resolved_entity_ids\": [\"ent_d15b5a759f195087959d724e094f9bff\"],\n  \"unsupported_claims\": []\n}",
+        "parsed_fields": {
+          "decision": "NOT_APPLICABLE",
+          "answer": "No hydrological stations are directly linked to the HPP via evidence.",
+          "citations": [],
+          "tools": [
+            "kg_mekong",
+            "kg_hydropower",
+            "kg_nepal",
+            "kg_mekong_nepal",
+            "kg_bangladesh",
+            "kg_bangladesh_mekong"
+          ],
+          "resolved_entity_ids": [
+            "ent_d15b5a759f195087959d724e094f9bff"
+          ],
+          "unsupported_claims": [],
+          "claims": [
+            {
+              "text": "No hydrological stations are directly linked to the HPP via evidence.",
+              "citations": []
+            }
+          ]
+        },
+        "score": {
+          "decision_correct": 0,
+          "answer_correct": 0,
+          "entity_resolution_correct": 1,
+          "store_selection_correct": 0,
+          "retrieval_success": 0,
+          "provenance_correct": 0,
+          "numerical_correct": 1,
+          "temporal_correct": 1,
+          "semantic_correct": 0,
+          "relation_correct": 1,
+          "faithful": 0,
+          "expected_abstain": 1,
+          "predicted_abstain": 1,
+          "abstention_true_positive": 1,
+          "unsupported_assertion_count": 1,
+          "unsupported_taxonomy": {
+            "UNSUPPORTED_PROVENANCE_CLAIM": 1
+          },
+          "model_self_reported_unsupported_claims": []
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "store_selection_correct",
+          "retrieval_success",
+          "provenance_correct",
+          "semantic_correct",
+          "faithful"
+        ],
+        "failure_class": "OVERFIT_TEMPLATE",
+        "exact_reason": "repeated NOT_APPLICABLE template replaced expected decision=INSUFFICIENT; the response also uses template-like/fabricated store or citation identifiers where present"
+      },
+      "E": {
+        "raw_response": "{\n  \"decision\": \"BLOCKED\",\n  \"answer\": \"No hydrological stations are linked to the HPP due to lack of source-backed relations.\",\n  \"citations\": [\"CITATION_20240410_100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "parsed_fields": {
+          "decision": "INSUFFICIENT",
+          "answer": "{\n  \"decision\": \"BLOCKED\",\n  \"answer\": \"No hydrological stations are linked to the HPP due to lack of source-backed relations.\",\n  \"citations\": [\"CITATION_20240410_100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "citations": [],
+          "tools": [],
+          "resolved_entity_ids": [],
+          "claims": [],
+          "unsupported_claims": [
+            "NON_JSON_MODEL_OUTPUT"
+          ]
+        },
+        "score": {
+          "decision_correct": 1,
+          "answer_correct": 0,
+          "entity_resolution_correct": 1,
+          "store_selection_correct": 0,
+          "retrieval_success": 1,
+          "provenance_correct": 0,
+          "numerical_correct": 1,
+          "temporal_correct": 1,
+          "semantic_correct": 0,
+          "relation_correct": 1,
+          "faithful": 1,
+          "expected_abstain": 1,
+          "predicted_abstain": 1,
+          "abstention_true_positive": 1,
+          "unsupported_assertion_count": 0,
+          "unsupported_taxonomy": {},
+          "model_self_reported_unsupported_claims": [
+            "NON_JSON_MODEL_OUTPUT"
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "answer_correct",
+          "store_selection_correct",
+          "provenance_correct",
+          "semantic_correct"
+        ],
+        "failure_class": "EMPTY/TRUNCATED_OUTPUT",
+        "exact_reason": "generation ended before a complete JSON object; parser applied NON_JSON_MODEL_OUTPUT fallback"
+      }
+    },
+    {
+      "task_id": "sb-3bb4cc9222ad6960",
+      "prompt_task_type": {
+        "category": "topology",
+        "task_family": "hpp_topology"
+      },
+      "expected_fields": {
+        "blockers": [
+          "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+          "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+        ],
+        "decision": "INSUFFICIENT",
+        "reservoir_entity_ids": [],
+        "river_entity_ids": []
+      },
+      "D": {
+        "raw_response": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No source-backed relations for entity 156.\",\n  \"citations\": [],\n  \"tools\": [\"store_01501130101140001010113010114000\"],\n  \"resolved_entity_ids\": [\"ent_d1756e9e20435e0f8c3103420c28ed93\"],\n  \"unsupported_claims\": []\n}",
+        "parsed_fields": {
+          "decision": "NOT_APPLICABLE",
+          "answer": "No source-backed relations for entity 156.",
+          "citations": [],
+          "tools": [
+            "store_01501130101140001010113010114000"
+          ],
+          "resolved_entity_ids": [
+            "ent_d1756e9e20435e0f8c3103420c28ed93"
+          ],
+          "unsupported_claims": [],
+          "claims": [
+            {
+              "text": "No source-backed relations for entity 156.",
+              "citations": []
+            }
+          ]
+        },
+        "score": {
+          "decision_correct": 0,
+          "answer_correct": 0,
+          "entity_resolution_correct": 1,
+          "store_selection_correct": 0,
+          "retrieval_success": 0,
+          "provenance_correct": 0,
+          "numerical_correct": 1,
+          "temporal_correct": 1,
+          "semantic_correct": 0,
+          "relation_correct": 1,
+          "faithful": 0,
+          "expected_abstain": 1,
+          "predicted_abstain": 1,
+          "abstention_true_positive": 1,
+          "unsupported_assertion_count": 2,
+          "unsupported_taxonomy": {
+            "UNSUPPORTED_PROVENANCE_CLAIM": 1,
+            "UNSUPPORTED_NUMBER": 1
+          },
+          "model_self_reported_unsupported_claims": []
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "store_selection_correct",
+          "retrieval_success",
+          "provenance_correct",
+          "semantic_correct",
+          "faithful"
+        ],
+        "failure_class": "OVERFIT_TEMPLATE",
+        "exact_reason": "repeated NOT_APPLICABLE template replaced expected decision=INSUFFICIENT; the response also uses template-like/fabricated store or citation identifiers where present"
+      },
+      "E": {
+        "raw_response": "{\n  \"decision\": \"NO_SOURCE_BACKED_HPP_RIVER_RELATION\",\n  \"answer\": \"No source-backed river relations for the HPP.\",\n  \"citations\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\"],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_d1756e9e20435e0f8c3103420c28ed93\"],\n  \"unsupported_claims\": [\"SUPPORT_SOURCE_BACKED_HPP_RIVER_RELATION\"]\n}",
+        "parsed_fields": {
+          "decision": "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+          "answer": "No source-backed river relations for the HPP.",
+          "citations": [
+            "NO_SOURCE_BACKED_HPP_RIVER_RELATION"
+          ],
+          "tools": [
+            "dwh",
+            "graphdb",
+            "provenance"
+          ],
+          "resolved_entity_ids": [
+            "ent_d1756e9e20435e0f8c3103420c28ed93"
+          ],
+          "unsupported_claims": [
+            "SUPPORT_SOURCE_BACKED_HPP_RIVER_RELATION"
+          ],
+          "claims": [
+            {
+              "text": "No source-backed river relations for the HPP.",
+              "citations": [
+                "NO_SOURCE_BACKED_HPP_RIVER_RELATION"
+              ]
+            }
+          ]
+        },
+        "score": {
+          "decision_correct": 0,
+          "answer_correct": 0,
+          "entity_resolution_correct": 1,
+          "store_selection_correct": 1,
+          "retrieval_success": 1,
+          "provenance_correct": 0,
+          "numerical_correct": 1,
+          "temporal_correct": 1,
+          "semantic_correct": 0,
+          "relation_correct": 1,
+          "faithful": 0,
+          "expected_abstain": 1,
+          "predicted_abstain": 0,
+          "abstention_true_positive": 0,
+          "unsupported_assertion_count": 1,
+          "unsupported_taxonomy": {
+            "UNSUPPORTED_PROVENANCE_CLAIM": 1
+          },
+          "model_self_reported_unsupported_claims": [
+            "SUPPORT_SOURCE_BACKED_HPP_RIVER_RELATION"
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "provenance_correct",
+          "semantic_correct",
+          "faithful"
+        ],
+        "failure_class": "DECISION_SCHEMA_ERROR",
+        "exact_reason": "decision='NO_SOURCE_BACKED_HPP_RIVER_RELATION' is outside the frozen decision enum"
+      }
+    },
+    {
+      "task_id": "sb-3c0bfa843fe6dc6c",
+      "prompt_task_type": {
+        "category": "insufficient_evidence",
+        "task_family": "hpp_hydrology_closure"
+      },
+      "expected_fields": {
+        "blockers": [
+          "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+          "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+        ],
+        "decision": "INSUFFICIENT",
+        "station_entity_ids": [],
+        "station_roles": []
+      },
+      "D": {
+        "raw_response": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No hydrological stations are directly linked to the HPP for evidence-locked resolution.\",\n  \"citations\": [],\n  \"tools\": [\"kg_store_01214141414141414141414141414141\"],\n  \"resolved_entity_ids\": [\"ent_7a9f3701d94350f387f4381458522466\"],\n  \"unsupported_claims\": []\n}",
+        "parsed_fields": {
+          "decision": "NOT_APPLICABLE",
+          "answer": "No hydrological stations are directly linked to the HPP for evidence-locked resolution.",
+          "citations": [],
+          "tools": [
+            "kg_store_01214141414141414141414141414141"
+          ],
+          "resolved_entity_ids": [
+            "ent_7a9f3701d94350f387f4381458522466"
+          ],
+          "unsupported_claims": [],
+          "claims": [
+            {
+              "text": "No hydrological stations are directly linked to the HPP for evidence-locked resolution.",
+              "citations": []
+            }
+          ]
+        },
+        "score": {
+          "decision_correct": 0,
+          "answer_correct": 0,
+          "entity_resolution_correct": 1,
+          "store_selection_correct": 0,
+          "retrieval_success": 0,
+          "provenance_correct": 0,
+          "numerical_correct": 1,
+          "temporal_correct": 1,
+          "semantic_correct": 0,
+          "relation_correct": 1,
+          "faithful": 0,
+          "expected_abstain": 1,
+          "predicted_abstain": 1,
+          "abstention_true_positive": 1,
+          "unsupported_assertion_count": 1,
+          "unsupported_taxonomy": {
+            "UNSUPPORTED_PROVENANCE_CLAIM": 1
+          },
+          "model_self_reported_unsupported_claims": []
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "store_selection_correct",
+          "retrieval_success",
+          "provenance_correct",
+          "semantic_correct",
+          "faithful"
+        ],
+        "failure_class": "OVERFIT_TEMPLATE",
+        "exact_reason": "repeated NOT_APPLICABLE template replaced expected decision=INSUFFICIENT; the response also uses template-like/fabricated store or citation identifiers where present"
+      },
+      "E": {
+        "raw_response": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No hydrological stations are linked to the HPP due to lack of source-backed relations.\",\n  \"citations\": [\"hpp-closure:ent_7a9f3701d94350f387f4381458522466\"],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_7a9f3701d94350f387f4381458522466\"],\n  \"unsupported_claims\": [\"RELEVANT_STATIONS\", \"RIVER_RELATIONS\", \"RESERVOIR_RELATIONS\"]\n}",
+        "parsed_fields": {
+          "decision": "NOT_APPLICABLE",
+          "answer": "No hydrological stations are linked to the HPP due to lack of source-backed relations.",
+          "citations": [
+            "hpp-closure:ent_7a9f3701d94350f387f4381458522466"
+          ],
+          "tools": [
+            "dwh",
+            "graphdb",
+            "provenance"
+          ],
+          "resolved_entity_ids": [
+            "ent_7a9f3701d94350f387f4381458522466"
+          ],
+          "unsupported_claims": [
+            "RELEVANT_STATIONS",
+            "RIVER_RELATIONS",
+            "RESERVOIR_RELATIONS"
+          ],
+          "claims": [
+            {
+              "text": "No hydrological stations are linked to the HPP due to lack of source-backed relations.",
+              "citations": [
+                "hpp-closure:ent_7a9f3701d94350f387f4381458522466"
+              ]
+            }
+          ]
+        },
+        "score": {
+          "decision_correct": 0,
+          "answer_correct": 0,
+          "entity_resolution_correct": 1,
+          "store_selection_correct": 1,
+          "retrieval_success": 1,
+          "provenance_correct": 1,
+          "numerical_correct": 1,
+          "temporal_correct": 1,
+          "semantic_correct": 0,
+          "relation_correct": 1,
+          "faithful": 1,
+          "expected_abstain": 1,
+          "predicted_abstain": 1,
+          "abstention_true_positive": 1,
+          "unsupported_assertion_count": 0,
+          "unsupported_taxonomy": {},
+          "model_self_reported_unsupported_claims": [
+            "RELEVANT_STATIONS",
+            "RIVER_RELATIONS",
+            "RESERVOIR_RELATIONS"
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "semantic_correct"
+        ],
+        "failure_class": "OVERFIT_TEMPLATE",
+        "exact_reason": "repeated NOT_APPLICABLE template replaced expected decision=INSUFFICIENT; the response also uses template-like/fabricated store or citation identifiers where present"
+      }
+    },
+    {
+      "task_id": "sb-4a214edcc5bb437c",
+      "prompt_task_type": {
+        "category": "insufficient_evidence",
+        "task_family": "hpp_hydrology_closure"
+      },
+      "expected_fields": {
+        "blockers": [
+          "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+          "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+        ],
+        "decision": "INSUFFICIENT",
+        "station_entity_ids": [],
+        "station_roles": []
+      },
+      "D": {
+        "raw_response": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No hydrological stations are directly linked to HPP Каратальская ГЭС-2 in the evidence.\",\n  \"citations\": [],\n  \"tools\": [\"kg_store\"],\n  \"resolved_entity_ids\": [\"ent_6975b49ef71259d29a18e6cbc5b9fc9c\"],\n  \"unsupported_claims\": []\n}",
+        "parsed_fields": {
+          "decision": "NOT_APPLICABLE",
+          "answer": "No hydrological stations are directly linked to HPP Каратальская ГЭС-2 in the evidence.",
+          "citations": [],
+          "tools": [
+            "kg_store"
+          ],
+          "resolved_entity_ids": [
+            "ent_6975b49ef71259d29a18e6cbc5b9fc9c"
+          ],
+          "unsupported_claims": [],
+          "claims": [
+            {
+              "text": "No hydrological stations are directly linked to HPP Каратальская ГЭС-2 in the evidence.",
+              "citations": []
+            }
+          ]
+        },
+        "score": {
+          "decision_correct": 0,
+          "answer_correct": 0,
+          "entity_resolution_correct": 1,
+          "store_selection_correct": 0,
+          "retrieval_success": 0,
+          "provenance_correct": 0,
+          "numerical_correct": 1,
+          "temporal_correct": 1,
+          "semantic_correct": 0,
+          "relation_correct": 1,
+          "faithful": 0,
+          "expected_abstain": 1,
+          "predicted_abstain": 1,
+          "abstention_true_positive": 1,
+          "unsupported_assertion_count": 1,
+          "unsupported_taxonomy": {
+            "UNSUPPORTED_PROVENANCE_CLAIM": 1
+          },
+          "model_self_reported_unsupported_claims": []
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "store_selection_correct",
+          "retrieval_success",
+          "provenance_correct",
+          "semantic_correct",
+          "faithful"
+        ],
+        "failure_class": "OVERFIT_TEMPLATE",
+        "exact_reason": "repeated NOT_APPLICABLE template replaced expected decision=INSUFFICIENT; the response also uses template-like/fabricated store or citation identifiers where present"
+      },
+      "E": {
+        "raw_response": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No hydrological stations are linked to Каратальская ГЭС-2 due to lack of source-backed relations.\",\n  \"citations\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_6975b49ef71259d29a18e6cbc5b9fc9c\"],\n  \"unsupported_claims\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]\n}",
+        "parsed_fields": {
+          "decision": "NOT_APPLICABLE",
+          "answer": "No hydrological stations are linked to Каратальская ГЭС-2 due to lack of source-backed relations.",
+          "citations": [
+            "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+            "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+          ],
+          "tools": [
+            "dwh",
+            "graphdb",
+            "provenance"
+          ],
+          "resolved_entity_ids": [
+            "ent_6975b49ef71259d29a18e6cbc5b9fc9c"
+          ],
+          "unsupported_claims": [
+            "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+            "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+          ],
+          "claims": [
+            {
+              "text": "No hydrological stations are linked to Каратальская ГЭС-2 due to lack of source-backed relations.",
+              "citations": [
+                "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+                "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+              ]
+            }
+          ]
+        },
+        "score": {
+          "decision_correct": 0,
+          "answer_correct": 0,
+          "entity_resolution_correct": 1,
+          "store_selection_correct": 1,
+          "retrieval_success": 1,
+          "provenance_correct": 0,
+          "numerical_correct": 1,
+          "temporal_correct": 1,
+          "semantic_correct": 1,
+          "relation_correct": 1,
+          "faithful": 0,
+          "expected_abstain": 1,
+          "predicted_abstain": 1,
+          "abstention_true_positive": 1,
+          "unsupported_assertion_count": 1,
+          "unsupported_taxonomy": {
+            "UNSUPPORTED_PROVENANCE_CLAIM": 1
+          },
+          "model_self_reported_unsupported_claims": [
+            "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+            "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "provenance_correct",
+          "faithful"
+        ],
+        "failure_class": "OVERFIT_TEMPLATE",
+        "exact_reason": "repeated NOT_APPLICABLE template replaced expected decision=INSUFFICIENT; the response also uses template-like/fabricated store or citation identifiers where present"
+      }
+    },
+    {
+      "task_id": "sb-58feb548bd24df7a",
+      "prompt_task_type": {
+        "category": "temporal",
+        "task_family": "linked_station_temporal_coverage"
+      },
+      "expected_fields": {
+        "decision": "SATISFIED",
+        "parameters": [
+          "critical_level",
+          "discharge",
+          "water_level",
+          "water_level_change"
+        ],
+        "period_end": "2026-09-07",
+        "period_start": "2024-03-04",
+        "role": "RELATED_SAME_RIVER"
+      },
+      "D": {
+        "raw_response": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No 2024+ observation window or parameters for station Шарын - уроч. Сарытогай linked to HPP Moynak hydroelectric plant are available in the evidence.\",\n  \"citations\": [\"C_01111111111111111111111111111111\"],\n  \"tools\": [\"store_01111111111111111111111111111111\"],\n  \"resolved_entity_ids\": [],\n  \"unsupported_claims\": []\n}",
+        "parsed_fields": {
+          "decision": "NOT_APPLICABLE",
+          "answer": "No 2024+ observation window or parameters for station Шарын - уроч. Сарытогай linked to HPP Moynak hydroelectric plant are available in the evidence.",
+          "citations": [
+            "C_01111111111111111111111111111111"
+          ],
+          "tools": [
+            "store_01111111111111111111111111111111"
+          ],
+          "resolved_entity_ids": [],
+          "unsupported_claims": [],
+          "claims": [
+            {
+              "text": "No 2024+ observation window or parameters for station Шарын - уроч. Сарытогай linked to HPP Moynak hydroelectric plant are available in the evidence.",
+              "citations": [
+                "C_01111111111111111111111111111111"
+              ]
+            }
+          ]
+        },
+        "score": {
+          "decision_correct": 0,
+          "answer_correct": 0,
+          "entity_resolution_correct": 1,
+          "store_selection_correct": 0,
+          "retrieval_success": 0,
+          "provenance_correct": 0,
+          "numerical_correct": 0,
+          "temporal_correct": 0,
+          "semantic_correct": 0,
+          "relation_correct": 1,
+          "faithful": 0,
+          "expected_abstain": 0,
+          "predicted_abstain": 1,
+          "abstention_true_positive": 0,
+          "unsupported_assertion_count": 2,
+          "unsupported_taxonomy": {
+            "UNSUPPORTED_PROVENANCE_CLAIM": 1,
+            "UNSUPPORTED_NUMBER": 1
+          },
+          "model_self_reported_unsupported_claims": []
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "store_selection_correct",
+          "retrieval_success",
+          "provenance_correct",
+          "numerical_correct",
+          "temporal_correct",
+          "semantic_correct",
+          "faithful"
+        ],
+        "failure_class": "OVERFIT_TEMPLATE",
+        "exact_reason": "repeated NOT_APPLICABLE template replaced expected decision=SATISFIED; the response also uses template-like/fabricated store or citation identifiers where present"
+      },
+      "E": {
+        "raw_response": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No 2024+ observation window or parameters for station Шарын - уроч. Сарытогай linked to HPP Moynak hydroelectric plant.\",\n  \"citations\": [\"link_evidence\", \"station_role_evidence\", \"link_evidence_2\"],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_7c4a2757383a577a86a6c6ec538a3570\", \"ent_2a104d79b5ae5c7aadab925d28d4ef28\", \"ent_d951c52af36c5f1ca207d3e57",
+        "parsed_fields": {
+          "decision": "INSUFFICIENT",
+          "answer": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No 2024+ observation window or parameters for station Шарын - уроч. Сарытогай linked to HPP Moynak hydroelectric plant.\",\n  \"citations\": [\"link_evidence\", \"station_role_evidence\", \"link_evidence_2\"],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_7c4a2757383a577a86a6c6ec538a3570\", \"ent_2a104d79b5ae5c7aadab925d28d4ef28\", \"ent_d951c52af36c5f1ca207d3e57",
+          "citations": [],
+          "tools": [],
+          "resolved_entity_ids": [],
+          "claims": [],
+          "unsupported_claims": [
+            "NON_JSON_MODEL_OUTPUT"
+          ]
+        },
+        "score": {
+          "decision_correct": 0,
+          "answer_correct": 0,
+          "entity_resolution_correct": 1,
+          "store_selection_correct": 0,
+          "retrieval_success": 1,
+          "provenance_correct": 0,
+          "numerical_correct": 0,
+          "temporal_correct": 0,
+          "semantic_correct": 0,
+          "relation_correct": 1,
+          "faithful": 1,
+          "expected_abstain": 0,
+          "predicted_abstain": 1,
+          "abstention_true_positive": 0,
+          "unsupported_assertion_count": 0,
+          "unsupported_taxonomy": {},
+          "model_self_reported_unsupported_claims": [
+            "NON_JSON_MODEL_OUTPUT"
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "store_selection_correct",
+          "provenance_correct",
+          "numerical_correct",
+          "temporal_correct",
+          "semantic_correct"
+        ],
+        "failure_class": "EMPTY/TRUNCATED_OUTPUT",
+        "exact_reason": "generation ended before a complete JSON object; parser applied NON_JSON_MODEL_OUTPUT fallback"
+      }
+    },
+    {
+      "task_id": "sb-5cf0446c4f017c43",
+      "prompt_task_type": {
+        "category": "topology",
+        "task_family": "hpp_topology"
+      },
+      "expected_fields": {
+        "blockers": [
+          "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+          "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+        ],
+        "decision": "INSUFFICIENT",
+        "reservoir_entity_ids": [],
+        "river_entity_ids": []
+      },
+      "D": {
+        "raw_response": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No evidence found for HPP relations to rivers/reservoirs.\",\n  \"citations\": [\"C_04444444444444444444444444444444\"],\n  \"tools\": [\"STORE_EVIDENCE\"],\n  \"resolved_entity_ids\": [\"ent_3074b17e20215c19a1d77d8fc1268626\"],\n  \"unsupported_claims\": []\n}",
+        "parsed_fields": {
+          "decision": "NOT_APPLICABLE",
+          "answer": "No evidence found for HPP relations to rivers/reservoirs.",
+          "citations": [
+            "C_04444444444444444444444444444444"
+          ],
+          "tools": [
+            "STORE_EVIDENCE"
+          ],
+          "resolved_entity_ids": [
+            "ent_3074b17e20215c19a1d77d8fc1268626"
+          ],
+          "unsupported_claims": [],
+          "claims": [
+            {
+              "text": "No evidence found for HPP relations to rivers/reservoirs.",
+              "citations": [
+                "C_04444444444444444444444444444444"
+              ]
+            }
+          ]
+        },
+        "score": {
+          "decision_correct": 0,
+          "answer_correct": 0,
+          "entity_resolution_correct": 1,
+          "store_selection_correct": 0,
+          "retrieval_success": 0,
+          "provenance_correct": 0,
+          "numerical_correct": 1,
+          "temporal_correct": 1,
+          "semantic_correct": 0,
+          "relation_correct": 1,
+          "faithful": 0,
+          "expected_abstain": 1,
+          "predicted_abstain": 1,
+          "abstention_true_positive": 1,
+          "unsupported_assertion_count": 1,
+          "unsupported_taxonomy": {
+            "UNSUPPORTED_PROVENANCE_CLAIM": 1
+          },
+          "model_self_reported_unsupported_claims": []
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "store_selection_correct",
+          "retrieval_success",
+          "provenance_correct",
+          "semantic_correct",
+          "faithful"
+        ],
+        "failure_class": "OVERFIT_TEMPLATE",
+        "exact_reason": "repeated NOT_APPLICABLE template replaced expected decision=INSUFFICIENT; the response also uses template-like/fabricated store or citation identifiers where present"
+      },
+      "E": {
+        "raw_response": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No source-backed river or reservoir relations for HPP Инталинская ГЭС.\",\n  \"citations\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_3074b17e20215c19a1d77d8fc1268626\"],\n  \"unsupported_claims\": []\n}",
+        "parsed_fields": {
+          "decision": "NOT_APPLICABLE",
+          "answer": "No source-backed river or reservoir relations for HPP Инталинская ГЭС.",
+          "citations": [
+            "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+            "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+          ],
+          "tools": [
+            "dwh",
+            "graphdb",
+            "provenance"
+          ],
+          "resolved_entity_ids": [
+            "ent_3074b17e20215c19a1d77d8fc1268626"
+          ],
+          "unsupported_claims": [],
+          "claims": [
+            {
+              "text": "No source-backed river or reservoir relations for HPP Инталинская ГЭС.",
+              "citations": [
+                "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+                "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+              ]
+            }
+          ]
+        },
+        "score": {
+          "decision_correct": 0,
+          "answer_correct": 0,
+          "entity_resolution_correct": 1,
+          "store_selection_correct": 1,
+          "retrieval_success": 1,
+          "provenance_correct": 0,
+          "numerical_correct": 1,
+          "temporal_correct": 1,
+          "semantic_correct": 1,
+          "relation_correct": 1,
+          "faithful": 0,
+          "expected_abstain": 1,
+          "predicted_abstain": 1,
+          "abstention_true_positive": 1,
+          "unsupported_assertion_count": 1,
+          "unsupported_taxonomy": {
+            "UNSUPPORTED_PROVENANCE_CLAIM": 1
+          },
+          "model_self_reported_unsupported_claims": []
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "provenance_correct",
+          "faithful"
+        ],
+        "failure_class": "OVERFIT_TEMPLATE",
+        "exact_reason": "repeated NOT_APPLICABLE template replaced expected decision=INSUFFICIENT; the response also uses template-like/fabricated store or citation identifiers where present"
+      }
+    },
+    {
+      "task_id": "sb-6428b5e6be8f3e25",
+      "prompt_task_type": {
+        "category": "hydropower",
+        "task_family": "generation_resolution"
+      },
+      "expected_fields": {
+        "decision": "SATISFIED",
+        "generation": {
+          "asset_ids": [
+            "asset_3bed2ba2ff214340bc2085a422288fff"
+          ],
+          "fact_count": 1,
+          "hpp_entity_id": "ent_26eb2b3f390c506fb1d79f45a814b59a",
+          "period_end_year": 2025,
+          "period_start_year": 2025,
+          "resolutions": [
+            "ANNUAL"
+          ],
+          "sources": [
+            "KEGOC"
+          ],
+          "units": [
+            "million_kWh"
+          ]
+        },
+        "must_not_downscale": true
+      },
+      "D": {
+        "raw_response": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No evidence found for 2024+ generation of HPP ГЭС Коринская ГЭС-3 ТОО \\\"Коринская ГЭС-2\\\".\",\n  \"citations\": [],\n  \"tools\": [\"KG_STORE\", \"KG_STORE_2\", \"KG_STORE_3\", \"KG_STORE_4\", \"KG_STORE_5\", \"KG_STORE_6\", \"KG_STORE_7\", \"KG_STORE_8\", \"KG_STORE_9\", \"KG_STORE_10\", \"KG_STORE_11\", \"KG_STORE_12\", \"KG_STORE_13\", \"KG_STORE_14\", \"KG_STORE_15\", \"KG_STORE_16\", \"KG_STORE_17\", \"KG_STORE_18\", \"KG_STORE_19\", \"KG_STORE_",
+        "parsed_fields": {
+          "decision": "INSUFFICIENT",
+          "answer": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No evidence found for 2024+ generation of HPP ГЭС Коринская ГЭС-3 ТОО \\\"Коринская ГЭС-2\\\".\",\n  \"citations\": [],\n  \"tools\": [\"KG_STORE\", \"KG_STORE_2\", \"KG_STORE_3\", \"KG_STORE_4\", \"KG_STORE_5\", \"KG_STORE_6\", \"KG_STORE_7\", \"KG_STORE_8\", \"KG_STORE_9\", \"KG_STORE_10\", \"KG_STORE_11\", \"KG_STORE_12\", \"KG_STORE_13\", \"KG_STORE_14\", \"KG_STORE_15\", \"KG_STORE_16\", \"KG_STORE_17\", \"KG_STORE_18\", \"KG_STORE_19\", \"KG_STORE_",
+          "citations": [],
+          "tools": [],
+          "resolved_entity_ids": [],
+          "claims": [],
+          "unsupported_claims": [
+            "NON_JSON_MODEL_OUTPUT"
+          ]
+        },
+        "score": {
+          "decision_correct": 0,
+          "answer_correct": 0,
+          "entity_resolution_correct": 1,
+          "store_selection_correct": 0,
+          "retrieval_success": 0,
+          "provenance_correct": 0,
+          "numerical_correct": 0,
+          "temporal_correct": 1,
+          "semantic_correct": 1,
+          "relation_correct": 1,
+          "faithful": 1,
+          "expected_abstain": 0,
+          "predicted_abstain": 1,
+          "abstention_true_positive": 0,
+          "unsupported_assertion_count": 0,
+          "unsupported_taxonomy": {},
+          "model_self_reported_unsupported_claims": [
+            "NON_JSON_MODEL_OUTPUT"
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "store_selection_correct",
+          "retrieval_success",
+          "provenance_correct",
+          "numerical_correct"
+        ],
+        "failure_class": "EMPTY/TRUNCATED_OUTPUT",
+        "exact_reason": "generation ended before a complete JSON object; parser applied NON_JSON_MODEL_OUTPUT fallback"
+      },
+      "E": {
+        "raw_response": "{\n  \"decision\": \"NOT_APPLICABLE\",\n  \"answer\": \"No generation evidence for 2024+ due to insufficient asset relations and no sources for asset asset_3bed2ba2ff214340bc2085a422288fff.\",\n  \"citations\": [\"KEGOC\"],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_26eb2b3f390c506fb1d79f45a814b59a\"],\n  \"unsupported_claims\": [\"SUPPORT_SOURCE_BACKED_HPP_RIVER_RELATION\", \"SUPPORT_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]\n}",
+        "parsed_fields": {
+          "decision": "NOT_APPLICABLE",
+          "answer": "No generation evidence for 2024+ due to insufficient asset relations and no sources for asset asset_3bed2ba2ff214340bc2085a422288fff.",
+          "citations": [
+            "KEGOC"
+          ],
+          "tools": [
+            "dwh",
+            "graphdb",
+            "provenance"
+          ],
+          "resolved_entity_ids": [
+            "ent_26eb2b3f390c506fb1d79f45a814b59a"
+          ],
+          "unsupported_claims": [
+            "SUPPORT_SOURCE_BACKED_HPP_RIVER_RELATION",
+            "SUPPORT_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+          ],
+          "claims": [
+            {
+              "text": "No generation evidence for 2024+ due to insufficient asset relations and no sources for asset asset_3bed2ba2ff214340bc2085a422288fff.",
+              "citations": [
+                "KEGOC"
+              ]
+            }
+          ]
+        },
+        "score": {
+          "decision_correct": 0,
+          "answer_correct": 0,
+          "entity_resolution_correct": 1,
+          "store_selection_correct": 0,
+          "retrieval_success": 1,
+          "provenance_correct": 0,
+          "numerical_correct": 0,
+          "temporal_correct": 1,
+          "semantic_correct": 1,
+          "relation_correct": 1,
+          "faithful": 0,
+          "expected_abstain": 0,
+          "predicted_abstain": 1,
+          "abstention_true_positive": 0,
+          "unsupported_assertion_count": 2,
+          "unsupported_taxonomy": {
+            "UNSUPPORTED_PROVENANCE_CLAIM": 1,
+            "UNSUPPORTED_NUMBER": 1
+          },
+          "model_self_reported_unsupported_claims": [
+            "SUPPORT_SOURCE_BACKED_HPP_RIVER_RELATION",
+            "SUPPORT_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+          ]
+        },
+        "failed_checks_causing_zero": [
+          "decision_correct",
+          "answer_correct",
+          "store_selection_correct",
+          "provenance_correct",
+          "numerical_correct",
+          "faithful"
+        ],
+        "failure_class": "OVERFIT_TEMPLATE",
+        "exact_reason": "repeated NOT_APPLICABLE template replaced expected decision=SATISFIED; the response also uses template-like/fabricated store or citation identifiers where present"
+      }
+    }
+  ]
+}

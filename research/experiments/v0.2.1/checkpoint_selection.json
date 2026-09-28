@@ -1,0 +1,45 @@
+{
+  "schema": "ai-energy-checkpoint-selection/v1",
+  "created_at": "2026-09-28T10:22:25.6642813Z",
+  "selection_split": "dev",
+  "final_test_used_for_selection": false,
+  "evaluation_contract_commit": "e832848f6352935fd8d9dea5ba2184c5acfe443d",
+  "experiment_manifest_sha256": "71d4f9c37775702fa27b801f6cf0403e7baff5be2b1ea4b0117ac302664fcc9f",
+  "scorer_sha256": "33eed02fab37e668ec5326d2073404a736aa9cf4d156ef8b3ff00b5f9494e9f0",
+  "metric": {
+    "name": "grounded_composite_v1",
+    "formula": "0.25*decision_correct + 0.20*answer_correct + 0.15*provenance_correct + 0.10*store_selection_correct + 0.10*entity_resolution_correct + 0.10*abstention_f1 + 0.10*faithful",
+    "aggregation": "macro mean of D_QLORA_NO_EVIDENCE and E_QLORA_EVIDENCE_PIPELINE arm composites",
+    "tie_breakers": [
+      "provenance_correct",
+      "faithful",
+      "answer_correct",
+      "lower_checkpoint_step"
+    ]
+  },
+  "candidates": [
+    {
+      "checkpoint": 300,
+      "D_QLORA_NO_EVIDENCE": 0.181818181818,
+      "E_QLORA_EVIDENCE_PIPELINE": 0.278241758242,
+      "macro_composite": 0.23002997003
+    },
+    {
+      "checkpoint": 400,
+      "D_QLORA_NO_EVIDENCE": 0.199125874126,
+      "E_QLORA_EVIDENCE_PIPELINE": 0.259095634096,
+      "macro_composite": 0.229110754111
+    },
+    {
+      "checkpoint": 470,
+      "D_QLORA_NO_EVIDENCE": 0.185664335664,
+      "E_QLORA_EVIDENCE_PIPELINE": 0.262941787942,
+      "macro_composite": 0.224303061803
+    }
+  ],
+  "selected_checkpoint": 300,
+  "selected_adapter": "research/checkpoints/qwen3-8b-qlora-v0.2.1/checkpoint-300",
+  "selection_reason": "Highest frozen DEV macro composite; no tie-breaker was required.",
+  "contract_changed_during_dev": false,
+  "fixes_applied_during_dev": false
+}

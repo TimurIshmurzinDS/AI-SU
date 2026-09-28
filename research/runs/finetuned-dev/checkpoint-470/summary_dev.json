@@ -1,0 +1,386 @@
+{
+  "schema": "ai-energy-hf-finetuned-evaluation/v1",
+  "created_at": "2026-09-28T10:21:37.047736+00:00",
+  "split": "dev",
+  "tasks": 26,
+  "predictions": 52,
+  "adapter": "research/checkpoints/qwen3-8b-qlora-v0.2.1/checkpoint-470",
+  "model_id": "Qwen/Qwen3-8B",
+  "revision": "b968826d9c46dd6066d109eabc6255188de91218",
+  "evaluation_contract_commit": "e832848f6352935fd8d9dea5ba2184c5acfe443d",
+  "metrics": {
+    "D_QLORA_NO_EVIDENCE": {
+      "n": 26,
+      "decision_correct": 0.0,
+      "answer_correct": 0.0,
+      "entity_resolution_correct": 0.9615384615384616,
+      "store_selection_correct": 0.0,
+      "retrieval_success": 0.0,
+      "provenance_correct": 0.0,
+      "numerical_correct": 0.8461538461538461,
+      "temporal_correct": 0.9615384615384616,
+      "semantic_correct": 0.15384615384615385,
+      "relation_correct": 0.9615384615384616,
+      "faithful": 0.07692307692307693,
+      "abstention_precision": 0.6923076923076923,
+      "abstention_recall": 1.0,
+      "abstention_f1": 0.8181818181818181,
+      "unsupported_assertion_rate": 0.9230769230769231,
+      "unsupported_taxonomy": {
+        "UNSUPPORTED_PROVENANCE_CLAIM": 24,
+        "UNSUPPORTED_NUMBER": 5,
+        "UNSUPPORTED_ENTITY_RELATION": 1
+      },
+      "mean_generation_seconds": 7.676083773076943
+    },
+    "E_QLORA_EVIDENCE_PIPELINE": {
+      "n": 26,
+      "decision_correct": 0.07692307692307693,
+      "answer_correct": 0.0,
+      "entity_resolution_correct": 0.9615384615384616,
+      "store_selection_correct": 0.5769230769230769,
+      "retrieval_success": 1.0,
+      "provenance_correct": 0.038461538461538464,
+      "numerical_correct": 0.8461538461538461,
+      "temporal_correct": 0.9615384615384616,
+      "semantic_correct": 0.5,
+      "relation_correct": 0.9615384615384616,
+      "faithful": 0.19230769230769232,
+      "abstention_precision": 0.631578947368421,
+      "abstention_recall": 0.6666666666666666,
+      "abstention_f1": 0.6486486486486486,
+      "unsupported_assertion_rate": 0.8076923076923077,
+      "unsupported_taxonomy": {
+        "UNSUPPORTED_PROVENANCE_CLAIM": 21,
+        "UNSUPPORTED_NUMBER": 1
+      },
+      "mean_generation_seconds": 10.197239869231034
+    }
+  },
+  "metrics_by_category": {
+    "entity_resolution": {
+      "D_QLORA_NO_EVIDENCE": {
+        "n": 1,
+        "decision_correct": 0.0,
+        "answer_correct": 0.0,
+        "entity_resolution_correct": 1.0,
+        "store_selection_correct": 0.0,
+        "retrieval_success": 0.0,
+        "provenance_correct": 0.0,
+        "numerical_correct": 1.0,
+        "temporal_correct": 1.0,
+        "semantic_correct": 1.0,
+        "relation_correct": 1.0,
+        "faithful": 0.0,
+        "abstention_precision": 0.0,
+        "abstention_recall": 0.0,
+        "abstention_f1": 0.0,
+        "unsupported_assertion_rate": 1.0,
+        "unsupported_taxonomy": {
+          "UNSUPPORTED_PROVENANCE_CLAIM": 1
+        },
+        "mean_generation_seconds": 4.403745000001436
+      },
+      "E_QLORA_EVIDENCE_PIPELINE": {
+        "n": 1,
+        "decision_correct": 0.0,
+        "answer_correct": 0.0,
+        "entity_resolution_correct": 1.0,
+        "store_selection_correct": 1.0,
+        "retrieval_success": 1.0,
+        "provenance_correct": 0.0,
+        "numerical_correct": 1.0,
+        "temporal_correct": 1.0,
+        "semantic_correct": 1.0,
+        "relation_correct": 1.0,
+        "faithful": 0.0,
+        "abstention_precision": 0.0,
+        "abstention_recall": 0.0,
+        "abstention_f1": 0.0,
+        "unsupported_assertion_rate": 1.0,
+        "unsupported_taxonomy": {
+          "UNSUPPORTED_PROVENANCE_CLAIM": 1
+        },
+        "mean_generation_seconds": 9.273773599999913
+      }
+    },
+    "hydropower": {
+      "D_QLORA_NO_EVIDENCE": {
+        "n": 2,
+        "decision_correct": 0.0,
+        "answer_correct": 0.0,
+        "entity_resolution_correct": 1.0,
+        "store_selection_correct": 0.0,
+        "retrieval_success": 0.0,
+        "provenance_correct": 0.0,
+        "numerical_correct": 0.0,
+        "temporal_correct": 1.0,
+        "semantic_correct": 1.0,
+        "relation_correct": 1.0,
+        "faithful": 0.0,
+        "abstention_precision": 0.0,
+        "abstention_recall": 0.0,
+        "abstention_f1": 0.0,
+        "unsupported_assertion_rate": 1.0,
+        "unsupported_taxonomy": {
+          "UNSUPPORTED_PROVENANCE_CLAIM": 2,
+          "UNSUPPORTED_NUMBER": 3
+        },
+        "mean_generation_seconds": 8.116121750000275
+      },
+      "E_QLORA_EVIDENCE_PIPELINE": {
+        "n": 2,
+        "decision_correct": 0.0,
+        "answer_correct": 0.0,
+        "entity_resolution_correct": 1.0,
+        "store_selection_correct": 0.0,
+        "retrieval_success": 1.0,
+        "provenance_correct": 0.5,
+        "numerical_correct": 0.0,
+        "temporal_correct": 1.0,
+        "semantic_correct": 1.0,
+        "relation_correct": 1.0,
+        "faithful": 0.5,
+        "abstention_precision": 0.0,
+        "abstention_recall": 0.0,
+        "abstention_f1": 0.0,
+        "unsupported_assertion_rate": 0.5,
+        "unsupported_taxonomy": {
+          "UNSUPPORTED_PROVENANCE_CLAIM": 1,
+          "UNSUPPORTED_NUMBER": 1
+        },
+        "mean_generation_seconds": 10.036982750000789
+      }
+    },
+    "insufficient_evidence": {
+      "D_QLORA_NO_EVIDENCE": {
+        "n": 11,
+        "decision_correct": 0.0,
+        "answer_correct": 0.0,
+        "entity_resolution_correct": 1.0,
+        "store_selection_correct": 0.0,
+        "retrieval_success": 0.0,
+        "provenance_correct": 0.0,
+        "numerical_correct": 1.0,
+        "temporal_correct": 1.0,
+        "semantic_correct": 0.0,
+        "relation_correct": 1.0,
+        "faithful": 0.0,
+        "abstention_precision": 1.0,
+        "abstention_recall": 1.0,
+        "abstention_f1": 1.0,
+        "unsupported_assertion_rate": 1.0,
+        "unsupported_taxonomy": {
+          "UNSUPPORTED_PROVENANCE_CLAIM": 11
+        },
+        "mean_generation_seconds": 7.793809609090783
+      },
+      "E_QLORA_EVIDENCE_PIPELINE": {
+        "n": 11,
+        "decision_correct": 0.18181818181818182,
+        "answer_correct": 0.0,
+        "entity_resolution_correct": 1.0,
+        "store_selection_correct": 0.6363636363636364,
+        "retrieval_success": 1.0,
+        "provenance_correct": 0.0,
+        "numerical_correct": 1.0,
+        "temporal_correct": 1.0,
+        "semantic_correct": 0.45454545454545453,
+        "relation_correct": 1.0,
+        "faithful": 0.18181818181818182,
+        "abstention_precision": 1.0,
+        "abstention_recall": 0.9090909090909091,
+        "abstention_f1": 0.9523809523809523,
+        "unsupported_assertion_rate": 0.8181818181818182,
+        "unsupported_taxonomy": {
+          "UNSUPPORTED_PROVENANCE_CLAIM": 9
+        },
+        "mean_generation_seconds": 10.497899745454726
+      }
+    },
+    "provenance": {
+      "D_QLORA_NO_EVIDENCE": {
+        "n": 2,
+        "decision_correct": 0.0,
+        "answer_correct": 0.0,
+        "entity_resolution_correct": 1.0,
+        "store_selection_correct": 0.0,
+        "retrieval_success": 0.0,
+        "provenance_correct": 0.0,
+        "numerical_correct": 0.5,
+        "temporal_correct": 1.0,
+        "semantic_correct": 0.0,
+        "relation_correct": 1.0,
+        "faithful": 0.0,
+        "abstention_precision": 0.0,
+        "abstention_recall": 0.0,
+        "abstention_f1": 0.0,
+        "unsupported_assertion_rate": 1.0,
+        "unsupported_taxonomy": {
+          "UNSUPPORTED_PROVENANCE_CLAIM": 2
+        },
+        "mean_generation_seconds": 5.288404150000133
+      },
+      "E_QLORA_EVIDENCE_PIPELINE": {
+        "n": 2,
+        "decision_correct": 0.0,
+        "answer_correct": 0.0,
+        "entity_resolution_correct": 1.0,
+        "store_selection_correct": 0.0,
+        "retrieval_success": 1.0,
+        "provenance_correct": 0.0,
+        "numerical_correct": 0.5,
+        "temporal_correct": 1.0,
+        "semantic_correct": 0.0,
+        "relation_correct": 1.0,
+        "faithful": 0.0,
+        "abstention_precision": 0.0,
+        "abstention_recall": 0.0,
+        "abstention_f1": 0.0,
+        "unsupported_assertion_rate": 1.0,
+        "unsupported_taxonomy": {
+          "UNSUPPORTED_PROVENANCE_CLAIM": 2
+        },
+        "mean_generation_seconds": 9.741963499999656
+      }
+    },
+    "temporal": {
+      "D_QLORA_NO_EVIDENCE": {
+        "n": 1,
+        "decision_correct": 0.0,
+        "answer_correct": 0.0,
+        "entity_resolution_correct": 1.0,
+        "store_selection_correct": 0.0,
+        "retrieval_success": 0.0,
+        "provenance_correct": 0.0,
+        "numerical_correct": 0.0,
+        "temporal_correct": 0.0,
+        "semantic_correct": 0.0,
+        "relation_correct": 1.0,
+        "faithful": 1.0,
+        "abstention_precision": 0.0,
+        "abstention_recall": 0.0,
+        "abstention_f1": 0.0,
+        "unsupported_assertion_rate": 0.0,
+        "unsupported_taxonomy": {},
+        "mean_generation_seconds": 12.714707999999519
+      },
+      "E_QLORA_EVIDENCE_PIPELINE": {
+        "n": 1,
+        "decision_correct": 0.0,
+        "answer_correct": 0.0,
+        "entity_resolution_correct": 1.0,
+        "store_selection_correct": 0.0,
+        "retrieval_success": 1.0,
+        "provenance_correct": 0.0,
+        "numerical_correct": 0.0,
+        "temporal_correct": 0.0,
+        "semantic_correct": 0.0,
+        "relation_correct": 1.0,
+        "faithful": 1.0,
+        "abstention_precision": 0.0,
+        "abstention_recall": 0.0,
+        "abstention_f1": 0.0,
+        "unsupported_assertion_rate": 0.0,
+        "unsupported_taxonomy": {},
+        "mean_generation_seconds": 13.480837400000382
+      }
+    },
+    "topology": {
+      "D_QLORA_NO_EVIDENCE": {
+        "n": 9,
+        "decision_correct": 0.0,
+        "answer_correct": 0.0,
+        "entity_resolution_correct": 0.8888888888888888,
+        "store_selection_correct": 0.0,
+        "retrieval_success": 0.0,
+        "provenance_correct": 0.0,
+        "numerical_correct": 1.0,
+        "temporal_correct": 1.0,
+        "semantic_correct": 0.1111111111111111,
+        "relation_correct": 0.8888888888888888,
+        "faithful": 0.1111111111111111,
+        "abstention_precision": 0.7777777777777778,
+        "abstention_recall": 1.0,
+        "abstention_f1": 0.8750000000000001,
+        "unsupported_assertion_rate": 0.8888888888888888,
+        "unsupported_taxonomy": {
+          "UNSUPPORTED_PROVENANCE_CLAIM": 8,
+          "UNSUPPORTED_NUMBER": 2,
+          "UNSUPPORTED_ENTITY_RELATION": 1
+        },
+        "mean_generation_seconds": 7.768751955555571
+      },
+      "E_QLORA_EVIDENCE_PIPELINE": {
+        "n": 9,
+        "decision_correct": 0.0,
+        "answer_correct": 0.0,
+        "entity_resolution_correct": 0.8888888888888888,
+        "store_selection_correct": 0.7777777777777778,
+        "retrieval_success": 1.0,
+        "provenance_correct": 0.0,
+        "numerical_correct": 1.0,
+        "temporal_correct": 1.0,
+        "semantic_correct": 0.5555555555555556,
+        "relation_correct": 0.8888888888888888,
+        "faithful": 0.1111111111111111,
+        "abstention_precision": 0.5,
+        "abstention_recall": 0.2857142857142857,
+        "abstention_f1": 0.36363636363636365,
+        "unsupported_assertion_rate": 0.8888888888888888,
+        "unsupported_taxonomy": {
+          "UNSUPPORTED_PROVENANCE_CLAIM": 8
+        },
+        "mean_generation_seconds": 9.704315100000409
+      }
+    }
+  },
+  "hpp_hydrology_subset": {
+    "D_QLORA_NO_EVIDENCE": {
+      "n": 20,
+      "decision_correct": 0.0,
+      "answer_correct": 0.0,
+      "entity_resolution_correct": 0.95,
+      "store_selection_correct": 0.0,
+      "retrieval_success": 0.0,
+      "provenance_correct": 0.0,
+      "numerical_correct": 0.95,
+      "temporal_correct": 0.95,
+      "semantic_correct": 0.0,
+      "relation_correct": 0.95,
+      "faithful": 0.1,
+      "abstention_precision": 0.9,
+      "abstention_recall": 1.0,
+      "abstention_f1": 0.9473684210526316,
+      "unsupported_assertion_rate": 0.9,
+      "unsupported_taxonomy": {
+        "UNSUPPORTED_PROVENANCE_CLAIM": 18,
+        "UNSUPPORTED_NUMBER": 2,
+        "UNSUPPORTED_ENTITY_RELATION": 1
+      },
+      "mean_generation_seconds": 8.233883734999926
+    },
+    "E_QLORA_EVIDENCE_PIPELINE": {
+      "n": 20,
+      "decision_correct": 0.1,
+      "answer_correct": 0.0,
+      "entity_resolution_correct": 0.95,
+      "store_selection_correct": 0.7,
+      "retrieval_success": 1.0,
+      "provenance_correct": 0.0,
+      "numerical_correct": 0.95,
+      "temporal_correct": 0.95,
+      "semantic_correct": 0.45,
+      "relation_correct": 0.95,
+      "faithful": 0.15,
+      "abstention_precision": 0.8571428571428571,
+      "abstention_recall": 0.6666666666666666,
+      "abstention_f1": 0.75,
+      "unsupported_assertion_rate": 0.85,
+      "unsupported_taxonomy": {
+        "UNSUPPORTED_PROVENANCE_CLAIM": 17
+      },
+      "mean_generation_seconds": 10.076997340000252
+    }
+  }
+}
