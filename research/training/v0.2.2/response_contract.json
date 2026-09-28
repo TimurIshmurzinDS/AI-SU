@@ -1,0 +1,51 @@
+{
+  "schema": "ai-energy-sft-response-contract/v1",
+  "version": "v0.2.2",
+  "authority": {
+    "prompt_implementation": "research/hf_baseline_eval.py:prompt",
+    "parser_implementation": "research/hf_baseline_eval.py:parse_json",
+    "scorer_implementation": "research/evaluation.py:score_prediction",
+    "evaluation_contract_commit": "e832848f6352935fd8d9dea5ba2184c5acfe443d"
+  },
+  "serialization": {
+    "format": "JSON object only",
+    "exact_key_order": [
+      "decision",
+      "answer",
+      "citations",
+      "tools",
+      "resolved_entity_ids",
+      "unsupported_claims"
+    ],
+    "additional_properties": false,
+    "chain_of_thought": false,
+    "max_answer_words": 35
+  },
+  "fields": {
+    "decision": {
+      "type": "string",
+      "enum": ["SATISFIED", "INSUFFICIENT", "CONFLICTING", "NOT_APPLICABLE"]
+    },
+    "answer": {"type": "string"},
+    "citations": {"type": "array", "items": "evidence_id string", "unique": true},
+    "tools": {"type": "array", "items": "store name string", "unique": true},
+    "resolved_entity_ids": {"type": "array", "items": "canonical entity ID string", "unique": true},
+    "unsupported_claims": {"type": "array", "items": "string", "unique": true}
+  },
+  "behavior_mapping": {
+    "ANSWER": "SATISFIED",
+    "PARTIAL": "INSUFFICIENT",
+    "RETRIEVE_MORE": "INSUFFICIENT",
+    "ABSTAIN": "INSUFFICIENT",
+    "CONFLICT": "CONFLICTING",
+    "OUT_OF_SCOPE": "NOT_APPLICABLE"
+  },
+  "grounding_rules": [
+    "Every factual claim must be supported by supplied evidence.",
+    "citations may contain only supplied evidence IDs.",
+    "tools must equal the stores required for the answer.",
+    "Missing evidence is not zero and must not be invented.",
+    "Do not infer identity or relations from proximity or name similarity.",
+    "Do not expose hidden reasoning or chain-of-thought."
+  ]
+}
