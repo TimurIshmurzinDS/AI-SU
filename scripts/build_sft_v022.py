@@ -160,7 +160,13 @@ def target(row: dict[str, Any], variant: str, items: list[dict[str, Any]]) -> di
     answer = compact_answer(str(row.get("grounded_answer") or ""))
     citations = [item["evidence_id"] for item in items]
     all_resolved = [str(value) for value in row.get("resolved_entities") or []]
-    resolved = all_resolved[:2]
+    relation_target_tasks = {
+        "HPP_RELATION", "HPP_RIVER_RESOLUTION", "HPP_RESERVOIR_RESOLUTION",
+        "HPP_STATION_SELECTION", "HYDROLOGY_GENERATION_ALIGNMENT", "TEMPORAL_OVERLAP",
+        "LAGGED_ASSOCIATION", "CROSS_STORE_HPP_HYDROLOGY",
+    }
+    resolved = (all_resolved[1:2] if str(row.get("task_type")) in relation_target_tasks
+                and len(all_resolved) > 1 else all_resolved[:2])
     if len(all_resolved) > 2 and variant == "DIRECT":
         answer = "Подтверждён source-backed набор релевантных объектов; полный перечень сохранён в authoritative evidence."
     if variant == "NO_EVIDENCE":
@@ -262,10 +268,12 @@ def enforce_frozen_token_limits(rows: list[dict[str, Any]]) -> tuple[list[dict[s
         target_tokens = sum(value != -100 for value in sequence["labels"])
         if target_tokens > 192:
             reasons["target_over_192"] += 1
-        elif len(sequence["input_ids"]) > 512:
-            reasons["sequence_over_512"] += 1
         else:
-            kept.append(row)
+            throughput_gate = 420 if row.get("domain") == "hpp_hydrology" else 400
+            if len(sequence["input_ids"]) > throughput_gate:
+                reasons[f"sequence_over_throughput_gate_{throughput_gate}"] += 1
+            else:
+                kept.append(row)
     return kept, dict(reasons)
 
 
@@ -303,7 +311,9 @@ def main() -> int:
                       "validation_candidates": len(validation_candidates),
                       "train_excluded_by_token_gate": train_excluded,
                       "validation_excluded_by_token_gate": validation_excluded,
-                      "max_sequence_tokens": 512, "max_target_tokens": 192},
+                      "training_max_sequence_tokens": 512,
+                      "candidate_throughput_gate_tokens": {"default": 400, "hpp_hydrology": 420},
+                      "max_target_tokens": 192},
         "files": {
             "train": {"path": train_path.relative_to(ROOT).as_posix(), "examples": len(train), "sha256": file_sha(train_path)},
             "validation": {"path": validation_path.relative_to(ROOT).as_posix(), "examples": len(validation), "sha256": file_sha(validation_path)},
