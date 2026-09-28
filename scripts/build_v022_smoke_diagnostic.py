@@ -6,6 +6,7 @@ classifies already completed raw predictions from the 75-step smoke run.
 from __future__ import annotations
 
 import json
+import argparse
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -13,8 +14,8 @@ from typing import Any
 
 
 ROOT = Path(__file__).resolve().parents[1]
-INPUT = ROOT / "research/runs/finetuned-dev-v0.2.2/smoke-75/raw_predictions_dev.jsonl"
-OUTPUT = ROOT / "research/training/v0.2.2/smoke_75_dev_diagnostic.json"
+DEFAULT_INPUT = ROOT / "research/runs/finetuned-dev-v0.2.2/smoke-75/raw_predictions_dev.jsonl"
+DEFAULT_OUTPUT = ROOT / "research/training/v0.2.2/smoke_75_dev_diagnostic.json"
 ALLOWED_DECISIONS = {"SATISFIED", "INSUFFICIENT", "CONFLICTING", "NOT_APPLICABLE"}
 CHECKS = (
     "decision_correct", "answer_correct", "entity_resolution_correct",
@@ -64,7 +65,14 @@ def classify(row: dict[str, Any]) -> tuple[str, str, list[str]]:
 
 
 def main() -> int:
-    rows = [json.loads(line) for line in INPUT.read_text(encoding="utf-8").splitlines() if line]
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--input", type=Path, default=DEFAULT_INPUT)
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--checkpoint", type=int, default=75)
+    args = parser.parse_args()
+    input_path = args.input if args.input.is_absolute() else ROOT / args.input
+    output_path = args.output if args.output.is_absolute() else ROOT / args.output
+    rows = [json.loads(line) for line in input_path.read_text(encoding="utf-8").splitlines() if line]
     by_task: dict[str, dict[str, dict[str, Any]]] = {}
     for row in rows:
         by_task.setdefault(row["task_id"], {})[row["arm"]] = row
@@ -99,8 +107,8 @@ def main() -> int:
         "schema": "ai-energy-checkpoint-diagnostic/v1",
         "created_at": datetime.now(timezone.utc).isoformat(),
         "mode": "READ_ONLY_POST_HOC",
-        "source": INPUT.relative_to(ROOT).as_posix(),
-        "checkpoint": 75,
+        "source": input_path.relative_to(ROOT).as_posix(),
+        "checkpoint": args.checkpoint,
         "sample_task_pairs": len(sample),
         "sample_raw_outputs": len(sample) * 2,
         "sample_failure_taxonomy": dict(taxonomy),
@@ -109,10 +117,10 @@ def main() -> int:
         "fixes_applied_during_dev": False,
         "sample": sample,
     }
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
-        "output": OUTPUT.relative_to(ROOT).as_posix(),
+        "output": output_path.relative_to(ROOT).as_posix(),
         "sample": dict(taxonomy),
         "all": dict(all_taxonomy),
     }, ensure_ascii=False, indent=2))

@@ -1,0 +1,88 @@
+{
+  "schema": "ai-energy-qlora-smoke-result/v1",
+  "version": "v0.2.2",
+  "status": "DEV_GATE_FAILED",
+  "training_design_commit": "2e27fd5",
+  "checkpoint": 100,
+  "checkpoint_tree_sha256": "f1708feb102ee4156a0fb4dcacbbef6c90eef83ec002b32774db0c261b7630cf",
+  "adapter_sha256": "0f0d6e9124985a6fa7a67891fe7c6f6fa260afd332f946a97f661fc9c1ec44c2",
+  "reproducibility": {
+    "base_model": "Qwen/Qwen3-8B",
+    "base_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+    "dataset_manifest_sha256": "b44b3d622c1651fd70db6704598cbbb8de3e55668aa1ca1038726fe6c58c2fcb",
+    "train_sha256": "0a6a2397165f3ecbbf4e32cf1c1adef820439dd1c40eba8ebb53a0a5b206f315",
+    "validation_sha256": "e73752061f45e123a23fe1d17457cee45ce70b8f6ea34e7c9979baebd9b904ef",
+    "response_contract_sha256": "7fd5fed4ab2766866691a3cc09a1f0ecbe556f9d804b8d877d7b5ace18406997",
+    "training_config_sha256": "b9f2ebfe1e4a2c4435a65fc20e73647ca5e1aae25e17546ce08611e18548f46d",
+    "evaluation_contract_commit": "e832848f6352935fd8d9dea5ba2184c5acfe443d",
+    "scorer_sha256": "33eed02fab37e668ec5326d2073404a736aa9cf4d156ef8b3ff00b5f9494e9f0",
+    "final_test_used": false
+  },
+  "training": {
+    "optimizer_steps": 100,
+    "sessions": 38,
+    "mean_train_loss": 1.100246,
+    "first_10_mean_loss": 1.74942,
+    "last_10_mean_loss": 0.884,
+    "sft_validation_loss": 0.6247856616973877,
+    "max_observed_peak_vram_bytes": 11046533632,
+    "resource_note": "Windows/CUDA low-power hotspots required one-optimizer-step processes after checkpoint 72; optimizer and scheduler state resumed from immutable checkpoints."
+  },
+  "frozen_dev": {
+    "tasks": 26,
+    "predictions": 52,
+    "parsed_responses": 45,
+    "parsed_response_rate": 0.8653846153846154,
+    "D_QLORA_NO_EVIDENCE": {
+      "decision_correct": 0.6923076923076923,
+      "answer_correct": 0.0,
+      "faithful": 1.0,
+      "abstention_f1": 0.8181818181818181,
+      "unsupported_assertion_rate": 0.0
+    },
+    "E_QLORA_EVIDENCE_PIPELINE": {
+      "decision_correct": 0.8846153846153846,
+      "answer_correct": 0.5384615384615384,
+      "provenance_correct": 0.38461538461538464,
+      "faithful": 0.9230769230769231,
+      "abstention_f1": 0.923076923076923,
+      "unsupported_assertion_rate": 0.07692307692307693
+    },
+    "v0.2.1_checkpoint_300_E": {
+      "decision_correct": 0.038461538461538464,
+      "answer_correct": 0.0,
+      "provenance_correct": 0.11538461538461539,
+      "faithful": 0.23076923076923078,
+      "unsupported_assertion_rate": 0.7692307692307693
+    },
+    "raw_failures": {
+      "truncated_json": 1,
+      "tools_only_array_schema_errors": 6,
+      "tools_only_hpp_hydrology": 5,
+      "tools_only_hpp_generation": 1
+    }
+  },
+  "gate": {
+    "passed": false,
+    "passed_checks": [
+      "E_ANSWER_CORRECT_GT_ZERO",
+      "E_ANSWER_SUBSTANTIALLY_ABOVE_V021_DEV",
+      "E_FAITHFUL_SUBSTANTIALLY_ABOVE_V021_DEV",
+      "E_UNSUPPORTED_SUBSTANTIALLY_BELOW_V021_DEV",
+      "OVERFIT_TEMPLATE_NOT_DOMINANT",
+      "EMPTY_OR_TRUNCATED_OUTPUT_NEAR_ZERO_AT_1_OF_52"
+    ],
+    "failed_checks": [
+      "D_ANSWER_CORRECT_MUST_BE_GT_ZERO",
+      "PARSED_RESPONSE_RATE_NOT_HIGH_AT_0.8654",
+      "SCHEMA_PARSE_ERRORS_TOOLS_ONLY_ARRAY_6_OF_52"
+    ],
+    "full_training_authorized": false,
+    "full_training_started": false
+  },
+  "diagnosis": {
+    "fixed": "v0.2.1 NOT_APPLICABLE template collapse and unsupported-claim behavior",
+    "remaining": "HPP tasks are underrepresented (120/4711); E sometimes emits the store list alone. D safely abstains without evidence and therefore cannot reproduce hidden expected factual fields without violating grounding.",
+    "no_metric_gaming": "No DEV content was copied to TRAIN and no scorer, prompt, context budget, evidence, benchmark expectation, or generation rule was changed."
+  }
+}
