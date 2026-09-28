@@ -1,0 +1,30 @@
+{
+  "schema": "ai-energy-baseline-results/v1",
+  "experiment_id": "ai-energy-qwen3-8b-qlora-v0.2.1",
+  "evaluation_contract_commit": "e832848f6352935fd8d9dea5ba2184c5acfe443d",
+  "evaluation_manifest_commit": "6e6f897",
+  "evaluation_manifest_sha256": "71d4f9c37775702fa27b801f6cf0403e7baff5be2b1ea4b0117ac302664fcc9f",
+  "evaluation_config_sha256": "2c2576add2b023bf4140719e2fd6d5e680abf2d20dd07e3670adaa295b36e0c8",
+  "scoring_code_sha256": "33eed02fab37e668ec5326d2073404a736aa9cf4d156ef8b3ff00b5f9494e9f0",
+  "model_id": "Qwen/Qwen3-8B",
+  "model_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+  "dev": {
+    "tasks": 26,
+    "predictions": 78,
+    "unique_task_arm_pairs": 78,
+    "frozen_ids_match": true,
+    "max_input_tokens": 1785,
+    "raw_predictions_sha256": "19410eb1532288ceb6d405dea0cfaabd2b0ee937c1e829bd35dd952e7a926469",
+    "summary_sha256": "9636c28996466f7471301de419e7e7c063e6c9cc895379b7f4274b73d8e28a27"
+  },
+  "final_test": {
+    "tasks": 97,
+    "predictions": 291,
+    "unique_task_arm_pairs": 291,
+    "frozen_ids_match": true,
+    "max_input_tokens": 1869,
+    "raw_predictions_sha256": "97521732352583a2b0f670a5188ba65d64c69f441a5e92622cc80e4079b10ef5",
+    "summary_sha256": "5bf6ff1cd94599201e1eb4bf8d66291d88fe20716f4c296ff8d26924c0a5ffd4"
+  },
+  "contract_mutated_after_final_test": false
+}
