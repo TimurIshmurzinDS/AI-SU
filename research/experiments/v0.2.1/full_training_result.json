@@ -1,0 +1,38 @@
+{
+  "schema": "ai-energy-qlora-training-result/v1",
+  "status": "COMPLETED",
+  "run_commit": "134113c4549e1f9bd5f23763891b1677aa076930",
+  "model_id": "Qwen/Qwen3-8B",
+  "model_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+  "dataset_manifest_sha256": "415136c2771a8546dc4b5dff5d34d07077b50a9b5c0f53175dfd7085b0c1e4e6",
+  "steps": 470,
+  "epochs": 2.0,
+  "train_runtime_seconds": 6478.5283,
+  "session_duration_seconds": 6497.6930476,
+  "aggregate_train_loss": 1.6865941935397208,
+  "first_step_loss": 3.1269,
+  "final_step_loss": 1.6357,
+  "final_grad_norm": 0.9294237494468689,
+  "validation_loss": {
+    "checkpoint-100": 1.4427006244659424,
+    "checkpoint-200": 0.6140452027320862,
+    "checkpoint-300": 0.10150617361068726,
+    "checkpoint-400": 0.05785907059907913
+  },
+  "peak_vram_bytes": 10733009920,
+  "available_checkpoints": [300, 400, 470],
+  "checkpoint_retention": "save_total_limit=3; checkpoint selection uses all retained candidates on frozen DEV",
+  "final_adapter": {
+    "path": "research/checkpoints/qwen3-8b-qlora-v0.2.1/final-adapter",
+    "adapter_model_bytes": 30709192,
+    "adapter_model_sha256": "84ce2d11145eedf5e22c7d8def10fb4355441ae53c7c7e7d3b670981ef8e81be",
+    "adapter_config_sha256": "2e4b1fb34f30f7eebbce7c4d07b6ce098d8fc49878aee787b74ae0845e48b5ce"
+  },
+  "run_manifest": {
+    "path": "research/checkpoints/qwen3-8b-qlora-v0.2.1/run_manifest.json",
+    "sha256": "dacdc3c7edbe73bc744c2d20d22e5dbf35fdfe849cf13474df724c13af3e4bb7"
+  },
+  "oom": false,
+  "nan_or_inf": false,
+  "final_test_used_for_training_or_selection": false
+}
