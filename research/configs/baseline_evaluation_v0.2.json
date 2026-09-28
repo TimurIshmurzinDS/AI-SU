@@ -1,0 +1,36 @@
+{
+  "schema": "ai-energy-baseline-evaluation/v1",
+  "version": "v0.2",
+  "snapshot_id": "research-v0.2-9a38b76d8f5d0228",
+  "git_commit": "9b4e897d6626f4c8d4bd07a2ad52cb1154c0294c",
+  "benchmark": {
+    "path": "research/snapshots/v0.2/system_bench.jsonl",
+    "sha256": "64201b6fc495f364fc055d99843b81720dd6c7c6c66d2a35a68d3f79fbbe8f57",
+    "tasks": 149,
+    "dev_tasks": 33,
+    "test_tasks": 116,
+    "frozen_before_model_evaluation": true
+  },
+  "model": {
+    "runtime": "Ollama",
+    "model": "qwen3:8b",
+    "temperature": 0.0,
+    "seed": 20260928,
+    "max_new_tokens": 512,
+    "hidden_chain_of_thought": false
+  },
+  "arms": [
+    "A_BASE_NO_EVIDENCE",
+    "B_BASE_ORDINARY_RETRIEVAL",
+    "C_BASE_EVIDENCE_PIPELINE"
+  ],
+  "raw_predictions": {
+    "dev": "research/runs/baseline-v0.2/raw_predictions_dev.jsonl",
+    "test": "research/runs/baseline-v0.2/raw_predictions_test.jsonl"
+  },
+  "summaries": {
+    "dev": "research/runs/baseline-v0.2/summary_dev.json",
+    "test": "research/runs/baseline-v0.2/summary_test.json"
+  },
+  "status": "COMPLETED"
+}

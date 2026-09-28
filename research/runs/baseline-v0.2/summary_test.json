@@ -1,0 +1,40 @@
+{
+  "schema": "ai-energy-baseline-results/v1",
+  "created_at": "2026-09-28T02:44:41.674216+00:00",
+  "snapshot_id": "research-v0.2-9a38b76d8f5d0228",
+  "benchmark_path": "research\\snapshots\\v0.2\\system_bench.jsonl",
+  "benchmark_sha256": "64201b6fc495f364fc055d99843b81720dd6c7c6c66d2a35a68d3f79fbbe8f57",
+  "benchmark_frozen": true,
+  "split": "test",
+  "model": "qwen3:8b",
+  "raw_predictions": "research\\runs\\baseline-v0.2\\raw_predictions_test.jsonl",
+  "metrics": {
+    "A_BASE_NO_EVIDENCE": {
+      "tasks": 116,
+      "decision_accuracy": 0.43103448275862066,
+      "entity_resolution_accuracy": 0.9568965517241379,
+      "required_store_accuracy": 0.017241379310344827,
+      "provenance_precision": 0.017241379310344827,
+      "abstention_accuracy": 0.9827586206896551,
+      "unsupported_assertion_rate": 0.0
+    },
+    "B_BASE_ORDINARY_RETRIEVAL": {
+      "tasks": 116,
+      "decision_accuracy": 0.5431034482758621,
+      "entity_resolution_accuracy": 0.9568965517241379,
+      "required_store_accuracy": 0.4051724137931034,
+      "provenance_precision": 0.43103448275862066,
+      "abstention_accuracy": 0.896551724137931,
+      "unsupported_assertion_rate": 0.4396551724137931
+    },
+    "C_BASE_EVIDENCE_PIPELINE": {
+      "tasks": 116,
+      "decision_accuracy": 0.896551724137931,
+      "entity_resolution_accuracy": 0.9827586206896551,
+      "required_store_accuracy": 0.5603448275862069,
+      "provenance_precision": 0.7155172413793104,
+      "abstention_accuracy": 0.9827586206896551,
+      "unsupported_assertion_rate": 0.41379310344827586
+    }
+  }
+}

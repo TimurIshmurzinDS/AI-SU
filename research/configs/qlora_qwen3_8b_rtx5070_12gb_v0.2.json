@@ -1,0 +1,79 @@
+{
+  "schema": "ai-energy-qlora-config/v1",
+  "version": "v0.2",
+  "snapshot_id": "research-v0.2-9a38b76d8f5d0228",
+  "dataset": {
+    "manifest": "research/snapshots/v0.2/sft/manifest.json",
+    "manifest_sha256": "48167500c456e89480abf2f0531a88f91db6627e675f25099cc0611933b7b84b",
+    "train": "research/snapshots/v0.2/sft/train.jsonl",
+    "validation": "research/snapshots/v0.2/sft/validation.jsonl",
+    "test": "research/snapshots/v0.2/sft/test.jsonl",
+    "examples": 4035,
+    "leakage_safe_grouping": "connected entity/document component"
+  },
+  "model": {
+    "base_model": "Qwen/Qwen3-8B",
+    "revision": "PIN_BEFORE_RUN",
+    "trust_remote_code": false,
+    "attn_implementation": "sdpa",
+    "torch_dtype": "bfloat16"
+  },
+  "hardware_target": {
+    "gpu": "NVIDIA RTX 5070 12GB",
+    "system_ram_gb": 32,
+    "single_gpu": true
+  },
+  "quantization": {
+    "load_in_4bit": true,
+    "bnb_4bit_quant_type": "nf4",
+    "bnb_4bit_use_double_quant": true,
+    "bnb_4bit_compute_dtype": "bfloat16"
+  },
+  "lora": {
+    "r": 16,
+    "lora_alpha": 32,
+    "lora_dropout": 0.05,
+    "bias": "none",
+    "task_type": "CAUSAL_LM",
+    "target_modules": [
+      "q_proj", "k_proj", "v_proj", "o_proj",
+      "gate_proj", "up_proj", "down_proj"
+    ]
+  },
+  "tokenization": {
+    "use_model_chat_template": true,
+    "max_sequence_length": 2048,
+    "packing": true,
+    "train_on_assistant_responses_only": true,
+    "hidden_chain_of_thought": false
+  },
+  "training": {
+    "seed": 20260928,
+    "num_train_epochs": 2,
+    "per_device_train_batch_size": 1,
+    "per_device_eval_batch_size": 1,
+    "gradient_accumulation_steps": 16,
+    "gradient_checkpointing": true,
+    "learning_rate": 0.0001,
+    "lr_scheduler_type": "cosine",
+    "warmup_ratio": 0.05,
+    "weight_decay": 0.01,
+    "max_grad_norm": 1.0,
+    "optim": "paged_adamw_8bit",
+    "bf16": true,
+    "fp16": false,
+    "eval_strategy": "steps",
+    "eval_steps": 100,
+    "save_strategy": "steps",
+    "save_steps": 100,
+    "save_total_limit": 3,
+    "load_best_model_at_end": true,
+    "resume_from_checkpoint": "AUTO_IF_PRESENT"
+  },
+  "evaluation": {
+    "frozen_benchmark": "research/snapshots/v0.2/system_bench.jsonl",
+    "reasoning_eval": "research/snapshots/v0.2/reasoning_eval.json",
+    "pre_training_baseline": "research/configs/baseline_evaluation_v0.2.json"
+  },
+  "status": "CONFIGURED_NOT_STARTED"
+}
