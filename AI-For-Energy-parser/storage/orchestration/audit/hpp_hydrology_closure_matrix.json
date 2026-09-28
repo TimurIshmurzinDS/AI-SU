@@ -1,0 +1,1864 @@
+{
+  "generated_at": "2026-09-28T02:22:25.801253+00:00",
+  "scope": "Ile-Balkhash Basin",
+  "period_start": "2024-01-01",
+  "contract": {
+    "identity_rule": "shared ACTIVE source-backed LOCATED_ON canonical river",
+    "forbidden": [
+      "proximity identity",
+      "nearest river",
+      "fuzzy name identity"
+    ],
+    "coverage_threshold": 0.75,
+    "generation_resolution": "quarterly values join only exact quarters; no daily/monthly downscaling",
+    "causality": "associations are statistical and must not be described as causal"
+  },
+  "summary": {
+    "hpp_total": 36,
+    "hpp_with_confirmed_river": 4,
+    "hpp_with_confirmed_reservoir": 2,
+    "hpp_with_relevant_stations": 3,
+    "hpp_with_2024_plus_generation": 34,
+    "derived_hpp_station_links": 15,
+    "canonical_station_river_relations_projected": 0,
+    "bridge_load_delta": {
+      "inserted": 0,
+      "updated": 0,
+      "deleted": 0
+    },
+    "station_role_counts": {
+      "RELATED_SAME_RIVER": 15
+    },
+    "view_counts": {
+      "vw_hpp_hydrology_closure": 36,
+      "vw_hpp_hydrology_daily": 10354,
+      "vw_hpp_hydrology_monthly": 562,
+      "vw_hpp_hydrology_quarterly": 310,
+      "vw_hpp_hydrology_quarterly_features": 310,
+      "vw_hpp_hydrology_quarterly_association": 50
+    },
+    "invariants": {
+      "duplicate_links": 0,
+      "unsupported_derivation": 0,
+      "broken_relation_chain": 0,
+      "coverage_ratio_out_of_range": 0
+    }
+  },
+  "records": [
+    {
+      "hpp_entity_id": "ent_5aeca723ccda530c987931dc336464fd",
+      "hpp_name": "Kapshagay hydroelectric plant",
+      "capacity_mw": 364.0,
+      "river_relations": [
+        {
+          "entity_id": "ent_b4e4255bf6645527b05a0e2871dc4520",
+          "name": "Ile",
+          "relation_id": "rel_c29f634ab95f5b328f91fa42a59f3b74",
+          "metadata": {
+            "source_name": "datainfoparse-gem-energy",
+            "source_field": "River / Watercourse (hydropower only)",
+            "semantic_family": "datainfoparse_energy_geography",
+            "semantic_origin": "source_tabular_explicit"
+          }
+        }
+      ],
+      "reservoir_relations": [
+        {
+          "entity_id": "ent_0c28ddba5e0b5fc3b0947e281f7cb37f",
+          "name": "Қапшағай су қоймасы",
+          "relation_id": "rel_06cb3db845725303b9fc3e3c87c5412b",
+          "metadata": {
+            "source_keys": [
+              "samruk_water_sources"
+            ],
+            "source_name": "ili-balkhash-hydrography-v14.5q",
+            "source_backed": true
+          }
+        }
+      ],
+      "relevant_stations": [
+        {
+          "station_entity_id": "ent_452b5b8d27ea5952af6c42aeeb6a84ab",
+          "station_name": "Иле - аул Жидели",
+          "post_code": 14017,
+          "river_entity_id": "ent_b4e4255bf6645527b05a0e2871dc4520",
+          "river_name": "Ile",
+          "role": "RELATED_SAME_RIVER",
+          "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+          "observation_count_2024_plus": 1005,
+          "parameters": [
+            "critical_level",
+            "discharge",
+            "water_level",
+            "water_level_change",
+            "water_state"
+          ],
+          "period_start": "2024-03-04",
+          "period_end": "2026-09-07",
+          "link_evidence": {
+            "derivation_rule": "same canonical river entity on two ACTIVE LOCATED_ON relations",
+            "hpp_river_relation": {
+              "relation_id": "rel_c29f634ab95f5b328f91fa42a59f3b74",
+              "metadata": {
+                "source_name": "datainfoparse-gem-energy",
+                "source_field": "River / Watercourse (hydropower only)",
+                "semantic_family": "datainfoparse_energy_geography",
+                "semantic_origin": "source_tabular_explicit"
+              }
+            },
+            "station_river_relation": {
+              "relation_id": "rel_c0ce29ad00e55b09a7a9a783842b17d0",
+              "metadata": {
+                "source_name": "hydroposts-ibb",
+                "source_backed": true,
+                "semantic_origin": "hydropost_registry_explicit"
+              }
+            },
+            "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+            "prohibited_derivations_not_used": [
+              "nearest_station",
+              "nearest_river",
+              "fuzzy_name_identity"
+            ]
+          }
+        },
+        {
+          "station_entity_id": "ent_4a67dbdf354d5942a30d156de4d446fd",
+          "station_name": "Иле - пристань Добын",
+          "post_code": 14002,
+          "river_entity_id": "ent_b4e4255bf6645527b05a0e2871dc4520",
+          "river_name": "Ile",
+          "role": "RELATED_SAME_RIVER",
+          "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+          "observation_count_2024_plus": 972,
+          "parameters": [
+            "critical_level",
+            "discharge",
+            "water_level",
+            "water_level_change"
+          ],
+          "period_start": "2024-03-04",
+          "period_end": "2026-09-07",
+          "link_evidence": {
+            "derivation_rule": "same canonical river entity on two ACTIVE LOCATED_ON relations",
+            "hpp_river_relation": {
+              "relation_id": "rel_c29f634ab95f5b328f91fa42a59f3b74",
+              "metadata": {
+                "source_name": "datainfoparse-gem-energy",
+                "source_field": "River / Watercourse (hydropower only)",
+                "semantic_family": "datainfoparse_energy_geography",
+                "semantic_origin": "source_tabular_explicit"
+              }
+            },
+            "station_river_relation": {
+              "relation_id": "rel_e1fe57a2a81759e1b4fb60d62904b159",
+              "metadata": {
+                "source_name": "hydroposts-ibb",
+                "source_backed": true,
+                "semantic_origin": "hydropost_registry_explicit"
+              }
+            },
+            "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+            "prohibited_derivations_not_used": [
+              "nearest_station",
+              "nearest_river",
+              "fuzzy_name_identity"
+            ]
+          }
+        },
+        {
+          "station_entity_id": "ent_753707ee994a578294e4440cdb683a0d",
+          "station_name": "Иле - в 1 км ниже ответвления рукава Жидели",
+          "post_code": 14016,
+          "river_entity_id": "ent_b4e4255bf6645527b05a0e2871dc4520",
+          "river_name": "Ile",
+          "role": "RELATED_SAME_RIVER",
+          "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+          "observation_count_2024_plus": 0,
+          "parameters": [],
+          "period_start": null,
+          "period_end": null,
+          "link_evidence": {
+            "derivation_rule": "same canonical river entity on two ACTIVE LOCATED_ON relations",
+            "hpp_river_relation": {
+              "relation_id": "rel_c29f634ab95f5b328f91fa42a59f3b74",
+              "metadata": {
+                "source_name": "datainfoparse-gem-energy",
+                "source_field": "River / Watercourse (hydropower only)",
+                "semantic_family": "datainfoparse_energy_geography",
+                "semantic_origin": "source_tabular_explicit"
+              }
+            },
+            "station_river_relation": {
+              "relation_id": "rel_f2ca795830ee51f5801f4d1f3dce3a87",
+              "metadata": {
+                "source_name": "hydroposts-ibb",
+                "source_backed": true,
+                "semantic_origin": "hydropost_registry_explicit"
+              }
+            },
+            "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+            "prohibited_derivations_not_used": [
+              "nearest_station",
+              "nearest_river",
+              "fuzzy_name_identity"
+            ]
+          }
+        },
+        {
+          "station_entity_id": "ent_9069ad8a6dbb511c9b2ae326b5f64588",
+          "station_name": "Иле - на границе с КНР",
+          "post_code": 14005,
+          "river_entity_id": "ent_b4e4255bf6645527b05a0e2871dc4520",
+          "river_name": "Ile",
+          "role": "RELATED_SAME_RIVER",
+          "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+          "observation_count_2024_plus": 0,
+          "parameters": [],
+          "period_start": null,
+          "period_end": null,
+          "link_evidence": {
+            "derivation_rule": "same canonical river entity on two ACTIVE LOCATED_ON relations",
+            "hpp_river_relation": {
+              "relation_id": "rel_c29f634ab95f5b328f91fa42a59f3b74",
+              "metadata": {
+                "source_name": "datainfoparse-gem-energy",
+                "source_field": "River / Watercourse (hydropower only)",
+                "semantic_family": "datainfoparse_energy_geography",
+                "semantic_origin": "source_tabular_explicit"
+              }
+            },
+            "station_river_relation": {
+              "relation_id": "rel_80e1db651cae5dfca5547d646caedce4",
+              "metadata": {
+                "source_name": "hydroposts-ibb",
+                "source_backed": true,
+                "semantic_origin": "hydropost_registry_explicit"
+              }
+            },
+            "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+            "prohibited_derivations_not_used": [
+              "nearest_station",
+              "nearest_river",
+              "fuzzy_name_identity"
+            ]
+          }
+        },
+        {
+          "station_entity_id": "ent_c07473b2261a5ac4bf6223c53de1a70f",
+          "station_name": "Иле - в 164 км выше Капшагайской ГЭС",
+          "post_code": 14004,
+          "river_entity_id": "ent_b4e4255bf6645527b05a0e2871dc4520",
+          "river_name": "Ile",
+          "role": "RELATED_SAME_RIVER",
+          "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+          "observation_count_2024_plus": 998,
+          "parameters": [
+            "critical_level",
+            "discharge",
+            "water_level",
+            "water_level_change",
+            "water_state"
+          ],
+          "period_start": "2024-03-04",
+          "period_end": "2026-09-07",
+          "link_evidence": {
+            "derivation_rule": "same canonical river entity on two ACTIVE LOCATED_ON relations",
+            "hpp_river_relation": {
+              "relation_id": "rel_c29f634ab95f5b328f91fa42a59f3b74",
+              "metadata": {
+                "source_name": "datainfoparse-gem-energy",
+                "source_field": "River / Watercourse (hydropower only)",
+                "semantic_family": "datainfoparse_energy_geography",
+                "semantic_origin": "source_tabular_explicit"
+              }
+            },
+            "station_river_relation": {
+              "relation_id": "rel_c1fb0d8b089e5c85b33aa70b0b737f6c",
+              "metadata": {
+                "source_name": "hydroposts-ibb",
+                "source_backed": true,
+                "semantic_origin": "hydropost_registry_explicit"
+              }
+            },
+            "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+            "prohibited_derivations_not_used": [
+              "nearest_station",
+              "nearest_river",
+              "fuzzy_name_identity"
+            ]
+          }
+        },
+        {
+          "station_entity_id": "ent_d73d6c77319e5d3a8a127f7a431fa3ba",
+          "station_name": "Иле - уроч. Капшагай",
+          "post_code": 14011,
+          "river_entity_id": "ent_b4e4255bf6645527b05a0e2871dc4520",
+          "river_name": "Ile",
+          "role": "RELATED_SAME_RIVER",
+          "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+          "observation_count_2024_plus": 977,
+          "parameters": [
+            "critical_level",
+            "discharge",
+            "water_level",
+            "water_level_change",
+            "water_state"
+          ],
+          "period_start": "2024-03-04",
+          "period_end": "2026-09-07",
+          "link_evidence": {
+            "derivation_rule": "same canonical river entity on two ACTIVE LOCATED_ON relations",
+            "hpp_river_relation": {
+              "relation_id": "rel_c29f634ab95f5b328f91fa42a59f3b74",
+              "metadata": {
+                "source_name": "datainfoparse-gem-energy",
+                "source_field": "River / Watercourse (hydropower only)",
+                "semantic_family": "datainfoparse_energy_geography",
+                "semantic_origin": "source_tabular_explicit"
+              }
+            },
+            "station_river_relation": {
+              "relation_id": "rel_257a15e76add57a8a1b1a7f8f233ef2f",
+              "metadata": {
+                "source_name": "hydroposts-ibb",
+                "source_backed": true,
+                "semantic_origin": "hydropost_registry_explicit"
+              }
+            },
+            "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+            "prohibited_derivations_not_used": [
+              "nearest_station",
+              "nearest_river",
+              "fuzzy_name_identity"
+            ]
+          }
+        },
+        {
+          "station_entity_id": "ent_de9cb534274753d1b9cba338dac47777",
+          "station_name": "Иле - с. Ушжарма",
+          "post_code": 14014,
+          "river_entity_id": "ent_b4e4255bf6645527b05a0e2871dc4520",
+          "river_name": "Ile",
+          "role": "RELATED_SAME_RIVER",
+          "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+          "observation_count_2024_plus": 783,
+          "parameters": [
+            "critical_level",
+            "water_level",
+            "water_level_change",
+            "water_state"
+          ],
+          "period_start": "2024-03-04",
+          "period_end": "2026-09-07",
+          "link_evidence": {
+            "derivation_rule": "same canonical river entity on two ACTIVE LOCATED_ON relations",
+            "hpp_river_relation": {
+              "relation_id": "rel_c29f634ab95f5b328f91fa42a59f3b74",
+              "metadata": {
+                "source_name": "datainfoparse-gem-energy",
+                "source_field": "River / Watercourse (hydropower only)",
+                "semantic_family": "datainfoparse_energy_geography",
+                "semantic_origin": "source_tabular_explicit"
+              }
+            },
+            "station_river_relation": {
+              "relation_id": "rel_73fa7756fec45433996b517c9834a078",
+              "metadata": {
+                "source_name": "hydroposts-ibb",
+                "source_backed": true,
+                "semantic_origin": "hydropost_registry_explicit"
+              }
+            },
+            "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+            "prohibited_derivations_not_used": [
+              "nearest_station",
+              "nearest_river",
+              "fuzzy_name_identity"
+            ]
+          }
+        }
+      ],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_5aeca723ccda530c987931dc336464fd",
+        "fact_count": 2,
+        "period_start_year": 2024,
+        "period_end_year": 2025,
+        "resolutions": [
+          "ANNUAL"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [],
+      "closure_status": "EVIDENCE_LINKED"
+    },
+    {
+      "hpp_entity_id": "ent_008dad587b945eb683ea94d3c19158c8",
+      "hpp_name": "Kerbulak hydroelectric plant",
+      "capacity_mw": 50.0,
+      "river_relations": [
+        {
+          "entity_id": "ent_b4e4255bf6645527b05a0e2871dc4520",
+          "name": "Ile",
+          "relation_id": "rel_cd7fb019fcf85d46a07d26a5d90a5640",
+          "metadata": {
+            "source_name": "datainfoparse-gem-energy",
+            "source_field": "River / Watercourse (hydropower only)",
+            "semantic_family": "datainfoparse_energy_geography",
+            "semantic_origin": "source_tabular_explicit"
+          }
+        }
+      ],
+      "reservoir_relations": [],
+      "relevant_stations": [
+        {
+          "station_entity_id": "ent_452b5b8d27ea5952af6c42aeeb6a84ab",
+          "station_name": "Иле - аул Жидели",
+          "post_code": 14017,
+          "river_entity_id": "ent_b4e4255bf6645527b05a0e2871dc4520",
+          "river_name": "Ile",
+          "role": "RELATED_SAME_RIVER",
+          "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+          "observation_count_2024_plus": 1005,
+          "parameters": [
+            "critical_level",
+            "discharge",
+            "water_level",
+            "water_level_change",
+            "water_state"
+          ],
+          "period_start": "2024-03-04",
+          "period_end": "2026-09-07",
+          "link_evidence": {
+            "derivation_rule": "same canonical river entity on two ACTIVE LOCATED_ON relations",
+            "hpp_river_relation": {
+              "relation_id": "rel_cd7fb019fcf85d46a07d26a5d90a5640",
+              "metadata": {
+                "source_name": "datainfoparse-gem-energy",
+                "source_field": "River / Watercourse (hydropower only)",
+                "semantic_family": "datainfoparse_energy_geography",
+                "semantic_origin": "source_tabular_explicit"
+              }
+            },
+            "station_river_relation": {
+              "relation_id": "rel_c0ce29ad00e55b09a7a9a783842b17d0",
+              "metadata": {
+                "source_name": "hydroposts-ibb",
+                "source_backed": true,
+                "semantic_origin": "hydropost_registry_explicit"
+              }
+            },
+            "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+            "prohibited_derivations_not_used": [
+              "nearest_station",
+              "nearest_river",
+              "fuzzy_name_identity"
+            ]
+          }
+        },
+        {
+          "station_entity_id": "ent_4a67dbdf354d5942a30d156de4d446fd",
+          "station_name": "Иле - пристань Добын",
+          "post_code": 14002,
+          "river_entity_id": "ent_b4e4255bf6645527b05a0e2871dc4520",
+          "river_name": "Ile",
+          "role": "RELATED_SAME_RIVER",
+          "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+          "observation_count_2024_plus": 972,
+          "parameters": [
+            "critical_level",
+            "discharge",
+            "water_level",
+            "water_level_change"
+          ],
+          "period_start": "2024-03-04",
+          "period_end": "2026-09-07",
+          "link_evidence": {
+            "derivation_rule": "same canonical river entity on two ACTIVE LOCATED_ON relations",
+            "hpp_river_relation": {
+              "relation_id": "rel_cd7fb019fcf85d46a07d26a5d90a5640",
+              "metadata": {
+                "source_name": "datainfoparse-gem-energy",
+                "source_field": "River / Watercourse (hydropower only)",
+                "semantic_family": "datainfoparse_energy_geography",
+                "semantic_origin": "source_tabular_explicit"
+              }
+            },
+            "station_river_relation": {
+              "relation_id": "rel_e1fe57a2a81759e1b4fb60d62904b159",
+              "metadata": {
+                "source_name": "hydroposts-ibb",
+                "source_backed": true,
+                "semantic_origin": "hydropost_registry_explicit"
+              }
+            },
+            "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+            "prohibited_derivations_not_used": [
+              "nearest_station",
+              "nearest_river",
+              "fuzzy_name_identity"
+            ]
+          }
+        },
+        {
+          "station_entity_id": "ent_753707ee994a578294e4440cdb683a0d",
+          "station_name": "Иле - в 1 км ниже ответвления рукава Жидели",
+          "post_code": 14016,
+          "river_entity_id": "ent_b4e4255bf6645527b05a0e2871dc4520",
+          "river_name": "Ile",
+          "role": "RELATED_SAME_RIVER",
+          "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+          "observation_count_2024_plus": 0,
+          "parameters": [],
+          "period_start": null,
+          "period_end": null,
+          "link_evidence": {
+            "derivation_rule": "same canonical river entity on two ACTIVE LOCATED_ON relations",
+            "hpp_river_relation": {
+              "relation_id": "rel_cd7fb019fcf85d46a07d26a5d90a5640",
+              "metadata": {
+                "source_name": "datainfoparse-gem-energy",
+                "source_field": "River / Watercourse (hydropower only)",
+                "semantic_family": "datainfoparse_energy_geography",
+                "semantic_origin": "source_tabular_explicit"
+              }
+            },
+            "station_river_relation": {
+              "relation_id": "rel_f2ca795830ee51f5801f4d1f3dce3a87",
+              "metadata": {
+                "source_name": "hydroposts-ibb",
+                "source_backed": true,
+                "semantic_origin": "hydropost_registry_explicit"
+              }
+            },
+            "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+            "prohibited_derivations_not_used": [
+              "nearest_station",
+              "nearest_river",
+              "fuzzy_name_identity"
+            ]
+          }
+        },
+        {
+          "station_entity_id": "ent_9069ad8a6dbb511c9b2ae326b5f64588",
+          "station_name": "Иле - на границе с КНР",
+          "post_code": 14005,
+          "river_entity_id": "ent_b4e4255bf6645527b05a0e2871dc4520",
+          "river_name": "Ile",
+          "role": "RELATED_SAME_RIVER",
+          "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+          "observation_count_2024_plus": 0,
+          "parameters": [],
+          "period_start": null,
+          "period_end": null,
+          "link_evidence": {
+            "derivation_rule": "same canonical river entity on two ACTIVE LOCATED_ON relations",
+            "hpp_river_relation": {
+              "relation_id": "rel_cd7fb019fcf85d46a07d26a5d90a5640",
+              "metadata": {
+                "source_name": "datainfoparse-gem-energy",
+                "source_field": "River / Watercourse (hydropower only)",
+                "semantic_family": "datainfoparse_energy_geography",
+                "semantic_origin": "source_tabular_explicit"
+              }
+            },
+            "station_river_relation": {
+              "relation_id": "rel_80e1db651cae5dfca5547d646caedce4",
+              "metadata": {
+                "source_name": "hydroposts-ibb",
+                "source_backed": true,
+                "semantic_origin": "hydropost_registry_explicit"
+              }
+            },
+            "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+            "prohibited_derivations_not_used": [
+              "nearest_station",
+              "nearest_river",
+              "fuzzy_name_identity"
+            ]
+          }
+        },
+        {
+          "station_entity_id": "ent_c07473b2261a5ac4bf6223c53de1a70f",
+          "station_name": "Иле - в 164 км выше Капшагайской ГЭС",
+          "post_code": 14004,
+          "river_entity_id": "ent_b4e4255bf6645527b05a0e2871dc4520",
+          "river_name": "Ile",
+          "role": "RELATED_SAME_RIVER",
+          "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+          "observation_count_2024_plus": 998,
+          "parameters": [
+            "critical_level",
+            "discharge",
+            "water_level",
+            "water_level_change",
+            "water_state"
+          ],
+          "period_start": "2024-03-04",
+          "period_end": "2026-09-07",
+          "link_evidence": {
+            "derivation_rule": "same canonical river entity on two ACTIVE LOCATED_ON relations",
+            "hpp_river_relation": {
+              "relation_id": "rel_cd7fb019fcf85d46a07d26a5d90a5640",
+              "metadata": {
+                "source_name": "datainfoparse-gem-energy",
+                "source_field": "River / Watercourse (hydropower only)",
+                "semantic_family": "datainfoparse_energy_geography",
+                "semantic_origin": "source_tabular_explicit"
+              }
+            },
+            "station_river_relation": {
+              "relation_id": "rel_c1fb0d8b089e5c85b33aa70b0b737f6c",
+              "metadata": {
+                "source_name": "hydroposts-ibb",
+                "source_backed": true,
+                "semantic_origin": "hydropost_registry_explicit"
+              }
+            },
+            "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+            "prohibited_derivations_not_used": [
+              "nearest_station",
+              "nearest_river",
+              "fuzzy_name_identity"
+            ]
+          }
+        },
+        {
+          "station_entity_id": "ent_d73d6c77319e5d3a8a127f7a431fa3ba",
+          "station_name": "Иле - уроч. Капшагай",
+          "post_code": 14011,
+          "river_entity_id": "ent_b4e4255bf6645527b05a0e2871dc4520",
+          "river_name": "Ile",
+          "role": "RELATED_SAME_RIVER",
+          "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+          "observation_count_2024_plus": 977,
+          "parameters": [
+            "critical_level",
+            "discharge",
+            "water_level",
+            "water_level_change",
+            "water_state"
+          ],
+          "period_start": "2024-03-04",
+          "period_end": "2026-09-07",
+          "link_evidence": {
+            "derivation_rule": "same canonical river entity on two ACTIVE LOCATED_ON relations",
+            "hpp_river_relation": {
+              "relation_id": "rel_cd7fb019fcf85d46a07d26a5d90a5640",
+              "metadata": {
+                "source_name": "datainfoparse-gem-energy",
+                "source_field": "River / Watercourse (hydropower only)",
+                "semantic_family": "datainfoparse_energy_geography",
+                "semantic_origin": "source_tabular_explicit"
+              }
+            },
+            "station_river_relation": {
+              "relation_id": "rel_257a15e76add57a8a1b1a7f8f233ef2f",
+              "metadata": {
+                "source_name": "hydroposts-ibb",
+                "source_backed": true,
+                "semantic_origin": "hydropost_registry_explicit"
+              }
+            },
+            "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+            "prohibited_derivations_not_used": [
+              "nearest_station",
+              "nearest_river",
+              "fuzzy_name_identity"
+            ]
+          }
+        },
+        {
+          "station_entity_id": "ent_de9cb534274753d1b9cba338dac47777",
+          "station_name": "Иле - с. Ушжарма",
+          "post_code": 14014,
+          "river_entity_id": "ent_b4e4255bf6645527b05a0e2871dc4520",
+          "river_name": "Ile",
+          "role": "RELATED_SAME_RIVER",
+          "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+          "observation_count_2024_plus": 783,
+          "parameters": [
+            "critical_level",
+            "water_level",
+            "water_level_change",
+            "water_state"
+          ],
+          "period_start": "2024-03-04",
+          "period_end": "2026-09-07",
+          "link_evidence": {
+            "derivation_rule": "same canonical river entity on two ACTIVE LOCATED_ON relations",
+            "hpp_river_relation": {
+              "relation_id": "rel_cd7fb019fcf85d46a07d26a5d90a5640",
+              "metadata": {
+                "source_name": "datainfoparse-gem-energy",
+                "source_field": "River / Watercourse (hydropower only)",
+                "semantic_family": "datainfoparse_energy_geography",
+                "semantic_origin": "source_tabular_explicit"
+              }
+            },
+            "station_river_relation": {
+              "relation_id": "rel_73fa7756fec45433996b517c9834a078",
+              "metadata": {
+                "source_name": "hydroposts-ibb",
+                "source_backed": true,
+                "semantic_origin": "hydropost_registry_explicit"
+              }
+            },
+            "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+            "prohibited_derivations_not_used": [
+              "nearest_station",
+              "nearest_river",
+              "fuzzy_name_identity"
+            ]
+          }
+        }
+      ],
+      "generation_2024_plus": null,
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION",
+        "NO_2024_PLUS_GENERATION_IN_PERMITTED_EVIDENCE"
+      ],
+      "closure_status": "EVIDENCE_LINKED"
+    },
+    {
+      "hpp_entity_id": "ent_7c4a2757383a577a86a6c6ec538a3570",
+      "hpp_name": "Moynak hydroelectric plant",
+      "capacity_mw": 300.0,
+      "river_relations": [
+        {
+          "entity_id": "ent_2a104d79b5ae5c7aadab925d28d4ef28",
+          "name": "Sharyn",
+          "relation_id": "rel_1d56ec688e7754258c21ed992f621305",
+          "metadata": {
+            "source_name": "datainfoparse-gem-energy",
+            "source_field": "River / Watercourse (hydropower only)",
+            "semantic_family": "datainfoparse_energy_geography",
+            "semantic_origin": "source_tabular_explicit"
+          }
+        }
+      ],
+      "reservoir_relations": [
+        {
+          "entity_id": "ent_915c347133995d788ac227c7036d722d",
+          "name": "Bestyubinsk Reservoir",
+          "relation_id": "rel_70fdd6eae6355d64ba1c796646470744",
+          "metadata": {
+            "source_keys": [
+              "moynak_official",
+              "samruk_water_sources"
+            ],
+            "source_name": "ili-balkhash-hydrography-v14.5q",
+            "source_backed": true
+          }
+        }
+      ],
+      "relevant_stations": [
+        {
+          "station_entity_id": "ent_d951c52af36c5f1ca207d3e570d56819",
+          "station_name": "Шарын - уроч. Сарытогай",
+          "post_code": 14118,
+          "river_entity_id": "ent_2a104d79b5ae5c7aadab925d28d4ef28",
+          "river_name": "Sharyn",
+          "role": "RELATED_SAME_RIVER",
+          "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+          "observation_count_2024_plus": 884,
+          "parameters": [
+            "critical_level",
+            "discharge",
+            "water_level",
+            "water_level_change"
+          ],
+          "period_start": "2024-03-04",
+          "period_end": "2026-09-07",
+          "link_evidence": {
+            "derivation_rule": "same canonical river entity on two ACTIVE LOCATED_ON relations",
+            "hpp_river_relation": {
+              "relation_id": "rel_1d56ec688e7754258c21ed992f621305",
+              "metadata": {
+                "source_name": "datainfoparse-gem-energy",
+                "source_field": "River / Watercourse (hydropower only)",
+                "semantic_family": "datainfoparse_energy_geography",
+                "semantic_origin": "source_tabular_explicit"
+              }
+            },
+            "station_river_relation": {
+              "relation_id": "rel_2cb9eafcef665695b71738482881a26b",
+              "metadata": {
+                "source_name": "hydroposts-ibb",
+                "source_backed": true,
+                "semantic_origin": "hydropost_registry_explicit"
+              }
+            },
+            "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+            "prohibited_derivations_not_used": [
+              "nearest_station",
+              "nearest_river",
+              "fuzzy_name_identity"
+            ]
+          }
+        }
+      ],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_7c4a2757383a577a86a6c6ec538a3570",
+        "fact_count": 2,
+        "period_start_year": 2024,
+        "period_end_year": 2025,
+        "resolutions": [
+          "ANNUAL"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [],
+      "closure_status": "EVIDENCE_LINKED"
+    },
+    {
+      "hpp_entity_id": "ent_7ede85b7cea25726bc4aae3819f47d05",
+      "hpp_name": "Shelek hydroelectric plant",
+      "capacity_mw": 70.0,
+      "river_relations": [
+        {
+          "entity_id": "ent_21fa2ce4df4e5844bfbf5b3ac7232fb5",
+          "name": "Chilik",
+          "relation_id": "rel_ab052a652a7056959d58d64cc726850d",
+          "metadata": {
+            "source_name": "datainfoparse-gem-energy",
+            "source_field": "River / Watercourse (hydropower only)",
+            "semantic_family": "datainfoparse_energy_geography",
+            "semantic_origin": "source_tabular_explicit"
+          }
+        }
+      ],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": null,
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION",
+        "NO_STATION_ON_CONFIRMED_CANONICAL_RIVER",
+        "NO_2024_PLUS_GENERATION_IN_PERMITTED_EVIDENCE"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_dfb9dff4d5105727804f36084ce2fe19",
+      "hpp_name": "Аксу ГЭС",
+      "capacity_mw": 2.0,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_dfb9dff4d5105727804f36084ce2fe19",
+        "fact_count": 11,
+        "period_start_year": 2024,
+        "period_end_year": 2026,
+        "resolutions": [
+          "ANNUAL",
+          "QUARTERLY"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC",
+          "kz-renewable-registry-hydro"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_53d4f52478a15b6192b8f3e162ec8444",
+      "hpp_name": "Бибаканская ГЭС-4 (Успеновская)",
+      "capacity_mw": null,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_53d4f52478a15b6192b8f3e162ec8444",
+        "fact_count": 2,
+        "period_start_year": 2024,
+        "period_end_year": 2025,
+        "resolutions": [
+          "ANNUAL"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_a136a31df21e54d1a19bbda5154db4cf",
+      "hpp_name": "Верхне-Басканская ГЭС",
+      "capacity_mw": 14.9,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_a136a31df21e54d1a19bbda5154db4cf",
+        "fact_count": 8,
+        "period_start_year": 2024,
+        "period_end_year": 2026,
+        "resolutions": [
+          "ANNUAL",
+          "QUARTERLY"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC",
+          "kz-renewable-registry-hydro"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_6ccc33d7c0ad5c42937ccb84380aa38b",
+      "hpp_name": "ГЭС-2",
+      "capacity_mw": 1.9,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_6ccc33d7c0ad5c42937ccb84380aa38b",
+        "fact_count": 11,
+        "period_start_year": 2024,
+        "period_end_year": 2026,
+        "resolutions": [
+          "ANNUAL",
+          "QUARTERLY"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC",
+          "kz-renewable-registry-hydro"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_8e65c5983c3750d0ab5d2f942d32b482",
+      "hpp_name": "ГЭС АО \"КазНИИ энергетики\" им.Чокина\"",
+      "capacity_mw": null,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_8e65c5983c3750d0ab5d2f942d32b482",
+        "fact_count": 2,
+        "period_start_year": 2024,
+        "period_end_year": 2025,
+        "resolutions": [
+          "ANNUAL"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_26eb2b3f390c506fb1d79f45a814b59a",
+      "hpp_name": "ГЭС Коринская ГЭС-3 ТОО \"Коринская ГЭС-2\"",
+      "capacity_mw": null,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_26eb2b3f390c506fb1d79f45a814b59a",
+        "fact_count": 1,
+        "period_start_year": 2025,
+        "period_end_year": 2025,
+        "resolutions": [
+          "ANNUAL"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_6cbb66df595c58888226b002b0408b73",
+      "hpp_name": "ГЭС \"Қорғас\" филиала РГП на ПВХ",
+      "capacity_mw": null,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_6cbb66df595c58888226b002b0408b73",
+        "fact_count": 2,
+        "period_start_year": 2024,
+        "period_end_year": 2025,
+        "resolutions": [
+          "ANNUAL"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_4e49a6c7d43d53b2bcfd863d893c84f5",
+      "hpp_name": "ГЭС Лепсы",
+      "capacity_mw": 16.99,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_4e49a6c7d43d53b2bcfd863d893c84f5",
+        "fact_count": 11,
+        "period_start_year": 2024,
+        "period_end_year": 2026,
+        "resolutions": [
+          "ANNUAL",
+          "QUARTERLY"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC",
+          "kz-renewable-registry-hydro"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_3a4bcdcce131590f92619a8d0e75693b",
+      "hpp_name": "ГЭС при ТОО «A&T-Энерго» [строка реестра 40]",
+      "capacity_mw": 9.2,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_3a4bcdcce131590f92619a8d0e75693b",
+        "fact_count": 9,
+        "period_start_year": 2024,
+        "period_end_year": 2026,
+        "resolutions": [
+          "QUARTERLY"
+        ],
+        "units": [],
+        "sources": [
+          "kz-renewable-registry-hydro"
+        ],
+        "asset_ids": []
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_d60d38b9c1105adeac3dee3e08c949a1",
+      "hpp_name": "ГЭС при ТОО «BaskanPOWER» [строка реестра 16]",
+      "capacity_mw": 4.2,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_d60d38b9c1105adeac3dee3e08c949a1",
+        "fact_count": 11,
+        "period_start_year": 2024,
+        "period_end_year": 2026,
+        "resolutions": [
+          "ANNUAL",
+          "QUARTERLY"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC",
+          "kz-renewable-registry-hydro"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_66a4e63bddfe56ed9b959c5f5665915b",
+      "hpp_name": "ГЭС при ТОО «EC Energy Qazaqstan» [строка реестра 21]",
+      "capacity_mw": 1.4,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_66a4e63bddfe56ed9b959c5f5665915b",
+        "fact_count": 11,
+        "period_start_year": 2024,
+        "period_end_year": 2026,
+        "resolutions": [
+          "ANNUAL",
+          "QUARTERLY"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC",
+          "kz-renewable-registry-hydro"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_8eab8b64c3bc5a53b50bc252e83e97d4",
+      "hpp_name": "ГЭС при ТОО «Sun Volt» [строка реестра 10]",
+      "capacity_mw": 1.6,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_8eab8b64c3bc5a53b50bc252e83e97d4",
+        "fact_count": 9,
+        "period_start_year": 2024,
+        "period_end_year": 2026,
+        "resolutions": [
+          "QUARTERLY"
+        ],
+        "units": [],
+        "sources": [
+          "kz-renewable-registry-hydro"
+        ],
+        "asset_ids": []
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_fd6d4887efc25c92a153760ac33ded23",
+      "hpp_name": "ГЭС при ТОО «Sun Volt» [строка реестра 11]",
+      "capacity_mw": 1.9,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_fd6d4887efc25c92a153760ac33ded23",
+        "fact_count": 9,
+        "period_start_year": 2024,
+        "period_end_year": 2026,
+        "resolutions": [
+          "QUARTERLY"
+        ],
+        "units": [],
+        "sources": [
+          "kz-renewable-registry-hydro"
+        ],
+        "asset_ids": []
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_d15b5a759f195087959d724e094f9bff",
+      "hpp_name": "ГЭС при ТОО «Алматы инжиниринг» [строка реестра 22]",
+      "capacity_mw": 3.2,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_d15b5a759f195087959d724e094f9bff",
+        "fact_count": 11,
+        "period_start_year": 2024,
+        "period_end_year": 2026,
+        "resolutions": [
+          "ANNUAL",
+          "QUARTERLY"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC",
+          "kz-renewable-registry-hydro"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_d1756e9e20435e0f8c3103420c28ed93",
+      "hpp_name": "ГЭС при ТОО «ВЭС Толкын» [строка реестра 156]",
+      "capacity_mw": 3.0,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_d1756e9e20435e0f8c3103420c28ed93",
+        "fact_count": 8,
+        "period_start_year": 2024,
+        "period_end_year": 2026,
+        "resolutions": [
+          "ANNUAL",
+          "QUARTERLY"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC",
+          "kz-renewable-registry-hydro"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_caeedfb593ea5f76b1e0be6c95af8431",
+      "hpp_name": "ГЭС при ТОО «Гидро-Пауэр» [строка реестра 70]",
+      "capacity_mw": 4.95,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_caeedfb593ea5f76b1e0be6c95af8431",
+        "fact_count": 11,
+        "period_start_year": 2024,
+        "period_end_year": 2026,
+        "resolutions": [
+          "ANNUAL",
+          "QUARTERLY"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC",
+          "kz-renewable-registry-hydro"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_8eaaba913c9a5948977e429d8ecf28fa",
+      "hpp_name": "ГЭС при ТОО «Казэлектро энергия» [строка реестра 4]",
+      "capacity_mw": 4.95,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_8eaaba913c9a5948977e429d8ecf28fa",
+        "fact_count": 11,
+        "period_start_year": 2024,
+        "period_end_year": 2026,
+        "resolutions": [
+          "ANNUAL",
+          "QUARTERLY"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC",
+          "kz-renewable-registry-hydro"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_c35ae9e4c6eb504b9d2cc0e2de2b63d3",
+      "hpp_name": "ГЭС при ТОО «Каскад Каратальских ГЭС» [строка реестра 103]",
+      "capacity_mw": 25.8,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_c35ae9e4c6eb504b9d2cc0e2de2b63d3",
+        "fact_count": 11,
+        "period_start_year": 2024,
+        "period_end_year": 2026,
+        "resolutions": [
+          "ANNUAL",
+          "QUARTERLY"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC",
+          "kz-renewable-registry-hydro"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_322c9040d2d2553ebfd0e60284ba4194",
+      "hpp_name": "ГЭС при ТОО «Каскад КГЭС» [строка реестра 6]",
+      "capacity_mw": 10.08,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_322c9040d2d2553ebfd0e60284ba4194",
+        "fact_count": 8,
+        "period_start_year": 2024,
+        "period_end_year": 2025,
+        "resolutions": [
+          "QUARTERLY"
+        ],
+        "units": [],
+        "sources": [
+          "kz-renewable-registry-hydro"
+        ],
+        "asset_ids": []
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_43505535dfd355218b5c654981572d45",
+      "hpp_name": "ГЭС при ТОО «Конаев и компания» [строка реестра 134]",
+      "capacity_mw": 2.2,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_43505535dfd355218b5c654981572d45",
+        "fact_count": 11,
+        "period_start_year": 2024,
+        "period_end_year": 2026,
+        "resolutions": [
+          "ANNUAL",
+          "QUARTERLY"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC",
+          "kz-renewable-registry-hydro"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_bf2d9f761b225b928431a4e12ab119f1",
+      "hpp_name": "ГЭС при ТОО «Энергия Әлемі» [строка реестра 5]",
+      "capacity_mw": 0.98,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_bf2d9f761b225b928431a4e12ab119f1",
+        "fact_count": 11,
+        "period_start_year": 2024,
+        "period_end_year": 2026,
+        "resolutions": [
+          "ANNUAL",
+          "QUARTERLY"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC",
+          "kz-renewable-registry-hydro"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_3074b17e20215c19a1d77d8fc1268626",
+      "hpp_name": "Инталинская ГЭС",
+      "capacity_mw": null,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_3074b17e20215c19a1d77d8fc1268626",
+        "fact_count": 2,
+        "period_start_year": 2024,
+        "period_end_year": 2025,
+        "resolutions": [
+          "ANNUAL"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_6975b49ef71259d29a18e6cbc5b9fc9c",
+      "hpp_name": "Каратальская ГЭС-2",
+      "capacity_mw": 4.4,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_6975b49ef71259d29a18e6cbc5b9fc9c",
+        "fact_count": 7,
+        "period_start_year": 2024,
+        "period_end_year": 2026,
+        "resolutions": [
+          "ANNUAL",
+          "QUARTERLY"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC",
+          "kz-renewable-registry-hydro"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_6d7db539a53b5ae885116af18635f5f5",
+      "hpp_name": "Каратальская ГЭС-3",
+      "capacity_mw": 4.2,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_6d7db539a53b5ae885116af18635f5f5",
+        "fact_count": 6,
+        "period_start_year": 2024,
+        "period_end_year": 2025,
+        "resolutions": [
+          "ANNUAL",
+          "QUARTERLY"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC",
+          "kz-renewable-registry-hydro"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_7edfa5628c035591b027bd1e6d64a3f3",
+      "hpp_name": "Каратальская ГЭС-4",
+      "capacity_mw": 3.1,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_7edfa5628c035591b027bd1e6d64a3f3",
+        "fact_count": 6,
+        "period_start_year": 2024,
+        "period_end_year": 2025,
+        "resolutions": [
+          "ANNUAL",
+          "QUARTERLY"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC",
+          "kz-renewable-registry-hydro"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_8fe3b73c53d258c59233ff80203dc379",
+      "hpp_name": "Койлыкская ГЭС-3 (Антоновская)",
+      "capacity_mw": null,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_8fe3b73c53d258c59233ff80203dc379",
+        "fact_count": 2,
+        "period_start_year": 2024,
+        "period_end_year": 2025,
+        "resolutions": [
+          "ANNUAL"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_306704d951645b8a8f38e608c181c1d3",
+      "hpp_name": "Коринская ГЭС",
+      "capacity_mw": 28.555,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_306704d951645b8a8f38e608c181c1d3",
+        "fact_count": 11,
+        "period_start_year": 2024,
+        "period_end_year": 2026,
+        "resolutions": [
+          "ANNUAL",
+          "QUARTERLY"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC",
+          "kz-renewable-registry-hydro"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_bed43ff1d70d56be99e5368638dea849",
+      "hpp_name": "Коринская ГЭС-2",
+      "capacity_mw": 26.0,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_bed43ff1d70d56be99e5368638dea849",
+        "fact_count": 4,
+        "period_start_year": 2025,
+        "period_end_year": 2026,
+        "resolutions": [
+          "QUARTERLY"
+        ],
+        "units": [],
+        "sources": [
+          "kz-renewable-registry-hydro"
+        ],
+        "asset_ids": []
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_aca436f0a66d5ac0a327af4e1e9694b1",
+      "hpp_name": "Саркандская ГЭС",
+      "capacity_mw": null,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_aca436f0a66d5ac0a327af4e1e9694b1",
+        "fact_count": 2,
+        "period_start_year": 2024,
+        "period_end_year": 2025,
+        "resolutions": [
+          "ANNUAL"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_7a9f3701d94350f387f4381458522466",
+      "hpp_name": "ТОО \"DEF ГЭС\" \"ГЭС Энерго-Алматы\"",
+      "capacity_mw": null,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_7a9f3701d94350f387f4381458522466",
+        "fact_count": 2,
+        "period_start_year": 2024,
+        "period_end_year": 2025,
+        "resolutions": [
+          "ANNUAL"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_08c5ff9636e35f489e1b6954bfbd5081",
+      "hpp_name": "ТОО Жетисуэнерджи \"Мини ГЭС \"Караш\"",
+      "capacity_mw": null,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_08c5ff9636e35f489e1b6954bfbd5081",
+        "fact_count": 2,
+        "period_start_year": 2024,
+        "period_end_year": 2025,
+        "resolutions": [
+          "ANNUAL"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    },
+    {
+      "hpp_entity_id": "ent_80af789070f358acaf9a8bb1d0519d48",
+      "hpp_name": "Чижинская ГЭС",
+      "capacity_mw": null,
+      "river_relations": [],
+      "reservoir_relations": [],
+      "relevant_stations": [],
+      "generation_2024_plus": {
+        "hpp_entity_id": "ent_80af789070f358acaf9a8bb1d0519d48",
+        "fact_count": 2,
+        "period_start_year": 2024,
+        "period_end_year": 2025,
+        "resolutions": [
+          "ANNUAL"
+        ],
+        "units": [
+          "million_kWh"
+        ],
+        "sources": [
+          "KEGOC"
+        ],
+        "asset_ids": [
+          "asset_3bed2ba2ff214340bc2085a422288fff"
+        ]
+      },
+      "blockers": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "closure_status": "BLOCKED"
+    }
+  ]
+}
