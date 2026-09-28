@@ -3,6 +3,7 @@ from research.reasoning_eval import build_cases, score_case
 from research.system_bench import CATEGORIES, build_tasks
 from research.sft_dataset import _split
 from research.baseline_eval import _ordinary_retrieval, _structured_retrieval
+from research.evaluation import score_prediction
 
 
 def _snapshot():
@@ -65,3 +66,25 @@ def test_evidence_pipeline_exact_facility_retrieval_beats_token_only_lookup():
     task = {"query": "hydrology for a facility", "group": {"facility": "ent_b"}}
     assert _structured_retrieval(task, corpus)[0]["evidence_id"] == "hpp-closure:ent_b"
     assert _ordinary_retrieval("unmatched terms", corpus) == []
+
+
+def test_unsupported_scorer_does_not_penalize_model_self_diagnostic():
+    task = {"expected": {"decision": "INSUFFICIENT", "blockers": ["NO_EVIDENCE"]}}
+    evidence = [{"evidence_id": "ev-1", "stores": ["provenance"], "content": "NO_EVIDENCE"}]
+    prediction = {
+        "decision": "INSUFFICIENT", "answer": "NO_EVIDENCE", "citations": ["ev-1"],
+        "tools": ["provenance"], "claims": [{"text": "NO_EVIDENCE", "citations": ["ev-1"]}],
+        "unsupported_claims": ["NO_EVIDENCE"],
+    }
+    assert score_prediction(task, prediction, evidence)["unsupported_assertion_count"] == 0
+
+
+def test_unsupported_scorer_flags_uncited_factual_claim():
+    task = {"expected": {"decision": "SATISFIED"}}
+    prediction = {
+        "decision": "SATISFIED", "answer": "The value equals 42.", "citations": [],
+        "tools": [], "claims": [{"text": "The value equals 42.", "citations": []}],
+    }
+    score = score_prediction(task, prediction, [])
+    assert score["unsupported_assertion_count"] > 0
+    assert score["faithful"] == 0

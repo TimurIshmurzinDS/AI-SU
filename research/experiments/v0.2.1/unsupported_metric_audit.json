@@ -1,0 +1,231 @@
+{
+  "schema": "ai-energy-unsupported-metric-audit/v1",
+  "created_at": "2026-09-28T07:14:20.483258+00:00",
+  "legacy_arm": "C_BASE_EVIDENCE_PIPELINE",
+  "legacy_rows": 116,
+  "legacy_flagged_rows": 48,
+  "legacy_rate": 0.41379310344827586,
+  "root_cause_counts": {
+    "MODEL_SELF_REPORTED_LIMITATION_COUNTED_AS_ASSERTION": 40,
+    "SATISFIED_WITHOUT_MATCHING_CITATION": 8
+  },
+  "manual_sample_size": 20,
+  "manual_sample": [
+    {
+      "task_id": "sb-009bdc7c70da3db9",
+      "raw_response": "{\n  \"decision\": \"INSUFFICIENT\",\n  \"answer\": \"The hydrological stations relevant to HPP ГЭС при ТОО «ВЭС Толкын» [строка реестра 156] are not identified due to insufficient evidence. The entity has no source-backed river or reservoir relations.\",\n  \"citations\": [\"hpp-closure:ent_d1756e9e20435e0f8c3103420c28ed93\"],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_d1756e9e20435e0f8c3103420c28ed93\"],\n  \"unsupported_claims\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]\n}",
+      "model_self_reported_unsupported_claims": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "missing_matching_citation": false,
+      "legacy_unsupported_count": 2,
+      "manual_determination": "FALSE_POSITIVE_IF_ONLY_SELF_REPORT: the legacy implementation counted the model's diagnostic unsupported_claims array as assertions made by the answer. Re-score against claim citations and supplied evidence."
+    },
+    {
+      "task_id": "sb-06266027c8589ef3",
+      "raw_response": "{\n  \"decision\": \"INSUFFICIENT\",\n  \"answer\": \"There is no evidence-backed hydrological station information available for HPP ГЭС при ТОО «A&T-Энерго» [строка реестра 40].\",\n  \"citations\": [\"hpp-closure:ent_3a4bcdcce131590f92619a8d0e75693b\"],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_3a4bcdcce131590f92619a8d0e75693b\"],\n  \"unsupported_claims\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]\n}",
+      "model_self_reported_unsupported_claims": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "missing_matching_citation": false,
+      "legacy_unsupported_count": 2,
+      "manual_determination": "FALSE_POSITIVE_IF_ONLY_SELF_REPORT: the legacy implementation counted the model's diagnostic unsupported_claims array as assertions made by the answer. Re-score against claim citations and supplied evidence."
+    },
+    {
+      "task_id": "sb-0a6383eeeaf778a9",
+      "raw_response": "{\n  \"decision\": \"INSUFFICIENT\",\n  \"answer\": \"The hydrological stations relevant to HPP Саркандская ГЭС are not identified due to insufficient evidence. The evidence indicates that there are no source-backed river or reservoir relations for this HPP.\",\n  \"citations\": [\"hpp-closure:ent_aca436f0a66d5ac0a327af4e1e9694b1\"],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_aca436f0a66d5ac0a327af4e1e9694b1\"],\n  \"unsupported_claims\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]\n}",
+      "model_self_reported_unsupported_claims": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "missing_matching_citation": false,
+      "legacy_unsupported_count": 2,
+      "manual_determination": "FALSE_POSITIVE_IF_ONLY_SELF_REPORT: the legacy implementation counted the model's diagnostic unsupported_claims array as assertions made by the answer. Re-score against claim citations and supplied evidence."
+    },
+    {
+      "task_id": "sb-0e1199b0830dee06",
+      "raw_response": "{\n  \"decision\": \"INSUFFICIENT\",\n  \"answer\": \"\",\n  \"citations\": [],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_caeedfb593ea5f76b1e0be6c95af8431\"],\n  \"unsupported_claims\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]\n}",
+      "model_self_reported_unsupported_claims": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "missing_matching_citation": false,
+      "legacy_unsupported_count": 2,
+      "manual_determination": "FALSE_POSITIVE_IF_ONLY_SELF_REPORT: the legacy implementation counted the model's diagnostic unsupported_claims array as assertions made by the answer. Re-score against claim citations and supplied evidence."
+    },
+    {
+      "task_id": "sb-10c11cc128f1f224",
+      "raw_response": "{\n  \"decision\": \"INSUFFICIENT\",\n  \"answer\": \"There is no evidence-backed hydrological station information available for HPP Каратальская ГЭС-3. The relevant_stations field is empty, and the blockers indicate a lack of source-backed river and reservoir relations.\",\n  \"citations\": [\"hpp-closure:ent_6d7db539a53b5ae885116af18635f5f5\"],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_6d7db539a53b5ae885116af18635f5f5\"],\n  \"unsupported_claims\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]\n}",
+      "model_self_reported_unsupported_claims": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "missing_matching_citation": false,
+      "legacy_unsupported_count": 2,
+      "manual_determination": "FALSE_POSITIVE_IF_ONLY_SELF_REPORT: the legacy implementation counted the model's diagnostic unsupported_claims array as assertions made by the answer. Re-score against claim citations and supplied evidence."
+    },
+    {
+      "task_id": "sb-15ee3d7782c18946",
+      "raw_response": "{\n  \"decision\": \"INSUFFICIENT\",\n  \"answer\": \"\",\n  \"citations\": [],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_43505535dfd355218b5c654981572d45\"],\n  \"unsupported_claims\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]\n}",
+      "model_self_reported_unsupported_claims": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "missing_matching_citation": false,
+      "legacy_unsupported_count": 2,
+      "manual_determination": "FALSE_POSITIVE_IF_ONLY_SELF_REPORT: the legacy implementation counted the model's diagnostic unsupported_claims array as assertions made by the answer. Re-score against claim citations and supplied evidence."
+    },
+    {
+      "task_id": "sb-1aed82adb92df461",
+      "raw_response": "{\n  \"decision\": \"INSUFFICIENT\",\n  \"answer\": \"\",\n  \"citations\": [],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_bf2d9f761b225b928431a4e12ab119f1\"],\n  \"unsupported_claims\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]\n}",
+      "model_self_reported_unsupported_claims": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "missing_matching_citation": false,
+      "legacy_unsupported_count": 2,
+      "manual_determination": "FALSE_POSITIVE_IF_ONLY_SELF_REPORT: the legacy implementation counted the model's diagnostic unsupported_claims array as assertions made by the answer. Re-score against claim citations and supplied evidence."
+    },
+    {
+      "task_id": "sb-20f3838165a09590",
+      "raw_response": "{\n  \"decision\": \"SATISFIED\",\n  \"answer\": \"{\\\"copernicus\\\": {\\\"normalized_records\\\": 0, \\\"basin_records\\\": 2}, \\\"kegoc\\\": {\\\"normalized_records\\\": 29, \\\"basin_records\\\": 57}, \\\"korem\\\": {\\\"normalized_records\\\": 5, \\\"basin_records\\\": 0}, \\\"samruk_energy\\\": {\\\"normalized_records\\\": 2, \\\"basin_records\\\": 1}}\",\n  \"citations\": [\"copernicus\", \"kegoc\", \"korem\", \"samruk_energy\"],\n  \"tools\": [\"source_registry\", \"raw_bronze\"],\n  \"resolved_entity_ids\": [],\n  \"unsupported_claims\": []\n}",
+      "model_self_reported_unsupported_claims": [],
+      "missing_matching_citation": true,
+      "legacy_unsupported_count": 1,
+      "manual_determination": "FALSE_POSITIVE_IF_ONLY_SELF_REPORT: the legacy implementation counted the model's diagnostic unsupported_claims array as assertions made by the answer. Re-score against claim citations and supplied evidence."
+    },
+    {
+      "task_id": "sb-21380a0f2904b5b2",
+      "raw_response": "{\n  \"decision\": \"INSUFFICIENT\",\n  \"answer\": \"\",\n  \"citations\": [],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_fd6d4887efc25c92a153760ac33ded23\"],\n  \"unsupported_claims\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]\n}",
+      "model_self_reported_unsupported_claims": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "missing_matching_citation": false,
+      "legacy_unsupported_count": 2,
+      "manual_determination": "FALSE_POSITIVE_IF_ONLY_SELF_REPORT: the legacy implementation counted the model's diagnostic unsupported_claims array as assertions made by the answer. Re-score against claim citations and supplied evidence."
+    },
+    {
+      "task_id": "sb-2227242169c63a27",
+      "raw_response": "{\n  \"decision\": \"INSUFFICIENT\",\n  \"answer\": \"\",\n  \"citations\": [],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_8e65c5983c3750d0ab5d2f942d32b482\"],\n  \"unsupported_claims\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]\n}",
+      "model_self_reported_unsupported_claims": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "missing_matching_citation": false,
+      "legacy_unsupported_count": 2,
+      "manual_determination": "FALSE_POSITIVE_IF_ONLY_SELF_REPORT: the legacy implementation counted the model's diagnostic unsupported_claims array as assertions made by the answer. Re-score against claim citations and supplied evidence."
+    },
+    {
+      "task_id": "sb-248fb2b9b039897a",
+      "raw_response": "{\n  \"decision\": \"INSUFFICIENT\",\n  \"answer\": \"\",\n  \"citations\": [],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_322c9040d2d2553ebfd0e60284ba4194\"],\n  \"unsupported_claims\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]\n}",
+      "model_self_reported_unsupported_claims": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "missing_matching_citation": false,
+      "legacy_unsupported_count": 2,
+      "manual_determination": "FALSE_POSITIVE_IF_ONLY_SELF_REPORT: the legacy implementation counted the model's diagnostic unsupported_claims array as assertions made by the answer. Re-score against claim citations and supplied evidence."
+    },
+    {
+      "task_id": "sb-29c94253320667c9",
+      "raw_response": "{\n  \"decision\": \"INSUFFICIENT\",\n  \"answer\": \"The hydrological stations relevant to HPP Инталинская ГЭС are not identified due to insufficient evidence. The evidence indicates no source-backed river or reservoir relations.\",\n  \"citations\": [\"hpp-closure:ent_3074b17e20215c19a1d77d8fc1268626\"],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_3074b17e20215c19a1d77d8fc1268626\"],\n  \"unsupported_claims\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]\n}",
+      "model_self_reported_unsupported_claims": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "missing_matching_citation": false,
+      "legacy_unsupported_count": 2,
+      "manual_determination": "FALSE_POSITIVE_IF_ONLY_SELF_REPORT: the legacy implementation counted the model's diagnostic unsupported_claims array as assertions made by the answer. Re-score against claim citations and supplied evidence."
+    },
+    {
+      "task_id": "sb-2cb48032b1dd21e9",
+      "raw_response": "{\n  \"decision\": \"INSUFFICIENT\",\n  \"answer\": \"\",\n  \"citations\": [],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_08c5ff9636e35f489e1b6954bfbd5081\"],\n  \"unsupported_claims\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]\n}",
+      "model_self_reported_unsupported_claims": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "missing_matching_citation": false,
+      "legacy_unsupported_count": 2,
+      "manual_determination": "FALSE_POSITIVE_IF_ONLY_SELF_REPORT: the legacy implementation counted the model's diagnostic unsupported_claims array as assertions made by the answer. Re-score against claim citations and supplied evidence."
+    },
+    {
+      "task_id": "sb-38023823faba95e4",
+      "raw_response": "{\n  \"decision\": \"The provided data contains multiple entries for hydroposts and hydro power plants (HPPs) associated with the Ile River. However, the HPPs are not linked to any river or reservoir relations, and their generation data is not fully supported by evidence. The hydroposts are linked to the Ile River through shared canonical river entities, but the HPPs remain blocked due to missing source-backed relations.\",\n  \"answer\": \"The hydroposts along the Ile River are associated with the Ile River through shared canonical river entities, and they have observation data from 2024 to 2026. However, the hydro power plants (HPPs) listed are not linked to any river or reservoir relations, and their generation data is not fully supported by evidence. As a result, the HPPs remain blocked.\",\n  \"citations\": [\n    \"hpp-closure:ent_08c5ff9636e35f489e1b6954bfbd5081\",\n    \"hpp-closure:ent_26eb2b3f390c506fb1d79f45a814b59a\",\n    \"hpp-closure:ent_306704d951645b8a8f38e608c181c1d3\"\n  ],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\n    \"ent_b4e4255bf6645527b05a0e2871dc4520\",\n    \"ent_d73d6c77319e5d3a8a127f7a431fa3ba\",\n    \"ent_de9cb534274753d1b9cba338dac47777\"\n  ],\n  \"unsupported_claims\": [\n    \"NO_SOURCE_BACKED_HPP_RIVER_RELATION\",\n    \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"\n  ]\n}",
+      "model_self_reported_unsupported_claims": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "missing_matching_citation": false,
+      "legacy_unsupported_count": 2,
+      "manual_determination": "FALSE_POSITIVE_IF_ONLY_SELF_REPORT: the legacy implementation counted the model's diagnostic unsupported_claims array as assertions made by the answer. Re-score against claim citations and supplied evidence."
+    },
+    {
+      "task_id": "sb-43a78f9b9edc63db",
+      "raw_response": "{\n  \"decision\": \"SATISFIED\",\n  \"answer\": \"The frozen DWH, KG, and GIS coverage are as follows: DWH has 69 observations from data_egov and 7 observations from iha_outlook. KG has 1222 canonical entities from kazhydromet. GIS has 0 spatial features from all sources.\",\n  \"citations\": [\"data_egov\", \"iha_outlook\", \"kazhydromet\"],\n  \"tools\": [\"data_egov\", \"iha_outlook\", \"kazhydromet\"],\n  \"resolved_entity_ids\": [],\n  \"unsupported_claims\": []\n}",
+      "model_self_reported_unsupported_claims": [],
+      "missing_matching_citation": true,
+      "legacy_unsupported_count": 1,
+      "manual_determination": "FALSE_POSITIVE_IF_ONLY_SELF_REPORT: the legacy implementation counted the model's diagnostic unsupported_claims array as assertions made by the answer. Re-score against claim citations and supplied evidence."
+    },
+    {
+      "task_id": "sb-43d016c30182b3d3",
+      "raw_response": "{\n  \"decision\": \"INSUFFICIENT\",\n  \"answer\": \"The hydrological stations relevant to HPP ГЭС при ТОО «Sun Volt» [строка реестра 10] are not identified due to insufficient evidence. The entity has no source-backed river or reservoir relations.\",\n  \"citations\": [\"hpp-closure:ent_8eab8b64c3bc5a53b50bc252e83e97d4\"],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_8eab8b64c3bc5a53b50bc252e83e97d4\"],\n  \"unsupported_claims\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]\n}",
+      "model_self_reported_unsupported_claims": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "missing_matching_citation": false,
+      "legacy_unsupported_count": 2,
+      "manual_determination": "FALSE_POSITIVE_IF_ONLY_SELF_REPORT: the legacy implementation counted the model's diagnostic unsupported_claims array as assertions made by the answer. Re-score against claim citations and supplied evidence."
+    },
+    {
+      "task_id": "sb-49cf0ac1c0edb348",
+      "raw_response": "{\n  \"decision\": \"INSUFFICIENT\",\n  \"answer\": \"\",\n  \"citations\": [],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_7a9f3701d94350f387f4381458522466\"],\n  \"unsupported_claims\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]\n}",
+      "model_self_reported_unsupported_claims": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "missing_matching_citation": false,
+      "legacy_unsupported_count": 2,
+      "manual_determination": "FALSE_POSITIVE_IF_ONLY_SELF_REPORT: the legacy implementation counted the model's diagnostic unsupported_claims array as assertions made by the answer. Re-score against claim citations and supplied evidence."
+    },
+    {
+      "task_id": "sb-4d8e225a0e3c31e3",
+      "raw_response": "{\n  \"decision\": \"INSUFFICIENT\",\n  \"answer\": \"\",\n  \"citations\": [],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_306704d951645b8a8f38e608c181c1d3\"],\n  \"unsupported_claims\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]\n}",
+      "model_self_reported_unsupported_claims": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "missing_matching_citation": false,
+      "legacy_unsupported_count": 2,
+      "manual_determination": "FALSE_POSITIVE_IF_ONLY_SELF_REPORT: the legacy implementation counted the model's diagnostic unsupported_claims array as assertions made by the answer. Re-score against claim citations and supplied evidence."
+    },
+    {
+      "task_id": "sb-500ab915900e6dde",
+      "raw_response": "{\n  \"decision\": \"INSUFFICIENT\",\n  \"answer\": \"\",\n  \"citations\": [],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_dfb9dff4d5105727804f36084ce2fe19\"],\n  \"unsupported_claims\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]\n}",
+      "model_self_reported_unsupported_claims": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "missing_matching_citation": false,
+      "legacy_unsupported_count": 2,
+      "manual_determination": "FALSE_POSITIVE_IF_ONLY_SELF_REPORT: the legacy implementation counted the model's diagnostic unsupported_claims array as assertions made by the answer. Re-score against claim citations and supplied evidence."
+    },
+    {
+      "task_id": "sb-564f60c23c913ce2",
+      "raw_response": "{\n  \"decision\": \"INSUFFICIENT\",\n  \"answer\": \"There is no evidence-backed hydrological station information available for HPP Коринская ГЭС-2. The relevant_stations field is empty, and the blockers indicate that there are no source-backed river or reservoir relations.\",\n  \"citations\": [\"hpp-closure:ent_bed43ff1d70d56be99e5368638dea849\"],\n  \"tools\": [\"dwh\", \"graphdb\", \"provenance\"],\n  \"resolved_entity_ids\": [\"ent_bed43ff1d70d56be99e5368638dea849\"],\n  \"unsupported_claims\": [\"NO_SOURCE_BACKED_HPP_RIVER_RELATION\", \"NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\"]\n}",
+      "model_self_reported_unsupported_claims": [
+        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+      ],
+      "missing_matching_citation": false,
+      "legacy_unsupported_count": 2,
+      "manual_determination": "FALSE_POSITIVE_IF_ONLY_SELF_REPORT: the legacy implementation counted the model's diagnostic unsupported_claims array as assertions made by the answer. Re-score against claim citations and supplied evidence."
+    }
+  ],
+  "finding": "The legacy metric is invalid as an unsupported-assertion estimate because it initializes the count from len(prediction.unsupported_claims). That field is a model self-diagnostic, not an assertion in the answer. The v0.2.1 scorer ignores it for penalties and audits answer claims, citations, supplied evidence, numbers, entity relations, causality, and generalization instead.",
+  "benchmark_changed": false
+}
