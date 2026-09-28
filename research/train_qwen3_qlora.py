@@ -207,6 +207,8 @@ def main() -> int:
             save_strategy="steps", save_steps=save_steps,
             save_total_limit=int(training["save_total_limit"]),
             logging_strategy="steps", logging_steps=1, report_to=[],
+            torch_empty_cache_steps=(int(training["torch_empty_cache_steps"])
+                                     if training.get("torch_empty_cache_steps") else None),
             seed=seed, data_seed=seed, full_determinism=True,
             remove_unused_columns=False, dataloader_pin_memory=False,
             load_best_model_at_end=False, save_safetensors=True,
