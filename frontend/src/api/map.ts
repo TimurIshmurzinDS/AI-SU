@@ -27,6 +27,7 @@ export interface MapFeature {
     | "station"
     | "reservoir"
     | "river"
+    | "river_point"
     | "lake"
     | "other";
   category_label: string;
@@ -51,6 +52,8 @@ export interface MapNetworkLink {
   target_lat: number;
   target_lon: number;
   provenance: string;
+  geometry_semantics?: "SEMANTIC_RELATION" | string;
+  not_physical_infrastructure?: boolean;
 }
 
 export interface QgisPublishedLayer {

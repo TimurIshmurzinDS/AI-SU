@@ -1,0 +1,24 @@
+{
+  "counts": {
+    "observations": 73860,
+    "water_quality_summaries": 234,
+    "water_quality_provenance": 236,
+    "canonical_entities_dwh": 9888,
+    "scope_entities": 228,
+    "energy_relations": 158,
+    "documents": 2289,
+    "canonical_entities_file": 8732,
+    "canonical_relations_file": 8218,
+    "semantic_triples": 4371,
+    "provenance_triples": 18341,
+    "spatial_versions": 259,
+    "raw_unique_assets": 2628,
+    "gis_hpp": 23,
+    "gis_station": 74,
+    "gis_reservoir": 3,
+    "gis_river": 11,
+    "gis_river_point": 5,
+    "gis_lake": 1,
+    "gis_semantic_relation_links": 5
+  }
+}

@@ -30,6 +30,7 @@ CATEGORY_BY_TYPE = {
     "hydrological_station": "station", "hydropower_plant": "hpp",
     "river": "river", "lake": "lake", "reservoir": "reservoir",
 }
+FRONTEND_CATEGORIES = {*CATEGORY_BY_TYPE.values(), "river_point"}
 
 
 def _load_json(path: Path, default: Any) -> Any:
@@ -56,7 +57,7 @@ def _names(entity: dict[str, Any]) -> set[str]:
 def _qgis_ids() -> tuple[set[str], dict[str, int]]:
     ids: set[str] = set()
     counts: dict[str, int] = {}
-    for category in (*CATEGORY_BY_TYPE.values(), "other"):
+    for category in (*CATEGORY_BY_TYPE.values(), "river_point", "other"):
         document = _load_json(QGIS / f"{category}.geojson", {})
         features = document.get("features") or []
         counts[category] = len(features)
@@ -69,8 +70,8 @@ def _qgis_ids() -> tuple[set[str], dict[str, int]]:
             match = IRI_ID.fullmatch(str(properties.get("iri") or ""))
             if match:
                 ids.add(match.group(1))
-    network = _load_json(QGIS / "energy_network_links.geojson", {})
-    counts["energy_network_links"] = len(network.get("features") or [])
+    network = _load_json(QGIS / "semantic_relation_links.geojson", {})
+    counts["semantic_relation_links"] = len(network.get("features") or [])
     return ids, counts
 
 
@@ -185,18 +186,24 @@ def build() -> dict[str, Any]:
             "application_snapshot_present": entity_id in snapshot_ids,
             "qgis_export_present": entity_id in qgis_ids,
             "backend_api_present": backend is not None,
-            "frontend_present": bool(backend and backend.get("category") in CATEGORY_BY_TYPE.values()),
+            "frontend_present": bool(backend and backend.get("category") in FRONTEND_CATEGORIES),
             "backend_category": backend.get("category") if backend else None,
             "backend_source_kind": backend.get("source_kind") if backend else None,
             "canonical_metadata": metadata,
         }
         row["blocker"] = _blocker(row)
-        row["spatial_blocker"] = (
-            None if row["geometry_validated"]
-            else "GEOMETRY_NOT_VALIDATED" if row["physical_geometry_present"]
-            else "SPATIAL_SOURCE_ASSET_NOT_REGISTERED" if row["coordinates_present"]
-            else "NO_SOURCE_GEOMETRY"
-        ) if row["entity_type"] in MAP_TYPES else "NON_MAPPABLE_ENTITY_TYPE"
+        if row["geometry_validated"]:
+            row["spatial_blocker"] = None
+        elif row["physical_geometry_present"]:
+            row["spatial_blocker"] = "GEOMETRY_NOT_VALIDATED"
+        elif row["entity_type"] == "river":
+            row["spatial_blocker"] = "NO_SOURCE_BACKED_PHYSICAL_GEOMETRY"
+        elif row["entity_type"] == "lake":
+            row["spatial_blocker"] = "NO_CONFIDENT_POLYGON_IDENTITY_MATCH"
+        elif row["entity_type"] in {"hydrological_station", "hydropower_plant"}:
+            row["spatial_blocker"] = "NO_SOURCE_COORDINATES"
+        else:
+            row["spatial_blocker"] = "NO_SOURCE_GEOMETRY"
         rows.append(row)
 
     funnel: dict[str, dict[str, int]] = {}
@@ -211,8 +218,48 @@ def build() -> dict[str, Any]:
             "qgis_export": sum(row["qgis_export_present"] for row in typed),
             "backend_api": sum(row["backend_api_present"] for row in typed),
             "frontend_rendered": sum(row["frontend_present"] for row in typed),
+            "representative_point": sum(
+                row["backend_category"] == "river_point" for row in typed
+            ),
+            "blocked": sum(
+                row["spatial_blocker"] is not None
+                and row["backend_category"] != "river_point"
+                for row in typed
+            ),
         }
     missing = [row for row in rows if row["entity_type"] in MAP_TYPES and not row["frontend_present"]]
+    invariants = {
+        "river_physical_is_line": all(
+            doc.get("geometry_type") in {"LineString", "MultiLineString"}
+            for docs in spatial_by_id.values() for doc in docs
+            if doc.get("validation_status") == "VALIDATED"
+            and doc.get("geometry_role") == "PHYSICAL_GEOMETRY"
+            and doc.get("entity_type") == "river"
+        ),
+        "representative_point_not_physical": all(
+            feature.get("geometry_role") == "REPRESENTATIVE_POINT"
+            and feature.get("geometry_type") == "Point"
+            for feature in payload.get("features", [])
+            if feature.get("category") == "river_point"
+        ),
+        "point_entities_have_source_asset_provenance": all(
+            doc.get("source_asset_id") and doc.get("source_checksum")
+            for docs in spatial_by_id.values() for doc in docs
+            if doc.get("validation_status") == "VALIDATED"
+            and doc.get("geometry_role") == "PHYSICAL_GEOMETRY"
+            and doc.get("entity_type") in {"station", "hpp"}
+        ),
+        "application_scope_only": not backend_non_application,
+        "backend_qgis_reconciled": all(
+            int((payload.get("categories") or {}).get(category, 0)) == int(qgis_counts.get(category, 0))
+            for category in FRONTEND_CATEGORIES | {"lake", "reservoir", "hpp", "station"}
+        ),
+        "semantic_overlay_not_physical": all(
+            link.get("geometry_semantics") == "SEMANTIC_RELATION"
+            and link.get("not_physical_infrastructure") is True
+            for link in payload.get("network_links", [])
+        ),
+    }
     return {
         "schema": "ai-energy-map-spatial-coverage/v1",
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -233,6 +280,25 @@ def build() -> dict[str, Any]:
             "entity_membership_inferred_from_matching_aggregate": inferred_snapshot,
         },
         "qgis_counts": qgis_counts,
+        "matrix": {
+            entity_type: {
+                "CANONICAL": values["canonical"],
+                "SOURCE_COORDINATES_OR_GEOMETRY": values["coordinates_present"]
+                    if entity_type in {"hydrological_station", "hydropower_plant"}
+                    else values["validated_physical_geometry"],
+                "SPATIAL_REGISTRY": sum(
+                    row["spatial_registry_present"] for row in rows
+                    if row["entity_type"] == entity_type
+                ),
+                "VALIDATED_PHYSICAL_GEOMETRY": values["validated_physical_geometry"],
+                "REPRESENTATIVE_POINT": values["representative_point"],
+                "APPLICATION_MAP": values["backend_api"],
+                "QGIS": values["qgis_export"],
+                "BLOCKED": values["blocked"],
+            }
+            for entity_type, values in funnel.items()
+        },
+        "invariants": invariants,
         "blocker_counts": dict(Counter(row["blocker"] for row in missing)),
         "missing_from_frontend": missing,
         "entities": rows,

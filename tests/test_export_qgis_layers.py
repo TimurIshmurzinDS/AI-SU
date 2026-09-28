@@ -45,6 +45,8 @@ def test_export_writes_point_and_network_collections_and_filters_properties(tmp_
             "target_lat": 43.7,
             "target_lon": 77.4,
             "provenance": "GraphDB asserted semantic relation",
+            "geometry_semantics": "SEMANTIC_RELATION",
+            "not_physical_infrastructure": True,
         }],
     }
 
@@ -78,13 +80,29 @@ def test_export_writes_point_and_network_collections_and_filters_properties(tmp_
     assert "owner" not in feature["properties"]
 
     network = json.loads(
-        (tmp_path / "energy_network_links.geojson").read_text(encoding="utf-8")
+        (tmp_path / "semantic_relation_links.geojson").read_text(encoding="utf-8")
     )["features"][0]
     assert network["geometry"] == {
         "type": "LineString",
         "coordinates": [[77.1, 43.5], [77.4, 43.7]],
     }
     assert network["properties"]["predicate"] == "feeds"
+    assert network["properties"]["geometry_semantics"] == "SEMANTIC_RELATION"
+    assert network["properties"]["not_physical_infrastructure"] is True
+
+
+def test_physical_river_line_is_not_flattened_to_representative_point(tmp_path):
+    payload = {"features": [{
+        "id": "spatial:river", "label": "Ili", "type": "River",
+        "category": "river", "category_label": "River", "lat": 44.0, "lon": 77.0,
+        "source": "Validated spatial registry", "source_kind": "spatial_registry",
+        "dataset": "spatial_representations", "dataset_label": "Physical geometry",
+        "geometry_role": "PHYSICAL_GEOMETRY", "geometry_type": "LineString",
+        "geometry": {"type": "LineString", "coordinates": [[76.0, 44.0], [77.0, 44.5]]},
+    }]}
+    export_qgis_layers.export_layers(output_dir=tmp_path, feature_provider=lambda **_: payload)
+    feature = json.loads((tmp_path / "river.geojson").read_text(encoding="utf-8"))["features"][0]
+    assert feature["geometry"]["type"] == "LineString"
 
 
 def test_unknown_category_is_published_as_other(tmp_path):

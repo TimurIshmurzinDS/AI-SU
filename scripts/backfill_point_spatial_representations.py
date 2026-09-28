@@ -16,11 +16,14 @@ sys.path[:0] = [str(ROOT), str(PARSER)]
 
 from backend.analytics.service import engine
 from backend.gis.spatial_representations import register_representation
+from src.canonical.entity_registry import EntityRegistry
+from src.importers.kz_hydro_registry import SHEET_NAME, parse_coordinates, read_registry
 
 ENTITIES = PARSER / "storage/canonical/entities.jsonl"
 MANIFESTS = PARSER / "storage/bronze/manifests"
 STORE = PARSER / "storage/bronze/spatial_representations"
 IRI_PREFIX = "https://aiforenergy.kz/id/entity/"
+REGISTRY_ASSET_ID = "asset_7655c542232d4c689870715ede2acfce"
 
 
 def _manifest_assets() -> tuple[dict[str, dict], str]:
@@ -52,6 +55,28 @@ def _asset_valid(document: dict) -> bool:
     return digest.hexdigest() == expected
 
 
+def _registry_evidence(asset_id: str) -> dict[int, str]:
+    """Index immutable workbook evidence by its exact Excel row locator."""
+    path = PARSER / "storage/evidence" / asset_id / "evidence.jsonl"
+    result: dict[int, str] = {}
+    if not path.is_file():
+        return result
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            item = json.loads(line)
+            locator = item.get("locator") or {}
+            if item.get("kind") == "table_row" and locator.get("sheet") == SHEET_NAME:
+                result[int(locator["row"])] = str(item["evidence_id"])
+        except (KeyError, TypeError, ValueError):
+            continue
+    return result
+
+
+def _registry_coordinate_rows(asset: dict) -> dict[int, dict]:
+    path = Path(str(asset.get("stored_path") or ""))
+    return {int(row["_source_row"]): row for row in read_registry(path)}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--apply", action="store_true")
@@ -67,6 +92,14 @@ def main() -> int:
             WHERE e.entity_type IN ('hydrological_station','hydropower_plant')
         """))}
     assets, station_asset = _manifest_assets()
+    registry_asset = assets.get(REGISTRY_ASSET_ID, {})
+    registry_rows = (
+        _registry_coordinate_rows(registry_asset)
+        if registry_asset and _asset_valid(registry_asset) else {}
+    )
+    registry_evidence = _registry_evidence(REGISTRY_ASSET_ID)
+    registry = EntityRegistry(ENTITIES)
+    canonical_changed = False
     created = Counter()
     existing = Counter()
     blockers: list[dict] = []
@@ -101,6 +134,64 @@ def main() -> int:
             kind = "hpp"
             basis = ("Exact GEM location identity and coordinates retained on canonical HPP; "
                      "no name-only geocoding or nearest-feature assignment")
+            variants = [
+                variant for variant in metadata.get("coordinate_variants") or []
+                if variant.get("source_asset_id") in assets
+                and _asset_valid(assets[str(variant.get("source_asset_id"))])
+                and abs(float(variant.get("latitude")) - latitude) <= 1e-8
+                and abs(float(variant.get("longitude")) - longitude) <= 1e-8
+            ]
+            if variants:
+                variant = variants[0]
+                asset_id = str(variant["source_asset_id"])
+                source_dataset = "Official HPP coordinate evidence"
+                source_feature_id = str(
+                    variant.get("source_url")
+                    or variant.get("coordinate_role")
+                    or entity_id
+                )
+                basis = (
+                    "Exact source_asset_id and coordinate pair retained in the canonical coordinate "
+                    "variant from an official HPP document; no geocoding or proximity match"
+                )
+            source_row = metadata.get("source_row")
+            if (metadata.get("source_name") == "kz-renewable-registry-hydro"
+                    and not variants and source_row is not None and int(source_row) in registry_rows):
+                row = registry_rows[int(source_row)]
+                parsed = parse_coordinates(row.get("Координаты"))
+                source_lat = parsed.get("latitude")
+                source_lon = parsed.get("longitude")
+                evidence_id = registry_evidence.get(int(source_row))
+                if (source_lat is None or source_lon is None
+                        or abs(float(source_lat) - latitude) > 1e-8
+                        or abs(float(source_lon) - longitude) > 1e-8
+                        or not evidence_id):
+                    blockers.append({
+                        "canonical_id": entity_id,
+                        "canonical_name": entity.get("canonical_name"),
+                        "blocker": "SPATIAL_SOURCE_ASSET_UNAVAILABLE",
+                        "source_row": source_row,
+                    })
+                    continue
+                asset_id = REGISTRY_ASSET_ID
+                source_dataset = "Kazakhstan renewable registry / ВИЭ+"
+                source_feature_id = f"ВИЭ+:row:{int(source_row)}"
+                basis = (
+                    "Exact canonical registry source_row, organization identity and coordinate cell "
+                    "verified against the checksum-pinned ВИЭ+ workbook; no geocoding or proximity match"
+                )
+                if args.apply:
+                    canonical_entity = registry.entities[entity_id]
+                    before_refs = [ref.model_dump(mode="json") for ref in canonical_entity.source_refs]
+                    registry._add_source_ref(
+                        canonical_entity,
+                        asset_id=asset_id,
+                        source_name="kz-renewable-registry-hydro",
+                        raw_name=str(entity.get("canonical_name") or ""),
+                        evidence_ids=[evidence_id],
+                    )
+                    after_refs = [ref.model_dump(mode="json") for ref in canonical_entity.source_refs]
+                    canonical_changed = canonical_changed or after_refs != before_refs
         if not asset_id or not source_feature_id:
             blockers.append({"canonical_id": entity_id, "canonical_name": entity.get("canonical_name"),
                              "blocker": "SOURCE_COORDINATE_LOCATOR_MISSING"})
@@ -128,10 +219,15 @@ def main() -> int:
             existing[kind] += 1
         else:
             created[kind] += 1
+    if args.apply and canonical_changed:
+        registry.save()
     print(json.dumps({
         "apply": args.apply, "planned": len(planned),
         "planned_by_type": dict(Counter(item["entity_type"] for item in planned)),
         "created": dict(created), "existing": dict(existing), "blockers": blockers,
+        "registry_asset_id": REGISTRY_ASSET_ID,
+        "registry_source_checksum": registry_asset.get("sha256"),
+        "canonical_source_refs_updated": canonical_changed,
     }, ensure_ascii=False, indent=2))
     return 0
 

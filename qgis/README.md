@@ -30,11 +30,12 @@ the gateway and WMS capabilities. The image's actual internal FastCGI port is
 `qgis/data/generated/basin_boundary.geojson` (EPSG:4326) и публикуется WMS-слоем
 `ile_balkhash_basin` под точечными объектами.
 
-`energy_network_links` — отдельный линейный слой. Он содержит только явно
-утверждённые в semantic GraphDB отношения `feeds`/`connectedTo`, для которых
-есть реальные координаты обоих концов. Негеопривязанная схема KEGOC не
-используется как геометрия трасс; если доказанных связей нет, слой остаётся
-пустым.
+`semantic_relation_links` — отдельный условный линейный overlay. Он содержит
+только явно утверждённые в semantic GraphDB отношения между объектами, для
+которых есть source-backed representative points обоих концов. Пунктир не
+является геометрией кабеля, канала, русла или иной физической инфраструктуры.
+Негеопривязанная схема KEGOC не используется как геометрия трасс; если
+доказанных связей нет, слой остаётся пустым.
 
 On Windows the workflow briefly stops only `qgis-server` before the atomic
 GeoJSON replacement, because OGR can hold bind-mounted files open. A `finally`

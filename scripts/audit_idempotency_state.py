@@ -53,7 +53,7 @@ def collect() -> dict[str, int]:
         except (OSError, ValueError):
             continue
     result["raw_unique_assets"] = len(manifests)
-    for category in ("hpp", "station", "reservoir", "river", "lake", "energy_network_links"):
+    for category in ("hpp", "station", "reservoir", "river", "river_point", "lake", "semantic_relation_links"):
         result[f"gis_{category}"] = len((_json(ROOT / f"qgis/data/generated/{category}.geojson").get("features") or []))
     return result
 

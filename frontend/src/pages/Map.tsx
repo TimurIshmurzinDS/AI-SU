@@ -44,6 +44,7 @@ const ENERGY_NETWORK_PANE = "energy-network";
 const HYBRID_LABELS_PANE = "energy-hybrid-labels";
 const APP_MARKERS_PANE = "energy-app-markers";
 const APP_TOOLTIPS_PANE = "energy-app-tooltips";
+const SELECTED_GEOMETRY_PANE = "energy-selected-geometry";
 
 type MapCategory = MapFeature["category"];
 
@@ -55,6 +56,7 @@ const CATEGORY_META: Record<
   station: { label: "Гидропосты / станции", color: "#16a34a" },
   reservoir: { label: "Водохранилища", color: "#0891b2" },
   river: { label: "Реки", color: "#0ea5e9" },
+  river_point: { label: "Реки — representative points", color: "#38bdf8" },
   lake: { label: "Озёра", color: "#6366f1" },
   other: { label: "Другие объекты", color: "#64748b" },
 };
@@ -96,7 +98,28 @@ function networkTooltip(link: MapNetworkLink) {
   label.textContent = `${link.source_label} → ${link.target_label}`;
   content.append(label, document.createElement("br"));
   content.append(document.createTextNode(link.predicate));
+  content.append(document.createElement("br"));
+  content.append(document.createTextNode(
+    "Доказанная семантическая связь, не точная физическая трасса"
+  ));
   return content;
+}
+
+function semanticRelationCurve(link: MapNetworkLink): L.LatLngExpression[] {
+  const lat1 = link.source_lat;
+  const lon1 = link.source_lon;
+  const lat2 = link.target_lat;
+  const lon2 = link.target_lon;
+  const dx = lon2 - lon1;
+  const dy = lat2 - lat1;
+  const length = Math.hypot(dx, dy) || 1;
+  const offset = Math.min(length * 0.16, 0.12);
+  return [
+    [lat1, lon1],
+    [(lat1 + lat2) / 2 + (dx / length) * offset,
+      (lon1 + lon2) / 2 - (dy / length) * offset],
+    [lat2, lon2],
+  ];
 }
 
 function configurePane(
@@ -154,6 +177,7 @@ export default function MapPage() {
   const mapRef = useRef<L.Map | null>(null);
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
   const physicalLayerRef = useRef<L.GeoJSON | null>(null);
+  const selectedMarkerLayerRef = useRef<L.CircleMarker | null>(null);
   const basinBoundsRef = useRef<L.LatLngBounds | null>(null);
   const markersRef = useRef<Map<string, L.CircleMarker>>(new Map());
 
@@ -162,6 +186,10 @@ export default function MapPage() {
   const [networkLinks, setNetworkLinks] = useState<MapNetworkLink[]>([]);
   const [networkLinksEnabled, setNetworkLinksEnabled] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedGeometryState, setSelectedGeometryState] = useState<
+    "idle" | "loading" | "validated" | "unavailable" | "error"
+  >("idle");
+  const [selectedGeometryMessage, setSelectedGeometryMessage] = useState("");
   const [graphDetails, setGraphDetails] = useState<any>(null);
 
   const [query, setQuery] = useState("");
@@ -354,25 +382,78 @@ export default function MapPage() {
     () => features.find((feature) => feature.id === selectedId) ?? null,
     [features, selectedId]
   );
+  const selectedCanonicalId = selected?.canonical_entity_id
+    ?? canonicalEntityId(selected?.iri);
+  const selectedEntityIri = selected?.iri
+    ?? (selectedCanonicalId
+      ? `https://aiforenergy.kz/id/entity/${selectedCanonicalId}`
+      : null);
+
+  useEffect(() => {
+    selectedMarkerLayerRef.current?.remove();
+    selectedMarkerLayerRef.current = null;
+    const map = mapRef.current;
+    if (!map || !selected) return;
+    selectedMarkerLayerRef.current = L.circleMarker(
+      [selected.lat, selected.lon],
+      { ...markerStyle(selected, true), pane: SELECTED_GEOMETRY_PANE, radius: 13 }
+    ).addTo(map);
+    return () => {
+      selectedMarkerLayerRef.current?.remove();
+      selectedMarkerLayerRef.current = null;
+    };
+  }, [selected]);
 
   useEffect(() => {
     const map = mapRef.current;
     physicalLayerRef.current?.remove();
     physicalLayerRef.current = null;
-    if (!map || !selected?.iri || !["reservoir", "lake", "river", "basin", "dam", "station", "hpp"].includes(selected.type.toLowerCase())) return;
+    setSelectedGeometryMessage("");
+    if (!map || !selected) {
+      setSelectedGeometryState("idle");
+      return;
+    }
+    if (!selectedEntityIri) {
+      setSelectedGeometryState("unavailable");
+      setSelectedGeometryMessage("У объекта нет canonical entity ID для spatial lookup.");
+      return;
+    }
+    setSelectedGeometryState("loading");
     let active = true;
-    mapApi.physicalGeometry(selected.iri).then((representation) => {
+    mapApi.physicalGeometry(selectedEntityIri).then((representation) => {
       if (!active || !mapRef.current || representation.geometry_role !== "PHYSICAL_GEOMETRY"
           || representation.validation_status !== "VALIDATED") return;
       const layer = L.geoJSON(representation.geometry as GeoJSON.GeoJsonObject, {
-        style: { color: "#0b84c6", weight: 2, fillColor: "#3bb5e4", fillOpacity: .24 },
+        pane: SELECTED_GEOMETRY_PANE,
+        interactive: false,
+        pointToLayer: (_feature, latlng) => L.circleMarker(latlng, {
+          pane: SELECTED_GEOMETRY_PANE, radius: 13, color: "#111827", weight: 4,
+          fillColor: categoryMeta(selected.category).color, fillOpacity: 1,
+        }),
+        style: { color: "#f97316", weight: 5, opacity: 1,
+          fillColor: "#fb923c", fillOpacity: .3 },
       }).addTo(mapRef.current);
       physicalLayerRef.current = layer;
+      setSelectedGeometryState("validated");
+      setSelectedGeometryMessage(
+        `${representation.geometry_type} · ${representation.spatial_id ?? representation.geometry_id ?? "validated"}`
+      );
       const bounds = layer.getBounds();
       if (bounds.isValid()) mapRef.current.fitBounds(bounds.pad(.15), { maxZoom: 13 });
-    }).catch(() => { /* Representative point remains visible when no validated geometry exists. */ });
+    }).catch((cause) => {
+      if (!active) return;
+      const message = cause instanceof Error ? cause.message : "MISSING_GEOMETRY";
+      setSelectedGeometryState(
+        message.includes("MISSING_GEOMETRY") ? "unavailable" : "error"
+      );
+      setSelectedGeometryMessage(
+        message.includes("MISSING_GEOMETRY")
+          ? "Validated source-backed geometry недоступна; выделен только representative point."
+          : `Geometry lookup failed: ${message}`
+      );
+    });
     return () => { active = false; physicalLayerRef.current?.remove(); physicalLayerRef.current = null; };
-  }, [selected?.iri, selected?.type]);
+  }, [selected, selectedEntityIri]);
 
   useEffect(() => {
     eoPlanRequestRef.current += 1;
@@ -446,6 +527,7 @@ export default function MapPage() {
     configurePane(map, ENERGY_NETWORK_PANE, 400);
     configurePane(map, APP_MARKERS_PANE, 450);
     configurePane(map, APP_TOOLTIPS_PANE, 650, "none");
+    configurePane(map, SELECTED_GEOMETRY_PANE, 700);
 
     // V25 basemap switching owns the tile layer.
 
@@ -612,16 +694,13 @@ export default function MapPage() {
     const layer = L.layerGroup().addTo(map);
     for (const link of networkLinks) {
       L.polyline(
-        [
-          [link.source_lat, link.source_lon],
-          [link.target_lat, link.target_lon],
-        ],
+        semanticRelationCurve(link),
         {
           pane: ENERGY_NETWORK_PANE,
           color: "#f59e0b",
-          weight: 3,
-          opacity: 0.82,
-          dashArray: link.predicate === "feeds" ? undefined : "7 6",
+          weight: 2.5,
+          opacity: 0.75,
+          dashArray: "4 8",
         }
       )
         .bindTooltip(networkTooltip(link), {
@@ -833,7 +912,6 @@ export default function MapPage() {
               : eoProviderStatus === "ERROR" ? "STAC недоступен по последней проверке"
                 : "Проверяем статус EO…";
   const selectedGraphDetails = selected?.iri && graphDetails?.iri === selected.iri ? graphDetails : null;
-  const selectedCanonicalId = canonicalEntityId(selected?.iri);
   const selectedIsEoWaterEntity = isReservoirSelection(selected, selectedGraphDetails);
   const eoSelectionState = selectionState(selected, selectedGraphDetails, eoPlan);
   const eoExecutionState = executionState(eoSelectionState, eoPlan, eoProvider);
@@ -977,6 +1055,9 @@ export default function MapPage() {
               <span className="energy-map-filter-name">Доказанные связи</span>
               <b>{networkLinks.length}</b>
             </label>
+            <small className="energy-map-semantic-note">
+              Условные semantic relations между representative points; не физические трассы.
+            </small>
             <label className={basinBorderEnabled && basinBoundary ? "active" : ""}>
               <input
                 type="checkbox"
@@ -1360,6 +1441,7 @@ export default function MapPage() {
                   <dt>feature source / layer</dt><dd>{selected.dataset} / {APP_MARKERS_PANE}</dd>
                   <dt>canonical_water_entity (EO)</dt><dd>{eoPlan?.aoi || eoPlan?.reason === "MISSING_GEOMETRY" || eoPlan?.reason === "MISSING_ANALYSIS_ZONE" ? "true" : eoPlan?.reason === "CANONICAL_RESERVOIR_REQUIRED" || eoPlan?.reason === "CANONICAL_WATER_ENTITY_REQUIRED" || eoPlan?.reason === "CANONICAL_ENTITY_NOT_FOUND" || eoPlan?.reason === "INVALID_CANONICAL_ENTITY" ? "false" : `UNVERIFIED (map candidate: ${String(selectedIsEoWaterEntity && Boolean(selectedCanonicalId))})`}</dd>
                   <dt>physical_geometry</dt><dd>{eoPlan?.aoi ? `${eoPlan.aoi.geometry_type ?? "Polygon"} · ${eoPlan.aoi.geometry_id ?? "validated"}` : eoSelectionState === "MISSING_GEOMETRY" ? "MISSING" : "NOT_VERIFIED"}</dd>
+                  <dt>selection_highlight</dt><dd>{selectedGeometryState}: {selectedGeometryMessage || "marker selected"}</dd>
                   <dt>aoi_status</dt><dd>{eoSelectionState}</dd>
                   <dt>execution_status</dt><dd>{eoExecutionState ?? "BLOCKED"}</dd>
                   <dt>exact EO blocker</dt><dd>{eoBlocker ?? "NONE"}</dd>

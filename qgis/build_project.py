@@ -23,6 +23,7 @@ LAYERS = (
     ("station.geojson", "stations", "#16a34a", "circle", 3.4),
     ("reservoir.geojson", "reservoirs", "#0891b2", "diamond", 3.8),
     ("river.geojson", "rivers", "#0ea5e9", "circle", 3.2),
+    ("river_point.geojson", "river_representative_points", "#38bdf8", "circle", 3.2),
     ("lake.geojson", "lakes", "#6366f1", "diamond", 3.6),
     ("other.geojson", "other_objects", "#64748b", "square", 3.2),
 )
@@ -59,10 +60,10 @@ def build_project(*, terminate_process: bool = False):
             project.addMapLayer(basin_layer)
             published.append("ile_balkhash_basin")
 
-        network_source = DATA_ROOT / "energy_network_links.geojson"
+        network_source = DATA_ROOT / "semantic_relation_links.geojson"
         if network_source.is_file():
             network_layer = QgsVectorLayer(
-                str(network_source), "energy_network_links", "ogr"
+                str(network_source), "semantic_relation_links", "ogr"
             )
             if not network_layer.isValid():
                 raise RuntimeError(f"Invalid energy network GeoJSON layer: {network_source}")
@@ -74,7 +75,7 @@ def build_project(*, terminate_process: bool = False):
             })
             network_layer.setRenderer(QgsSingleSymbolRenderer(network_symbol))
             project.addMapLayer(network_layer)
-            published.append("energy_network_links")
+            published.append("semantic_relation_links")
 
         for filename, name, color, shape, size in LAYERS:
             source = DATA_ROOT / filename
@@ -84,13 +85,22 @@ def build_project(*, terminate_process: bool = False):
             if not layer.isValid():
                 raise RuntimeError(f"Invalid GeoJSON layer: {source}")
             layer.setCrs(project_crs)
-            symbol = QgsMarkerSymbol.createSimple({
-                "name": shape,
-                "color": color,
-                "outline_color": "#ffffff",
-                "outline_width": "0.55",
-                "size": str(size),
-            })
+            if filename == "river.geojson":
+                symbol = QgsLineSymbol.createSimple({
+                    "color": color, "width": "0.9", "line_style": "solid",
+                })
+            elif filename in {"lake.geojson", "reservoir.geojson"}:
+                symbol = QgsFillSymbol.createSimple({
+                    "color": color, "outline_color": "#ffffff", "outline_width": "0.55",
+                })
+            else:
+                symbol = QgsMarkerSymbol.createSimple({
+                    "name": shape,
+                    "color": color,
+                    "outline_color": "#ffffff",
+                    "outline_width": "0.55",
+                    "size": str(size),
+                })
             layer.setRenderer(QgsSingleSymbolRenderer(symbol))
             project.addMapLayer(layer)
             published.append(name)

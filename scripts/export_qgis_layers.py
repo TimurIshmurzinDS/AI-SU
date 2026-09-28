@@ -21,8 +21,8 @@ if str(PROJECT_ROOT) not in sys.path:
 from backend.analytics.map_service import map_features  # noqa: E402
 
 
-CATEGORIES = ("hpp", "station", "reservoir", "river", "lake", "other")
-NETWORK_LAYER = "energy_network_links"
+CATEGORIES = ("hpp", "station", "reservoir", "river", "river_point", "lake", "other")
+NETWORK_LAYER = "semantic_relation_links"
 DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "qgis" / "data" / "generated"
 MAX_PROPERTY_STRING_LENGTH = 4096
 
@@ -80,6 +80,8 @@ CORE_PROPERTIES = (
     "dataset",
     "dataset_label",
     "iri",
+    "geometry_role",
+    "geometry_type",
 )
 
 
@@ -153,12 +155,20 @@ def build_collections(payload: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
             continue
         raw_category = feature.get("category")
         category = raw_category if raw_category in CATEGORIES else "other"
-        geojson_feature: dict[str, Any] = {
-            "type": "Feature",
-            "geometry": {
+        geometry = feature.get("geometry")
+        if not (
+            feature.get("geometry_role") == "PHYSICAL_GEOMETRY"
+            and isinstance(geometry, Mapping)
+            and isinstance(geometry.get("type"), str)
+            and isinstance(geometry.get("coordinates"), Sequence)
+        ):
+            geometry = {
                 "type": "Point",
                 "coordinates": [coordinate[0], coordinate[1]],
-            },
+            }
+        geojson_feature: dict[str, Any] = {
+            "type": "Feature",
+            "geometry": geometry,
             "properties": _published_properties(feature, category),
         }
         feature_id = _safe_scalar(feature.get("id"))
@@ -191,6 +201,7 @@ def build_network_collection(payload: Mapping[str, Any]) -> dict[str, Any]:
             for key in (
                 "id", "source_iri", "target_iri", "source_label",
                 "target_label", "predicate", "provenance",
+                "geometry_semantics", "not_physical_infrastructure",
             )
             if (value := _safe_scalar(link.get(key))) is not None
         }

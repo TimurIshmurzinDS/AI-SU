@@ -528,6 +528,11 @@ def graph_map_features(limit: int = 3000) -> list[dict[str, Any]]:
                 "source_kind": "graphdb",
                 "canonical_entity_id": canonical_match.group(1) if canonical_match else None,
                 "geometry_type": "Point",
+                "geometry_role": (
+                    "REPRESENTATIVE_POINT"
+                    if category in {"river", "lake", "reservoir"}
+                    else "OBSERVATION_LOCATION"
+                ),
                 "dataset": GRAPH_SEMANTIC,
                 "dataset_label": "Semantic Knowledge Graph",
                 "properties": [
@@ -583,6 +588,8 @@ def spatial_map_features(limit: int = 1000) -> list[dict[str, Any]]:
             "source": document.get("source_dataset") or "Validated spatial registry",
             "source_kind": "spatial_registry", "canonical_entity_id": entity_id,
             "geometry_type": document.get("geometry_type"),
+            "geometry_role": "PHYSICAL_GEOMETRY",
+            "geometry": document.get("geometry"),
             "dataset": "spatial_representations", "dataset_label": "Validated physical geometries",
             "properties": [
                 {"key": "spatial_id", "label": "Spatial ID", "value": document.get("spatial_id")},
@@ -658,6 +665,8 @@ def graph_network_links(limit: int = 2000) -> list[dict[str, Any]]:
             "target_lat": target_lat,
             "target_lon": target_lon,
             "provenance": "GraphDB asserted semantic relation",
+            "geometry_semantics": "SEMANTIC_RELATION",
+            "not_physical_infrastructure": True,
         })
     return links
 
@@ -747,6 +756,17 @@ def map_features(limit: int = 7000) -> dict[str, Any]:
             continue
         merged.append(item)
         represented_iris.add(item["iri"])
+
+    # A KG latitude/longitude for a river is a label/identity anchor, not its
+    # physical course. Keep it visible, but never count or style it as a line.
+    for item in merged:
+        if item.get("category") == "river" and not (
+            item.get("geometry_role") == "PHYSICAL_GEOMETRY"
+            and item.get("geometry_type") in {"LineString", "MultiLineString"}
+        ):
+            item["category"] = "river_point"
+            item["category_label"] = "River representative point"
+            item["geometry_role"] = "REPRESENTATIVE_POINT"
 
     counts: dict[str, int] = {}
     for item in merged:

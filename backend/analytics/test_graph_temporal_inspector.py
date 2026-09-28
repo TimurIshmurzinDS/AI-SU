@@ -90,5 +90,7 @@ def test_energy_network_links_require_asserted_predicate_and_both_coordinates(mo
     assert len(links) == 1
     assert links[0]["predicate"] == "feeds"
     assert links[0]["source_lon"] == 77.1
+    assert links[0]["geometry_semantics"] == "SEMANTIC_RELATION"
+    assert links[0]["not_physical_infrastructure"] is True
     assert "VALUES ?predicate { ae:feeds ae:connectedTo ae:locatedOn ae:usesReservoir }" in queries[0]
     assert "rdf:type ae:HydropowerPlant" in queries[0]
