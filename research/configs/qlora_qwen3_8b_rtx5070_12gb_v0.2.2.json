@@ -4,10 +4,10 @@
   "snapshot_id": "research-v0.2-9a38b76d8f5d0228",
   "dataset": {
     "manifest": "research/datasets/sft-v0.2.2/manifest.json",
-    "manifest_sha256": "6605f5e53016ee972db3face40d51c0cc4cd125fbb6df83c9cac24e1aab14d7c",
+    "manifest_sha256": "393ecd1ae7608f0b4e6546f65fc4a1f8e174c3d0c16a7d8368d80598d0650c64",
     "train": "research/datasets/sft-v0.2.2/train.jsonl",
     "validation": "research/datasets/sft-v0.2.2/validation.jsonl",
-    "train_examples": 4838,
+    "train_examples": 4828,
     "validation_examples": 40,
     "leakage_safe_grouping": "inherited v0.2.1 connected components; zero entity/asset/evidence/derivation overlap"
   },
@@ -60,8 +60,8 @@
     "packing": false,
     "train_on_assistant_responses_only": true,
     "hidden_chain_of_thought": false,
-    "audit_p99_sequence_tokens": 373,
-    "audit_max_sequence_tokens": 380,
+    "audit_p99_sequence_tokens": 343,
+    "audit_max_sequence_tokens": 350,
     "audit_max_target_tokens": 155
   },
   "training": {
