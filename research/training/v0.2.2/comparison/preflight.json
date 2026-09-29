@@ -1,0 +1,262 @@
+{
+  "schema": "ai-energy-v022-comparison-preflight/v1",
+  "created_at": "2026-09-29T01:32:50.287556+00:00",
+  "status": "READY_NOT_RUN",
+  "checks": {
+    "calibration_ids_match_indices": true,
+    "zero_evidence_derivation_overlap": true,
+    "ordinary_excludes_calibration": true,
+    "balanced_excludes_calibration": true,
+    "plan_width_matches_gradient_accumulation": true,
+    "all_plan_indices_resolve_to_recorded_example_ids": true,
+    "resume_suffix_is_deterministic": true,
+    "final_test_used": false,
+    "training_started": false
+  },
+  "plans": {
+    "ordinary_shuffle": {
+      "path": "C:/Users/Timur/Desktop/AI-For-Energy/research/training/v0.2.2/comparison/ordinary_shuffle_sample_plan.jsonl",
+      "sha256": "f7c1acd9256ed618d0f83ac40fa071de9a3a9181afb6a145826bbf4a6c194f82",
+      "sampler": "ordinary_shuffle",
+      "optimizer_steps": 100,
+      "micro_samples_per_step": 16,
+      "micro_samples": 1600,
+      "unique_dataset_indices": 1600,
+      "resume_contract": "Trainer replays the identical flattened sampler sequence; on checkpoint resume, Transformers skips global_step * gradient_accumulation_steps micro-batches.",
+      "calibration_indices_in_plan": 0,
+      "resume_checks": {
+        "0": {
+          "remaining_micro_samples": 1600,
+          "next_dataset_indices": [
+            4117,
+            477,
+            1834,
+            935,
+            4566,
+            3485,
+            1066,
+            194,
+            203,
+            4669,
+            4015,
+            818,
+            4258,
+            1956,
+            1551,
+            2983
+          ]
+        },
+        "1": {
+          "remaining_micro_samples": 1584,
+          "next_dataset_indices": [
+            2874,
+            738,
+            2023,
+            2854,
+            237,
+            3627,
+            1889,
+            210,
+            2190,
+            4162,
+            3690,
+            1797,
+            2075,
+            3261,
+            4699,
+            958
+          ]
+        },
+        "37": {
+          "remaining_micro_samples": 1008,
+          "next_dataset_indices": [
+            2065,
+            565,
+            3875,
+            4462,
+            872,
+            4577,
+            1566,
+            1891,
+            928,
+            953,
+            3447,
+            695,
+            2863,
+            3148,
+            2610,
+            179
+          ]
+        },
+        "99": {
+          "remaining_micro_samples": 16,
+          "next_dataset_indices": [
+            3938,
+            3123,
+            4703,
+            312,
+            4695,
+            1106,
+            4198,
+            3044,
+            805,
+            561,
+            2449,
+            4314,
+            1532,
+            4042,
+            4091,
+            3366
+          ]
+        },
+        "100": {
+          "remaining_micro_samples": 0,
+          "next_dataset_indices": []
+        }
+      }
+    },
+    "capped_semantic_balanced": {
+      "path": "C:/Users/Timur/Desktop/AI-For-Energy/research/training/v0.2.2/comparison/capped_semantic_balanced_sample_plan.jsonl",
+      "sha256": "fadcec8db7eb43fb1a843f96242e7be9f629041bc3593cd7bb36393992b3f559",
+      "sampler": "capped_semantic_balanced",
+      "optimizer_steps": 100,
+      "micro_samples_per_step": 16,
+      "micro_samples": 1600,
+      "unique_dataset_indices": 1600,
+      "resume_contract": "Trainer replays the identical flattened sampler sequence; on checkpoint resume, Transformers skips global_step * gradient_accumulation_steps micro-batches.",
+      "calibration_indices_in_plan": 0,
+      "resume_checks": {
+        "0": {
+          "remaining_micro_samples": 1600,
+          "next_dataset_indices": [
+            164,
+            96,
+            112,
+            1020,
+            193,
+            120,
+            764,
+            1021,
+            60,
+            24,
+            128,
+            197,
+            342,
+            1245,
+            547,
+            1246
+          ]
+        },
+        "1": {
+          "remaining_micro_samples": 1584,
+          "next_dataset_indices": [
+            258,
+            136,
+            788,
+            1022,
+            286,
+            205,
+            940,
+            1064,
+            160,
+            230,
+            209,
+            326,
+            776,
+            1247,
+            808,
+            2228
+          ]
+        },
+        "37": {
+          "remaining_micro_samples": 1008,
+          "next_dataset_indices": [
+            3438,
+            633,
+            2290,
+            4435,
+            2740,
+            4589,
+            2476,
+            3192,
+            3759,
+            2940,
+            2843,
+            4498,
+            1217,
+            4156,
+            4500,
+            3664
+          ]
+        },
+        "99": {
+          "remaining_micro_samples": 16,
+          "next_dataset_indices": [
+            4666,
+            2378,
+            2515,
+            3239,
+            2357,
+            2369,
+            4540,
+            4017,
+            3082,
+            4659,
+            4170,
+            3359,
+            2828,
+            4441,
+            4700,
+            2710
+          ]
+        },
+        "100": {
+          "remaining_micro_samples": 0,
+          "next_dataset_indices": []
+        }
+      }
+    }
+  },
+  "calibration": {
+    "examples": 201,
+    "candidate_train_examples": 4510,
+    "task_families_present": [
+      "ALIAS_RESOLUTION",
+      "EARTH_OBSERVATION",
+      "ENTITY_RESOLUTION",
+      "HPP_CAPACITY",
+      "HPP_GENERATION",
+      "HPP_RELATION",
+      "HPP_RESERVOIR_RESOLUTION",
+      "HPP_RIVER_RESOLUTION",
+      "HPP_STATION_SELECTION",
+      "HYDROPOST_ANALYSIS",
+      "NUMERIC_RETRIEVAL",
+      "OUT_OF_SCOPE",
+      "PROVENANCE",
+      "RIVER_TOPOLOGY",
+      "SPATIAL",
+      "TEMPORAL_RETRIEVAL",
+      "TIME_SERIES_SUMMARY",
+      "WATERBODY_RELATION",
+      "WATER_QUALITY"
+    ],
+    "task_families_not_present": [
+      "ABSTENTION",
+      "CONFLICT",
+      "CROSS_STORE_HPP_HYDROLOGY",
+      "HYDROLOGY_GENERATION_ALIGNMENT",
+      "LAGGED_ASSOCIATION",
+      "MISSING_EVIDENCE",
+      "PARTIAL_EVIDENCE",
+      "TEMPORAL_OVERLAP"
+    ],
+    "coverage_limitation": "Rare missing families are each confined to one evidence/base-derivation component. Moving that whole component would remove the family from candidate TRAIN; splitting it would leak sibling derivations into calibration.",
+    "strict_source_asset_split_blocker": "ALL_ROWS_ONE_COMPONENT_VIA_SHARED_SOURCE_ASSETS"
+  },
+  "policy": {
+    "candidate_selection": "internal calibration first",
+    "dev_after_calibration_only": true,
+    "final_test": "PROHIBITED"
+  }
+}

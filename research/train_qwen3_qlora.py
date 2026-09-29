@@ -21,7 +21,7 @@ from typing import Any
 import numpy as np
 import torch
 from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
-from torch.utils.data import Dataset, WeightedRandomSampler
+from torch.utils.data import Dataset, Sampler, WeightedRandomSampler
 from transformers import (
     AutoModelForCausalLM,
     AutoTokenizer,
@@ -36,6 +36,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from research.qlora_data import training_sequence  # noqa: E402
+from research.fixed_sample_plan import load_fixed_sample_plan  # noqa: E402
 
 
 DEFAULT_CONFIG = ROOT / "research/configs/qlora_qwen3_8b_rtx5070_12gb_v0.2.1.json"
@@ -132,6 +133,30 @@ class DeterministicWeightedTrainer(Trainer):
         )
 
 
+class FixedIndexSampler(Sampler[int]):
+    """Yield an immutable, precomputed index trajectory in recorded order."""
+
+    def __init__(self, indices: list[int]):
+        self.indices = tuple(indices)
+
+    def __iter__(self):
+        return iter(self.indices)
+
+    def __len__(self) -> int:
+        return len(self.indices)
+
+
+class FixedPlanTrainer(Trainer):
+    """Trainer whose sample order is supplied by an immutable JSONL plan."""
+
+    fixed_sample_indices: list[int]
+
+    def _get_train_sampler(self, train_dataset: Dataset | None = None):
+        if not getattr(self, "fixed_sample_indices", None):
+            raise ValueError("FIXED_SAMPLE_INDICES_NOT_CONFIGURED")
+        return FixedIndexSampler(self.fixed_sample_indices)
+
+
 def latest_checkpoint(output_dir: Path) -> Path | None:
     checkpoints = []
     for path in output_dir.glob("checkpoint-*"):
@@ -167,6 +192,10 @@ def main() -> int:
     parser.add_argument("--resume", choices=("none", "auto"), default="none")
     parser.add_argument("--run-kind", choices=("smoke", "full"), default="full")
     parser.add_argument("--stop-at-step", type=int)
+    parser.add_argument(
+        "--sample-plan", type=Path,
+        help="Immutable JSONL sample plan. Takes precedence over config sampling weights.",
+    )
     args = parser.parse_args()
     config = json.loads(args.config.read_text(encoding="utf-8"))
     output_dir = (args.output_dir or ROOT / config["outputs"]["checkpoint_directory"]).resolve()
@@ -231,11 +260,49 @@ def main() -> int:
         ))
         max_length = int(config["tokenization"]["max_sequence_length"])
         sampling_policy = config.get("sampling") or {}
-        train_set = TokenizedDataset(
-            read_jsonl(ROOT / config["dataset"]["train"]), tokenizer, max_length, sampling_policy
-        )
+        train_rows = read_jsonl(ROOT / config["dataset"]["train"])
+        train_set = TokenizedDataset(train_rows, tokenizer, max_length, sampling_policy)
         eval_set = TokenizedDataset(read_jsonl(ROOT / config["dataset"]["validation"]), tokenizer, max_length)
         training = config["training"]
+        gradient_accumulation_steps = int(training["gradient_accumulation_steps"])
+        fixed_indices = None
+        fixed_plan_metadata = None
+        if args.sample_plan:
+            sample_plan_path = args.sample_plan.resolve()
+            fixed_indices, fixed_plan_metadata = load_fixed_sample_plan(
+                sample_plan_path,
+                dataset_size=len(train_rows),
+                expected_micro_samples_per_step=gradient_accumulation_steps,
+                dataset_example_ids=[row["example_id"] for row in train_rows],
+            )
+            if args.max_steps > 0 and args.max_steps > fixed_plan_metadata["optimizer_steps"]:
+                raise ValueError(
+                    f"MAX_STEPS_EXCEEDS_FIXED_PLAN:{args.max_steps}:"
+                    f"{fixed_plan_metadata['optimizer_steps']}"
+                )
+            fixed_plan_metadata["path"] = (
+                sample_plan_path.relative_to(ROOT).as_posix()
+                if sample_plan_path.is_relative_to(ROOT) else sample_plan_path.as_posix()
+            )
+            resume_global_step = (
+                int(resume_checkpoint.name.rsplit("-", 1)[1]) if resume_checkpoint else 0
+            )
+            resume_offset = resume_global_step * gradient_accumulation_steps
+            fixed_plan_metadata["resume"] = {
+                "checkpoint_global_step": resume_global_step,
+                "next_optimizer_step": resume_global_step + 1,
+                "consumed_micro_samples": resume_offset,
+                "remaining_micro_samples": len(fixed_indices) - resume_offset,
+                "next_dataset_indices": fixed_indices[
+                    resume_offset:resume_offset + gradient_accumulation_steps
+                ],
+            }
+            if resume_offset > len(fixed_indices):
+                raise ValueError(f"RESUME_PAST_FIXED_PLAN:{resume_offset}:{len(fixed_indices)}")
+            manifest["fixed_sample_plan"] = fixed_plan_metadata
+            manifest_path.write_text(
+                json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
         save_steps = args.save_steps or int(training["save_steps"])
         eval_steps = args.eval_steps or int(training["eval_steps"])
         train_args = TrainingArguments(
@@ -243,7 +310,7 @@ def main() -> int:
             num_train_epochs=float(training["num_train_epochs"]), max_steps=args.max_steps,
             per_device_train_batch_size=int(training["per_device_train_batch_size"]),
             per_device_eval_batch_size=int(training["per_device_eval_batch_size"]),
-            gradient_accumulation_steps=int(training["gradient_accumulation_steps"]),
+            gradient_accumulation_steps=gradient_accumulation_steps,
             gradient_checkpointing=bool(training["gradient_checkpointing"]),
             gradient_checkpointing_kwargs={"use_reentrant": False},
             learning_rate=float(training["learning_rate"]),
@@ -260,13 +327,20 @@ def main() -> int:
             remove_unused_columns=False, dataloader_pin_memory=False,
             load_best_model_at_end=False, save_safetensors=True,
         )
-        trainer_class = DeterministicWeightedTrainer if sampling_policy.get("enabled") else Trainer
+        if fixed_indices is not None:
+            trainer_class = FixedPlanTrainer
+        elif sampling_policy.get("enabled"):
+            trainer_class = DeterministicWeightedTrainer
+        else:
+            trainer_class = Trainer
         trainer = trainer_class(
             model=model, args=train_args, train_dataset=train_set, eval_dataset=eval_set,
             data_collator=AssistantOnlyCollator(tokenizer.pad_token_id),
             processing_class=tokenizer,
             callbacks=([StopAtStepCallback(args.stop_at_step)] if args.stop_at_step else None),
         )
+        if fixed_indices is not None:
+            trainer.fixed_sample_indices = fixed_indices
         result = trainer.train(resume_from_checkpoint=str(resume_checkpoint) if resume_checkpoint else None)
         final_adapter = output_dir / "final-adapter"
         trainer.save_model(str(final_adapter))
@@ -280,6 +354,7 @@ def main() -> int:
             "peak_vram_bytes": torch.cuda.max_memory_allocated(),
             "final_adapter": str(final_adapter.relative_to(ROOT)),
             "sampling_policy": sampling_policy,
+            "fixed_sample_plan": fixed_plan_metadata,
         })
         manifest.update({
             "status": "COMPLETED", "ended_at": session["ended_at"],
