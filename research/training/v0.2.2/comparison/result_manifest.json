@@ -1,0 +1,125 @@
+{
+  "schema": "ai-energy-v022-comparison-result-freeze/v1",
+  "created_at": "2026-09-29T04:08:00.501608+00:00",
+  "frozen_evaluation_contract_commit": "e832848f6352935fd8d9dea5ba2184c5acfe443d",
+  "comparison_design_commit": "a8ce3679631416584c8d09f913ac1940d71f191b",
+  "fixed_plan_runtime_commit": "5804ad9e05949bda73c7de3bba0adc7da40c8c9f",
+  "comparison_runtime_commit": "6bcbd6756645cf7c5dc2140c8f4105dae4ad1e71",
+  "calibration_metric_commit": "00a3c4c91afc8b4c03f021a1dd36446a89374118",
+  "preflight": "PASS",
+  "comparison_case": "CASE_B_ORDINARY_CLEARLY_BETTER_BUT_CALIBRATION_GATE_FAILED",
+  "dev_gate": "FAIL",
+  "full_training_gate": "FAIL",
+  "dev_used": false,
+  "final_test_read_or_used": false,
+  "files": {
+    "research/training/v0.2.2/comparison/comparison_manifest.json": {
+      "sha256": "b6290b2cc7a5040e54b6f0df847642aa2ecae6ebd3b2ea6104316b1032dbd1f5",
+      "bytes": 10213
+    },
+    "research/training/v0.2.2/comparison/preflight.json": {
+      "sha256": "7f05ba5c70429f541b310bc5d6d428b17857870eb6836884f7fe2b6b61f16d9d",
+      "bytes": 6963
+    },
+    "research/training/v0.2.2/comparison/experiment_gate_v2.json": {
+      "sha256": "ead50d85c25da869161b839d5bb4dddce8eeaf8542e874f5b4b77c0467e20e7f",
+      "bytes": 1248
+    },
+    "research/training/v0.2.2/comparison/ordinary_shuffle_sample_plan.jsonl": {
+      "sha256": "f7c1acd9256ed618d0f83ac40fa071de9a3a9181afb6a145826bbf4a6c194f82",
+      "bytes": 484669
+    },
+    "research/training/v0.2.2/comparison/capped_semantic_balanced_sample_plan.jsonl": {
+      "sha256": "fadcec8db7eb43fb1a843f96242e7be9f629041bc3593cd7bb36393992b3f559",
+      "bytes": 495451
+    },
+    "research/training/v0.2.2/comparison/internal_calibration_split.json": {
+      "sha256": "e7939b4a04f5558c93435e85a86b6524767a99dfcc9070b71115e7cf4d9d708f",
+      "bytes": 253260
+    },
+    "research/checkpoints/qwen3-8b-qlora-v0.2.2/comparison-a-ordinary-100/run_manifest.json": {
+      "sha256": "5e3c802ddf07ddbd726c8764dd6d69ac9598c29998337dead64824b075a6d097",
+      "bytes": 160183
+    },
+    "research/checkpoints/qwen3-8b-qlora-v0.2.2/comparison-a-ordinary-100/fixed_plan_step_telemetry.jsonl": {
+      "sha256": "88645b685b1572c2beed113b4b240b2e84a1083f9066369b78c9799c6f8450a8",
+      "bytes": 515911
+    },
+    "research/checkpoints/qwen3-8b-qlora-v0.2.2/comparison-b-balanced-100/run_manifest.json": {
+      "sha256": "25327386f8795c565912eeb86c7604cccb22dd48103f352b2402d2ddb5c56595",
+      "bytes": 160480
+    },
+    "research/checkpoints/qwen3-8b-qlora-v0.2.2/comparison-b-balanced-100/fixed_plan_step_telemetry.jsonl": {
+      "sha256": "ef47f2cfb9166ffd6a583828bbacf59879cab92e67eebddb887c6d5b9bb53c7b",
+      "bytes": 526705
+    },
+    "research/checkpoints/qwen3-8b-qlora-v0.2.2/comparison-a-ordinary-100/checkpoint-100/adapter_model.safetensors": {
+      "sha256": "b45989106a80a45d0dad92b64a10d2bea7fb3f9bab27f4f3bc5517cb56c9342e",
+      "bytes": 30709192
+    },
+    "research/checkpoints/qwen3-8b-qlora-v0.2.2/comparison-b-balanced-100/checkpoint-100/adapter_model.safetensors": {
+      "sha256": "482ccde3aab714b0310b3e539cc8ae1f9d6a2fe6579bc9e767d2d666acd5badc",
+      "bytes": 30709192
+    },
+    "research/runs/calibration-v0.2.2/comparison-a-ordinary-100/raw_predictions_internal_calibration.jsonl": {
+      "sha256": "f0c066a265f9c9ea293f1ac5c52ac1cc98942e38fd30311ef4147107129adeb4",
+      "bytes": 505825
+    },
+    "research/runs/calibration-v0.2.2/comparison-a-ordinary-100/summary_internal_calibration.json": {
+      "sha256": "3c764d86aa9778707688d866fdd6a14f5c5316fe11a6322eaa64ee2b12dbcaa0",
+      "bytes": 80215
+    },
+    "research/runs/calibration-v0.2.2/comparison-b-balanced-100/raw_predictions_internal_calibration.jsonl": {
+      "sha256": "87441494861bc1bf4ed0270f17a19cc933f22e9fea7640351044fef82c3a980b",
+      "bytes": 523825
+    },
+    "research/runs/calibration-v0.2.2/comparison-b-balanced-100/summary_internal_calibration.json": {
+      "sha256": "487a53c4bbef3849079ea1911636aa6178bcb3e64961fec0f62426025fce71a2",
+      "bytes": 80969
+    },
+    "research/training/v0.2.2/comparison/ab_comparison_report.json": {
+      "sha256": "d93f3585cc870d3a02527c3c256ff44361df18a27862a0e5fde3be319a2a6b39",
+      "bytes": 123675
+    },
+    "research/training/v0.2.2/comparison/ab_comparison_report.md": {
+      "sha256": "d3026dff74929fffdc45eebb47d4f7730c78851fa98f828f25192acbd97badcb",
+      "bytes": 3449
+    },
+    "research/training/v0.2.2/comparison/structural_diagnostics/base_v2.json": {
+      "sha256": "492fd71c93d23b184242385c8b5a4d1aee3c8baa50ab01c3732dd9a595eac855",
+      "bytes": 205416
+    },
+    "research/training/v0.2.2/comparison/structural_diagnostics/a_ordinary_v2.json": {
+      "sha256": "64eb613f96d5d923ec6867701f964f5a40b5865e4237655eb80a7a061073230f",
+      "bytes": 188650
+    },
+    "research/training/v0.2.2/comparison/structural_diagnostics/b_balanced_v2.json": {
+      "sha256": "a7853bf266e08ab41e63e5827a1d515bb4fe7097e06c688f26288c9558340eb9",
+      "bytes": 215618
+    },
+    "research/training/v0.2.2/comparison/structural_diagnostics/structural_report.json": {
+      "sha256": "e3a5cb7f15ff17b5e8ae50b85c57115e902705e8155a4c6c9b4b0ddef3621e8d",
+      "bytes": 8677
+    },
+    "research/training/v0.2.2/comparison/structural_diagnostics/structural_report.md": {
+      "sha256": "a0cbea8ebf7542ce93c307a635c9ac908c232d384eadc7e4e301844d8d58651d",
+      "bytes": 3767
+    },
+    "research/diagnose_v022_structural_generation.py": {
+      "sha256": "a26f6cd28475cb9b8758344fe464c28ed9e9c109c8296dbb65d021cb489ad5c3",
+      "bytes": 14400
+    },
+    "scripts/report_v022_sampler_comparison.py": {
+      "sha256": "6392a95bf0fe12f6023134717d7b3740e0bdbb0548d498eed4dd51b1a42ed8bf",
+      "bytes": 17765
+    },
+    "scripts/report_v022_structural_diagnostics.py": {
+      "sha256": "14ce96e7ebf3ed02205264bdc0d32712038e0a3dedc79af9af307ba7716101ea",
+      "bytes": 13219
+    },
+    "scripts/freeze_v022_comparison_results.py": {
+      "sha256": "cee51aa3f9c1954624db012e5b1e3b6e1674ff10c6ccd9e603edf02a1d86f298",
+      "bytes": 5124
+    }
+  }
+}

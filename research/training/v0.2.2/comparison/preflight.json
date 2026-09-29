@@ -1,7 +1,7 @@
 {
   "schema": "ai-energy-v022-comparison-preflight/v1",
-  "created_at": "2026-09-29T01:32:50.287556+00:00",
-  "status": "READY_NOT_RUN",
+  "created_at": "2026-09-29T01:53:11.443877+00:00",
+  "status": "PASS",
   "checks": {
     "calibration_ids_match_indices": true,
     "zero_evidence_derivation_overlap": true,
@@ -11,7 +11,8 @@
     "all_plan_indices_resolve_to_recorded_example_ids": true,
     "resume_suffix_is_deterministic": true,
     "final_test_used": false,
-    "training_started": false
+    "training_started": false,
+    "cuda_available": true
   },
   "plans": {
     "ordinary_shuffle": {

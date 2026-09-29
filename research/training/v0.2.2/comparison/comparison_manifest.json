@@ -243,5 +243,71 @@
   "projected_gate": "PASS",
   "resume_contract": "optimizer step N consumes exactly line N; resume starts at global_step+1 without resampling",
   "calibration_split": "research/training/v0.2.2/comparison/internal_calibration_split.json",
-  "next_action": "Prepared only: when explicitly started, train both fixed plans with identical controls and evaluate internal calibration before any frozen DEV run."
+  "next_action": "Prepared only: when explicitly started, train both fixed plans with identical controls and evaluate internal calibration before any frozen DEV run.",
+  "pre_run_verification": {
+    "status": "PASS",
+    "verified_at": "2026-09-29T01:53:11.443877+00:00",
+    "git_commit": "6bcbd6756645cf7c5dc2140c8f4105dae4ad1e71",
+    "model": {
+      "base_model": "Qwen/Qwen3-8B",
+      "revision": "b968826d9c46dd6066d109eabc6255188de91218",
+      "tokenizer_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+      "trust_remote_code": false,
+      "attn_implementation": "sdpa",
+      "torch_dtype": "bfloat16"
+    },
+    "hashes": {
+      "dataset_manifest_sha256": "b44b3d622c1651fd70db6704598cbbb8de3e55668aa1ca1038726fe6c58c2fcb",
+      "train_jsonl_sha256": "0a6a2397165f3ecbbf4e32cf1c1adef820439dd1c40eba8ebb53a0a5b206f315",
+      "response_contract_sha256": "7fd5fed4ab2766866691a3cc09a1f0ecbe556f9d804b8d877d7b5ace18406997",
+      "ordinary_plan_sha256": "f7c1acd9256ed618d0f83ac40fa071de9a3a9181afb6a145826bbf4a6c194f82",
+      "balanced_plan_sha256": "fadcec8db7eb43fb1a843f96242e7be9f629041bc3593cd7bb36393992b3f559",
+      "calibration_split_sha256": "e7939b4a04f5558c93435e85a86b6524767a99dfcc9070b71115e7cf4d9d708f",
+      "training_config_sha256": "e5a6eaa66fadd5f97fd3321f8293dee3dc2f8fd0b4eba1a1bc0a20e2f6394a07"
+    },
+    "expected_hashes": {
+      "ordinary_plan_sha256": "f7c1acd9256ed618d0f83ac40fa071de9a3a9181afb6a145826bbf4a6c194f82",
+      "balanced_plan_sha256": "fadcec8db7eb43fb1a843f96242e7be9f629041bc3593cd7bb36393992b3f559"
+    },
+    "seed": 20260928,
+    "runtime": {
+      "python": "3.12.10",
+      "torch": "2.8.0+cu128",
+      "cuda": "12.8",
+      "transformers": "4.57.1",
+      "peft": "0.17.1",
+      "trl": "0.23.1",
+      "accelerate": "1.10.1",
+      "bitsandbytes": "0.48.1",
+      "cuda_available": true,
+      "gpu": "NVIDIA GeForce RTX 5070",
+      "vram_bytes": 12820480000
+    },
+    "counts": {
+      "dataset_rows": 4711,
+      "candidate_pool": 4510,
+      "calibration": 201,
+      "ordinary_unique": 1600,
+      "balanced_unique": 1600
+    },
+    "leakage_policy": {
+      "evidence_and_base_derivation_shared": 0,
+      "source_asset_shared_measured": 11,
+      "source_asset_overlap_allowed": true,
+      "reason": "ALL_ROWS_ONE_COMPONENT_VIA_SHARED_SOURCE_ASSETS"
+    },
+    "checks": {
+      "calibration_ids_match_indices": true,
+      "zero_evidence_derivation_overlap": true,
+      "ordinary_excludes_calibration": true,
+      "balanced_excludes_calibration": true,
+      "plan_width_matches_gradient_accumulation": true,
+      "all_plan_indices_resolve_to_recorded_example_ids": true,
+      "resume_suffix_is_deterministic": true,
+      "final_test_used": false,
+      "training_started": false,
+      "cuda_available": true
+    },
+    "final_test_used": false
+  }
 }

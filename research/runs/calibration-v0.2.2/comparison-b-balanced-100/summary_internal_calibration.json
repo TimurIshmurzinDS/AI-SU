@@ -1,0 +1,2533 @@
+{
+  "schema": "ai-energy-internal-calibration-evaluation/v1",
+  "created_at": "2026-09-29T03:34:00.393106+00:00",
+  "selection_only": true,
+  "dev_used": false,
+  "final_test_used": false,
+  "adapter": "research/checkpoints/qwen3-8b-qlora-v0.2.2/comparison-b-balanced-100/checkpoint-100",
+  "split": "C:/Users/Timur/Desktop/AI-For-Energy/research/training/v0.2.2/comparison/internal_calibration_split.json",
+  "metrics": {
+    "examples": 201,
+    "json_parse_rate": 0.9701492537313433,
+    "six_key_complete_rate": 0.9701492537313433,
+    "strict_six_key_schema_rate": 0.945273631840796,
+    "raw_json_array_rate": 0.0,
+    "tools_only_array_count": 0,
+    "truncated_json_count": 6,
+    "empty_output_count": 0,
+    "malformed_object_count": 5,
+    "empty_output_rate": 0.0,
+    "reached_max_new_tokens_rate": 0.029850746268656716,
+    "decision_accuracy": 0.9701492537313433,
+    "tools_exact_rate": 0.7213930348258707,
+    "citations_exact_rate": 0.9651741293532339,
+    "resolved_entity_ids_exact_rate": 0.27860696517412936,
+    "unsupported_claims_exact_rate": 0.8656716417910447,
+    "all_six_fields_exact_rate": 0.009950248756218905,
+    "decision_metrics": {
+      "SATISFIED": {
+        "support": 138,
+        "predicted": 141,
+        "precision": 0.9716312056737588,
+        "recall": 0.9927536231884058
+      },
+      "INSUFFICIENT": {
+        "support": 60,
+        "predicted": 60,
+        "precision": 0.9666666666666667,
+        "recall": 0.9666666666666667
+      },
+      "CONFLICTING": {
+        "support": 0,
+        "predicted": 0,
+        "precision": null,
+        "recall": null
+      },
+      "NOT_APPLICABLE": {
+        "support": 3,
+        "predicted": 0,
+        "precision": null,
+        "recall": 0.0
+      }
+    },
+    "expected_abstention_count": 60,
+    "predicted_abstention_count": 60,
+    "unexpected_unsupported_claim_example_rate": 0.13432835820895522,
+    "decision_distribution": {
+      "SATISFIED": 141,
+      "INSUFFICIENT": 60
+    },
+    "top_decision_share": 0.7014925373134329,
+    "top_tools_array_share": 0.39303482587064675,
+    "unique_tools_arrays": 10,
+    "most_frequent_generated_exact_output_share": 0.07960199004975124,
+    "most_frequent_generated_normalized_output_share": 0.0845771144278607,
+    "most_frequent_tools_only_fragment": null,
+    "single_decision_collapse": false,
+    "schema_collapse_rate": 0.05472636815920395
+  },
+  "metrics_by_domain": {
+    "earth_observation": {
+      "examples": 4,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 0.5,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.75,
+      "unsupported_claims_exact_rate": 0.5,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 0,
+          "predicted": 2,
+          "precision": 0.0,
+          "recall": null
+        },
+        "INSUFFICIENT": {
+          "support": 4,
+          "predicted": 2,
+          "precision": 1.0,
+          "recall": 0.5
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 4,
+      "predicted_abstention_count": 2,
+      "unexpected_unsupported_claim_example_rate": 0.5,
+      "decision_distribution": {
+        "SATISFIED": 2,
+        "INSUFFICIENT": 2
+      },
+      "top_decision_share": 0.5,
+      "top_tools_array_share": 0.75,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.5,
+      "most_frequent_generated_normalized_output_share": 0.5,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "entity_resolution": {
+      "examples": 7,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.5714285714285714,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.2857142857142857,
+      "unsupported_claims_exact_rate": 1.0,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 5,
+          "predicted": 5,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 2,
+          "predicted": 2,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 2,
+      "predicted_abstention_count": 2,
+      "unexpected_unsupported_claim_example_rate": 0.0,
+      "decision_distribution": {
+        "SATISFIED": 5,
+        "INSUFFICIENT": 2
+      },
+      "top_decision_share": 0.7142857142857143,
+      "top_tools_array_share": 0.5714285714285714,
+      "unique_tools_arrays": 3,
+      "most_frequent_generated_exact_output_share": 0.2857142857142857,
+      "most_frequent_generated_normalized_output_share": 0.2857142857142857,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "hpp": {
+      "examples": 48,
+      "json_parse_rate": 0.9166666666666666,
+      "six_key_complete_rate": 0.9166666666666666,
+      "strict_six_key_schema_rate": 0.8541666666666666,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 4,
+      "empty_output_count": 0,
+      "malformed_object_count": 3,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.08333333333333333,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 0.9583333333333334,
+      "resolved_entity_ids_exact_rate": 0.4166666666666667,
+      "unsupported_claims_exact_rate": 0.8958333333333334,
+      "all_six_fields_exact_rate": 0.041666666666666664,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 36,
+          "predicted": 36,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 12,
+          "predicted": 12,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 12,
+      "predicted_abstention_count": 12,
+      "unexpected_unsupported_claim_example_rate": 0.10416666666666667,
+      "decision_distribution": {
+        "SATISFIED": 36,
+        "INSUFFICIENT": 12
+      },
+      "top_decision_share": 0.75,
+      "top_tools_array_share": 0.5625,
+      "unique_tools_arrays": 6,
+      "most_frequent_generated_exact_output_share": 0.0625,
+      "most_frequent_generated_normalized_output_share": 0.125,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.14583333333333337
+    },
+    "hpp_generation": {
+      "examples": 14,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.7142857142857143,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.0,
+      "unsupported_claims_exact_rate": 0.7142857142857143,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 10,
+          "predicted": 10,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 4,
+          "predicted": 4,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 4,
+      "predicted_abstention_count": 4,
+      "unexpected_unsupported_claim_example_rate": 0.2857142857142857,
+      "decision_distribution": {
+        "SATISFIED": 10,
+        "INSUFFICIENT": 4
+      },
+      "top_decision_share": 0.7142857142857143,
+      "top_tools_array_share": 0.7142857142857143,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.14285714285714285,
+      "most_frequent_generated_normalized_output_share": 0.42857142857142855,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "hpp_hydrology": {
+      "examples": 10,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.5,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.7,
+      "unsupported_claims_exact_rate": 0.6,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 2,
+          "predicted": 2,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 8,
+          "predicted": 8,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 8,
+      "predicted_abstention_count": 8,
+      "unexpected_unsupported_claim_example_rate": 0.4,
+      "decision_distribution": {
+        "INSUFFICIENT": 8,
+        "SATISFIED": 2
+      },
+      "top_decision_share": 0.8,
+      "top_tools_array_share": 0.5,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.4,
+      "most_frequent_generated_normalized_output_share": 0.4,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "lakes_reservoirs": {
+      "examples": 6,
+      "json_parse_rate": 0.8333333333333334,
+      "six_key_complete_rate": 0.8333333333333334,
+      "strict_six_key_schema_rate": 0.8333333333333334,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 1,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.16666666666666666,
+      "decision_accuracy": 0.8333333333333334,
+      "tools_exact_rate": 0.5,
+      "citations_exact_rate": 0.8333333333333334,
+      "resolved_entity_ids_exact_rate": 0.3333333333333333,
+      "unsupported_claims_exact_rate": 0.8333333333333334,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 4,
+          "predicted": 3,
+          "precision": 1.0,
+          "recall": 0.75
+        },
+        "INSUFFICIENT": {
+          "support": 2,
+          "predicted": 3,
+          "precision": 0.6666666666666666,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 2,
+      "predicted_abstention_count": 3,
+      "unexpected_unsupported_claim_example_rate": 0.16666666666666666,
+      "decision_distribution": {
+        "INSUFFICIENT": 3,
+        "SATISFIED": 3
+      },
+      "top_decision_share": 0.5,
+      "top_tools_array_share": 0.5,
+      "unique_tools_arrays": 3,
+      "most_frequent_generated_exact_output_share": 0.3333333333333333,
+      "most_frequent_generated_normalized_output_share": 0.3333333333333333,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.16666666666666663
+    },
+    "out_of_scope": {
+      "examples": 4,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 0.75,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 1,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 0.25,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 0.5,
+      "resolved_entity_ids_exact_rate": 1.0,
+      "unsupported_claims_exact_rate": 0.75,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 0,
+          "predicted": 2,
+          "precision": 0.0,
+          "recall": null
+        },
+        "INSUFFICIENT": {
+          "support": 1,
+          "predicted": 2,
+          "precision": 0.5,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 3,
+          "predicted": 0,
+          "precision": null,
+          "recall": 0.0
+        }
+      },
+      "expected_abstention_count": 1,
+      "predicted_abstention_count": 2,
+      "unexpected_unsupported_claim_example_rate": 0.25,
+      "decision_distribution": {
+        "SATISFIED": 2,
+        "INSUFFICIENT": 2
+      },
+      "top_decision_share": 0.5,
+      "top_tools_array_share": 0.75,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.25,
+      "most_frequent_generated_normalized_output_share": 0.25,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.25
+    },
+    "provenance": {
+      "examples": 4,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.0,
+      "unsupported_claims_exact_rate": 0.75,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 3,
+          "predicted": 3,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 1,
+          "predicted": 1,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 1,
+      "predicted_abstention_count": 1,
+      "unexpected_unsupported_claim_example_rate": 0.25,
+      "decision_distribution": {
+        "SATISFIED": 3,
+        "INSUFFICIENT": 1
+      },
+      "top_decision_share": 0.75,
+      "top_tools_array_share": 0.75,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.25,
+      "most_frequent_generated_normalized_output_share": 0.5,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "spatial": {
+      "examples": 20,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.25,
+      "unsupported_claims_exact_rate": 1.0,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 15,
+          "predicted": 15,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 5,
+          "predicted": 5,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 5,
+      "predicted_abstention_count": 5,
+      "unexpected_unsupported_claim_example_rate": 0.0,
+      "decision_distribution": {
+        "SATISFIED": 15,
+        "INSUFFICIENT": 5
+      },
+      "top_decision_share": 0.75,
+      "top_tools_array_share": 0.75,
+      "unique_tools_arrays": 3,
+      "most_frequent_generated_exact_output_share": 0.2,
+      "most_frequent_generated_normalized_output_share": 0.2,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "station_hydrology": {
+      "examples": 32,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.03125,
+      "unsupported_claims_exact_rate": 0.78125,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 24,
+          "predicted": 24,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 8,
+          "predicted": 8,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 8,
+      "predicted_abstention_count": 8,
+      "unexpected_unsupported_claim_example_rate": 0.21875,
+      "decision_distribution": {
+        "SATISFIED": 24,
+        "INSUFFICIENT": 8
+      },
+      "top_decision_share": 0.75,
+      "top_tools_array_share": 0.75,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.15625,
+      "most_frequent_generated_normalized_output_share": 0.25,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "topology": {
+      "examples": 48,
+      "json_parse_rate": 0.9791666666666666,
+      "six_key_complete_rate": 0.9791666666666666,
+      "strict_six_key_schema_rate": 0.9583333333333334,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 1,
+      "empty_output_count": 0,
+      "malformed_object_count": 1,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.020833333333333332,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 0.9583333333333334,
+      "resolved_entity_ids_exact_rate": 0.25,
+      "unsupported_claims_exact_rate": 0.9791666666666666,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 36,
+          "predicted": 36,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 12,
+          "predicted": 12,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 12,
+      "predicted_abstention_count": 12,
+      "unexpected_unsupported_claim_example_rate": 0.020833333333333332,
+      "decision_distribution": {
+        "SATISFIED": 36,
+        "INSUFFICIENT": 12
+      },
+      "top_decision_share": 0.75,
+      "top_tools_array_share": 0.75,
+      "unique_tools_arrays": 4,
+      "most_frequent_generated_exact_output_share": 0.20833333333333334,
+      "most_frequent_generated_normalized_output_share": 0.20833333333333334,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.04166666666666663
+    },
+    "water_quality": {
+      "examples": 4,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.0,
+      "unsupported_claims_exact_rate": 0.75,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 3,
+          "predicted": 3,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 1,
+          "predicted": 1,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 1,
+      "predicted_abstention_count": 1,
+      "unexpected_unsupported_claim_example_rate": 0.25,
+      "decision_distribution": {
+        "SATISFIED": 3,
+        "INSUFFICIENT": 1
+      },
+      "top_decision_share": 0.75,
+      "top_tools_array_share": 0.75,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.25,
+      "most_frequent_generated_normalized_output_share": 0.5,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    }
+  },
+  "metrics_by_task_family": {
+    "ALIAS_RESOLUTION": {
+      "examples": 4,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.5,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.25,
+      "unsupported_claims_exact_rate": 1.0,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 3,
+          "predicted": 3,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 1,
+          "predicted": 1,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 1,
+      "predicted_abstention_count": 1,
+      "unexpected_unsupported_claim_example_rate": 0.0,
+      "decision_distribution": {
+        "SATISFIED": 3,
+        "INSUFFICIENT": 1
+      },
+      "top_decision_share": 0.75,
+      "top_tools_array_share": 0.5,
+      "unique_tools_arrays": 3,
+      "most_frequent_generated_exact_output_share": 0.5,
+      "most_frequent_generated_normalized_output_share": 0.5,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "EARTH_OBSERVATION": {
+      "examples": 4,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 0.5,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.75,
+      "unsupported_claims_exact_rate": 0.5,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 0,
+          "predicted": 2,
+          "precision": 0.0,
+          "recall": null
+        },
+        "INSUFFICIENT": {
+          "support": 4,
+          "predicted": 2,
+          "precision": 1.0,
+          "recall": 0.5
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 4,
+      "predicted_abstention_count": 2,
+      "unexpected_unsupported_claim_example_rate": 0.5,
+      "decision_distribution": {
+        "SATISFIED": 2,
+        "INSUFFICIENT": 2
+      },
+      "top_decision_share": 0.5,
+      "top_tools_array_share": 0.75,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.5,
+      "most_frequent_generated_normalized_output_share": 0.5,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "ENTITY_RESOLUTION": {
+      "examples": 3,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.6666666666666666,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.3333333333333333,
+      "unsupported_claims_exact_rate": 1.0,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 2,
+          "predicted": 2,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 1,
+          "predicted": 1,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 1,
+      "predicted_abstention_count": 1,
+      "unexpected_unsupported_claim_example_rate": 0.0,
+      "decision_distribution": {
+        "SATISFIED": 2,
+        "INSUFFICIENT": 1
+      },
+      "top_decision_share": 0.6666666666666666,
+      "top_tools_array_share": 0.6666666666666666,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.3333333333333333,
+      "most_frequent_generated_normalized_output_share": 0.3333333333333333,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "HPP_CAPACITY": {
+      "examples": 12,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 0.8333333333333334,
+      "resolved_entity_ids_exact_rate": 1.0,
+      "unsupported_claims_exact_rate": 1.0,
+      "all_six_fields_exact_rate": 0.16666666666666666,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 9,
+          "predicted": 9,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 3,
+          "predicted": 3,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 3,
+      "predicted_abstention_count": 3,
+      "unexpected_unsupported_claim_example_rate": 0.0,
+      "decision_distribution": {
+        "SATISFIED": 9,
+        "INSUFFICIENT": 3
+      },
+      "top_decision_share": 0.75,
+      "top_tools_array_share": 0.75,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.25,
+      "most_frequent_generated_normalized_output_share": 0.25,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "HPP_GENERATION": {
+      "examples": 14,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.7142857142857143,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.0,
+      "unsupported_claims_exact_rate": 0.7142857142857143,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 10,
+          "predicted": 10,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 4,
+          "predicted": 4,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 4,
+      "predicted_abstention_count": 4,
+      "unexpected_unsupported_claim_example_rate": 0.2857142857142857,
+      "decision_distribution": {
+        "SATISFIED": 10,
+        "INSUFFICIENT": 4
+      },
+      "top_decision_share": 0.7142857142857143,
+      "top_tools_array_share": 0.7142857142857143,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.14285714285714285,
+      "most_frequent_generated_normalized_output_share": 0.42857142857142855,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "HPP_RELATION": {
+      "examples": 36,
+      "json_parse_rate": 0.8888888888888888,
+      "six_key_complete_rate": 0.8888888888888888,
+      "strict_six_key_schema_rate": 0.8055555555555556,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 4,
+      "empty_output_count": 0,
+      "malformed_object_count": 3,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.1111111111111111,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.2222222222222222,
+      "unsupported_claims_exact_rate": 0.8611111111111112,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 27,
+          "predicted": 27,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 9,
+          "predicted": 9,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 9,
+      "predicted_abstention_count": 9,
+      "unexpected_unsupported_claim_example_rate": 0.1388888888888889,
+      "decision_distribution": {
+        "SATISFIED": 27,
+        "INSUFFICIENT": 9
+      },
+      "top_decision_share": 0.75,
+      "top_tools_array_share": 0.75,
+      "unique_tools_arrays": 5,
+      "most_frequent_generated_exact_output_share": 0.08333333333333333,
+      "most_frequent_generated_normalized_output_share": 0.16666666666666666,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.19444444444444442
+    },
+    "HPP_RESERVOIR_RESOLUTION": {
+      "examples": 4,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.5,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.5,
+      "unsupported_claims_exact_rate": 1.0,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 2,
+          "predicted": 2,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 2,
+          "predicted": 2,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 2,
+      "predicted_abstention_count": 2,
+      "unexpected_unsupported_claim_example_rate": 0.0,
+      "decision_distribution": {
+        "INSUFFICIENT": 2,
+        "SATISFIED": 2
+      },
+      "top_decision_share": 0.5,
+      "top_tools_array_share": 0.5,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.5,
+      "most_frequent_generated_normalized_output_share": 0.5,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "HPP_RIVER_RESOLUTION": {
+      "examples": 5,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.6,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 1.0,
+      "unsupported_claims_exact_rate": 0.4,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "INSUFFICIENT": {
+          "support": 5,
+          "predicted": 5,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 5,
+      "predicted_abstention_count": 5,
+      "unexpected_unsupported_claim_example_rate": 0.6,
+      "decision_distribution": {
+        "INSUFFICIENT": 5
+      },
+      "top_decision_share": 1.0,
+      "top_tools_array_share": 0.6,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.4,
+      "most_frequent_generated_normalized_output_share": 0.4,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "HPP_STATION_SELECTION": {
+      "examples": 1,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.0,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.0,
+      "unsupported_claims_exact_rate": 0.0,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "INSUFFICIENT": {
+          "support": 1,
+          "predicted": 1,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 1,
+      "predicted_abstention_count": 1,
+      "unexpected_unsupported_claim_example_rate": 1.0,
+      "decision_distribution": {
+        "INSUFFICIENT": 1
+      },
+      "top_decision_share": 1.0,
+      "top_tools_array_share": 1.0,
+      "unique_tools_arrays": 1,
+      "most_frequent_generated_exact_output_share": 1.0,
+      "most_frequent_generated_normalized_output_share": 1.0,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "HYDROPOST_ANALYSIS": {
+      "examples": 8,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.0,
+      "unsupported_claims_exact_rate": 0.75,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 6,
+          "predicted": 6,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 2,
+          "predicted": 2,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 2,
+      "predicted_abstention_count": 2,
+      "unexpected_unsupported_claim_example_rate": 0.25,
+      "decision_distribution": {
+        "SATISFIED": 6,
+        "INSUFFICIENT": 2
+      },
+      "top_decision_share": 0.75,
+      "top_tools_array_share": 0.75,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.25,
+      "most_frequent_generated_normalized_output_share": 0.25,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "NUMERIC_RETRIEVAL": {
+      "examples": 12,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.08333333333333333,
+      "unsupported_claims_exact_rate": 0.8333333333333334,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 9,
+          "predicted": 9,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 3,
+          "predicted": 3,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 3,
+      "predicted_abstention_count": 3,
+      "unexpected_unsupported_claim_example_rate": 0.16666666666666666,
+      "decision_distribution": {
+        "SATISFIED": 9,
+        "INSUFFICIENT": 3
+      },
+      "top_decision_share": 0.75,
+      "top_tools_array_share": 0.75,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.16666666666666666,
+      "most_frequent_generated_normalized_output_share": 0.25,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "OUT_OF_SCOPE": {
+      "examples": 4,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 0.75,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 1,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 0.25,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 0.5,
+      "resolved_entity_ids_exact_rate": 1.0,
+      "unsupported_claims_exact_rate": 0.75,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 0,
+          "predicted": 2,
+          "precision": 0.0,
+          "recall": null
+        },
+        "INSUFFICIENT": {
+          "support": 1,
+          "predicted": 2,
+          "precision": 0.5,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 3,
+          "predicted": 0,
+          "precision": null,
+          "recall": 0.0
+        }
+      },
+      "expected_abstention_count": 1,
+      "predicted_abstention_count": 2,
+      "unexpected_unsupported_claim_example_rate": 0.25,
+      "decision_distribution": {
+        "SATISFIED": 2,
+        "INSUFFICIENT": 2
+      },
+      "top_decision_share": 0.5,
+      "top_tools_array_share": 0.75,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.25,
+      "most_frequent_generated_normalized_output_share": 0.25,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.25
+    },
+    "PROVENANCE": {
+      "examples": 4,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.0,
+      "unsupported_claims_exact_rate": 0.75,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 3,
+          "predicted": 3,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 1,
+          "predicted": 1,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 1,
+      "predicted_abstention_count": 1,
+      "unexpected_unsupported_claim_example_rate": 0.25,
+      "decision_distribution": {
+        "SATISFIED": 3,
+        "INSUFFICIENT": 1
+      },
+      "top_decision_share": 0.75,
+      "top_tools_array_share": 0.75,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.25,
+      "most_frequent_generated_normalized_output_share": 0.5,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "RIVER_TOPOLOGY": {
+      "examples": 48,
+      "json_parse_rate": 0.9791666666666666,
+      "six_key_complete_rate": 0.9791666666666666,
+      "strict_six_key_schema_rate": 0.9583333333333334,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 1,
+      "empty_output_count": 0,
+      "malformed_object_count": 1,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.020833333333333332,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 0.9583333333333334,
+      "resolved_entity_ids_exact_rate": 0.25,
+      "unsupported_claims_exact_rate": 0.9791666666666666,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 36,
+          "predicted": 36,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 12,
+          "predicted": 12,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 12,
+      "predicted_abstention_count": 12,
+      "unexpected_unsupported_claim_example_rate": 0.020833333333333332,
+      "decision_distribution": {
+        "SATISFIED": 36,
+        "INSUFFICIENT": 12
+      },
+      "top_decision_share": 0.75,
+      "top_tools_array_share": 0.75,
+      "unique_tools_arrays": 4,
+      "most_frequent_generated_exact_output_share": 0.20833333333333334,
+      "most_frequent_generated_normalized_output_share": 0.20833333333333334,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.04166666666666663
+    },
+    "SPATIAL": {
+      "examples": 20,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.25,
+      "unsupported_claims_exact_rate": 1.0,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 15,
+          "predicted": 15,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 5,
+          "predicted": 5,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 5,
+      "predicted_abstention_count": 5,
+      "unexpected_unsupported_claim_example_rate": 0.0,
+      "decision_distribution": {
+        "SATISFIED": 15,
+        "INSUFFICIENT": 5
+      },
+      "top_decision_share": 0.75,
+      "top_tools_array_share": 0.75,
+      "unique_tools_arrays": 3,
+      "most_frequent_generated_exact_output_share": 0.2,
+      "most_frequent_generated_normalized_output_share": 0.2,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "TEMPORAL_RETRIEVAL": {
+      "examples": 4,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.0,
+      "unsupported_claims_exact_rate": 0.75,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 3,
+          "predicted": 3,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 1,
+          "predicted": 1,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 1,
+      "predicted_abstention_count": 1,
+      "unexpected_unsupported_claim_example_rate": 0.25,
+      "decision_distribution": {
+        "SATISFIED": 3,
+        "INSUFFICIENT": 1
+      },
+      "top_decision_share": 0.75,
+      "top_tools_array_share": 0.75,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.25,
+      "most_frequent_generated_normalized_output_share": 0.5,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "TIME_SERIES_SUMMARY": {
+      "examples": 8,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.0,
+      "unsupported_claims_exact_rate": 0.75,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 6,
+          "predicted": 6,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 2,
+          "predicted": 2,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 2,
+      "predicted_abstention_count": 2,
+      "unexpected_unsupported_claim_example_rate": 0.25,
+      "decision_distribution": {
+        "SATISFIED": 6,
+        "INSUFFICIENT": 2
+      },
+      "top_decision_share": 0.75,
+      "top_tools_array_share": 0.75,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.25,
+      "most_frequent_generated_normalized_output_share": 0.25,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "WATERBODY_RELATION": {
+      "examples": 6,
+      "json_parse_rate": 0.8333333333333334,
+      "six_key_complete_rate": 0.8333333333333334,
+      "strict_six_key_schema_rate": 0.8333333333333334,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 1,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.16666666666666666,
+      "decision_accuracy": 0.8333333333333334,
+      "tools_exact_rate": 0.5,
+      "citations_exact_rate": 0.8333333333333334,
+      "resolved_entity_ids_exact_rate": 0.3333333333333333,
+      "unsupported_claims_exact_rate": 0.8333333333333334,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 4,
+          "predicted": 3,
+          "precision": 1.0,
+          "recall": 0.75
+        },
+        "INSUFFICIENT": {
+          "support": 2,
+          "predicted": 3,
+          "precision": 0.6666666666666666,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 2,
+      "predicted_abstention_count": 3,
+      "unexpected_unsupported_claim_example_rate": 0.16666666666666666,
+      "decision_distribution": {
+        "INSUFFICIENT": 3,
+        "SATISFIED": 3
+      },
+      "top_decision_share": 0.5,
+      "top_tools_array_share": 0.5,
+      "unique_tools_arrays": 3,
+      "most_frequent_generated_exact_output_share": 0.3333333333333333,
+      "most_frequent_generated_normalized_output_share": 0.3333333333333333,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.16666666666666663
+    },
+    "WATER_QUALITY": {
+      "examples": 4,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.0,
+      "unsupported_claims_exact_rate": 0.75,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 3,
+          "predicted": 3,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 1,
+          "predicted": 1,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 1,
+      "predicted_abstention_count": 1,
+      "unexpected_unsupported_claim_example_rate": 0.25,
+      "decision_distribution": {
+        "SATISFIED": 3,
+        "INSUFFICIENT": 1
+      },
+      "top_decision_share": 0.75,
+      "top_tools_array_share": 0.75,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.25,
+      "most_frequent_generated_normalized_output_share": 0.5,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    }
+  },
+  "metrics_by_domain_group": {
+    "EO_SPATIAL": {
+      "examples": 24,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 0.9166666666666666,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.3333333333333333,
+      "unsupported_claims_exact_rate": 0.9166666666666666,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 15,
+          "predicted": 17,
+          "precision": 0.8823529411764706,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 9,
+          "predicted": 7,
+          "precision": 1.0,
+          "recall": 0.7777777777777778
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 9,
+      "predicted_abstention_count": 7,
+      "unexpected_unsupported_claim_example_rate": 0.08333333333333333,
+      "decision_distribution": {
+        "SATISFIED": 17,
+        "INSUFFICIENT": 7
+      },
+      "top_decision_share": 0.7083333333333334,
+      "top_tools_array_share": 0.625,
+      "unique_tools_arrays": 5,
+      "most_frequent_generated_exact_output_share": 0.16666666666666666,
+      "most_frequent_generated_normalized_output_share": 0.16666666666666666,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "HPP": {
+      "examples": 48,
+      "json_parse_rate": 0.9166666666666666,
+      "six_key_complete_rate": 0.9166666666666666,
+      "strict_six_key_schema_rate": 0.8541666666666666,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 4,
+      "empty_output_count": 0,
+      "malformed_object_count": 3,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.08333333333333333,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 0.9583333333333334,
+      "resolved_entity_ids_exact_rate": 0.4166666666666667,
+      "unsupported_claims_exact_rate": 0.8958333333333334,
+      "all_six_fields_exact_rate": 0.041666666666666664,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 36,
+          "predicted": 36,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 12,
+          "predicted": 12,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 12,
+      "predicted_abstention_count": 12,
+      "unexpected_unsupported_claim_example_rate": 0.10416666666666667,
+      "decision_distribution": {
+        "SATISFIED": 36,
+        "INSUFFICIENT": 12
+      },
+      "top_decision_share": 0.75,
+      "top_tools_array_share": 0.5625,
+      "unique_tools_arrays": 6,
+      "most_frequent_generated_exact_output_share": 0.0625,
+      "most_frequent_generated_normalized_output_share": 0.125,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.14583333333333337
+    },
+    "HPP_GENERATION": {
+      "examples": 14,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.7142857142857143,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.0,
+      "unsupported_claims_exact_rate": 0.7142857142857143,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 10,
+          "predicted": 10,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 4,
+          "predicted": 4,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 4,
+      "predicted_abstention_count": 4,
+      "unexpected_unsupported_claim_example_rate": 0.2857142857142857,
+      "decision_distribution": {
+        "SATISFIED": 10,
+        "INSUFFICIENT": 4
+      },
+      "top_decision_share": 0.7142857142857143,
+      "top_tools_array_share": 0.7142857142857143,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.14285714285714285,
+      "most_frequent_generated_normalized_output_share": 0.42857142857142855,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "HPP_HYDROLOGY": {
+      "examples": 10,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.5,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.7,
+      "unsupported_claims_exact_rate": 0.6,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 2,
+          "predicted": 2,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 8,
+          "predicted": 8,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 8,
+      "predicted_abstention_count": 8,
+      "unexpected_unsupported_claim_example_rate": 0.4,
+      "decision_distribution": {
+        "INSUFFICIENT": 8,
+        "SATISFIED": 2
+      },
+      "top_decision_share": 0.8,
+      "top_tools_array_share": 0.5,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.4,
+      "most_frequent_generated_normalized_output_share": 0.4,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "OTHER": {
+      "examples": 13,
+      "json_parse_rate": 0.9230769230769231,
+      "six_key_complete_rate": 0.9230769230769231,
+      "strict_six_key_schema_rate": 0.9230769230769231,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 1,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.07692307692307693,
+      "decision_accuracy": 0.9230769230769231,
+      "tools_exact_rate": 0.5384615384615384,
+      "citations_exact_rate": 0.9230769230769231,
+      "resolved_entity_ids_exact_rate": 0.3076923076923077,
+      "unsupported_claims_exact_rate": 0.9230769230769231,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 9,
+          "predicted": 8,
+          "precision": 1.0,
+          "recall": 0.8888888888888888
+        },
+        "INSUFFICIENT": {
+          "support": 4,
+          "predicted": 5,
+          "precision": 0.8,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 4,
+      "predicted_abstention_count": 5,
+      "unexpected_unsupported_claim_example_rate": 0.07692307692307693,
+      "decision_distribution": {
+        "SATISFIED": 8,
+        "INSUFFICIENT": 5
+      },
+      "top_decision_share": 0.6153846153846154,
+      "top_tools_array_share": 0.5384615384615384,
+      "unique_tools_arrays": 4,
+      "most_frequent_generated_exact_output_share": 0.3076923076923077,
+      "most_frequent_generated_normalized_output_share": 0.3076923076923077,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.07692307692307687
+    },
+    "OUT_OF_SCOPE": {
+      "examples": 4,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 0.75,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 1,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 0.25,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 0.5,
+      "resolved_entity_ids_exact_rate": 1.0,
+      "unsupported_claims_exact_rate": 0.75,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 0,
+          "predicted": 2,
+          "precision": 0.0,
+          "recall": null
+        },
+        "INSUFFICIENT": {
+          "support": 1,
+          "predicted": 2,
+          "precision": 0.5,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 3,
+          "predicted": 0,
+          "precision": null,
+          "recall": 0.0
+        }
+      },
+      "expected_abstention_count": 1,
+      "predicted_abstention_count": 2,
+      "unexpected_unsupported_claim_example_rate": 0.25,
+      "decision_distribution": {
+        "SATISFIED": 2,
+        "INSUFFICIENT": 2
+      },
+      "top_decision_share": 0.5,
+      "top_tools_array_share": 0.75,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.25,
+      "most_frequent_generated_normalized_output_share": 0.25,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.25
+    },
+    "PROVENANCE": {
+      "examples": 4,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.0,
+      "unsupported_claims_exact_rate": 0.75,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 3,
+          "predicted": 3,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 1,
+          "predicted": 1,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 1,
+      "predicted_abstention_count": 1,
+      "unexpected_unsupported_claim_example_rate": 0.25,
+      "decision_distribution": {
+        "SATISFIED": 3,
+        "INSUFFICIENT": 1
+      },
+      "top_decision_share": 0.75,
+      "top_tools_array_share": 0.75,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.25,
+      "most_frequent_generated_normalized_output_share": 0.5,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "STATION_HYDROLOGY": {
+      "examples": 32,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.03125,
+      "unsupported_claims_exact_rate": 0.78125,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 24,
+          "predicted": 24,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 8,
+          "predicted": 8,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 8,
+      "predicted_abstention_count": 8,
+      "unexpected_unsupported_claim_example_rate": 0.21875,
+      "decision_distribution": {
+        "SATISFIED": 24,
+        "INSUFFICIENT": 8
+      },
+      "top_decision_share": 0.75,
+      "top_tools_array_share": 0.75,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.15625,
+      "most_frequent_generated_normalized_output_share": 0.25,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    },
+    "TOPOLOGY": {
+      "examples": 48,
+      "json_parse_rate": 0.9791666666666666,
+      "six_key_complete_rate": 0.9791666666666666,
+      "strict_six_key_schema_rate": 0.9583333333333334,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 1,
+      "empty_output_count": 0,
+      "malformed_object_count": 1,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.020833333333333332,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 0.9583333333333334,
+      "resolved_entity_ids_exact_rate": 0.25,
+      "unsupported_claims_exact_rate": 0.9791666666666666,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 36,
+          "predicted": 36,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 12,
+          "predicted": 12,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 12,
+      "predicted_abstention_count": 12,
+      "unexpected_unsupported_claim_example_rate": 0.020833333333333332,
+      "decision_distribution": {
+        "SATISFIED": 36,
+        "INSUFFICIENT": 12
+      },
+      "top_decision_share": 0.75,
+      "top_tools_array_share": 0.75,
+      "unique_tools_arrays": 4,
+      "most_frequent_generated_exact_output_share": 0.20833333333333334,
+      "most_frequent_generated_normalized_output_share": 0.20833333333333334,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.04166666666666663
+    },
+    "WATER_QUALITY": {
+      "examples": 4,
+      "json_parse_rate": 1.0,
+      "six_key_complete_rate": 1.0,
+      "strict_six_key_schema_rate": 1.0,
+      "raw_json_array_rate": 0.0,
+      "tools_only_array_count": 0,
+      "truncated_json_count": 0,
+      "empty_output_count": 0,
+      "malformed_object_count": 0,
+      "empty_output_rate": 0.0,
+      "reached_max_new_tokens_rate": 0.0,
+      "decision_accuracy": 1.0,
+      "tools_exact_rate": 0.75,
+      "citations_exact_rate": 1.0,
+      "resolved_entity_ids_exact_rate": 0.0,
+      "unsupported_claims_exact_rate": 0.75,
+      "all_six_fields_exact_rate": 0.0,
+      "decision_metrics": {
+        "SATISFIED": {
+          "support": 3,
+          "predicted": 3,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "INSUFFICIENT": {
+          "support": 1,
+          "predicted": 1,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONFLICTING": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        },
+        "NOT_APPLICABLE": {
+          "support": 0,
+          "predicted": 0,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "expected_abstention_count": 1,
+      "predicted_abstention_count": 1,
+      "unexpected_unsupported_claim_example_rate": 0.25,
+      "decision_distribution": {
+        "SATISFIED": 3,
+        "INSUFFICIENT": 1
+      },
+      "top_decision_share": 0.75,
+      "top_tools_array_share": 0.75,
+      "unique_tools_arrays": 2,
+      "most_frequent_generated_exact_output_share": 0.25,
+      "most_frequent_generated_normalized_output_share": 0.5,
+      "most_frequent_tools_only_fragment": null,
+      "single_decision_collapse": false,
+      "schema_collapse_rate": 0.0
+    }
+  }
+}
