@@ -129,7 +129,31 @@ class FakeNonClaudeRuntime(FakeAnthropicRuntime):
     provider = "openai"
 
 
+class BadRequestError(Exception):
+    pass
+
+
+class RejectingAnthropicRuntime(FakeAnthropicRuntime):
+    def __init__(self) -> None:
+        super().__init__([])
+
+    def invoke(self, **kwargs):
+        self.calls.append(kwargs)
+        raise BadRequestError("request rejected")
+
+
 class ClaudeSynthesisIntegrationTests(unittest.TestCase):
+    def test_anthropic_bad_request_returns_safe_report_not_pipeline_failure(self) -> None:
+        runtime = RejectingAnthropicRuntime()
+        text, meta = DecisionSynthesizer(runtime).synthesize(
+            question="Есть ли связь?", evidence=statistical_evidence()
+        )
+        self.assertIn("INSUFFICIENT/PARTIAL", text)
+        self.assertEqual(
+            "provider_bad_request_safe_fallback",
+            meta["evidence_contract"]["status"],
+        )
+
     def test_non_claude_synthesis_contract_is_unchanged(self) -> None:
         runtime = FakeNonClaudeRuntime(
             [("Обычный ответ.", {"stop_reason": "end_turn"})]

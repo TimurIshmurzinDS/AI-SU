@@ -138,4 +138,19 @@ Do not expose this internal verification process.
 
 def claude_synthesis_system(task_prompt: str) -> str:
     """Compose the provider-wide contract with the task-specific contract."""
-    return f"{CLAUDE_SYSTEM_PROMPT}\n\nTASK-SPECIFIC OUTPUT CONTRACT\n\n{task_prompt.strip()}"
+    alias_contract = """
+DETERMINISTIC IDENTIFIER CONTRACT
+
+The evidence bundle uses short local evidence aliases E1, E2, ... and optional
+computation aliases C1, C2, .... Never invent an alias. Never emit, reconstruct,
+or guess canonical entity IDs, source asset IDs, provenance IDs, UUIDs, hashes,
+store routing, or other opaque machine identifiers.
+
+In claim_trace_json, evidence_ids must contain only supplied E aliases and
+computation_id must contain only a supplied C alias or null. The backend maps
+these aliases to authoritative identifiers after synthesis.
+""".strip()
+    return (
+        f"{CLAUDE_SYSTEM_PROMPT}\n\n{alias_contract}\n\n"
+        f"TASK-SPECIFIC OUTPUT CONTRACT\n\n{task_prompt.strip()}"
+    )

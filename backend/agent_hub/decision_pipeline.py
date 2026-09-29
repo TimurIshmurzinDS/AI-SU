@@ -37,6 +37,9 @@ from .evidence_contract import (
     safe_evidence_response,
     validate_synthesis_draft,
 )
+from .deterministic_envelope import (
+    build_anthropic_synthesis_view,
+)
 from .prompts.claude_system import (
     CLAUDE_SYSTEM_PROMPT_VERSION,
     claude_synthesis_system,
@@ -1989,13 +1992,22 @@ SQL retrieval names и GraphDB evidence. Не придумывай внешни�
         evidence_state_block = render_evidence_state(
             evidence_state
         )
+        synthesis_evidence: dict[str, Any] = evidence
+        synthesis_aliases = ()
+        computation_aliases: dict[str, str] = {}
+        if is_anthropic:
+            (
+                synthesis_evidence,
+                synthesis_aliases,
+                computation_aliases,
+            ) = build_anthropic_synthesis_view(evidence)
         user_payload = (
             "ORIGINAL QUESTION:\n"
             + question
             + (("\n\n" + evidence_state_block) if is_anthropic else "")
             + "\n\nEVIDENCE BUNDLE:\n"
             + json.dumps(
-                evidence,
+                synthesis_evidence,
                 ensure_ascii=False,
                 default=_json_default,
             )
@@ -2006,13 +2018,30 @@ SQL retrieval names и GraphDB evidence. Не придумывай внешни�
             if is_anthropic
             else self.SYSTEM
         )
-        text_value, meta = (
-            self.runtime.invoke(
+        try:
+            text_value, meta = self.runtime.invoke(
                 system=synthesis_system,
                 user=user_payload,
                 max_tokens=6000,
             )
-        )
+        except Exception as exc:
+            if not is_anthropic or type(exc).__name__ != "BadRequestError":
+                raise
+            return safe_evidence_response(evidence_state), {
+                "continuation": None,
+                "evidence_contract": {
+                    "version": CLAUDE_SYSTEM_PROMPT_VERSION,
+                    "evidence_state": evidence_state.as_dict(),
+                    "initial_violations": [],
+                    "regeneration_attempted": False,
+                    "status": "provider_bad_request_safe_fallback",
+                    "provider_error_type": type(exc).__name__,
+                },
+                "deterministic_aliases": {
+                    item.alias: item.evidence_id for item in synthesis_aliases
+                },
+                "computation_aliases": computation_aliases,
+            }
 
         continuation_meta = None
 
@@ -2025,14 +2054,21 @@ SQL retrieval names и GraphDB evidence. Не придумывай внешни�
             "max_tokens",
             "max_output_tokens",
         }:
-            continuation, continuation_meta = (
-                self.runtime.continue_text(
+            try:
+                continuation, continuation_meta = self.runtime.continue_text(
                     system=synthesis_system,
                     original_user=user_payload,
                     partial_answer=text_value,
                     max_tokens=3000,
                 )
-            )
+            except Exception as exc:
+                if not is_anthropic or type(exc).__name__ != "BadRequestError":
+                    raise
+                continuation = ""
+                continuation_meta = {
+                    "status": "provider_bad_request_ignored",
+                    "provider_error_type": type(exc).__name__,
+                }
 
             text_value = (
                 text_value.rstrip()
@@ -2043,6 +2079,11 @@ SQL retrieval names и GraphDB evidence. Не придумывай внешни�
         meta["continuation"] = (
             continuation_meta
         )
+        if is_anthropic:
+            meta["deterministic_aliases"] = {
+                item.alias: item.evidence_id for item in synthesis_aliases
+            }
+            meta["computation_aliases"] = computation_aliases
 
         if is_anthropic:
             initial_violations = validate_synthesis_draft(
@@ -2062,15 +2103,28 @@ SQL retrieval names и GraphDB evidence. Не придумывай внешни�
 
             if initial_violations:
                 contract_meta["regeneration_attempted"] = True
-                regenerated, regeneration_meta = self.runtime.invoke(
-                    system=synthesis_system,
-                    user=build_regeneration_user(
-                        user_payload,
-                        text_value,
-                        initial_violations,
-                    ),
-                    max_tokens=6000,
-                )
+                try:
+                    regenerated, regeneration_meta = self.runtime.invoke(
+                        system=synthesis_system,
+                        user=build_regeneration_user(
+                            user_payload,
+                            text_value,
+                            initial_violations,
+                        ),
+                        max_tokens=6000,
+                    )
+                except Exception as exc:
+                    if type(exc).__name__ != "BadRequestError":
+                        raise
+                    text_value = safe_evidence_response(evidence_state)
+                    contract_meta["remaining_violations"] = []
+                    contract_meta["regeneration"] = {
+                        "status": "provider_bad_request",
+                        "provider_error_type": type(exc).__name__,
+                    }
+                    contract_meta["status"] = "safe_fallback"
+                    meta["evidence_contract"] = contract_meta
+                    return text_value, meta
                 remaining_violations = validate_synthesis_draft(
                     regenerated,
                     evidence_state,
@@ -2311,6 +2365,48 @@ class DecisionPipeline:
             report = report[:trace_match.start()].rstrip() + report[trace_match.end():]
         else:
             evidence["adaptive_evidence"]["claim_trace_error"] = "structured claim trace absent"
+        alias_map = synthesis_meta.get("deterministic_aliases") or {}
+        computation_alias_map = synthesis_meta.get("computation_aliases") or {}
+        alias_contract_active = "evidence_contract" in synthesis_meta
+        alias_errors: list[str] = []
+        resolved_proposed_claims: list[dict[str, Any]] = []
+        for claim_index, claim in enumerate(proposed_claims):
+            if not isinstance(claim, dict):
+                alias_errors.append(f"claim[{claim_index}]:INVALID_CLAIM")
+                continue
+            resolved_claim = dict(claim)
+            resolved_evidence_ids: list[str] = []
+            for reference in claim.get("evidence_ids") or []:
+                real_id = (
+                    alias_map.get(str(reference))
+                    if alias_contract_active
+                    else str(reference)
+                )
+                if real_id:
+                    if real_id not in resolved_evidence_ids:
+                        resolved_evidence_ids.append(real_id)
+                else:
+                    alias_errors.append(
+                        f"claim[{claim_index}]:UNKNOWN_EVIDENCE_ALIAS:{reference}"
+                    )
+            resolved_claim["evidence_ids"] = resolved_evidence_ids
+            computation_reference = claim.get("computation_id")
+            if computation_reference:
+                resolved_computation = (
+                    computation_alias_map.get(str(computation_reference))
+                    if alias_contract_active
+                    else str(computation_reference)
+                )
+                if resolved_computation:
+                    resolved_claim["computation_id"] = resolved_computation
+                else:
+                    resolved_claim["computation_id"] = None
+                    alias_errors.append(
+                        f"claim[{claim_index}]:UNKNOWN_COMPUTATION_ALIAS:{computation_reference}"
+                    )
+            resolved_proposed_claims.append(resolved_claim)
+        proposed_claims = resolved_proposed_claims
+        evidence["adaptive_evidence"]["claim_trace_alias_validation_errors"] = alias_errors
         validated_claims, claim_errors = validate_claims(proposed_claims, evidence_items, computations, report, conflicts)
         evidence["adaptive_evidence"]["claim_evidence_links"] = as_json(validated_claims)
         evidence["adaptive_evidence"]["claim_trace_validation_errors"] = claim_errors
