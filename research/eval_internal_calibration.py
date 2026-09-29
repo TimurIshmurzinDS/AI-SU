@@ -6,12 +6,14 @@ evaluation contract. It measures candidate-selection diagnostics only.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 import sys
 import time
+import re
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -39,6 +41,66 @@ def exact_array(prediction: dict[str, Any], expected: dict[str, Any], key: str) 
     return prediction.get(key) == expected.get(key)
 
 
+def normalize_text(text: str) -> str:
+    text = re.sub(r"ent_[0-9a-f]{16,}", "<ENTITY_ID>", text, flags=re.I)
+    text = re.sub(r"(?:asset|ev|obs)_[0-9a-f]{16,}", "<EVIDENCE_ID>", text, flags=re.I)
+    text = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", "<DATE>", text)
+    text = re.sub(r"\b\d+(?:[.,]\d+)?\b", "<NUMBER>", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def output_signatures(row: dict[str, Any]) -> tuple[str, str]:
+    raw = row["raw_response"]
+    exact = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    value = row.get("strict_prediction")
+    if value is None:
+        normalized = normalize_text(raw)
+    else:
+        normalized = json.dumps({
+            "decision": value["decision"],
+            "answer": normalize_text(value["answer"]),
+            "citations": ["<CITATION>"] * len(value["citations"]),
+            "tools": value["tools"],
+            "resolved_entity_ids": ["<ENTITY_ID>"] * len(value["resolved_entity_ids"]),
+            "unsupported_claims": [normalize_text(item) for item in value["unsupported_claims"]],
+        }, ensure_ascii=False, separators=(",", ":"))
+    return exact, hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
+def decision_metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    result = {}
+    for decision in ("SATISFIED", "INSUFFICIENT", "CONFLICTING", "NOT_APPLICABLE"):
+        expected_positive = sum(row["expected"]["decision"] == decision for row in rows)
+        predicted_positive = sum(row["parsed_prediction"].get("decision") == decision for row in rows)
+        true_positive = sum(
+            row["expected"]["decision"] == decision
+            and row["parsed_prediction"].get("decision") == decision
+            for row in rows
+        )
+        result[decision] = {
+            "support": expected_positive,
+            "predicted": predicted_positive,
+            "precision": true_positive / predicted_positive if predicted_positive else None,
+            "recall": true_positive / expected_positive if expected_positive else None,
+        }
+    return result
+
+
+def domain_group(domain: str) -> str:
+    return {
+        "hpp": "HPP",
+        "hpp_generation": "HPP_GENERATION",
+        "hpp_hydrology": "HPP_HYDROLOGY",
+        "station_hydrology": "STATION_HYDROLOGY",
+        "topology": "TOPOLOGY",
+        "provenance": "PROVENANCE",
+        "water_quality": "WATER_QUALITY",
+        "earth_observation": "EO_SPATIAL",
+        "spatial": "EO_SPATIAL",
+        "out_of_scope": "OUT_OF_SCOPE",
+    }.get(domain, "OTHER")
+
+
 def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
     count = len(rows)
     def rate(key: str) -> float:
@@ -49,10 +111,27 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
         json.dumps(row["parsed_prediction"].get("tools"), ensure_ascii=False, separators=(",", ":"))
         for row in rows
     )
+    exact_outputs = Counter(output_signatures(row)[0] for row in rows)
+    normalized_outputs = Counter(output_signatures(row)[1] for row in rows)
+    expected_decisions = {row["expected"]["decision"] for row in rows}
+    tools_only_fragments = Counter(
+        row["raw_response"] for row in rows if row["raw_is_json_array"]
+    )
+    unexpected_unsupported = sum(
+        bool(set(row["parsed_prediction"].get("unsupported_claims") or [])
+             - set(row["expected"].get("unsupported_claims") or []))
+        for row in rows
+    )
     return {
         "examples": count,
+        "json_parse_rate": rate("json_parse_valid"),
+        "six_key_complete_rate": rate("six_key_present"),
         "strict_six_key_schema_rate": rate("strict_schema_valid"),
         "raw_json_array_rate": rate("raw_is_json_array"),
+        "tools_only_array_count": sum(row["raw_is_json_array"] for row in rows),
+        "truncated_json_count": sum(row["truncated_json"] for row in rows),
+        "empty_output_count": sum(row["empty_output"] for row in rows),
+        "malformed_object_count": sum(row["malformed_object"] for row in rows),
         "empty_output_rate": rate("empty_output"),
         "reached_max_new_tokens_rate": rate("reached_max_new_tokens"),
         "decision_accuracy": rate("decision_exact"),
@@ -61,10 +140,31 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "resolved_entity_ids_exact_rate": rate("resolved_entity_ids_exact"),
         "unsupported_claims_exact_rate": rate("unsupported_claims_exact"),
         "all_six_fields_exact_rate": rate("all_six_fields_exact"),
+        "decision_metrics": decision_metrics(rows),
+        "expected_abstention_count": sum(
+            row["expected"]["decision"] == "INSUFFICIENT" for row in rows
+        ),
+        "predicted_abstention_count": sum(
+            row["parsed_prediction"].get("decision") == "INSUFFICIENT" for row in rows
+        ),
+        "unexpected_unsupported_claim_example_rate": unexpected_unsupported / count if count else 0.0,
         "decision_distribution": dict(decision_counts),
         "top_decision_share": max(decision_counts.values(), default=0) / count if count else 0.0,
         "top_tools_array_share": max(tools_counts.values(), default=0) / count if count else 0.0,
         "unique_tools_arrays": len(tools_counts),
+        "most_frequent_generated_exact_output_share": (
+            max(exact_outputs.values(), default=0) / count if count else 0.0
+        ),
+        "most_frequent_generated_normalized_output_share": (
+            max(normalized_outputs.values(), default=0) / count if count else 0.0
+        ),
+        "most_frequent_tools_only_fragment": (
+            {"fragment": tools_only_fragments.most_common(1)[0][0],
+             "count": tools_only_fragments.most_common(1)[0][1]}
+            if tools_only_fragments else None
+        ),
+        "single_decision_collapse": len(decision_counts) == 1 and len(expected_decisions) > 1,
+        "schema_collapse_rate": 1.0 - rate("strict_schema_valid"),
     }
 
 
@@ -149,6 +249,10 @@ def main() -> int:
             decoded_json = json.loads(raw)
         except json.JSONDecodeError:
             decoded_json = None
+        json_parse_valid = decoded_json is not None
+        six_key_present = (
+            isinstance(decoded_json, dict) and set(decoded_json) == set(KEYS)
+        )
         field_exact = {key: prediction.get(key) == expected.get(key) for key in KEYS}
         row = {
             "example_id": task["example_id"], "domain": task["domain"],
@@ -156,9 +260,17 @@ def main() -> int:
             "expected": expected, "raw_response": raw, "parsed_prediction": prediction,
             "strict_prediction": strict, "strict_schema_valid": strict is not None,
             "strict_schema_error": strict_error,
+            "json_parse_valid": json_parse_valid,
+            "decoded_json_type": type(decoded_json).__name__ if json_parse_valid else None,
+            "six_key_present": six_key_present,
             "raw_is_json_array": isinstance(decoded_json, list), "empty_output": not raw,
             "continuation_token_ids": continuation.tolist(),
             "reached_max_new_tokens": len(continuation) >= int(model_config["max_new_tokens"]),
+            "truncated_json": (
+                len(continuation) >= int(model_config["max_new_tokens"])
+                and strict is None
+            ),
+            "malformed_object": isinstance(decoded_json, dict) and strict is None,
             "generation_seconds": time.perf_counter() - started,
             "decision_exact": field_exact["decision"],
             "tools_exact": field_exact["tools"],
@@ -185,6 +297,10 @@ def main() -> int:
         "metrics_by_task_family": {
             family: summarize([row for row in rows if row["task_family"] == family])
             for family in sorted({row["task_family"] for row in rows})
+        },
+        "metrics_by_domain_group": {
+            group: summarize([row for row in rows if domain_group(row["domain"]) == group])
+            for group in sorted({domain_group(row["domain"]) for row in rows})
         },
     }
     (args.output / "summary_internal_calibration.json").write_text(
