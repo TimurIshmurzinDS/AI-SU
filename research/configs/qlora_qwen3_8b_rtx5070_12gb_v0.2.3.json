@@ -1,0 +1,114 @@
+{
+  "schema": "ai-energy-qlora-config/v3",
+  "version": "v0.2.3",
+  "architecture": "deterministic-envelope",
+  "snapshot_id": "research-v0.2-9a38b76d8f5d0228",
+  "dataset": {
+    "manifest": "research/datasets/sft-v0.2.3/manifest.json",
+    "manifest_sha256": "468a27f1e0c3f5900675227e971cb046b405d6b7c2bef5978dc551b3e9e53768",
+    "train": "research/datasets/sft-v0.2.3/train.jsonl",
+    "validation": "research/datasets/sft-v0.2.3/validation.jsonl",
+    "train_examples": 4711,
+    "validation_examples": 40,
+    "validation_role": "internal calibration; never frozen DEV",
+    "leakage_safe_grouping": "zero train/calibration entity, asset, evidence and derivation overlap"
+  },
+  "benchmark": {
+    "dev": "NOT_AUTHORIZED_BEFORE_INTERNAL_CALIBRATION_PASS",
+    "final_test": "EXPOSED_HISTORICAL_DO_NOT_USE",
+    "contract_note": "v0.2.3 semantic model response is assembled into the external six-key envelope before methodologically compatible scoring"
+  },
+  "response_contract": {
+    "path": "research/training/v0.2.3/response_contract.json",
+    "sha256": "4e06acae0fdf2ab0b586c4b8f23995ccc043abc4a6c934cffc6ca45b307b6aa7"
+  },
+  "model": {
+    "base_model": "Qwen/Qwen3-8B",
+    "revision": "b968826d9c46dd6066d109eabc6255188de91218",
+    "tokenizer_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+    "trust_remote_code": false,
+    "attn_implementation": "sdpa",
+    "torch_dtype": "bfloat16"
+  },
+  "hardware_target": {
+    "gpu": "NVIDIA GeForce RTX 5070",
+    "vram_bytes": 12820480000,
+    "single_gpu": true
+  },
+  "quantization": {
+    "load_in_4bit": true,
+    "bnb_4bit_quant_type": "nf4",
+    "bnb_4bit_use_double_quant": true,
+    "bnb_4bit_compute_dtype": "bfloat16"
+  },
+  "lora": {
+    "r": 8,
+    "lora_alpha": 16,
+    "lora_dropout": 0.05,
+    "bias": "none",
+    "task_type": "CAUSAL_LM",
+    "target_modules": ["q_proj", "k_proj", "v_proj", "o_proj"]
+  },
+  "sampling": {
+    "enabled": false,
+    "method": "reproducible_ordinary_shuffle",
+    "seed": 20260928,
+    "weighted_sampling": false
+  },
+  "tokenization": {
+    "use_model_chat_template": true,
+    "enable_thinking": false,
+    "max_sequence_length": 448,
+    "max_target_tokens": 96,
+    "packing": false,
+    "train_on_assistant_responses_only": true,
+    "hidden_chain_of_thought": false,
+    "audit_p99_sequence_tokens": 367,
+    "audit_max_sequence_tokens": 401,
+    "audit_p99_target_tokens": 77,
+    "audit_max_target_tokens": 84
+  },
+  "training": {
+    "seed": 20260928,
+    "num_train_epochs": 1,
+    "per_device_train_batch_size": 1,
+    "per_device_eval_batch_size": 1,
+    "gradient_accumulation_steps": 16,
+    "gradient_checkpointing": true,
+    "torch_empty_cache_steps": 1,
+    "learning_rate": 0.00005,
+    "lr_scheduler_type": "cosine",
+    "warmup_ratio": 0.05,
+    "weight_decay": 0.01,
+    "max_grad_norm": 1.0,
+    "optim": "paged_adamw_8bit",
+    "bf16": true,
+    "fp16": false,
+    "eval_strategy": "steps",
+    "eval_steps": 100,
+    "save_strategy": "steps",
+    "save_steps": 100,
+    "save_total_limit": 4,
+    "load_best_model_at_end": false,
+    "resume_from_checkpoint": "NONE_FOR_FRESH_SMOKE"
+  },
+  "smoke": {
+    "optimizer_steps": 100,
+    "fresh_adapter": true,
+    "hard_gate": {
+      "internal_json_parse_rate_min": 0.99,
+      "schema_complete_rate_min": 0.99,
+      "unknown_evidence_aliases": 0,
+      "real_machine_ids_emitted": 0,
+      "truncations": 0,
+      "id_repetition_loops": 0,
+      "empty_or_crash_outputs": 0,
+      "single_decision_collapse": false
+    }
+  },
+  "outputs": {
+    "checkpoint_directory": "research/checkpoints/qwen3-8b-qlora-v0.2.3/smoke-100",
+    "logging_directory": "research/runs/qwen3-8b-qlora-v0.2.3/smoke-100"
+  },
+  "status": "DETERMINISTIC_ENVELOPE_PREFLIGHT_PASS_SMOKE_NOT_STARTED"
+}
