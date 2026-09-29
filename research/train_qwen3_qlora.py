@@ -246,7 +246,8 @@ def main() -> int:
         help="Immutable JSONL sample plan. Takes precedence over config sampling weights.",
     )
     args = parser.parse_args()
-    config = json.loads(args.config.read_text(encoding="utf-8"))
+    config_path = args.config.resolve()
+    config = json.loads(config_path.read_text(encoding="utf-8"))
     output_dir = (args.output_dir or ROOT / config["outputs"]["checkpoint_directory"]).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = output_dir / "run_manifest.json"
@@ -261,8 +262,12 @@ def main() -> int:
     sessions.append(session)
     manifest = {
         "schema": "ai-energy-qlora-run/v1", "status": "RUNNING",
-        "snapshot_id": config["snapshot_id"], "config": args.config.relative_to(ROOT).as_posix(),
-        "config_sha256": sha(args.config), "dataset_manifest_sha256": config["dataset"]["manifest_sha256"],
+        "snapshot_id": config["snapshot_id"],
+        "config": (
+            config_path.relative_to(ROOT).as_posix()
+            if config_path.is_relative_to(ROOT) else config_path.as_posix()
+        ),
+        "config_sha256": sha(config_path), "dataset_manifest_sha256": config["dataset"]["manifest_sha256"],
         "benchmark_manifest_sha256": config["benchmark"]["manifest_sha256"],
         "base_model": config["model"]["base_model"], "model_revision": config["model"]["revision"],
         "tokenizer_revision": config["model"]["tokenizer_revision"],
