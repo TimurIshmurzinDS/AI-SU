@@ -30,6 +30,17 @@ from .adaptive_evidence import (
 )
 from .profiler import platform_snapshot, source_coverage
 from .evidence_validator import EvidenceValidator
+from .evidence_contract import (
+    build_evidence_state,
+    build_regeneration_user,
+    render_evidence_state,
+    safe_evidence_response,
+    validate_synthesis_draft,
+)
+from .prompts.claude_system import (
+    CLAUDE_SYSTEM_PROMPT_VERSION,
+    claude_synthesis_system,
+)
 from .retrieval import (
     data_catalog,
     describe_dataset,
@@ -1968,9 +1979,20 @@ SQL retrieval names и GraphDB evidence. Не придумывай внешни�
         question: str,
         evidence: dict[str, Any],
     ) -> tuple[str, dict[str, Any]]:
+        is_anthropic = str(
+            getattr(self.runtime, "provider", "") or ""
+        ).casefold() == "anthropic"
+        evidence_state = build_evidence_state(
+            question,
+            evidence,
+        )
+        evidence_state_block = render_evidence_state(
+            evidence_state
+        )
         user_payload = (
             "ORIGINAL QUESTION:\n"
             + question
+            + (("\n\n" + evidence_state_block) if is_anthropic else "")
             + "\n\nEVIDENCE BUNDLE:\n"
             + json.dumps(
                 evidence,
@@ -1979,9 +2001,14 @@ SQL retrieval names и GraphDB evidence. Не придумывай внешни�
             )
         )
 
+        synthesis_system = (
+            claude_synthesis_system(self.SYSTEM)
+            if is_anthropic
+            else self.SYSTEM
+        )
         text_value, meta = (
             self.runtime.invoke(
-                system=self.SYSTEM,
+                system=synthesis_system,
                 user=user_payload,
                 max_tokens=6000,
             )
@@ -2000,7 +2027,7 @@ SQL retrieval names и GraphDB evidence. Не придумывай внешни�
         }:
             continuation, continuation_meta = (
                 self.runtime.continue_text(
-                    system=self.SYSTEM,
+                    system=synthesis_system,
                     original_user=user_payload,
                     partial_answer=text_value,
                     max_tokens=3000,
@@ -2016,6 +2043,54 @@ SQL retrieval names и GraphDB evidence. Не придумывай внешни�
         meta["continuation"] = (
             continuation_meta
         )
+
+        if is_anthropic:
+            initial_violations = validate_synthesis_draft(
+                text_value,
+                evidence_state,
+            )
+            contract_meta: dict[str, Any] = {
+                "version": CLAUDE_SYSTEM_PROMPT_VERSION,
+                "evidence_state": evidence_state.as_dict(),
+                "initial_violations": [
+                    violation.as_dict()
+                    for violation in initial_violations
+                ],
+                "regeneration_attempted": False,
+                "status": "passed",
+            }
+
+            if initial_violations:
+                contract_meta["regeneration_attempted"] = True
+                regenerated, regeneration_meta = self.runtime.invoke(
+                    system=synthesis_system,
+                    user=build_regeneration_user(
+                        user_payload,
+                        text_value,
+                        initial_violations,
+                    ),
+                    max_tokens=6000,
+                )
+                remaining_violations = validate_synthesis_draft(
+                    regenerated,
+                    evidence_state,
+                )
+                contract_meta["regeneration"] = regeneration_meta
+                contract_meta["remaining_violations"] = [
+                    violation.as_dict()
+                    for violation in remaining_violations
+                ]
+
+                if remaining_violations:
+                    text_value = safe_evidence_response(
+                        evidence_state
+                    )
+                    contract_meta["status"] = "safe_fallback"
+                else:
+                    text_value = regenerated
+                    contract_meta["status"] = "regenerated"
+
+            meta["evidence_contract"] = contract_meta
 
         return text_value, meta
 
