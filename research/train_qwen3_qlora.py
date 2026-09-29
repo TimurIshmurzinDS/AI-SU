@@ -118,6 +118,55 @@ class StopAtStepCallback(TrainerCallback):
         return control
 
 
+class FixedPlanTelemetryCallback(TrainerCallback):
+    """Persist loss/runtime telemetry joined to the immutable sample-plan row."""
+
+    def __init__(self, plan_path: Path, output_path: Path):
+        self.plan_rows = {
+            int(row["optimizer_step"]): row for row in read_jsonl(plan_path)
+        }
+        self.output_path = output_path
+        self.output_path.parent.mkdir(parents=True, exist_ok=True)
+        existing = read_jsonl(output_path) if output_path.is_file() else []
+        self.logged_steps = {int(row["optimizer_step"]) for row in existing}
+
+    def on_log(self, args, state, control, logs=None, **kwargs):
+        logs = dict(logs or {})
+        step = int(state.global_step)
+        if "loss" not in logs or step in self.logged_steps:
+            return control
+        plan = self.plan_rows.get(step)
+        if plan is None:
+            raise RuntimeError(f"MISSING_FIXED_PLAN_TELEMETRY_STEP:{step}")
+        row = {
+            "schema": "ai-energy-fixed-plan-step-telemetry/v1",
+            "logged_at": utc_now(),
+            "optimizer_step": step,
+            "loss": logs.get("loss"),
+            "grad_norm": logs.get("grad_norm"),
+            "learning_rate": logs.get("learning_rate"),
+            "epoch": logs.get("epoch"),
+            "cuda_memory_allocated_bytes": (
+                int(torch.cuda.memory_allocated()) if torch.cuda.is_available() else None
+            ),
+            "cuda_max_memory_allocated_bytes": (
+                int(torch.cuda.max_memory_allocated()) if torch.cuda.is_available() else None
+            ),
+            "sample_plan": {
+                key: plan[key] for key in (
+                    "sampler", "micro_sample_start", "micro_sample_end_exclusive",
+                    "dataset_indices", "example_ids", "domains", "task_families",
+                    "decisions", "exact_target_signatures", "normalized_target_signatures",
+                    "structural_signatures", "tools_patterns",
+                )
+            },
+        }
+        with self.output_path.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+        self.logged_steps.add(step)
+        return control
+
+
 class DeterministicWeightedTrainer(Trainer):
     """Seed-pinned replacement sampler that is reproducible across resumes."""
 
@@ -333,11 +382,18 @@ def main() -> int:
             trainer_class = DeterministicWeightedTrainer
         else:
             trainer_class = Trainer
+        callbacks: list[TrainerCallback] = []
+        if args.stop_at_step:
+            callbacks.append(StopAtStepCallback(args.stop_at_step))
+        if args.sample_plan:
+            callbacks.append(FixedPlanTelemetryCallback(
+                args.sample_plan.resolve(), output_dir / "fixed_plan_step_telemetry.jsonl"
+            ))
         trainer = trainer_class(
             model=model, args=train_args, train_dataset=train_set, eval_dataset=eval_set,
             data_collator=AssistantOnlyCollator(tokenizer.pad_token_id),
             processing_class=tokenizer,
-            callbacks=([StopAtStepCallback(args.stop_at_step)] if args.stop_at_step else None),
+            callbacks=callbacks,
         )
         if fixed_indices is not None:
             trainer.fixed_sample_indices = fixed_indices
