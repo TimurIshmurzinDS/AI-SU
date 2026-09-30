@@ -1,0 +1,77 @@
+{
+  "schema": "ai-energy-grounded-sft/v9",
+  "version": "v0.3.0",
+  "created_at": "2026-09-30T22:02:29.495049+00:00",
+  "final_benchmark_used_for_generation": false,
+  "base_dataset": "sft-v0.2.8 (v0.3.0 TRAIN split curriculum + safety)",
+  "robustness_dataset": "sft-v0.2.9 TRAIN-only paraphrases",
+  "train_examples": 661,
+  "base_examples": 301,
+  "robustness_examples": 360,
+  "optimizer_steps": 12,
+  "base_family_counts_per_plan": {
+    "conflict_control": 12,
+    "dwh_observation_count": 12,
+    "eo_coverage": 12,
+    "generation_resolution": 12,
+    "gis_coverage": 12,
+    "hpp_hydrology_closure": 12,
+    "hpp_topology": 12,
+    "hydropower_aggregate": 12,
+    "insufficient_control": 12,
+    "linked_station_temporal_coverage": 12,
+    "ood_control": 12,
+    "platform_coverage": 12,
+    "source_ingestion_state": 12,
+    "temporal_semantics": 12
+  },
+  "robustness_pool_counts": {
+    "generation_absent": 6,
+    "hpp_hydrology_closure_positive": 6,
+    "hpp_topology_positive": 6,
+    "generation_present": 114,
+    "hpp_hydrology_closure_negative": 114,
+    "hpp_topology_negative": 114
+  },
+  "files": {
+    "train": {
+      "path": "research/datasets/sft-v0.3.0/train.jsonl",
+      "sha256": "4bf98c714378b14299b23e51494a50b7c08d67ea5647e8df5ca2159a39dc5a23"
+    },
+    "validation": {
+      "path": "research/datasets/sft-v0.3.0/validation.jsonl",
+      "sha256": "967c2f2f7d017a8c016a74f14beef9b9f8b99e6d89a70caa3cf9d97fd5130761"
+    },
+    "sample_plan": {
+      "path": "research/datasets/sft-v0.3.0/sample_plan.jsonl",
+      "sha256": "1e870d9fc8ef375348ce2f10c8768702fe013363d4c13b8cb19f687143b479a3"
+    }
+  },
+  "task_family_counts": {
+    "hpp_topology": 180,
+    "source_ingestion_state": 49,
+    "linked_station_temporal_coverage": 21,
+    "generation_resolution": 180,
+    "hpp_hydrology_closure": 180,
+    "platform_coverage": 1,
+    "conflict_control": 1,
+    "insufficient_control": 1,
+    "ood_control": 1,
+    "dwh_observation_count": 1,
+    "eo_coverage": 1,
+    "temporal_semantics": 1,
+    "hydropower_aggregate": 1,
+    "gis_coverage": 1,
+    "ALIAS_RESOLUTION": 2,
+    "TIME_SERIES_SUMMARY": 3,
+    "HYDROPOST_ANALYSIS": 6,
+    "WATER_QUALITY": 5,
+    "TEMPORAL_RETRIEVAL": 7,
+    "OUT_OF_SCOPE": 3,
+    "NUMERIC_RETRIEVAL": 4,
+    "PROVENANCE": 6,
+    "WATERBODY_RELATION": 3,
+    "EARTH_OBSERVATION": 2,
+    "SPATIAL": 1
+  }
+}
