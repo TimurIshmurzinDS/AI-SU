@@ -1,0 +1,39 @@
+{
+  "schema": "ai-energy-v024-targeted-calibration/v1",
+  "created_at": "2026-09-30T20:31:25.101914+00:00",
+  "tasks": 97,
+  "task_source": "final-test",
+  "dev_used": false,
+  "final_test_used": true,
+  "adapter": "research/checkpoints/qwen3-8b-qlora-v0.2.7/rules-40/checkpoint-10",
+  "semantic_projection": false,
+  "task_contract_v026": false,
+  "task_contract_v027": true,
+  "semantic_projection_v027": true,
+  "metrics": {
+    "decision_correct": 0.9587628865979382,
+    "answer_correct": 0.8762886597938144,
+    "entity_resolution_correct": 0.979381443298969,
+    "store_selection_correct": 0.9072164948453608,
+    "retrieval_success": 0.9484536082474226,
+    "provenance_correct": 0.979381443298969,
+    "numerical_correct": 0.9381443298969072,
+    "temporal_correct": 1.0,
+    "semantic_correct": 0.979381443298969,
+    "relation_correct": 0.979381443298969,
+    "faithful": 0.9587628865979382
+  },
+  "parse_errors": 2,
+  "alias_violations": 2,
+  "unsupported_taxonomy": {
+    "UNSUPPORTED_NUMBER": 6,
+    "UNDER_ABSTENTION": 1
+  },
+  "v026_metrics": {
+    "entity_coverage_correct": 0.9896907216494846,
+    "system_answer_correct": 0.8865979381443299,
+    "model_owned_quality": 0.9670103092783504,
+    "entity_rule": "expected relation entities must be a subset of resolved entities; query facility may also be present"
+  },
+  "gate_90_pass": false
+}
