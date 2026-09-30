@@ -6,6 +6,8 @@
   "private": true,
   "commit": "86e31823a05b23b1bfa236424d7581501d4c2e94",
   "commit_url": "https://huggingface.co/TimurIshmurzinDS/AI-Su-model-8b/commit/86e31823a05b23b1bfa236424d7581501d4c2e94",
+  "tag": "v0.3.0",
+  "tag_resolved_commit": "86e31823a05b23b1bfa236424d7581501d4c2e94",
   "adapter_file": "adapter_model.safetensors",
   "adapter_size_bytes": 30709192,
   "adapter_sha256_local": "8754444ee4de4a280b368de0b4a401ac695855cc4b3fffdf595a8a785453a5f9",
