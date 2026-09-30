@@ -30,6 +30,12 @@ from research.hf_finetuned_eval_v023 import prompt
 from research.semantic_evidence_projection_v026 import project_hpp_evidence
 from research.semantic_evidence_projection_v027 import project_evidence as project_evidence_v027
 from research.task_contract_v027 import augment_messages as add_v027_task_contract
+from research.evidence_contract_v028 import (
+    augment_messages as add_v028_task_contract,
+    corpus as v028_corpus,
+    project as project_evidence_v028,
+    retrieve as retrieve_evidence_v028,
+)
 from research.v023_response_contract import parse_internal_response
 
 CONFIG = ROOT / "research/configs/qlora_qwen3_8b_rtx5070_12gb_v0.2.4.json"
@@ -87,12 +93,24 @@ def main() -> int:
     parser.add_argument("--task-contract-v027", action="store_true")
     parser.add_argument("--semantic-projection-v027", action="store_true")
     parser.add_argument("--tasks-file", type=Path)
+    parser.add_argument("--contract-v028", action="store_true")
+    parser.add_argument("--benchmark-v030", choices=("train", "calibration", "final"))
+    parser.add_argument("--config", type=Path, default=CONFIG)
     parser.add_argument("--cache-dir", type=Path, default=ROOT / "research/model-cache")
     args = parser.parse_args()
-    config = json.loads(CONFIG.read_text(encoding="utf-8"))
+    config = json.loads(args.config.read_text(encoding="utf-8"))
     final_test_path = ROOT / "research/benchmarks/v0.2.1/system_bench_test.jsonl"
-    is_final_test = bool(args.tasks_file and args.tasks_file.resolve() == final_test_path.resolve())
-    if args.tasks_file:
+    v030_path = (
+        ROOT / f"research/benchmarks/v0.3.0/system_bench_{args.benchmark_v030}.jsonl"
+        if args.benchmark_v030 else None
+    )
+    is_final_test = bool(
+        (args.tasks_file and args.tasks_file.resolve() == final_test_path.resolve())
+        or args.benchmark_v030 == "final"
+    )
+    if v030_path:
+        tasks = read_jsonl(v030_path)
+    elif args.tasks_file:
         tasks = read_jsonl(args.tasks_file)
     elif args.task_source == "calibration":
         tasks = read_jsonl(TASKS)
@@ -106,7 +124,7 @@ def main() -> int:
         }
         tasks = [row for row in read_jsonl(PARENT_TASKS) if row["task_id"] in task_ids]
     snapshot = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
-    corpus = _evidence_corpus(snapshot)
+    corpus = v028_corpus(snapshot) if args.contract_v028 else _evidence_corpus(snapshot)
     args.output.mkdir(parents=True, exist_ok=True)
     tokenizer = AutoTokenizer.from_pretrained(
         config["model"]["base_model"], revision=config["model"]["tokenizer_revision"],
@@ -129,17 +147,24 @@ def main() -> int:
     model.eval()
     rows = []
     for index, task in enumerate(tasks, 1):
-        evidence = _structured_retrieval(task, corpus)
+        evidence = (
+            retrieve_evidence_v028(task, corpus)
+            if args.contract_v028 else _structured_retrieval(task, corpus)
+        )
         if args.semantic_projection:
             evidence = project_hpp_evidence(task, evidence)
         if args.semantic_projection_v027:
             evidence = project_evidence_v027(task, evidence)
+        if args.contract_v028:
+            evidence = project_evidence_v028(task, evidence)
         evidence = bound_evidence(evidence, tokenizer, 1400)
         messages, aliases, resolved = prompt(task, "E_QLORA_EVIDENCE_PIPELINE", evidence)
         if args.task_contract_v026:
             add_v026_task_contract(messages, task)
         if args.task_contract_v027:
             add_v027_task_contract(messages, task)
+        if args.contract_v028:
+            add_v028_task_contract(messages, task)
         input_ids = tokenizer.apply_chat_template(
             messages, tokenize=True, add_generation_prompt=True, enable_thinking=False, return_tensors="pt"
         ).to("cuda")
@@ -162,7 +187,8 @@ def main() -> int:
             prediction = {"decision": "INSUFFICIENT", "answer": raw, "citations": [], "tools": [], "resolved_entity_ids": resolved, "unsupported_claims": ["INVALID_INTERNAL_MODEL_OUTPUT"]}
             parse_error = f"{type(exc).__name__}:{exc}"
         row = {
-            "task_id": task["task_id"], "task_family": (task.get("group") or {}).get("task_family"),
+            "task_id": task["task_id"],
+            "task_family": task.get("task_family") or (task.get("group") or {}).get("task_family"),
             "query": task["query"], "expected": task.get("expected") or {},
             "evidence": evidence, "raw_response": raw, "continuation_token_ids": token_ids.tolist(),
             "internal_prediction": internal, "prediction": prediction, "parse_error": parse_error,
@@ -181,10 +207,13 @@ def main() -> int:
         "created_at": datetime.now(timezone.utc).isoformat(),
         "tasks": len(rows), "task_source": "final-test" if is_final_test else args.task_source,
         "dev_used": args.task_source == "dev", "final_test_used": is_final_test,
-        "adapter": args.adapter.as_posix(), "semantic_projection": args.semantic_projection,
+        "adapter": args.adapter.as_posix(), "config": args.config.as_posix(),
+        "semantic_projection": args.semantic_projection,
         "task_contract_v026": args.task_contract_v026,
         "task_contract_v027": args.task_contract_v027,
         "semantic_projection_v027": args.semantic_projection_v027,
+        "contract_v028": args.contract_v028,
+        "benchmark_v030": args.benchmark_v030,
         "metrics": {key: mean(rows, key) for key in (
             "decision_correct", "answer_correct", "entity_resolution_correct", "store_selection_correct",
             "retrieval_success", "provenance_correct", "numerical_correct", "temporal_correct",
@@ -194,7 +223,7 @@ def main() -> int:
         "alias_violations": sum(len(row["alias_violations"]) for row in rows),
         "unsupported_taxonomy": dict(taxonomy),
     }
-    if args.task_contract_v026 or args.task_contract_v027:
+    if args.task_contract_v026 or args.task_contract_v027 or args.contract_v028:
         per_row = []
         for row in rows:
             expected_ids = expected_entities({"expected": row["expected"]})
@@ -217,7 +246,8 @@ def main() -> int:
         }
     answer_gate = (
         summary.get("v026_metrics", {}).get("system_answer_correct")
-        if (args.task_contract_v026 or args.task_contract_v027) else summary["metrics"]["answer_correct"]
+        if (args.task_contract_v026 or args.task_contract_v027 or args.contract_v028)
+        else summary["metrics"]["answer_correct"]
     )
     summary["gate_90_pass"] = (
         answer_gate >= 0.9

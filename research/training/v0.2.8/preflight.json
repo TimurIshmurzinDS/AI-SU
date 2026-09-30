@@ -1,0 +1,267 @@
+{
+  "schema": "ai-energy-v028-preflight/v1",
+  "created_at": "2026-09-30T20:47:35.072199+00:00",
+  "config": "research/configs/qlora_qwen3_8b_rtx5070_12gb_v0.2.8.json",
+  "config_sha256": "d4a5d5277ccc5bdf6bfa9c0000c40501a69b8ab8f0e7d05fc3419d9758b6928f",
+  "checks": {
+    "dataset_manifest_hash_matches_config": true,
+    "benchmark_manifest_hash_matches_config": true,
+    "dataset_train_hash_matches_manifest": true,
+    "dataset_validation_hash_matches_manifest": true,
+    "dataset_sample_plan_hash_matches_manifest": true,
+    "all_targets_full_four_key_json": true,
+    "no_sequence_truncation": true,
+    "sample_plan_has_50_steps": true,
+    "sample_plan_has_800_micro_samples": true,
+    "all_14_benchmark_families_present": true,
+    "every_benchmark_family_sampled_each_step": true,
+    "sealed_final_not_dataset_input": true
+  },
+  "passed": true,
+  "train_examples": 301,
+  "max_sequence_tokens": 779,
+  "supervised_tokens": {
+    "min": 26,
+    "max": 99
+  },
+  "curriculum_families": [
+    "conflict_control",
+    "dwh_observation_count",
+    "eo_coverage",
+    "generation_resolution",
+    "gis_coverage",
+    "hpp_hydrology_closure",
+    "hpp_topology",
+    "hydropower_aggregate",
+    "insufficient_control",
+    "linked_station_temporal_coverage",
+    "ood_control",
+    "platform_coverage",
+    "source_ingestion_state",
+    "temporal_semantics"
+  ],
+  "sampled_curriculum_family_counts": {
+    "conflict_control": 50,
+    "dwh_observation_count": 50,
+    "eo_coverage": 50,
+    "generation_resolution": 50,
+    "gis_coverage": 50,
+    "hpp_hydrology_closure": 50,
+    "hpp_topology": 50,
+    "hydropower_aggregate": 50,
+    "insufficient_control": 50,
+    "linked_station_temporal_coverage": 50,
+    "ood_control": 50,
+    "platform_coverage": 50,
+    "source_ingestion_state": 50,
+    "temporal_semantics": 50
+  },
+  "sampled_family_counts": {
+    "ALIAS_RESOLUTION": 2,
+    "EARTH_OBSERVATION": 8,
+    "HYDROPOST_ANALYSIS": 8,
+    "NUMERIC_RETRIEVAL": 7,
+    "OUT_OF_SCOPE": 5,
+    "PROVENANCE": 10,
+    "SPATIAL": 2,
+    "TEMPORAL_RETRIEVAL": 10,
+    "TIME_SERIES_SUMMARY": 6,
+    "WATERBODY_RELATION": 9,
+    "WATER_QUALITY": 7,
+    "conflict_control": 50,
+    "dwh_observation_count": 50,
+    "eo_coverage": 50,
+    "generation_resolution": 50,
+    "gis_coverage": 50,
+    "hpp_hydrology_closure": 50,
+    "hpp_topology": 50,
+    "hydropower_aggregate": 50,
+    "insufficient_control": 50,
+    "linked_station_temporal_coverage": 50,
+    "ood_control": 50,
+    "platform_coverage": 50,
+    "source_ingestion_state": 76,
+    "temporal_semantics": 50
+  },
+  "fixed_plan": {
+    "path": "C:/Users/Timur/Desktop/AI-For-Energy/research/datasets/sft-v0.2.8/sample_plan.jsonl",
+    "sha256": "3d9fac952b7851540b82192706a2c115ccf90c8c41de3f5e18fbeb47671fc870",
+    "sampler": "v028_one_per_family_plus_two_safety",
+    "optimizer_steps": 50,
+    "micro_samples_per_step": 16,
+    "micro_samples": 800,
+    "unique_dataset_indices": 205,
+    "resume_contract": "Trainer replays the identical flattened sampler sequence; on checkpoint resume, Transformers skips global_step * gradient_accumulation_steps micro-batches."
+  },
+  "invalid_target_ids": [],
+  "decoded_supervised_span_sample": [
+    {
+      "example_id": "v028-sb3-00a2174e446de653",
+      "task_family": "hpp_topology",
+      "prompt_boundary": 394,
+      "supervised_token_count_including_eos": 58,
+      "decoded_supervised_span": "{\"decision\":\"INSUFFICIENT\",\"answer\":\"river_relations=none;reservoir_relations=none;blockers=NO_SOURCE_BACKED_HPP_RIVER_RELATION,NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\",\"evidence_refs\":[\"E1\"],\"unsupported_claims\":[]}"
+    },
+    {
+      "example_id": "v028-sb3-00ba750e6d24bad3",
+      "task_family": "source_ingestion_state",
+      "prompt_boundary": 279,
+      "supervised_token_count_including_eos": 36,
+      "decoded_supervised_span": "{\"decision\":\"SATISFIED\",\"answer\":\"asset_count=34;status=READY_WITH_BLOCKERS\",\"evidence_refs\":[\"E1\"],\"unsupported_claims\":[]}"
+    },
+    {
+      "example_id": "v028-sb3-018c111db162bae6",
+      "task_family": "linked_station_temporal_coverage",
+      "prompt_boundary": 454,
+      "supervised_token_count_including_eos": 74,
+      "decoded_supervised_span": "{\"decision\":\"SATISFIED\",\"answer\":\"role=RELATED_SAME_RIVER;period_start=2024-03-04;period_end=2026-09-07;parameters=critical_level,discharge,water_level,water_level_change\",\"evidence_refs\":[\"E1\"],\"unsupported_claims\":[]}"
+    },
+    {
+      "example_id": "v028-sb3-01b11bde0bdf799f",
+      "task_family": "generation_resolution",
+      "prompt_boundary": 406,
+      "supervised_token_count_including_eos": 65,
+      "decoded_supervised_span": "{\"decision\":\"SATISFIED\",\"answer\":\"fact_count=2;period_start_year=2024;period_end_year=2025;resolutions=ANNUAL;sources=KEGOC;units=million_kWh\",\"evidence_refs\":[\"E1\"],\"unsupported_claims\":[]}"
+    },
+    {
+      "example_id": "v028-sb3-04f779b9f19c2d12",
+      "task_family": "hpp_hydrology_closure",
+      "prompt_boundary": 385,
+      "supervised_token_count_including_eos": 52,
+      "decoded_supervised_span": "{\"decision\":\"INSUFFICIENT\",\"answer\":\"station_roles=none;blockers=NO_SOURCE_BACKED_HPP_RIVER_RELATION,NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\",\"evidence_refs\":[\"E1\"],\"unsupported_claims\":[]}"
+    },
+    {
+      "example_id": "v028-sb3-066452628a374165",
+      "task_family": "hpp_hydrology_closure",
+      "prompt_boundary": 400,
+      "supervised_token_count_including_eos": 52,
+      "decoded_supervised_span": "{\"decision\":\"INSUFFICIENT\",\"answer\":\"station_roles=none;blockers=NO_SOURCE_BACKED_HPP_RIVER_RELATION,NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\",\"evidence_refs\":[\"E1\"],\"unsupported_claims\":[]}"
+    },
+    {
+      "example_id": "v028-sb3-06f763545d8eb525",
+      "task_family": "linked_station_temporal_coverage",
+      "prompt_boundary": 452,
+      "supervised_token_count_including_eos": 74,
+      "decoded_supervised_span": "{\"decision\":\"SATISFIED\",\"answer\":\"role=RELATED_SAME_RIVER;period_start=2024-03-04;period_end=2026-09-07;parameters=critical_level,discharge,water_level,water_level_change\",\"evidence_refs\":[\"E1\"],\"unsupported_claims\":[]}"
+    },
+    {
+      "example_id": "v028-sb3-070091a9eb287bb5",
+      "task_family": "hpp_hydrology_closure",
+      "prompt_boundary": 397,
+      "supervised_token_count_including_eos": 52,
+      "decoded_supervised_span": "{\"decision\":\"INSUFFICIENT\",\"answer\":\"station_roles=none;blockers=NO_SOURCE_BACKED_HPP_RIVER_RELATION,NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\",\"evidence_refs\":[\"E1\"],\"unsupported_claims\":[]}"
+    },
+    {
+      "example_id": "v028-sb3-07cf757c66b0ea02",
+      "task_family": "hpp_hydrology_closure",
+      "prompt_boundary": 403,
+      "supervised_token_count_including_eos": 52,
+      "decoded_supervised_span": "{\"decision\":\"INSUFFICIENT\",\"answer\":\"station_roles=none;blockers=NO_SOURCE_BACKED_HPP_RIVER_RELATION,NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\",\"evidence_refs\":[\"E1\"],\"unsupported_claims\":[]}"
+    },
+    {
+      "example_id": "v028-sb3-088651b487682dee",
+      "task_family": "generation_resolution",
+      "prompt_boundary": 441,
+      "supervised_token_count_including_eos": 80,
+      "decoded_supervised_span": "{\"decision\":\"SATISFIED\",\"answer\":\"fact_count=11;period_start_year=2024;period_end_year=2026;resolutions=ANNUAL,QUARTERLY;sources=KEGOC,kz-renewable-registry-hydro;units=million_kWh\",\"evidence_refs\":[\"E1\"],\"unsupported_claims\":[]}"
+    },
+    {
+      "example_id": "v028-sb3-0a7bd0a045b9d1bd",
+      "task_family": "platform_coverage",
+      "prompt_boundary": 290,
+      "supervised_token_count_including_eos": 52,
+      "decoded_supervised_span": "{\"decision\":\"SATISFIED\",\"answer\":\"dwh_tables=24;dwh_views=25;gis_features=117;semantic_triples=4371\",\"evidence_refs\":[\"E1\"],\"unsupported_claims\":[]}"
+    },
+    {
+      "example_id": "v028-sb3-0b0a46e2b346e8e4",
+      "task_family": "generation_resolution",
+      "prompt_boundary": 402,
+      "supervised_token_count_including_eos": 79,
+      "decoded_supervised_span": "{\"decision\":\"SATISFIED\",\"answer\":\"fact_count=6;period_start_year=2024;period_end_year=2025;resolutions=ANNUAL,QUARTERLY;sources=KEGOC,kz-renewable-registry-hydro;units=million_kWh\",\"evidence_refs\":[\"E1\"],\"unsupported_claims\":[]}"
+    },
+    {
+      "example_id": "v028-sb3-0b28297fbce002a7",
+      "task_family": "generation_resolution",
+      "prompt_boundary": 411,
+      "supervised_token_count_including_eos": 65,
+      "decoded_supervised_span": "{\"decision\":\"SATISFIED\",\"answer\":\"fact_count=1;period_start_year=2025;period_end_year=2025;resolutions=ANNUAL;sources=KEGOC;units=million_kWh\",\"evidence_refs\":[\"E1\"],\"unsupported_claims\":[]}"
+    },
+    {
+      "example_id": "v028-sb3-0d2abaaf2c6009b3",
+      "task_family": "hpp_topology",
+      "prompt_boundary": 363,
+      "supervised_token_count_including_eos": 58,
+      "decoded_supervised_span": "{\"decision\":\"INSUFFICIENT\",\"answer\":\"river_relations=none;reservoir_relations=none;blockers=NO_SOURCE_BACKED_HPP_RIVER_RELATION,NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\",\"evidence_refs\":[\"E1\"],\"unsupported_claims\":[]}"
+    },
+    {
+      "example_id": "v028-sb3-0fbf69d8352a6c13",
+      "task_family": "generation_resolution",
+      "prompt_boundary": 437,
+      "supervised_token_count_including_eos": 79,
+      "decoded_supervised_span": "{\"decision\":\"SATISFIED\",\"answer\":\"fact_count=8;period_start_year=2024;period_end_year=2026;resolutions=ANNUAL,QUARTERLY;sources=KEGOC,kz-renewable-registry-hydro;units=million_kWh\",\"evidence_refs\":[\"E1\"],\"unsupported_claims\":[]}"
+    },
+    {
+      "example_id": "v028-sb3-0fc8be1e2a0ae53c",
+      "task_family": "generation_resolution",
+      "prompt_boundary": 420,
+      "supervised_token_count_including_eos": 69,
+      "decoded_supervised_span": "{\"decision\":\"SATISFIED\",\"answer\":\"fact_count=9;period_start_year=2024;period_end_year=2026;resolutions=QUARTERLY;sources=kz-renewable-registry-hydro;units=none\",\"evidence_refs\":[\"E1\"],\"unsupported_claims\":[]}"
+    },
+    {
+      "example_id": "v028-sb3-1108515528ec3566",
+      "task_family": "hpp_topology",
+      "prompt_boundary": 358,
+      "supervised_token_count_including_eos": 58,
+      "decoded_supervised_span": "{\"decision\":\"INSUFFICIENT\",\"answer\":\"river_relations=none;reservoir_relations=none;blockers=NO_SOURCE_BACKED_HPP_RIVER_RELATION,NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\",\"evidence_refs\":[\"E1\"],\"unsupported_claims\":[]}"
+    },
+    {
+      "example_id": "v028-sb3-13f0102133d5e677",
+      "task_family": "generation_resolution",
+      "prompt_boundary": 402,
+      "supervised_token_count_including_eos": 65,
+      "decoded_supervised_span": "{\"decision\":\"SATISFIED\",\"answer\":\"fact_count=2;period_start_year=2024;period_end_year=2025;resolutions=ANNUAL;sources=KEGOC;units=million_kWh\",\"evidence_refs\":[\"E1\"],\"unsupported_claims\":[]}"
+    },
+    {
+      "example_id": "v028-sb3-15755c2def29ac02",
+      "task_family": "hpp_topology",
+      "prompt_boundary": 395,
+      "supervised_token_count_including_eos": 58,
+      "decoded_supervised_span": "{\"decision\":\"INSUFFICIENT\",\"answer\":\"river_relations=none;reservoir_relations=none;blockers=NO_SOURCE_BACKED_HPP_RIVER_RELATION,NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\",\"evidence_refs\":[\"E1\"],\"unsupported_claims\":[]}"
+    },
+    {
+      "example_id": "v028-sb3-16b2224269d71062",
+      "task_family": "hpp_topology",
+      "prompt_boundary": 381,
+      "supervised_token_count_including_eos": 58,
+      "decoded_supervised_span": "{\"decision\":\"INSUFFICIENT\",\"answer\":\"river_relations=none;reservoir_relations=none;blockers=NO_SOURCE_BACKED_HPP_RIVER_RELATION,NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\",\"evidence_refs\":[\"E1\"],\"unsupported_claims\":[]}"
+    },
+    {
+      "example_id": "v028-sb3-1a65f8b7b66324c6",
+      "task_family": "hpp_hydrology_closure",
+      "prompt_boundary": 396,
+      "supervised_token_count_including_eos": 52,
+      "decoded_supervised_span": "{\"decision\":\"INSUFFICIENT\",\"answer\":\"station_roles=none;blockers=NO_SOURCE_BACKED_HPP_RIVER_RELATION,NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\",\"evidence_refs\":[\"E1\"],\"unsupported_claims\":[]}"
+    },
+    {
+      "example_id": "v028-sb3-1b3415349c83f7a3",
+      "task_family": "source_ingestion_state",
+      "prompt_boundary": 285,
+      "supervised_token_count_including_eos": 33,
+      "decoded_supervised_span": "{\"decision\":\"SATISFIED\",\"answer\":\"asset_count=2;status=REFERENCE_READY\",\"evidence_refs\":[\"E1\"],\"unsupported_claims\":[]}"
+    },
+    {
+      "example_id": "v028-sb3-1bbea6f119256909",
+      "task_family": "source_ingestion_state",
+      "prompt_boundary": 288,
+      "supervised_token_count_including_eos": 36,
+      "decoded_supervised_span": "{\"decision\":\"SATISFIED\",\"answer\":\"asset_count=34;status=READY_WITH_BLOCKERS\",\"evidence_refs\":[\"E1\"],\"unsupported_claims\":[]}"
+    },
+    {
+      "example_id": "v028-sb3-1bfe1aaf18ac1e35",
+      "task_family": "hpp_topology",
+      "prompt_boundary": 363,
+      "supervised_token_count_including_eos": 58,
+      "decoded_supervised_span": "{\"decision\":\"INSUFFICIENT\",\"answer\":\"river_relations=none;reservoir_relations=none;blockers=NO_SOURCE_BACKED_HPP_RIVER_RELATION,NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION\",\"evidence_refs\":[\"E1\"],\"unsupported_claims\":[]}"
+    }
+  ]
+}
