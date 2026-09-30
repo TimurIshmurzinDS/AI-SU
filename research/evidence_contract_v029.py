@@ -3,10 +3,16 @@ from __future__ import annotations
 
 from typing import Any
 
-from research.evidence_contract_v028 import corpus, project, retrieve
+from research.evidence_contract_v028 import (
+    augment_messages as augment_v028_messages,
+    corpus,
+    project,
+    retrieve,
+)
 
 
 def augment_messages(messages: list[dict[str, str]], task: dict[str, Any]) -> None:
+    augment_v028_messages(messages, task)
     family = str(task.get("task_family") or (task.get("group") or {}).get("task_family") or "")
     instructions = {
         "hpp_topology": (

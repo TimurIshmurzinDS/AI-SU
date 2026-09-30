@@ -1,0 +1,56 @@
+{
+  "schema": "ai-energy-evaluation-contract/v1",
+  "version": "v0.3.0-balanced-replay-final",
+  "status": "FROZEN_BEFORE_FINAL_TEST",
+  "frozen_at": "2026-10-01T03:23:42.2387400+05:00",
+  "candidate": {
+    "path": "research/checkpoints/qwen3-8b-qlora-v0.3.0/balanced-replay-12/final-adapter",
+    "adapter_sha256": "8754444ee4de4a280b368de0b4a401ac695855cc4b3fffdf595a8a785453a5f9",
+    "parent": "research/checkpoints/qwen3-8b-qlora-v0.2.9/robustness-20/final-adapter"
+  },
+  "training_contract": {
+    "config_path": "research/configs/qlora_qwen3_8b_rtx5070_12gb_v0.3.0.json",
+    "config_sha256": "71cf3da183fdc623a4ab1ce1976b22a1a24d912d33f31b52b43df77b44f22294",
+    "sample_plan_path": "research/datasets/sft-v0.3.0/sample_plan.jsonl",
+    "sample_plan_sha256": "1e870d9fc8ef375348ce2f10c8768702fe013363d4c13b8cb19f687143b479a3",
+    "optimizer_steps": 12
+  },
+  "evaluator": {
+    "path": "research/hf_targeted_eval_v024.py",
+    "sha256": "788ffb2c0f5690db25181f3ea9fd97b9f9ed48b59d252af35d1ca82f5a20ad18",
+    "evidence_contract_path": "research/evidence_contract_v029.py",
+    "evidence_contract_sha256": "ca7f3d0395b2225ca16c44f23955cf54124597bd1c529b09324065ee10753c7e",
+    "arguments": ["--contract-v029", "--benchmark-v040", "final", "--schema-retry"],
+    "generation": "greedy; enable_thinking=false; max_new_tokens=128; retry only after strict schema parse failure"
+  },
+  "benchmark": {
+    "manifest_path": "research/benchmarks/v0.4.0/manifest.json",
+    "manifest_sha256": "54a296e0a852ef8d6f762e4489cf02e20b5691429052157a366cbfac6348ae47",
+    "final_path": "research/benchmarks/v0.4.0/system_bench_final.jsonl",
+    "final_sha256": "1b97f81b815f6610510740f6ed2b65454613d208211298a9a18952e28b2552f7",
+    "final_tasks": 68,
+    "final_outputs_seen_before_freeze": false
+  },
+  "selection_evidence": {
+    "calibration_path": "research/runs/calibration-v0.3.0/composed-contract/summary.json",
+    "calibration_sha256": "c7eb7a1550f64415e6f60357356c36c7d5fc8bb712f890af4cf8726d5bc37b45",
+    "calibration_raw_predictions_sha256": "59912f939cf57f8cd0a5c01987c6340d32ccfaefeaf834f4977b701e43ccd785",
+    "calibration_tasks": 82,
+    "system_answer_correct": 0.9878048780487805,
+    "model_owned_quality": 0.9975609756097562,
+    "faithful": 1.0,
+    "parse_errors": 0,
+    "alias_violations": 0
+  },
+  "hard_gate": {
+    "system_answer_correct_min": 0.9,
+    "model_owned_quality_min": 0.9,
+    "faithful_required": 1.0,
+    "parse_errors_required": 0,
+    "alias_violations_required": 0
+  },
+  "prohibitions": [
+    "Do not change scorer, retrieval, projection, prompt, generation, parser, evidence contract or candidate after viewing FINAL TEST.",
+    "Do not run FINAL TEST more than once for this frozen candidate."
+  ]
+}
