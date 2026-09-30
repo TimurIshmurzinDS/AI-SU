@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+from datetime import datetime, timezone
 from pathlib import Path
 
 
@@ -28,11 +29,74 @@ def main() -> None:
     if snapshot.get("restore_verification") != "VERIFIED":
         raise SystemExit("Deployment snapshot restore is not VERIFIED.")
 
-    restore_target = SNAPSHOT / "restore_deployment_snapshot.ps1"
-    shutil.copy2(ROOT / "scripts" / "restore_deployment_snapshot.ps1", restore_target)
-    snapshot["files"][restore_target.name] = {
-        "sha256": sha(restore_target), "bytes": restore_target.stat().st_size
+    script_names = (
+        "restore_deployment_snapshot.ps1",
+        "restore_deployment_snapshot.sh",
+        "install_windows.ps1",
+        "install_ubuntu.sh",
+        "build_qgis_project.ps1",
+        "build_qgis_project.sh",
+    )
+    for name in script_names:
+        target = SNAPSHOT / name
+        shutil.copy2(ROOT / "scripts" / name, target)
+
+    runtime_sources = {
+        ROOT / "qgis" / "data" / "generated": SNAPSHOT / "gis" / "qgis-data",
+        ROOT / "mapshape": SNAPSHOT / "gis" / "mapshape",
+        ROOT / "AI-For-Energy-parser" / "tessdata": SNAPSHOT / "ocr" / "tessdata",
     }
+    for source, target in runtime_sources.items():
+        if not source.is_dir():
+            raise SystemExit(f"Required runtime asset directory is missing: {source}")
+        if target.exists():
+            shutil.rmtree(target)
+        shutil.copytree(source, target)
+
+    qgis_project_source = ROOT / "qgis" / "projects" / "energy_kz.qgz"
+    if not qgis_project_source.is_file():
+        raise SystemExit(f"Required QGIS project is missing: {qgis_project_source}")
+    qgis_project_target = SNAPSHOT / "gis" / "energy_kz.qgz"
+    qgis_project_target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(qgis_project_source, qgis_project_target)
+
+    graphdb_license_source = ROOT / "AI-For-Energy-parser" / "secrets" / "graphdb.license"
+    if graphdb_license_source.is_file():
+        graphdb_license_target = SNAPSHOT / "licenses" / "graphdb.license"
+        graphdb_license_target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(graphdb_license_source, graphdb_license_target)
+
+    source_bundle = ROOT / "transfer" / "AI-For-Energy-source.zip"
+    if source_bundle.is_file():
+        shutil.copy2(source_bundle, OUT / source_bundle.name)
+
+    snapshot["bundle_revision"] = "v2"
+    snapshot["bundle_finalized_at"] = datetime.now(timezone.utc).isoformat()
+    snapshot["runtime_assets"] = {
+        "qgis_generated_layers": len(list((SNAPSHOT / "gis" / "qgis-data").glob("*.geojson"))),
+        "qgis_project": "gis/energy_kz.qgz",
+        "basin_shapefile_bundle": "gis/mapshape",
+        "ocr_engine": "tesseract",
+        "ocr_languages": ["kaz", "rus", "eng"],
+        "ubuntu_installer": "install_ubuntu.sh",
+        "windows_installer": "install_windows.ps1",
+        "source_bundle": (
+            "AI-For-Energy-source.zip" if source_bundle.is_file() else None
+        ),
+        "graphdb_license_in_private_bundle": graphdb_license_source.is_file(),
+    }
+    snapshot["files"] = {
+        relative: metadata
+        for relative, metadata in snapshot["files"].items()
+        if "/" not in relative
+    }
+    for path in sorted(SNAPSHOT.rglob("*")):
+        if path.is_file() and path != SNAPSHOT_MANIFEST:
+            relative = path.relative_to(SNAPSHOT).as_posix()
+            snapshot["files"][relative] = {
+                "sha256": sha(path), "bytes": path.stat().st_size
+            }
+    snapshot["runtime_asset_verification"] = "VERIFIED"
     SNAPSHOT_MANIFEST.write_text(
         json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
@@ -43,12 +107,13 @@ def main() -> None:
 
 ## Deployment snapshot
 
-`deployment_snapshot/` is a private, restore-verified hand-off of the current application data layer. Its immutable manifest records 404,501 rows across 24 physical DWH tables (plus 25 views) and 22,767 GraphDB triples across four named graphs. It excludes the application user/authentication database.
+`deployment_snapshot/` is a private, restore-verified hand-off of the current application data layer. Its immutable manifest records 404,501 rows across 24 physical DWH tables (plus 25 views) and 22,767 GraphDB triples across four named graphs. It also carries the generated GIS/QGIS layers, basin shapefile bundle, QGIS project, Tesseract `kaz`/`rus`/`eng` language data and Windows/Ubuntu restore launchers. It excludes the application user/authentication database and access tokens.
 
-Place the extracted dataset directory beside the AI-For-Energy source/image bundles. The Windows one-command installer discovers `ai-energy-deployment-snapshot.json`, checks SHA-256 hashes, creates the GraphDB repository when needed, restores both stores and verifies counts before starting the application.
+The private repository also carries `AI-For-Energy-source.zip`, generated from the matching immutable Git commit. Place the extracted dataset directory beside that source bundle and any optional offline Docker image bundles. The one-command installers discover `ai-energy-deployment-snapshot.json`, check SHA-256 hashes, create the GraphDB repository when needed, restore both stores, install the OCR runtime, publish QGIS assets and verify counts before starting the application.
 """
-    if "## Deployment snapshot" not in card:
-        card_path.write_text(card.rstrip() + deployment + "\n", encoding="utf-8")
+    if "## Deployment snapshot" in card:
+        card = card.split("## Deployment snapshot", 1)[0].rstrip()
+    card_path.write_text(card + deployment + "\n", encoding="utf-8")
 
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     manifest["deployment_snapshot"] = {
@@ -59,6 +124,10 @@ Place the extracted dataset directory beside the AI-For-Energy source/image bund
         "dwh_views": snapshot["dwh"]["views"],
         "graphdb_total_triples": snapshot["graphdb"]["total_triples"],
         "graphdb_named_graphs": len(snapshot["graphdb"]["named_graph_counts"]),
+        "bundle_revision": snapshot["bundle_revision"],
+        "runtime_asset_verification": snapshot["runtime_asset_verification"],
+        "qgis_generated_layers": snapshot["runtime_assets"]["qgis_generated_layers"],
+        "ocr_languages": snapshot["runtime_assets"]["ocr_languages"],
     }
     manifest["files"] = {}
     for path in sorted(OUT.rglob("*")):

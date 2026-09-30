@@ -120,6 +120,12 @@ def main() -> int:
         "validation_examples": manifest["splits"]["validation"]["examples"],
         "dwh_table_rows_sum": manifest["deployment_snapshot"]["dwh_table_rows_sum"],
         "graphdb_total_triples": manifest["deployment_snapshot"]["graphdb_total_triples"],
+        "raw_assets_included": bool(manifest.get("safety", {}).get("raw_assets_included")),
+        "private_source_files": int(manifest.get("private_source_archive", {}).get("files", 0)),
+        "private_source_bytes": int(manifest.get("private_source_archive", {}).get("source_bytes", 0)),
+        "package_bytes": sum(
+            path.stat().st_size for path in package.rglob("*") if path.is_file()
+        ),
     }
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

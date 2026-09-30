@@ -96,11 +96,11 @@ The production Decision Agent is Claude-only. The backend owns retrieval, calcul
 
 - Python 3.11 or 3.12;
 - Node.js compatible with `frontend/package.json`;
-- Docker Desktop for PostgreSQL, GraphDB, and optional QGIS services;
+- Docker Desktop on Windows or Docker Engine with Compose v2 on Ubuntu;
 - GraphDB licensing supplied locally when required by the selected image;
-- PowerShell 5.1 or newer on Windows.
+- PowerShell 5.1 or newer on Windows, or Ubuntu 22.04/24.04 with `sudo` access.
 
-The automated installer is intended for a local workstation. It does not make the deployment internet-safe and it never invents a GraphDB licence or an Anthropic key.
+The automated installers are intended for a local or loopback-bound demo host. They do not make the deployment internet-safe and they never invent a GraphDB licence or an Anthropic key.
 
 ### One-command Windows installation from a release bundle
 
@@ -110,7 +110,7 @@ Put these files in one directory:
 - `AI-For-Energy-docker-core-images.zip` (optional, useful offline);
 - `AI-For-Energy-docker-qgis-image.zip` (optional, only with QGIS);
 - the extracted private `AI-Su-dataset` hand-off or its ZIP (required for the current DWH/KG state);
-- your authorized `graphdb.license` (optional but required for GraphDB);
+- the authorized `graphdb.license` (already present in the approved private hand-off, or supply it separately when using another bundle);
 - a private `.env` (optional; use it only when you already configured `ANTHROPIC_API_KEY`).
 
 Open PowerShell in that directory and run one command:
@@ -127,8 +127,9 @@ If a private `.env` is present beside the ZIP files, the installer uses it witho
 4. installs the unified Python environment and frontend packages;
 5. creates Docker volume/network resources and starts PostgreSQL, DWH and available optional services;
 6. detects the deployment snapshot, verifies checksums, restores 404,501 DWH table rows and 22,767 GraphDB triples, and verifies the restored counts;
-7. starts FastAPI and Vite in hidden processes;
-8. waits for health endpoints and writes process logs to ignored `.runtime/`.
+7. restores the packaged QGIS/EO-derived layers, basin shapefile and OCR language data;
+8. starts FastAPI and Vite in hidden processes;
+9. waits for health endpoints and writes process logs to ignored `.runtime/`.
 
 The final URLs are `http://127.0.0.1:5173` and `http://127.0.0.1:8000/docs`. If GraphDB has no authorized licence, installation continues in degraded mode and prints an explicit warning.
 
@@ -139,6 +140,25 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install_windows.ps
 ```
 
 Run `Get-Help .\scripts\install_windows.ps1 -Detailed` or inspect the declared parameters for offline bundles, an explicit GraphDB licence path, install-only mode and dependency/image skips.
+
+### One-command Ubuntu installation
+
+Supported hosts are Ubuntu 22.04 and 24.04. Put the extracted private HF dataset and the source ZIP in one directory. The approved private hand-off already contains the authorized GraphDB licence; for a different hand-off, place `graphdb.license` beside the bundle. Then run:
+
+```bash
+sudo apt-get update && sudo apt-get install -y unzip && unzip -o AI-For-Energy-source.zip -d installed && chmod +x installed/AI-For-Energy/scripts/*.sh && installed/AI-For-Energy/scripts/install_ubuntu.sh --bundle-dir "$PWD" --include-qgis
+```
+
+From an existing private clone:
+
+```bash
+chmod +x scripts/*.sh
+./scripts/install_ubuntu.sh --bundle-dir /path/to/extracted/AI-Su-dataset --include-qgis
+```
+
+The Ubuntu installer installs Docker/Python/Node prerequisites and Tesseract with Kazakh, Russian and English language packs; generates missing secrets; restores and verifies DWH/KG; installs the packaged GIS/QGIS assets; creates a random initial administrator; and starts the loopback-bound application. Initial administrator credentials are written with mode `0600` to `.runtime/initial_admin.txt`. Access tokens and the Anthropic key remain in the server-only `.env` and are never part of Git/HF artifacts.
+
+The private deployment snapshot is sufficient to reproduce the current application-visible state: 404,501 DWH rows, 22,767 KG triples, the generated QGIS layers/project, basin geometry, EO-derived application layers and OCR language data. The optional full source/evidence archive is for reparsing and research provenance; it is not required to start the demo.
 
 ### Manual installation and troubleshooting
 

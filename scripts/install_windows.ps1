@@ -134,6 +134,10 @@ if (-not (Test-Path -LiteralPath $licenseTarget -PathType Leaf)) {
     }
     $licenseCandidates += (Join-Path $BundleDirectory "graphdb.license")
     $licenseCandidates += (Join-Path $BundleDirectory "KAZNU_GRAPHDB_FREE_v11.3.license")
+    $bundledLicense = Get-ChildItem -LiteralPath $BundleDirectory -Filter "graphdb.license" -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($bundledLicense) {
+        $licenseCandidates += $bundledLicense.FullName
+    }
     $sourceLicense = $licenseCandidates | Where-Object {
         Test-Path -LiteralPath $_ -PathType Leaf
     } | Select-Object -First 1
@@ -184,12 +188,21 @@ if (Test-Path -LiteralPath $licenseTarget -PathType Leaf) {
     Write-Warning "GraphDB was not started: place graphdb.license beside the bundle or pass -GraphDbLicensePath."
 }
 
-if ($IncludeQgis) {
-    Invoke-Checked "docker" @("compose", "--env-file", $envPath, "-f", (Join-Path $ProjectRoot "docker-compose.qgis.yml"), "-p", "ai-energy-qgis", "up", "-d")
-}
-
 $snapshotManifest = Get-ChildItem -LiteralPath $BundleDirectory -Filter "ai-energy-deployment-snapshot.json" -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($snapshotManifest) {
+    $snapshotDirectory = $snapshotManifest.DirectoryName
+    $snapshotTessdata = Join-Path $snapshotDirectory "ocr\tessdata"
+    if (Test-Path -LiteralPath $snapshotTessdata -PathType Container) {
+        $tessdataTarget = Join-Path $parserRoot "tessdata"
+        New-Item -ItemType Directory -Force -Path $tessdataTarget | Out-Null
+        Get-ChildItem -LiteralPath $snapshotTessdata -File | Copy-Item -Destination $tessdataTarget -Force
+    }
+    $snapshotMapshape = Join-Path $snapshotDirectory "gis\mapshape"
+    if (Test-Path -LiteralPath $snapshotMapshape -PathType Container) {
+        $mapshapeTarget = Join-Path $ProjectRoot "mapshape"
+        New-Item -ItemType Directory -Force -Path $mapshapeTarget | Out-Null
+        Get-ChildItem -LiteralPath $snapshotMapshape -File | Copy-Item -Destination $mapshapeTarget -Force
+    }
     Write-Host "Waiting for data services before snapshot restore..." -ForegroundColor Cyan
     for ($attempt = 1; $attempt -le 60; $attempt++) {
         & docker exec hydro-data-platform-dwh pg_isready -U hydro -d hydro_dwh *> $null
@@ -203,6 +216,29 @@ if ($snapshotManifest) {
     } else {
         & (Join-Path $ProjectRoot "scripts\restore_deployment_snapshot.ps1") -SnapshotDirectory $snapshotManifest.DirectoryName -SkipGraphDb
     }
+}
+
+if ($IncludeQgis) {
+    if ($snapshotManifest) {
+        $snapshotQgisData = Join-Path $snapshotManifest.DirectoryName "gis\qgis-data"
+        $snapshotQgisProject = Join-Path $snapshotManifest.DirectoryName "gis\energy_kz.qgz"
+        if (Test-Path -LiteralPath $snapshotQgisData -PathType Container) {
+            $qgisDataTarget = Join-Path $ProjectRoot "qgis\data\generated"
+            New-Item -ItemType Directory -Force -Path $qgisDataTarget | Out-Null
+            Get-ChildItem -LiteralPath $snapshotQgisData -File | Copy-Item -Destination $qgisDataTarget -Force
+        }
+        if (Test-Path -LiteralPath $snapshotQgisProject -PathType Leaf) {
+            $qgisProjectTarget = Join-Path $ProjectRoot "qgis\projects\energy_kz.qgz"
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $qgisProjectTarget) | Out-Null
+            Copy-Item -LiteralPath $snapshotQgisProject -Destination $qgisProjectTarget -Force
+        }
+    }
+    $qgisProject = Join-Path $ProjectRoot "qgis\projects\energy_kz.qgz"
+    if (-not (Test-Path -LiteralPath $qgisProject -PathType Leaf)) {
+        & (Join-Path $ProjectRoot "scripts\build_qgis_project.ps1") -SkipRestart
+        if ($LASTEXITCODE -ne 0) { throw "QGIS project build failed." }
+    }
+    Invoke-Checked "docker" @("compose", "--env-file", $envPath, "-f", (Join-Path $ProjectRoot "docker-compose.qgis.yml"), "-p", "ai-energy-qgis", "up", "-d")
 }
 
 if (-not $SkipStart) {

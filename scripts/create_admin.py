@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import os
 import sys
 from pathlib import Path
 
@@ -22,6 +23,15 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--email", required=True)
     parser.add_argument("--name", default="Platform Administrator")
+    parser.add_argument(
+        "--password-env",
+        help="Read a new account password from this environment variable instead of prompting.",
+    )
+    parser.add_argument(
+        "--reset-existing-password",
+        action="store_true",
+        help="Replace an existing administrator password with --password-env.",
+    )
     args = parser.parse_args()
 
     email = args.email.strip().lower()
@@ -31,8 +41,16 @@ def main() -> None:
     with SessionLocal() as db:
         user = db.scalar(select(User).where(User.email == email))
         if user is None:
-            password = getpass.getpass("New administrator password: ")
-            confirmation = getpass.getpass("Repeat password: ")
+            password = (
+                os.getenv(args.password_env, "")
+                if args.password_env
+                else getpass.getpass("New administrator password: ")
+            )
+            confirmation = (
+                password
+                if args.password_env
+                else getpass.getpass("Repeat password: ")
+            )
             if password != confirmation:
                 raise SystemExit("Passwords do not match.")
             if len(password) < 12:
@@ -49,8 +67,15 @@ def main() -> None:
         else:
             user.role = "admin"
             user.is_active = True
+            if args.reset_existing_password:
+                if not args.password_env:
+                    raise SystemExit("--reset-existing-password requires --password-env.")
+                password = os.getenv(args.password_env, "")
+                if len(password) < 12:
+                    raise SystemExit("Use at least 12 characters.")
+                user.password_hash = hash_password(password)
             db.add(user)
-            action = "promoted"
+            action = "updated" if args.reset_existing_password else "promoted"
         db.commit()
 
     print(f"Administrator {action}: {email}")
