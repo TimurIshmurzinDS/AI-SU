@@ -1,0 +1,64 @@
+{
+  "schema": "ai-energy-evaluation-contract/v3",
+  "version": "v0.2.7",
+  "status": "FROZEN_BEFORE_FINAL_TEST",
+  "created_at": "2026-10-01T01:24:00+05:00",
+  "parent_contract_commit": "f096f6ab43a4abe68832120bb5f226062c702fa4",
+  "curriculum_commit": "1947366f901fcb937b65db580bd66a06599a363b",
+  "dev_status": "V026_DEV_EXPOSED_AND_NOT_REUSED_FOR_V027_SELECTION",
+  "final_test_used": false,
+  "model": {
+    "base_model": "Qwen/Qwen3-8B",
+    "revision": "b968826d9c46dd6066d109eabc6255188de91218",
+    "adapter": "research/checkpoints/qwen3-8b-qlora-v0.2.7/rules-40/checkpoint-10",
+    "adapter_sha256": "aad316676ac9f08451c3c8ee35a6718f910fe876ea84f789f71cf51f3e89ee6a"
+  },
+  "artifacts": {
+    "evaluator": {"path": "research/hf_targeted_eval_v024.py", "sha256": "a699f6ac851d68a42a392e2eadd095a8718205617644e1320d1acbcf0726345f"},
+    "semantic_projection": {"path": "research/semantic_evidence_projection_v027.py", "sha256": "093baaad71e221d29dbe4229cc8613ccf723e5fa1004f5587baef4d5d959c559"},
+    "task_contract": {"path": "research/task_contract_v027.py", "sha256": "96f43a98b0ac82fdd39f50e0bea79b68cb298dca881a7f34f4b3d1652a5453f9"},
+    "training_config": {"path": "research/configs/qlora_qwen3_8b_rtx5070_12gb_v0.2.7.json", "sha256": "f28001abdb9ec7b8ba79b47d3108a036fab77ab664612ff636b561934550fc16"},
+    "dataset_manifest": {"path": "research/datasets/sft-v0.2.7/manifest.json", "sha256": "f034e3cad96feecd199f2b38ea9340d270def83ca00b6738efd1f0edf57a1024"},
+    "heldout_source_calibration": {"path": "research/datasets/sft-v0.2.7/heldout_source_calibration.jsonl", "sha256": "965aac5f2dd700632770d959297ec021866465f7bf12a46417bec04507404496"},
+    "hpp_calibration": {"path": "research/datasets/sft-v0.2.4/targeted_calibration.jsonl", "sha256": "4ec97b6103893aacc7c74e8a39e34a8860dd935748adff59dae2391913527426"},
+    "heldout_source_summary": {"path": "research/runs/heldout-source-calibration-v0.2.7/checkpoint-10/summary.json", "sha256": "efdad018ec9e2bf6b1b1b1b7a8b8f6fd336224d510b4023aa7e3fd4e51698a21"},
+    "hpp_summary": {"path": "research/runs/hpp-calibration-v0.2.7/checkpoint-10/summary.json", "sha256": "2c1ab1247b83562066bbabfb7d2f39e5c2fb2aa156f1dcf7ee31bdec189453d3"},
+    "final_test": {"path": "research/benchmarks/v0.2.1/system_bench_test.jsonl", "sha256": "b1bf1fb9d14b7abdaaef7f5edd196e6872eaf377e3ee13af22fc55ef1b0035fd"}
+  },
+  "input_contract": {
+    "retrieval": "existing structured retrieval",
+    "projection": "deterministic task-specific source-backed v0.2.7 projection",
+    "evidence_token_budget": 1400,
+    "max_input_tokens": 2048,
+    "thinking": false,
+    "generation": "greedy",
+    "max_new_tokens": 128
+  },
+  "output_contract": {
+    "keys": ["decision", "answer", "evidence_refs", "unsupported_claims"],
+    "answer_type": "string",
+    "answer_max_words": 35,
+    "deterministic_envelope": true
+  },
+  "selection": {
+    "checkpoint": 10,
+    "reason": "first checkpoint passing both calibration gates and lowest validation loss among evaluated checkpoints",
+    "heldout_source_tasks": 16,
+    "heldout_source_system_answer_correct": 1.0,
+    "heldout_source_model_owned_quality": 1.0,
+    "hpp_tasks": 10,
+    "hpp_system_answer_correct": 1.0,
+    "hpp_model_owned_quality": 1.0,
+    "faithful": 1.0,
+    "parse_errors": 0,
+    "alias_violations": 0
+  },
+  "final_gate": {
+    "system_answer_correct_min": 0.9,
+    "model_owned_quality_min": 0.9,
+    "faithful_min": 0.99,
+    "parse_errors_max": 0,
+    "alias_violations_max": 0
+  },
+  "selection_policy": "Do not modify this contract or candidate after viewing FINAL TEST. Run FINAL exactly once."
+}

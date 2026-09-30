@@ -90,6 +90,8 @@ def main() -> int:
     parser.add_argument("--cache-dir", type=Path, default=ROOT / "research/model-cache")
     args = parser.parse_args()
     config = json.loads(CONFIG.read_text(encoding="utf-8"))
+    final_test_path = ROOT / "research/benchmarks/v0.2.1/system_bench_test.jsonl"
+    is_final_test = bool(args.tasks_file and args.tasks_file.resolve() == final_test_path.resolve())
     if args.tasks_file:
         tasks = read_jsonl(args.tasks_file)
     elif args.task_source == "calibration":
@@ -177,8 +179,8 @@ def main() -> int:
     summary = {
         "schema": "ai-energy-v024-targeted-calibration/v1",
         "created_at": datetime.now(timezone.utc).isoformat(),
-        "tasks": len(rows), "task_source": args.task_source,
-        "dev_used": args.task_source == "dev", "final_test_used": False,
+        "tasks": len(rows), "task_source": "final-test" if is_final_test else args.task_source,
+        "dev_used": args.task_source == "dev", "final_test_used": is_final_test,
         "adapter": args.adapter.as_posix(), "semantic_projection": args.semantic_projection,
         "task_contract_v026": args.task_contract_v026,
         "task_contract_v027": args.task_contract_v027,

@@ -1,0 +1,36 @@
+{
+  "schema": "ai-energy-v024-targeted-calibration/v1",
+  "created_at": "2026-09-30T20:22:46.695552+00:00",
+  "tasks": 10,
+  "task_source": "calibration",
+  "dev_used": false,
+  "final_test_used": false,
+  "adapter": "research/checkpoints/qwen3-8b-qlora-v0.2.7/rules-40/checkpoint-10",
+  "semantic_projection": false,
+  "task_contract_v026": false,
+  "task_contract_v027": true,
+  "semantic_projection_v027": true,
+  "metrics": {
+    "decision_correct": 1.0,
+    "answer_correct": 0.8,
+    "entity_resolution_correct": 0.8,
+    "store_selection_correct": 1.0,
+    "retrieval_success": 1.0,
+    "provenance_correct": 1.0,
+    "numerical_correct": 1.0,
+    "temporal_correct": 1.0,
+    "semantic_correct": 1.0,
+    "relation_correct": 0.8,
+    "faithful": 1.0
+  },
+  "parse_errors": 0,
+  "alias_violations": 0,
+  "unsupported_taxonomy": {},
+  "v026_metrics": {
+    "entity_coverage_correct": 1.0,
+    "system_answer_correct": 1.0,
+    "model_owned_quality": 1.0,
+    "entity_rule": "expected relation entities must be a subset of resolved entities; query facility may also be present"
+  },
+  "gate_90_pass": true
+}
