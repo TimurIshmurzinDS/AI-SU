@@ -109,7 +109,7 @@ The release data is downloaded from the private Hugging Face dataset repository.
 Windows PowerShell (after installing Git, Python 3.12, Node.js LTS and Docker Desktop):
 
 ```powershell
-git clone https://github.com/TimurIshmurzinDS/AI-For-Energy.git; Set-Location AI-For-Energy; powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\bootstrap_windows.ps1 -IncludeQgis -PromptEnvironment
+$ErrorActionPreference='Stop'; git clone https://github.com/TimurIshmurzinDS/AI-For-Energy.git; if ($LASTEXITCODE -ne 0) { throw 'git clone failed' }; Set-Location AI-For-Energy; powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\bootstrap_windows.ps1 -IncludeQgis -PromptEnvironment
 ```
 
 Ubuntu 22.04/24.04 (the command installs the small bootstrap prerequisites, clones the private repository, downloads the private HF bundle and starts installation):
@@ -147,7 +147,7 @@ With `-PromptEnvironment`, paste the complete private `.env` text and finish wit
 6. detects the deployment snapshot, verifies checksums, restores 404,501 DWH table rows and 22,767 GraphDB triples, and verifies the restored counts;
 7. restores the packaged QGIS/EO-derived layers, basin shapefile and OCR language data;
 8. starts FastAPI and Vite in hidden processes;
-9. waits for health endpoints and writes process logs to ignored `.runtime/`.
+9. waits for strict readiness endpoints, creates/resets a random initial administrator and writes its credentials plus process logs to ignored `.runtime/`.
 
 The final URLs are `http://127.0.0.1:5173` and `http://127.0.0.1:8000/docs`. If GraphDB has no authorized licence, installation continues in degraded mode and prints an explicit warning.
 

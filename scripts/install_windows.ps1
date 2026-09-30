@@ -77,7 +77,7 @@ function Wait-Http([string]$Url, [int]$Attempts = 45) {
     for ($attempt = 1; $attempt -le $Attempts; $attempt++) {
         try {
             $response = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 3
-            if ($response.StatusCode -ge 200 -and $response.StatusCode -lt 500) {
+            if ($response.StatusCode -ge 200 -and $response.StatusCode -lt 400) {
                 return
             }
         } catch {
@@ -280,6 +280,35 @@ if (-not $SkipStart) {
     ) -WorkingDirectory (Join-Path $ProjectRoot "frontend") -WindowStyle Hidden -RedirectStandardOutput $frontendOut -RedirectStandardError $frontendErr
     Wait-Http "http://127.0.0.1:8000/api/ready"
     Wait-Http "http://127.0.0.1:5173"
+
+    $adminEmail = "admin@ai-energy.local"
+    $adminPassword = New-UrlSafeSecret 24
+    $env:AI_ENERGY_INITIAL_ADMIN_PASSWORD = $adminPassword
+    try {
+        Invoke-Checked $venvPython @(
+            (Join-Path $ProjectRoot "scripts\create_admin.py"),
+            "--email", $adminEmail,
+            "--password-env", "AI_ENERGY_INITIAL_ADMIN_PASSWORD",
+            "--reset-existing-password"
+        )
+    } finally {
+        Remove-Item Env:AI_ENERGY_INITIAL_ADMIN_PASSWORD -ErrorAction SilentlyContinue
+    }
+    $credentialsPath = Join-Path $RuntimeDirectory "initial_admin.txt"
+    [System.IO.File]::WriteAllText(
+        $credentialsPath,
+        "email=$adminEmail$([Environment]::NewLine)password=$adminPassword$([Environment]::NewLine)",
+        [System.Text.UTF8Encoding]::new($false)
+    )
+    $credentialAcl = New-Object System.Security.AccessControl.FileSecurity
+    $credentialAcl.SetAccessRuleProtection($true, $false)
+    $credentialRule = [System.Security.AccessControl.FileSystemAccessRule]::new(
+        [System.Security.Principal.WindowsIdentity]::GetCurrent().Name,
+        [System.Security.AccessControl.FileSystemRights]::FullControl,
+        [System.Security.AccessControl.AccessControlType]::Allow
+    )
+    $credentialAcl.AddAccessRule($credentialRule)
+    Set-Acl -LiteralPath $credentialsPath -AclObject $credentialAcl
 }
 
 Write-Host ""
@@ -295,3 +324,6 @@ if ($IncludeQgis) {
     Write-Host "QGIS:     http://127.0.0.1:8081/qgis-server/"
 }
 Write-Host "Runtime logs: $RuntimeDirectory"
+if (-not $SkipStart) {
+    Write-Host "Initial admin credentials: $(Join-Path $RuntimeDirectory 'initial_admin.txt')"
+}
