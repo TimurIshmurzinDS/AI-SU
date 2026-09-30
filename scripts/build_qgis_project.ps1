@@ -28,7 +28,7 @@ try {
         & $pythonPath "scripts\export_basin_boundary.py"
         if ($LASTEXITCODE -ne 0) { throw "Basin boundary export failed." }
     }
-    foreach ($name in @("basin_boundary", "semantic_relation_links", "hpp", "station", "reservoir", "river", "river_point", "lake", "other")) {
+    foreach ($name in @("basin_boundary", "semantic_relation_links", "energy_network_links", "hpp", "station", "reservoir", "river", "river_point", "lake", "other")) {
         $path = Join-Path $projectRoot "qgis\data\generated\$name.geojson"
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
             throw "Generated layer is missing: $path"

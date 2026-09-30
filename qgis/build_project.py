@@ -77,6 +77,30 @@ def build_project(*, terminate_process: bool = False):
             project.addMapLayer(network_layer)
             published.append("semantic_relation_links")
 
+        energy_relation_source = DATA_ROOT / "energy_network_links.geojson"
+        if energy_relation_source.is_file():
+            energy_relation_layer = QgsVectorLayer(
+                str(energy_relation_source), "energy_evidence_relations", "ogr"
+            )
+            if not energy_relation_layer.isValid():
+                raise RuntimeError(
+                    f"Invalid semantic energy relation layer: {energy_relation_source}"
+                )
+            energy_relation_layer.setCrs(project_crs)
+            energy_relation_symbol = QgsLineSymbol.createSimple({
+                "color": "#a855f7",
+                "width": "1.4",
+                "line_style": "dash",
+            })
+            energy_relation_layer.setRenderer(
+                QgsSingleSymbolRenderer(energy_relation_symbol)
+            )
+            energy_relation_layer.setAbstract(
+                "Source-backed semantic HPP-water relations; not physical network geometry."
+            )
+            project.addMapLayer(energy_relation_layer)
+            published.append("energy_evidence_relations")
+
         for filename, name, color, shape, size in LAYERS:
             source = DATA_ROOT / filename
             if not source.is_file():

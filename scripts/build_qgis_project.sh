@@ -11,7 +11,7 @@ mkdir -p qgis/data/generated qgis/projects
 "$python_bin" scripts/export_qgis_layers.py
 "$python_bin" scripts/export_basin_boundary.py
 
-for name in basin_boundary semantic_relation_links hpp station reservoir river river_point lake other; do
+for name in basin_boundary semantic_relation_links energy_network_links hpp station reservoir river river_point lake other; do
   [[ -f "qgis/data/generated/$name.geojson" ]] || {
     echo "Generated layer is missing: qgis/data/generated/$name.geojson" >&2
     exit 1

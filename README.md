@@ -102,6 +102,24 @@ The production Decision Agent is Claude-only. The backend owns retrieval, calcul
 
 The automated installers are intended for a local or loopback-bound demo host. They do not make the deployment internet-safe and they never invent a GraphDB licence or an Anthropic key.
 
+### From a private GitHub clone: download everything and deploy
+
+The release data is downloaded from the private Hugging Face dataset repository. The approved bundle includes the DWH/KG snapshots, GIS/QGIS files, OCR language data and the authorized GraphDB licence. Git authenticates through the configured Git credential manager; the bootstrap asks for a Hugging Face read token if `HF_TOKEN` is not already set. Neither token is written to the repository.
+
+Windows PowerShell (after installing Git, Python 3.12, Node.js LTS and Docker Desktop):
+
+```powershell
+git clone https://github.com/TimurIshmurzinDS/AI-For-Energy.git; Set-Location AI-For-Energy; powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\bootstrap_windows.ps1 -IncludeQgis -PromptEnvironment
+```
+
+Ubuntu 22.04/24.04 (the command installs the small bootstrap prerequisites, clones the private repository, downloads the private HF bundle and starts installation):
+
+```bash
+sudo apt-get update && sudo apt-get install -y git python3 python3-venv && git clone https://github.com/TimurIshmurzinDS/AI-For-Energy.git && cd AI-For-Energy && chmod +x scripts/*.sh && ./scripts/bootstrap_ubuntu.sh --include-qgis --prompt-env
+```
+
+When `--prompt-env`/`-PromptEnvironment` is shown, paste the full private `.env`, then enter `__AI_ENERGY_ENV_END__` on its own line. At minimum, the deployment owner must supply a valid `ANTHROPIC_API_KEY`; public-domain deployment additionally requires production host, CORS, registration and reverse-proxy/TLS settings described under Security.
+
 ### One-command Windows installation from a release bundle
 
 Put these files in one directory:
@@ -116,10 +134,10 @@ Put these files in one directory:
 Open PowerShell in that directory and run one command:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; Expand-Archive -LiteralPath '.\AI-For-Energy-source.zip' -DestinationPath '.\installed' -Force; & '.\installed\AI-For-Energy\scripts\install_windows.ps1' -BundleDirectory (Get-Location) -IncludeQgis"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; Expand-Archive -LiteralPath '.\AI-For-Energy-source.zip' -DestinationPath '.\installed' -Force; & '.\installed\AI-For-Energy\scripts\install_windows.ps1' -BundleDirectory (Get-Location) -IncludeQgis -PromptEnvironment"
 ```
 
-If a private `.env` is present beside the ZIP files, the installer uses it without printing its values. Otherwise it creates `.env` from the public template; add `ANTHROPIC_API_KEY` afterward and rerun the extracted-repository command with `-SkipDependencies -SkipDockerImages`. If QGIS is not needed, remove `-IncludeQgis`. The installer:
+With `-PromptEnvironment`, paste the complete private `.env` text and finish with a line containing only `__AI_ENERGY_ENV_END__`. The text is written only to the ignored local `.env`; it is not passed as a command-line argument and is not committed. Alternatively, omit `-PromptEnvironment` and put a private `.env` beside the ZIP files, or pass `-EnvironmentFile C:\secure\AI-For-Energy.env`. If none is supplied, the installer creates `.env` from the public template. If QGIS is not needed, remove `-IncludeQgis`. The installer:
 
 1. checks Docker Desktop, Python 3.12, Node.js and Compose;
 2. loads optional offline Docker image bundles;
@@ -136,7 +154,7 @@ The final URLs are `http://127.0.0.1:5173` and `http://127.0.0.1:8000/docs`. If 
 ### One command from an already extracted repository
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install_windows.ps1 -BundleDirectory .. -IncludeQgis
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install_windows.ps1 -BundleDirectory .. -IncludeQgis -PromptEnvironment
 ```
 
 Run `Get-Help .\scripts\install_windows.ps1 -Detailed` or inspect the declared parameters for offline bundles, an explicit GraphDB licence path, install-only mode and dependency/image skips.
@@ -146,15 +164,17 @@ Run `Get-Help .\scripts\install_windows.ps1 -Detailed` or inspect the declared p
 Supported hosts are Ubuntu 22.04 and 24.04. Put the extracted private HF dataset and the source ZIP in one directory. The approved private hand-off already contains the authorized GraphDB licence; for a different hand-off, place `graphdb.license` beside the bundle. Then run:
 
 ```bash
-sudo apt-get update && sudo apt-get install -y unzip && unzip -o AI-For-Energy-source.zip -d installed && chmod +x installed/AI-For-Energy/scripts/*.sh && installed/AI-For-Energy/scripts/install_ubuntu.sh --bundle-dir "$PWD" --include-qgis
+sudo apt-get update && sudo apt-get install -y unzip && unzip -o AI-For-Energy-source.zip -d installed && chmod +x installed/AI-For-Energy/scripts/*.sh && installed/AI-For-Energy/scripts/install_ubuntu.sh --bundle-dir "$PWD" --include-qgis --prompt-env
 ```
 
 From an existing private clone:
 
 ```bash
 chmod +x scripts/*.sh
-./scripts/install_ubuntu.sh --bundle-dir /path/to/extracted/AI-Su-dataset --include-qgis
+./scripts/install_ubuntu.sh --bundle-dir /path/to/extracted/AI-Su-dataset --include-qgis --prompt-env
 ```
+
+With `--prompt-env`, paste the complete private `.env` text and finish with a line containing only `__AI_ENERGY_ENV_END__`. The installer stores it as local mode-`0600` `.env`. For unattended deployment, omit `--prompt-env` and use `--env-file /secure/path/AI-For-Energy.env` instead. Do not place secret values directly in the shell command because they can remain in shell history and process logs.
 
 The Ubuntu installer installs Docker/Python/Node prerequisites and Tesseract with Kazakh, Russian and English language packs; generates missing secrets; restores and verifies DWH/KG; installs the packaged GIS/QGIS assets; creates a random initial administrator; and starts the loopback-bound application. Initial administrator credentials are written with mode `0600` to `.runtime/initial_admin.txt`. Access tokens and the Anthropic key remain in the server-only `.env` and are never part of Git/HF artifacts.
 

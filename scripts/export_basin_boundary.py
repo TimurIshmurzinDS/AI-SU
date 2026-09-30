@@ -1,8 +1,8 @@
 """Convert the local geometry-only basin shapefile to WGS84 GeoJSON.
 
-The supplied ESRI dataset has SHP/SHX/PRJ geometry but no DBF attribute file,
-so this deliberately reads only Polygon geometry and publishes no inferred
-names or administrative attributes.
+The source arrived without a DBF. A deterministic geometry-only DBF is emitted
+with record identifiers so ordinary shapefile readers can open the complete
+sidecar set; no names or administrative attributes are inferred.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SOURCE = PROJECT_ROOT / "mapshape" / "basin_data.shp"
 DESTINATION = PROJECT_ROOT / "qgis" / "data" / "generated" / "basin_boundary.geojson"
+DBF_DESTINATION = SOURCE.with_suffix(".dbf")
 WEB_MERCATOR_RADIUS = 6_378_137.0
 
 
@@ -68,6 +69,32 @@ def read_polygons(path: Path = SOURCE) -> list[list[list[list[float]]]]:
     return polygons
 
 
+def write_geometry_dbf(source: Path = SOURCE, destination: Path = DBF_DESTINATION) -> int:
+    """Write a minimal dBase III table aligned to the immutable SHX records."""
+    shx = source.with_suffix(".shx").read_bytes()
+    if len(shx) < 100 or (len(shx) - 100) % 8:
+        raise ValueError(f"Invalid ESRI shapefile index: {source.with_suffix('.shx')}")
+    record_count = (len(shx) - 100) // 8
+    field_length = 20
+    header_length = 32 + 32 + 1
+    record_length = 1 + field_length
+    header = bytearray(32)
+    header[0:4] = bytes((0x03, 100, 1, 1))
+    header[4:8] = struct.pack("<I", record_count)
+    header[8:10] = struct.pack("<H", header_length)
+    header[10:12] = struct.pack("<H", record_length)
+    field = bytearray(32)
+    field[0:11] = b"SOURCE_ID\x00\x00"
+    field[11] = ord("C")
+    field[16] = field_length
+    records = b"".join(
+        b" " + f"BASIN_{index:04d}".encode("ascii").ljust(field_length, b" ")
+        for index in range(1, record_count + 1)
+    )
+    destination.write_bytes(bytes(header) + bytes(field) + b"\r" + records + b"\x1a")
+    return record_count
+
+
 def export(source: Path = SOURCE, destination: Path = DESTINATION) -> int:
     polygons = read_polygons(source)
     document = {
@@ -85,6 +112,7 @@ def export(source: Path = SOURCE, destination: Path = DESTINATION) -> int:
     }
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_geometry_dbf(source)
     return len(polygons)
 
 

@@ -5,6 +5,7 @@ project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 bundle_directory="$(dirname "$project_root")"
 graphdb_license_path=""
 environment_file=""
+prompt_environment=0
 include_qgis=0
 skip_docker_images=0
 skip_dependencies=0
@@ -18,6 +19,7 @@ Options:
   --bundle-dir DIR          Directory containing the private HF snapshot/bundles
   --graphdb-license FILE   Authorized GraphDB licence
   --env-file FILE          Private environment file (never copied to Git)
+  --prompt-env             Paste private .env text; finish with __AI_ENERGY_ENV_END__
   --include-qgis           Build and start the QGIS publication layer
   --skip-docker-images     Do not load optional offline Docker image ZIPs
   --skip-dependencies      Reuse existing Python/Node dependencies
@@ -35,6 +37,7 @@ while [[ $# -gt 0 ]]; do
     --bundle-dir) bundle_directory="$2"; shift 2 ;;
     --graphdb-license) graphdb_license_path="$2"; shift 2 ;;
     --env-file) environment_file="$2"; shift 2 ;;
+    --prompt-env) prompt_environment=1; shift ;;
     --include-qgis) include_qgis=1; shift ;;
     --skip-docker-images) skip_docker_images=1; shift ;;
     --skip-dependencies) skip_dependencies=1; shift ;;
@@ -128,6 +131,24 @@ env_path="$project_root/.env"
 if [[ ! -f "$env_path" ]]; then
   if [[ -n "$environment_file" ]]; then
     cp "$(realpath "$environment_file")" "$env_path"
+  elif (( prompt_environment == 1 )); then
+    echo "Paste the complete .env content below."
+    echo "Finish with a line containing only: __AI_ENERGY_ENV_END__"
+    umask 077
+    : > "$env_path"
+    env_terminated=0
+    while IFS= read -r env_line; do
+      if [[ "$env_line" == "__AI_ENERGY_ENV_END__" ]]; then
+        env_terminated=1
+        break
+      fi
+      printf '%s\n' "$env_line" >> "$env_path"
+    done
+    if (( env_terminated == 0 )); then
+      rm -f "$env_path"
+      echo "Environment input ended before __AI_ENERGY_ENV_END__." >&2
+      exit 1
+    fi
   elif [[ -f "$bundle_directory/.env" ]]; then
     cp "$bundle_directory/.env" "$env_path"
   else

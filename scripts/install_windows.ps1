@@ -3,6 +3,7 @@ param(
     [string]$BundleDirectory = "",
     [string]$GraphDbLicensePath = "",
     [string]$EnvironmentFile = "",
+    [switch]$PromptEnvironment,
     [switch]$SkipDockerImages,
     [switch]$SkipDependencies,
     [switch]$SkipStart,
@@ -109,6 +110,27 @@ $envPath = Join-Path $ProjectRoot ".env"
 if (-not (Test-Path -LiteralPath $envPath -PathType Leaf)) {
     if (-not [string]::IsNullOrWhiteSpace($EnvironmentFile)) {
         Copy-Item -LiteralPath (Resolve-Path $EnvironmentFile).Path -Destination $envPath
+    } elseif ($PromptEnvironment) {
+        Write-Host "Paste the complete .env content below." -ForegroundColor Cyan
+        Write-Host "Finish with a line containing only: __AI_ENERGY_ENV_END__" -ForegroundColor Cyan
+        $environmentLines = [System.Collections.Generic.List[string]]::new()
+        $environmentTerminated = $false
+        while ($true) {
+            $environmentLine = Read-Host
+            if ($environmentLine -eq "__AI_ENERGY_ENV_END__") {
+                $environmentTerminated = $true
+                break
+            }
+            $environmentLines.Add($environmentLine)
+        }
+        if (-not $environmentTerminated) {
+            throw "Environment input ended before __AI_ENERGY_ENV_END__."
+        }
+        [System.IO.File]::WriteAllText(
+            $envPath,
+            (($environmentLines -join [Environment]::NewLine) + [Environment]::NewLine),
+            [System.Text.UTF8Encoding]::new($false)
+        )
     } elseif (Test-Path -LiteralPath (Join-Path $BundleDirectory ".env") -PathType Leaf) {
         Copy-Item -LiteralPath (Join-Path $BundleDirectory ".env") -Destination $envPath
     } else {
