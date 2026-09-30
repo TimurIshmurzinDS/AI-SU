@@ -44,6 +44,12 @@ def apply_safe_migrations() -> None:
                 "TIMESTAMPTZ NOT NULL DEFAULT NOW()"
             )
         )
+        connection.execute(
+            text(
+                "ALTER TABLE user_settings "
+                "ADD COLUMN IF NOT EXISTS analytics_visuals JSONB NULL"
+            )
+        )
 
 
 def get_db():

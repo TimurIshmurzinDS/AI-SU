@@ -32,6 +32,12 @@ export interface AnalyticsDataset {
   row_count?: number | null;
 }
 
+export interface AnalyticsDashboardLayout {
+  version: 1;
+  initialized: boolean;
+  visuals: Array<Record<string, unknown>>;
+}
+
 function getToken() {
   return localStorage.getItem("access_token");
 }
@@ -104,6 +110,16 @@ export const analyticsApi = {
     request<any>("/api/analytics/query", {
       method: "POST",
       body: JSON.stringify(payload),
+    }),
+  dashboard: () => request<AnalyticsDashboardLayout>(
+    "/api/analytics/dashboard",
+    { cache: "no-store" },
+  ),
+  saveDashboard: (visuals: Array<Record<string, unknown>>, keepalive = false) =>
+    request<AnalyticsDashboardLayout>("/api/analytics/dashboard", {
+      method: "PUT",
+      body: JSON.stringify({ version: 1, visuals }),
+      keepalive,
     }),
   graph: () => request<any>("/api/analytics/graph"),
   graphExplorer: (limit = 400) =>

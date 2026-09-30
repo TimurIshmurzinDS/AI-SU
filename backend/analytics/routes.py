@@ -1,9 +1,15 @@
 
 import logging
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Body
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
 
 from backend.auth.dependencies import get_current_user
+from backend.auth.models import User
+from backend.database.db import get_db
+from backend.settings.routes import get_or_create_settings
 from . import service
 from . import map_service
 
@@ -14,6 +20,33 @@ router = APIRouter(
 )
 
 logger = logging.getLogger(__name__)
+
+
+class DashboardVisual(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    title: str = Field(max_length=200)
+    dataset: str = Field(max_length=128)
+    chartType: Literal["bar", "line", "area", "scatter", "pie", "donut", "table", "kpi"]
+    xField: str = Field(max_length=128)
+    yField: str = Field(max_length=128)
+    groupField: str = Field(max_length=128)
+    aggregation: Literal["sum", "avg", "min", "max", "count", "count_distinct", "none"]
+    limit: int = Field(ge=1, le=500)
+
+
+class DashboardLayoutUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    version: Literal[1] = 1
+    visuals: list[DashboardVisual] = Field(max_length=20)
+
+
+class DashboardLayoutResponse(BaseModel):
+    version: Literal[1] = 1
+    initialized: bool
+    visuals: list[DashboardVisual]
 
 def run(fn, *args, **kwargs):
     try:
@@ -50,6 +83,35 @@ def rows(dataset: str, limit: int = Query(80, ge=1, le=500), offset: int = Query
 @router.post("/query")
 def query(payload: dict = Body(...)):
     return run(service.execute_query, payload)
+
+
+@router.get("/dashboard", response_model=DashboardLayoutResponse)
+def dashboard_layout(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    settings = get_or_create_settings(db, current_user)
+    return DashboardLayoutResponse(
+        initialized=settings.analytics_visuals is not None,
+        visuals=settings.analytics_visuals or [],
+    )
+
+
+@router.put("/dashboard", response_model=DashboardLayoutResponse)
+def update_dashboard_layout(
+    request: DashboardLayoutUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    settings = get_or_create_settings(db, current_user)
+    settings.analytics_visuals = [visual.model_dump() for visual in request.visuals]
+    db.add(settings)
+    db.commit()
+    db.refresh(settings)
+    return DashboardLayoutResponse(
+        initialized=True,
+        visuals=settings.analytics_visuals or [],
+    )
 
 @router.get("/graph")
 def graph():

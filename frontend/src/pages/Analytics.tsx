@@ -1,6 +1,7 @@
 
 import * as echarts from "echarts";
 import { useEffect, useRef, useState } from "react";
+import { useAuth } from "../auth/AuthContext";
 import {
   analyticsApi,
   type AnalyticsColumn,
@@ -121,6 +122,15 @@ function fmt(value: unknown) {
     return new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 3 }).format(n);
   }
   return String(value);
+}
+
+function cleanVisuals(items: VisualState[]): Array<Record<string, unknown>> {
+  return items.map(({
+    result: _result,
+    loading: _loading,
+    error: _visualError,
+    ...config
+  }) => config);
 }
 
 function EChart({ option }: { option: echarts.EChartsOption }) {
@@ -251,38 +261,82 @@ function optionFor(v: VisualState, ds?: AnalyticsDataset): echarts.EChartsOption
 }
 
 export default function Analytics() {
+  const { user } = useAuth();
+  const dashboardStorageKey = `eda_dashboard_visuals:${user?.id ?? "anonymous"}`;
   const [datasets, setDatasets] = useState<AnalyticsDataset[]>([]);
   const [visuals, setVisuals] = useState<VisualState[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [overview, setOverview] = useState<any>(null);
   const [error, setError] = useState("");
+  const [hydratedUserId, setHydratedUserId] = useState<number | null>(null);
+  const latestVisualsRef = useRef<Array<Record<string, unknown>>>([]);
+  const hydratedRef = useRef(false);
+  const saveTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    Promise.all([analyticsApi.catalog(), analyticsApi.overview()])
-      .then(([catalogResponse, overviewResponse]) => {
+    let cancelled = false;
+    hydratedRef.current = false;
+    Promise.all([analyticsApi.catalog(), analyticsApi.overview(), analyticsApi.dashboard()])
+      .then(async ([catalogResponse, overviewResponse, dashboardResponse]) => {
+        if (cancelled) return;
         const items = catalogResponse.data?.datasets ?? [];
         setDatasets(items);
         setOverview(overviewResponse.data);
-        const saved = localStorage.getItem("eda_dashboard_visuals");
-        if (saved) {
+        let configs: VisualState[] | null = dashboardResponse.initialized
+          ? dashboardResponse.visuals as unknown as VisualState[]
+          : null;
+        if (configs === null) {
+          const scoped = localStorage.getItem(dashboardStorageKey);
+          const legacy = localStorage.getItem("eda_dashboard_visuals");
+          const saved = scoped || legacy;
           try {
-            const parsed = JSON.parse(saved);
-            if (Array.isArray(parsed) && parsed.length) {
-              setVisuals(parsed.map((visual: VisualState) => normalizeVisual(visual, items)));
-              return;
-            }
+            const parsed = saved ? JSON.parse(saved) : null;
+            if (Array.isArray(parsed)) configs = parsed;
           } catch {}
+          if (configs === null) configs = [makeVisual(items)];
+          await analyticsApi.saveDashboard(cleanVisuals(configs));
+          if (legacy) localStorage.removeItem("eda_dashboard_visuals");
         }
-        setVisuals([makeVisual(items)]);
+        if (cancelled) return;
+        setVisuals(configs.map((visual) => normalizeVisual(visual, items)));
+        setHydratedUserId(user?.id ?? null);
+        hydratedRef.current = true;
       })
       .catch((e) => setError(e instanceof Error ? e.message : "Не удалось загрузить EDA"));
-  }, []);
+    return () => { cancelled = true; };
+  }, [user?.id, dashboardStorageKey]);
 
   useEffect(() => {
-    if (!visuals.length) return;
-    const clean = visuals.map(({ result, loading, error: visualError, ...config }) => config);
-    localStorage.setItem("eda_dashboard_visuals", JSON.stringify(clean));
-  }, [visuals]);
+    if (!user?.id || hydratedUserId !== user.id) return;
+    const clean = cleanVisuals(visuals);
+    latestVisualsRef.current = clean;
+    localStorage.setItem(dashboardStorageKey, JSON.stringify(clean));
+    if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = window.setTimeout(() => {
+      saveTimerRef.current = null;
+      void analyticsApi.saveDashboard(clean).catch((e) => {
+        setError(e instanceof Error ? e.message : "Не удалось сохранить аналитический лист");
+      });
+    }, 250);
+  }, [visuals, hydratedUserId, user?.id, dashboardStorageKey]);
+
+  useEffect(() => () => {
+    if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
+    if (hydratedRef.current) {
+      void analyticsApi.saveDashboard(latestVisualsRef.current, true);
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    const flushBeforeLogout = () => {
+      if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
+      if (hydratedRef.current) {
+        void analyticsApi.saveDashboard(latestVisualsRef.current, true);
+      }
+    };
+    window.addEventListener("ai-energy:before-logout", flushBeforeLogout);
+    return () => window.removeEventListener("ai-energy:before-logout", flushBeforeLogout);
+  }, []);
 
   function update(id: string, patch: Partial<VisualState>) {
     setVisuals((current) => current.map((v) => (v.id === id ? { ...v, ...patch } : v)));

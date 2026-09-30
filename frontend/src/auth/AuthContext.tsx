@@ -125,6 +125,7 @@ export function AuthProvider({
   }
 
   function logout() {
+    window.dispatchEvent(new Event("ai-energy:before-logout"));
     localStorage.removeItem("access_token");
     setUser(null);
   }

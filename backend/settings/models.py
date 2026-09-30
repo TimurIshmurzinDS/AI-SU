@@ -4,6 +4,7 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     ForeignKey,
+    JSON,
     String,
     func,
 )
@@ -56,6 +57,12 @@ class UserSettings(Base):
         Boolean,
         default=True,
         nullable=False,
+    )
+
+    analytics_visuals: Mapped[list[dict] | None] = mapped_column(
+        JSON,
+        default=None,
+        nullable=True,
     )
 
     updated_at: Mapped[datetime] = mapped_column(
