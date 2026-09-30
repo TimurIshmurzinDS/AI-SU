@@ -1,0 +1,92 @@
+{
+  "schema": "ai-energy-system-benchmark/v2",
+  "version": "v0.3.0",
+  "created_at": "2026-09-30T20:42:33.386011+00:00",
+  "frozen_before_v028_training": true,
+  "source_snapshot": {
+    "path": "research/snapshots/v0.2/manifest.json",
+    "sha256": "e1a6ffb936de265ad62fde26d4b83a0a7841f534cb045f87e23fdec60971eeb5"
+  },
+  "hpp_closure": {
+    "path": "AI-For-Energy-parser/storage/orchestration/audit/hpp_hydrology_closure_matrix.json",
+    "sha256": "56fa3fbb3ef51cd421c41249b47e9f00bef2a6863d0baf248c9c7b78637c817d"
+  },
+  "split_policy": "entity/source grouped 3:1:1; generic prompt variants separated by split",
+  "leakage_contract": "No final task or model output may be read before the v0.2.8 candidate and evaluator hashes are frozen.",
+  "files": {
+    "train": {
+      "path": "research/benchmarks/v0.3.0/system_bench_train.jsonl",
+      "sha256": "6ece69d1bb3aa25c480f6a3dd7e26794a3415c1e0dbd509b2e61385c651faa1b",
+      "tasks": 237
+    },
+    "calibration": {
+      "path": "research/benchmarks/v0.3.0/system_bench_calibration.jsonl",
+      "sha256": "8d085748f3f9532ff05f9ec384fe15044b8f73eee90474bf3fecacb483e3e481",
+      "tasks": 111
+    },
+    "final": {
+      "path": "research/benchmarks/v0.3.0/system_bench_final.jsonl",
+      "sha256": "9b6448d11360ff422beadcf9f007b92cac05f4cb3033e4e3be46cc3cb9f666d7",
+      "tasks": 93
+    }
+  },
+  "evidence_fixtures": {
+    "path": "research/benchmarks/v0.3.0/evidence_fixtures.json",
+    "sha256": "e087ae7264d80b5e4a282f773e795e633d9a80c1b4f8d9fd1f9cea57898f50c8"
+  },
+  "hpp_entity_splits": {
+    "ent_008dad587b945eb683ea94d3c19158c8": "train",
+    "ent_08c5ff9636e35f489e1b6954bfbd5081": "train",
+    "ent_26eb2b3f390c506fb1d79f45a814b59a": "train",
+    "ent_306704d951645b8a8f38e608c181c1d3": "calibration",
+    "ent_3074b17e20215c19a1d77d8fc1268626": "final",
+    "ent_322c9040d2d2553ebfd0e60284ba4194": "train",
+    "ent_3a4bcdcce131590f92619a8d0e75693b": "train",
+    "ent_43505535dfd355218b5c654981572d45": "train",
+    "ent_4e49a6c7d43d53b2bcfd863d893c84f5": "calibration",
+    "ent_53d4f52478a15b6192b8f3e162ec8444": "final",
+    "ent_5aeca723ccda530c987931dc336464fd": "calibration",
+    "ent_66a4e63bddfe56ed9b959c5f5665915b": "train",
+    "ent_6975b49ef71259d29a18e6cbc5b9fc9c": "train",
+    "ent_6cbb66df595c58888226b002b0408b73": "calibration",
+    "ent_6ccc33d7c0ad5c42937ccb84380aa38b": "final",
+    "ent_6d7db539a53b5ae885116af18635f5f5": "train",
+    "ent_7a9f3701d94350f387f4381458522466": "train",
+    "ent_7c4a2757383a577a86a6c6ec538a3570": "final",
+    "ent_7ede85b7cea25726bc4aae3819f47d05": "calibration",
+    "ent_7edfa5628c035591b027bd1e6d64a3f3": "final",
+    "ent_80af789070f358acaf9a8bb1d0519d48": "train",
+    "ent_8e65c5983c3750d0ab5d2f942d32b482": "train",
+    "ent_8eaaba913c9a5948977e429d8ecf28fa": "train",
+    "ent_8eab8b64c3bc5a53b50bc252e83e97d4": "calibration",
+    "ent_8fe3b73c53d258c59233ff80203dc379": "final",
+    "ent_a136a31df21e54d1a19bbda5154db4cf": "train",
+    "ent_aca436f0a66d5ac0a327af4e1e9694b1": "train",
+    "ent_bed43ff1d70d56be99e5368638dea849": "train",
+    "ent_bf2d9f761b225b928431a4e12ab119f1": "calibration",
+    "ent_c35ae9e4c6eb504b9d2cc0e2de2b63d3": "final",
+    "ent_caeedfb593ea5f76b1e0be6c95af8431": "train",
+    "ent_d15b5a759f195087959d724e094f9bff": "train",
+    "ent_d1756e9e20435e0f8c3103420c28ed93": "train",
+    "ent_d60d38b9c1105adeac3dee3e08c949a1": "calibration",
+    "ent_dfb9dff4d5105727804f36084ce2fe19": "final",
+    "ent_fd6d4887efc25c92a153760ac33ded23": "train"
+  },
+  "source_splits": {
+    "copernicus": "train",
+    "data_egov": "train",
+    "geonames": "train",
+    "global_dam_watch": "calibration",
+    "global_hydropower_tracker": "final",
+    "hydrobasins": "train",
+    "hydrolakes": "train",
+    "hydrorivers": "train",
+    "iha_outlook": "calibration",
+    "kazhydromet": "final",
+    "kegoc": "train",
+    "korem": "train",
+    "nisvr": "train",
+    "osm_eo_hydro": "calibration",
+    "samruk_energy": "final"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "fixture:temporal-semantics": {
+    "stores": [
+      "dwh"
+    ],
+    "content": {
+      "historical_dwh": "preserved full available range",
+      "application_window": "2024-01-01 through latest available date at snapshot creation"
+    }
+  },
+  "fixture:conflict-a": {
+    "stores": [
+      "provenance"
+    ],
+    "content": {
+      "subject": "control",
+      "control_metric": 1,
+      "source": "A"
+    }
+  },
+  "fixture:conflict-b": {
+    "stores": [
+      "provenance"
+    ],
+    "content": {
+      "subject": "control",
+      "control_metric": 2,
+      "source": "B"
+    }
+  }
+}
