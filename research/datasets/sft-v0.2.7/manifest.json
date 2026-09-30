@@ -1,0 +1,74 @@
+{
+  "schema": "ai-energy-grounded-sft/v6",
+  "version": "v0.2.7",
+  "created_at": "2026-09-30T20:09:16.149492+00:00",
+  "dev_used_for_generation": false,
+  "dev_failure_categories_used_for_rule_design": [
+    "DECISION_STATE_RULE",
+    "SOURCE_FIELD_OMISSION"
+  ],
+  "final_test_used": false,
+  "train_examples": 164,
+  "hpp_examples": 64,
+  "source_examples": 36,
+  "safety_replay_examples": 64,
+  "heldout_source_ids": [
+    "data_egov",
+    "kazhydromet",
+    "hydrorivers",
+    "geonames"
+  ],
+  "dev_quarantined_source_ids": [
+    "copernicus",
+    "osm_eo_hydro"
+  ],
+  "train_source_ids": [
+    "global_dam_watch",
+    "global_hydropower_tracker",
+    "hydrobasins",
+    "hydrolakes",
+    "iha_outlook",
+    "kegoc",
+    "korem",
+    "nisvr",
+    "samruk_energy"
+  ],
+  "heldout_calibration_tasks": 16,
+  "max_sequence_tokens": 641,
+  "family_counts": {
+    "hpp_hydrology_closure": 12,
+    "linked_station_temporal_coverage": 28,
+    "hpp_topology": 12,
+    "generation_resolution": 12,
+    "source_ingestion_state": 36,
+    "HYDROPOST_ANALYSIS": 7,
+    "PROVENANCE": 9,
+    "TIME_SERIES_SUMMARY": 7,
+    "ALIAS_RESOLUTION": 3,
+    "WATERBODY_RELATION": 8,
+    "WATER_QUALITY": 6,
+    "OUT_OF_SCOPE": 5,
+    "EARTH_OBSERVATION": 2,
+    "NUMERIC_RETRIEVAL": 5,
+    "TEMPORAL_RETRIEVAL": 11,
+    "SPATIAL": 1
+  },
+  "files": {
+    "train": {
+      "path": "research/datasets/sft-v0.2.7/train.jsonl",
+      "sha256": "0f17438f81d4b0cf5d69954f255bd64cb60cb91cc459037148a83a58f4659eb3"
+    },
+    "validation": {
+      "path": "research/datasets/sft-v0.2.7/validation.jsonl",
+      "sha256": "967c2f2f7d017a8c016a74f14beef9b9f8b99e6d89a70caa3cf9d97fd5130761"
+    },
+    "sample_plan": {
+      "path": "research/datasets/sft-v0.2.7/sample_plan.jsonl",
+      "sha256": "120ef3b5f3bd1445ee1ba53fb4fa2eda59eacade1ea5bb5fb1a4ac92321e5a3e"
+    },
+    "heldout_source_calibration": {
+      "path": "research/datasets/sft-v0.2.7/heldout_source_calibration.jsonl",
+      "sha256": "965aac5f2dd700632770d959297ec021866465f7bf12a46417bec04507404496"
+    }
+  }
+}

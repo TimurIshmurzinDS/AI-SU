@@ -28,6 +28,8 @@ from research.evaluation import bound_evidence, score_prediction
 from research.evaluation import expected_entities
 from research.hf_finetuned_eval_v023 import prompt
 from research.semantic_evidence_projection_v026 import project_hpp_evidence
+from research.semantic_evidence_projection_v027 import project_evidence as project_evidence_v027
+from research.task_contract_v027 import augment_messages as add_v027_task_contract
 from research.v023_response_contract import parse_internal_response
 
 CONFIG = ROOT / "research/configs/qlora_qwen3_8b_rtx5070_12gb_v0.2.4.json"
@@ -82,10 +84,15 @@ def main() -> int:
     parser.add_argument("--task-source", choices=("calibration", "targeted-train", "dev"), default="calibration")
     parser.add_argument("--semantic-projection", action="store_true")
     parser.add_argument("--task-contract-v026", action="store_true")
+    parser.add_argument("--task-contract-v027", action="store_true")
+    parser.add_argument("--semantic-projection-v027", action="store_true")
+    parser.add_argument("--tasks-file", type=Path)
     parser.add_argument("--cache-dir", type=Path, default=ROOT / "research/model-cache")
     args = parser.parse_args()
     config = json.loads(CONFIG.read_text(encoding="utf-8"))
-    if args.task_source == "calibration":
+    if args.tasks_file:
+        tasks = read_jsonl(args.tasks_file)
+    elif args.task_source == "calibration":
         tasks = read_jsonl(TASKS)
     elif args.task_source == "dev":
         tasks = read_jsonl(DEV_TASKS)
@@ -123,10 +130,14 @@ def main() -> int:
         evidence = _structured_retrieval(task, corpus)
         if args.semantic_projection:
             evidence = project_hpp_evidence(task, evidence)
+        if args.semantic_projection_v027:
+            evidence = project_evidence_v027(task, evidence)
         evidence = bound_evidence(evidence, tokenizer, 1400)
         messages, aliases, resolved = prompt(task, "E_QLORA_EVIDENCE_PIPELINE", evidence)
         if args.task_contract_v026:
             add_v026_task_contract(messages, task)
+        if args.task_contract_v027:
+            add_v027_task_contract(messages, task)
         input_ids = tokenizer.apply_chat_template(
             messages, tokenize=True, add_generation_prompt=True, enable_thinking=False, return_tensors="pt"
         ).to("cuda")
@@ -170,6 +181,8 @@ def main() -> int:
         "dev_used": args.task_source == "dev", "final_test_used": False,
         "adapter": args.adapter.as_posix(), "semantic_projection": args.semantic_projection,
         "task_contract_v026": args.task_contract_v026,
+        "task_contract_v027": args.task_contract_v027,
+        "semantic_projection_v027": args.semantic_projection_v027,
         "metrics": {key: mean(rows, key) for key in (
             "decision_correct", "answer_correct", "entity_resolution_correct", "store_selection_correct",
             "retrieval_success", "provenance_correct", "numerical_correct", "temporal_correct",
@@ -179,7 +192,7 @@ def main() -> int:
         "alias_violations": sum(len(row["alias_violations"]) for row in rows),
         "unsupported_taxonomy": dict(taxonomy),
     }
-    if args.task_contract_v026:
+    if args.task_contract_v026 or args.task_contract_v027:
         per_row = []
         for row in rows:
             expected_ids = expected_entities({"expected": row["expected"]})
@@ -202,7 +215,7 @@ def main() -> int:
         }
     answer_gate = (
         summary.get("v026_metrics", {}).get("system_answer_correct")
-        if args.task_contract_v026 else summary["metrics"]["answer_correct"]
+        if (args.task_contract_v026 or args.task_contract_v027) else summary["metrics"]["answer_correct"]
     )
     summary["gate_90_pass"] = (
         answer_gate >= 0.9
