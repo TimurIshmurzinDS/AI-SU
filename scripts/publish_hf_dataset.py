@@ -60,6 +60,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Publish the verified private AI-For-Energy dataset release")
     parser.add_argument("--package", type=Path, default=DEFAULT_PACKAGE)
     parser.add_argument("--report", type=Path, default=DEFAULT_REPORT)
+    parser.add_argument(
+        "--verify-only",
+        action="store_true",
+        help="Verify the existing private remote commit without uploading files.",
+    )
     args = parser.parse_args()
 
     package = args.package.resolve()
@@ -73,12 +78,14 @@ def main() -> int:
 
     api = HfApi(token=token)
     api.create_repo(repo_id=repo_id, repo_type="dataset", private=True, exist_ok=True)
-    commit = api.upload_folder(
-        repo_id=repo_id,
-        repo_type="dataset",
-        folder_path=str(package),
-        commit_message=f"Publish AI-For-Energy dataset {manifest['version']} and verified deployment snapshot",
-    )
+    commit = None
+    if not args.verify_only:
+        commit = api.upload_folder(
+            repo_id=repo_id,
+            repo_type="dataset",
+            folder_path=str(package),
+            commit_message=f"Publish AI-For-Energy dataset {manifest['version']} and verified deployment snapshot",
+        )
 
     info = api.repo_info(repo_id=repo_id, repo_type="dataset", files_metadata=False)
     if not info.private:
@@ -103,6 +110,22 @@ def main() -> int:
     if local_manifest_sha != remote_manifest_sha:
         raise RuntimeError("Remote manifest checksum does not match the local release")
 
+    source_bundle = "AI-For-Energy-source.zip"
+    source_bundle_sha = None
+    if source_bundle in manifest["files"]:
+        downloaded_bundle = Path(
+            hf_hub_download(
+                repo_id=repo_id,
+                repo_type="dataset",
+                filename=source_bundle,
+                revision=info.sha,
+                token=token,
+            )
+        )
+        source_bundle_sha = sha256(downloaded_bundle)
+        if source_bundle_sha != manifest["files"][source_bundle]["sha256"]:
+            raise RuntimeError("Remote source bundle checksum does not match the release")
+
     report = {
         "schema": "ai-energy-hf-publication/v1",
         "published_at": datetime.now(timezone.utc).isoformat(),
@@ -111,7 +134,7 @@ def main() -> int:
         "repository_type": "dataset",
         "private": bool(info.private),
         "commit_sha": info.sha,
-        "commit_url": str(commit),
+        "commit_url": str(commit) if commit is not None else f"https://huggingface.co/datasets/{repo_id}/commit/{info.sha}",
         "remote_file_count": len(remote_files),
         "expected_files_present": True,
         "manifest_sha256": local_manifest_sha,
@@ -126,6 +149,7 @@ def main() -> int:
         "package_bytes": sum(
             path.stat().st_size for path in package.rglob("*") if path.is_file()
         ),
+        "source_bundle_sha256": source_bundle_sha,
     }
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
