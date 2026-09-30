@@ -6,7 +6,11 @@ from backend.agent_hub.adaptive_evidence import (
     RequirementStatus,
     evidence_items_from_bundle,
 )
-from backend.agent_hub.decision_pipeline import classify_semantic_intent, normalize_semantic_demand
+from backend.agent_hub.decision_pipeline import (
+    classify_semantic_intent,
+    decompose_semantic_query,
+    normalize_semantic_demand,
+)
 
 
 def _analyze(question: str):
@@ -33,6 +37,29 @@ def test_required_intent_taxonomy_boundaries():
         "Какие реки и водохранилища есть?": "RESOURCE_INVENTORY",
     }
     assert {query: classify_semantic_intent(query)["intent"] for query in cases} == cases
+
+
+def test_station_ranking_has_multi_intent_classification_and_explicit_subtasks():
+    question = (
+        "Найди гидропосты на реке Или. Выбери пост с наибольшим количеством "
+        "наблюдений за 2024–2026 годы и покажи основную информацию."
+    )
+    classification = classify_semantic_intent(question)
+    assert classification == {
+        "intent": "STATION_DISCOVERY",
+        "semantic_intents": [
+            "STATION_DISCOVERY", "TEMPORAL_COVERAGE", "RANKING", "ENTITY_SUMMARY",
+        ],
+    }
+    subtasks = decompose_semantic_query(question, classification)
+    assert [item["id"] for item in subtasks] == ["S1", "S2", "S3", "S4", "S5", "S6"]
+
+
+def test_hpp_hydrology_gap_is_not_misclassified_as_generic_relationship():
+    question = "Чего не хватает для полноты картины связи между ГЭС и гидрологией?"
+    classification = classify_semantic_intent(question)
+    assert classification["intent"] == "EVIDENCE_GAP_ANALYSIS"
+    assert classification["semantic_intents"] == ["EVIDENCE_GAP_ANALYSIS", "HPP_HYDROLOGY"]
 
 
 def test_requirement_sets_differ_by_semantic_intent():

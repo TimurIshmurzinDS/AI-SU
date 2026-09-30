@@ -386,13 +386,19 @@ def validate_readonly_sql(sql: str) -> str:
 def validate_scoped_sql(sql: str) -> str:
     """Reject SQL that references anything outside the basin-facing allowlist."""
     clean = validate_readonly_sql(sql)
+    # ``FROM`` inside SQL expressions is not a relation reference. In
+    # particular, EXTRACT(YEAR FROM observation_date) used to be interpreted
+    # as a schema-qualified table named ``alias.observation_date``.
+    relation_scan = re.sub(
+        r"\bextract\s*\([^)]*\)", " ", clean, flags=re.I | re.S,
+    )
     cte_names = {
         match.lower()
-        for match in re.findall(r"(?:\bwith\b|,)\s*([a-z_][a-z0-9_]*)\s+as\s*\(", clean, re.I)
+        for match in re.findall(r"(?:\bwith\b|,)\s*([a-z_][a-z0-9_]*)\s+as\s*\(", relation_scan, re.I)
     }
     sources = re.findall(
         r"\b(?:from|join)\s+((?:\"?[a-z_][a-z0-9_]*\"?\.)?\"?[a-z_][a-z0-9_]*\"?)",
-        clean,
+        relation_scan,
         re.I,
     )
     for source in sources:

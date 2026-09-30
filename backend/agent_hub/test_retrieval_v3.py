@@ -38,6 +38,14 @@ def test_scoped_sql_allows_registry_application_views():
     assert "vw_hydropower_generation_registry" in value
 
 
+def test_scoped_sql_does_not_treat_extract_from_as_a_relation():
+    value = validate_scoped_sql(
+        "SELECT EXTRACT(YEAR FROM obs.observation_date) AS year "
+        "FROM vw_hydropost_observations obs"
+    )
+    assert "EXTRACT" in value
+
+
 def test_scoped_sql_rejects_raw_nationwide_table():
     try:
         validate_scoped_sql("SELECT * FROM fact_observation")

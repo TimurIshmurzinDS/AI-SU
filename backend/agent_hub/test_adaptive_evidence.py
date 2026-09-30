@@ -196,8 +196,9 @@ def test_one_payload_can_bind_multiple_requirements_without_duplication():
 def test_backend_partial_cannot_be_overridden_by_llm_abstain_text():
     report = enforce_authoritative_decision("**ABSTAIN**\n\nНет строк.", DecisionState.PARTIAL)
     assert "ABSTAIN" not in report
-    assert "authoritative-decision:PARTIAL" in report
-    assert "**PARTIAL**" in report
+    assert "authoritative-decision" not in report
+    assert "Backend decision" not in report
+    assert report == "Нет строк."
 
 
 def test_missing_is_not_zero_and_yields_partial():

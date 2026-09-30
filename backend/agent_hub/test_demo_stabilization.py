@@ -45,3 +45,216 @@ def test_water_2026_query_keeps_scoped_evidence_without_llm(monkeypatch):
     assert result["metadata"]["llm_usage"] == "none_deterministic_path"
     assert result["evidence"]["dwh"]["sql_results"][0]["result"]["rows"][0]["record_count"] == 8
     assert "2026-09-07" in result["report"]
+
+
+def test_water_resources_overview_and_balance_are_intent_specific(monkeypatch):
+    def fake_sql(sql, *, limit):
+        if "FROM vw_hydro_scope_entities" in sql:
+            rows = [{"entity_type": "river", "entity_count": 56},
+                    {"entity_type": "reservoir", "entity_count": 4}]
+        elif "GROUP BY parameter_name, unit" in sql:
+            rows = [{"parameter_name": "discharge", "unit": "m3/s",
+                     "observation_count": 1000, "station_count": 5,
+                     "period_start": "2024-03-04", "period_end": "2026-09-07"}]
+        elif "FROM vw_hydropost_observations" in sql:
+            rows = [{"observation_count": 64991, "station_count": 28,
+                     "parameter_count": 5, "period_start": "2024-03-04",
+                     "period_end": "2026-09-07"}]
+        else:
+            raise AssertionError(sql)
+        return {"row_count": len(rows), "rows": rows}
+
+    monkeypatch.setattr(pipeline, "run_readonly_sql", fake_sql)
+    overview = pipeline._water_resources_overview_summary("Что можешь рассказать по водным ресурсам?")
+    balance = pipeline._water_resources_overview_summary(
+        "Что можешь рассказать по водному балансу и водным ресурсам?"
+    )
+    assert overview["decision_state"] == "ANSWER"
+    assert balance["decision_state"] == "PARTIAL"
+    assert "64991" in overview["report"]
+    assert "причинность" not in overview["report"].casefold()
+    assert "неполноту текущего аналитического evidence" in balance["report"]
+
+
+def test_ili_station_ranking_uses_stable_dwh_view_and_exact_canonical_graph_id(monkeypatch):
+    station_id = "ent_452b5b8d27ea5952af6c42aeeb6a84ab"
+    sql_calls = []
+    graph_calls = []
+
+    def fake_sql(sql, *, limit):
+        sql_calls.append(sql)
+        assert "vw_hydropost_observations" in sql
+        assert "NULLIF(value_text, '') IS NOT NULL" in sql
+        assert "AS observation_count" in sql
+        return {"row_count": 2, "rows": [
+            {"entity_id": station_id, "post_code": 14017,
+             "station_name": "Иле - аул Жидели", "water_object_name": "Иле",
+             "basin": "Ili-Balkhash Basin", "latitude": 45.2557, "longitude": 74.1916,
+             "observation_count": 1005, "total_measurement_rows": 1005,
+             "distinct_observation_days": 520, "parameter_count": 5,
+             "parameters": ["discharge", "water_level"],
+             "first_observation_date": "2024-03-04", "last_observation_date": "2026-09-07"},
+            {"entity_id": "ent_other", "post_code": 14004,
+             "station_name": "Иле - второй пост", "water_object_name": "Иле",
+             "basin": "Ili-Balkhash Basin", "latitude": 43.9, "longitude": 79.5,
+             "observation_count": 998, "total_measurement_rows": 998,
+             "distinct_observation_days": 510, "parameter_count": 4,
+             "parameters": ["discharge"], "first_observation_date": "2024-03-04",
+             "last_observation_date": "2026-09-07"},
+        ]}
+
+    def fake_graph(iri, **kwargs):
+        graph_calls.append(iri)
+        return {"row_count": 2, "rows": [
+            {"subject": iri, "predicate": "https://aiforenergy.kz/ontology/locatedOn",
+             "object": "https://aiforenergy.kz/id/entity/ent_ili"},
+        ]}
+
+    monkeypatch.setattr(pipeline, "run_readonly_sql", fake_sql)
+    monkeypatch.setattr(pipeline, "graph_neighborhood", fake_graph)
+    result = pipeline._ili_station_ranking_summary(
+        "Найди гидропосты на реке Или. Выбери пост с наибольшим количеством "
+        "наблюдений за 2024–2026 годы и покажи основную информацию"
+    )
+    assert result["decision_state"] == "ANSWER"
+    assert result["metadata"]["llm_usage"] == "none_deterministic_path"
+    assert "1005" in result["report"]
+    assert "Иле - аул Жидели" in result["report"]
+    assert graph_calls == [f"https://aiforenergy.kz/id/entity/{station_id}"]
+    assert len(sql_calls) == 1
+    statuses = {
+        item["evidence_type"]: item["status"]
+        for item in result["evidence"]["adaptive_evidence"]["coverage"]["requirements"]
+    }
+    assert statuses == {key: "SATISFIED" for key in (
+        "RIVER_ENTITY", "STATION_MEMBERSHIP", "OBSERVATION_COUNTS",
+        "TEMPORAL_FILTER", "STATION_METADATA", "PROVENANCE",
+    )}
+    assert "ent_452" not in result["report"]
+    assert result["demand"]["semantic_intents"] == [
+        "STATION_DISCOVERY", "TEMPORAL_COVERAGE", "RANKING", "ENTITY_SUMMARY",
+    ]
+
+
+def test_hpp_hydrology_gap_summary_uses_closure_bridge_generation_and_association(monkeypatch):
+    def fake_sql(sql, *, limit):
+        if "FROM vw_hpp_hydrology_closure" in sql:
+            row = {"hpp_count": 36, "hpp_with_station_links": 3,
+                   "related_station_links": 15, "hpp_with_2024_plus_hydrology": 3,
+                   "hpp_with_quarterly_generation_2024_plus": 22,
+                   "hpp_with_annual_generation_2024_plus": 29,
+                   "hydrology_start": "2024-03-04", "hydrology_end": "2026-09-07"}
+        elif "FROM bridge_hpp_hydrology_station" in sql:
+            row = {"bridge_row_count": 15, "linked_hpp_count": 3,
+                   "linked_station_count": 8, "linked_river_count": 2}
+        elif "FROM vw_hydropower_generation_registry" in sql:
+            row = {"generation_row_count": 172, "generation_hpp_count": 22,
+                   "first_year": 2024, "last_year": 2026,
+                   "generation_rows_2024_plus": 172, "rows_with_source_backed_unit": 0}
+        elif "FROM vw_hpp_hydrology_daily" in sql:
+            row = {"hydrology_row_count": 10354, "hydrology_hpp_count": 3,
+                   "hydrology_station_count": 8, "hydrology_river_count": 2,
+                   "hydrology_parameter_count": 5, "hydrology_start": "2024-03-04",
+                   "hydrology_end": "2026-09-07"}
+        elif "FROM vw_hpp_hydrology_quarterly_features" in sql:
+            row = {"feature_row_count": 60, "exact_lag_row_count": 40}
+        elif "FROM vw_hpp_hydrology_quarterly_association" in sql:
+            row = {"association_row_count": 50, "valid_association_count": 0,
+                   "maximum_paired_quarters": 0}
+        elif "FROM vw_hpp_hydrology_quarterly" in sql:
+            row = {"quarterly_row_count": 60, "quarterly_hpp_count": 3,
+                   "valid_paired_quarter_rows": 0, "overlap_start": None,
+                   "overlap_end": None}
+        else:
+            raise AssertionError(sql)
+        return {"row_count": 1, "rows": [row]}
+
+    monkeypatch.setattr(pipeline, "run_readonly_sql", fake_sql)
+    result = pipeline._hpp_hydrology_gap_summary(
+        "На основе нынешних данных приведи, чего не хватает для полноты картины связи "
+        "между ГЭС и гидрологией, сколько воды тратит ГЭС на выработку и где пробелы"
+    )
+    assert result["decision_state"] == "PARTIAL"
+    assert result["metadata"]["llm_usage"] == "none_deterministic_path"
+    assert "36" in result["report"]
+    assert "15" in result["report"]
+    assert "172" in result["report"]
+    assert "76 ГЭС" not in result["report"]
+    assert "нет доказанной связи с гидропостом" in result["report"]
+    assert len(result["evidence"]["dwh"]["sql_results"]) == 7
+
+
+def test_hpp_hydrology_gap_query_does_not_require_generation_words(monkeypatch):
+    calls = []
+
+    def fake_sql(sql, *, limit):
+        calls.append(sql)
+        if "FROM vw_hpp_hydrology_closure" in sql:
+            row = {"hpp_count": 36, "hpp_with_station_links": 3,
+                   "related_station_links": 15, "hpp_with_2024_plus_hydrology": 3,
+                   "hpp_with_quarterly_generation_2024_plus": 22,
+                   "hpp_with_annual_generation_2024_plus": 29,
+                   "hydrology_start": "2024-03-04", "hydrology_end": "2026-09-07"}
+        elif "FROM bridge_hpp_hydrology_station" in sql:
+            row = {"bridge_row_count": 15, "linked_hpp_count": 3,
+                   "linked_station_count": 8, "linked_river_count": 2}
+        elif "FROM vw_hydropower_generation_registry" in sql:
+            row = {"generation_row_count": 172, "generation_hpp_count": 22,
+                   "first_year": 2024, "last_year": 2026,
+                   "generation_rows_2024_plus": 172, "rows_with_source_backed_unit": 0}
+        elif "FROM vw_hpp_hydrology_daily" in sql:
+            row = {"hydrology_row_count": 10354, "hydrology_hpp_count": 3,
+                   "hydrology_station_count": 8, "hydrology_river_count": 2,
+                   "hydrology_parameter_count": 5, "hydrology_start": "2024-03-04",
+                   "hydrology_end": "2026-09-07"}
+        elif "FROM vw_hpp_hydrology_quarterly_features" in sql:
+            row = {"feature_row_count": 60, "exact_lag_row_count": 40}
+        elif "FROM vw_hpp_hydrology_quarterly_association" in sql:
+            row = {"association_row_count": 50, "valid_association_count": 0,
+                   "maximum_paired_quarters": 0}
+        elif "FROM vw_hpp_hydrology_quarterly" in sql:
+            row = {"quarterly_row_count": 60, "quarterly_hpp_count": 3,
+                   "valid_paired_quarter_rows": 0, "overlap_start": None, "overlap_end": None}
+        else:
+            raise AssertionError(sql)
+        return {"row_count": 1, "rows": [row]}
+
+    monkeypatch.setattr(pipeline, "run_readonly_sql", fake_sql)
+    result = pipeline._hpp_hydrology_gap_summary(
+        "На основе нынешних данных приведи, чего не хватает для полноты картины связи между ГЭС и гидрологией."
+    )
+    assert result is not None
+    assert result["demand"]["intent"] == "EVIDENCE_GAP_ANALYSIS"
+    assert "Квартальные generation-факты" in result["report"]
+    assert "76 ГЭС" not in result["report"]
+    assert len(calls) == 7
+
+
+def test_hpp_relationship_and_impact_use_parameter_scoped_diagnostics(monkeypatch):
+    def fake_sql(sql, *, limit):
+        if "FROM bridge_hpp_hydrology_station" in sql:
+            row = {"bridge_row_count": 15, "linked_hpp_count": 3,
+                   "linked_station_count": 8, "linked_river_count": 2}
+        elif "FROM vw_hpp_hydrology_daily" in sql:
+            assert "parameter_name =" in sql
+            row = {"observation_count": 2089, "hpp_count": 3, "station_count": 5,
+                   "period_start": "2024-03-04", "period_end": "2026-09-07"}
+        elif "FROM vw_hpp_hydrology_quarterly_association" in sql:
+            row = {"diagnostic_row_count": 10, "valid_association_count": 0,
+                   "maximum_paired_quarters": 0}
+        elif "FROM vw_hpp_hydrology_quarterly" in sql:
+            row = {"valid_paired_quarter_rows": 0, "paired_hpp_count": 0,
+                   "overlap_start": None, "overlap_end": None}
+        else:
+            raise AssertionError(sql)
+        return {"row_count": 1, "rows": [row]}
+
+    monkeypatch.setattr(pipeline, "run_readonly_sql", fake_sql)
+    impact = pipeline._hpp_hydrology_relationship_summary("Каков импакт ГЭС на расход воды?")
+    relationship = pipeline._hpp_hydrology_relationship_summary("Есть ли связь между ГЭС и уровнем воды?")
+    assert impact["decision_state"] == "PARTIAL"
+    assert impact["demand"]["intent"] == "IMPACT_ANALYSIS"
+    assert "не установлен" in impact["report"]
+    assert relationship["demand"]["intent"] == "RELATIONSHIP"
+    assert "Статистическая связь не установлена" in relationship["report"]
+    assert "причинность установлена" not in relationship["report"]
