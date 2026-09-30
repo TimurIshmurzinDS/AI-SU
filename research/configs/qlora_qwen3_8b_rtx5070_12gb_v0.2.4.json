@@ -1,0 +1,100 @@
+{
+  "schema": "ai-energy-qlora-config/v4",
+  "version": "v0.2.4",
+  "architecture": "deterministic-envelope-targeted-evidence-repair",
+  "snapshot_id": "research-v0.2-9a38b76d8f5d0228",
+  "dataset": {
+    "manifest": "research/datasets/sft-v0.2.4/manifest.json",
+    "manifest_sha256": "22e8d47b6af446688f0f71e3f2673dbb4e39acfac77d1b7f2c88f9330c61bef8",
+    "train": "research/datasets/sft-v0.2.4/train.jsonl",
+    "validation": "research/datasets/sft-v0.2.4/validation.jsonl",
+    "train_examples": 4727,
+    "validation_examples": 40,
+    "targeted_calibration": "research/datasets/sft-v0.2.4/targeted_calibration.jsonl"
+  },
+  "benchmark": {
+    "manifest_sha256": "75e7440fe3f670c71a13ee089c866d76e8564d1772c3d1e5e56522fb2c19a046",
+    "dev": "NOT_AUTHORIZED_BEFORE_TARGETED_CALIBRATION_PASS",
+    "final_test": "DO_NOT_USE_BEFORE_FINAL_CANDIDATE"
+  },
+  "response_contract": {
+    "path": "research/training/v0.2.3/response_contract.json",
+    "sha256": "4e06acae0fdf2ab0b586c4b8f23995ccc043abc4a6c934cffc6ca45b307b6aa7"
+  },
+  "model": {
+    "base_model": "Qwen/Qwen3-8B",
+    "revision": "b968826d9c46dd6066d109eabc6255188de91218",
+    "tokenizer_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+    "trust_remote_code": false,
+    "attn_implementation": "sdpa",
+    "torch_dtype": "bfloat16"
+  },
+  "hardware_target": {"gpu": "NVIDIA GeForce RTX 5070", "vram_bytes": 12820480000, "single_gpu": true},
+  "quantization": {
+    "load_in_4bit": true,
+    "bnb_4bit_quant_type": "nf4",
+    "bnb_4bit_use_double_quant": true,
+    "bnb_4bit_compute_dtype": "bfloat16"
+  },
+  "lora": {
+    "r": 8,
+    "lora_alpha": 16,
+    "lora_dropout": 0.05,
+    "bias": "none",
+    "task_type": "CAUSAL_LM",
+    "target_modules": ["q_proj", "k_proj", "v_proj", "o_proj"]
+  },
+  "sampling": {"enabled": false, "method": "immutable_capped_semantic_balanced_plan", "seed": 20260930},
+  "tokenization": {
+    "use_model_chat_template": true,
+    "enable_thinking": false,
+    "max_sequence_length": 1600,
+    "max_target_tokens": 128,
+    "packing": false,
+    "train_on_assistant_responses_only": true,
+    "hidden_chain_of_thought": false,
+    "audit_max_sequence_tokens": 1530
+  },
+  "training": {
+    "seed": 20260930,
+    "num_train_epochs": 1,
+    "per_device_train_batch_size": 1,
+    "per_device_eval_batch_size": 1,
+    "gradient_accumulation_steps": 16,
+    "gradient_checkpointing": true,
+    "torch_empty_cache_steps": 1,
+    "learning_rate": 0.00005,
+    "lr_scheduler_type": "cosine",
+    "warmup_ratio": 0.05,
+    "weight_decay": 0.01,
+    "max_grad_norm": 1.0,
+    "optim": "paged_adamw_8bit",
+    "bf16": true,
+    "fp16": false,
+    "eval_strategy": "steps",
+    "eval_steps": 50,
+    "save_strategy": "steps",
+    "save_steps": 25,
+    "save_total_limit": 6,
+    "load_best_model_at_end": false,
+    "resume_from_checkpoint": "NONE_FOR_FRESH_RUN"
+  },
+  "smoke": {
+    "optimizer_steps": 100,
+    "fresh_adapter": true,
+    "targeted_calibration_e_answer_correct_min": 0.9,
+    "hard_gate": {
+      "internal_json_parse_rate_min": 0.99,
+      "schema_complete_rate_min": 0.99,
+      "faithful_min": 1.0,
+      "unknown_evidence_aliases": 0,
+      "real_machine_ids_emitted": 0,
+      "truncations": 0
+    }
+  },
+  "outputs": {
+    "checkpoint_directory": "research/checkpoints/qwen3-8b-qlora-v0.2.4/semantic-balanced-100",
+    "logging_directory": "research/runs/qwen3-8b-qlora-v0.2.4/semantic-balanced-100"
+  },
+  "evaluation_contract_commit": "e832848f6352935fd8d9dea5ba2184c5acfe443d"
+}

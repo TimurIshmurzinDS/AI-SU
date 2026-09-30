@@ -20,7 +20,7 @@ from typing import Any
 
 import numpy as np
 import torch
-from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+from peft import LoraConfig, PeftModel, get_peft_model, prepare_model_for_kbit_training
 from torch.utils.data import Dataset, Sampler, WeightedRandomSampler
 from transformers import (
     AutoModelForCausalLM,
@@ -242,6 +242,10 @@ def main() -> int:
     parser.add_argument("--run-kind", choices=("smoke", "full"), default="full")
     parser.add_argument("--stop-at-step", type=int)
     parser.add_argument(
+        "--initial-adapter", type=Path,
+        help="Initialize trainable LoRA weights from an adapter, with a fresh optimizer/scheduler.",
+    )
+    parser.add_argument(
         "--sample-plan", type=Path,
         help="Immutable JSONL sample plan. Takes precedence over config sampling weights.",
     )
@@ -308,10 +312,26 @@ def main() -> int:
         model.config.use_cache = False
         model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
         lora = config["lora"]
-        model = get_peft_model(model, LoraConfig(
-            r=lora["r"], lora_alpha=lora["lora_alpha"], lora_dropout=lora["lora_dropout"],
-            bias=lora["bias"], task_type=lora["task_type"], target_modules=lora["target_modules"],
-        ))
+        if args.initial_adapter:
+            model = PeftModel.from_pretrained(
+                model, args.initial_adapter.resolve(), is_trainable=True,
+            )
+            manifest["initial_adapter"] = (
+                args.initial_adapter.resolve().relative_to(ROOT).as_posix()
+                if args.initial_adapter.resolve().is_relative_to(ROOT)
+                else args.initial_adapter.resolve().as_posix()
+            )
+            manifest["initial_adapter_sha256"] = sha(
+                args.initial_adapter.resolve() / "adapter_model.safetensors"
+            )
+            manifest_path.write_text(
+                json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+        else:
+            model = get_peft_model(model, LoraConfig(
+                r=lora["r"], lora_alpha=lora["lora_alpha"], lora_dropout=lora["lora_dropout"],
+                bias=lora["bias"], task_type=lora["task_type"], target_modules=lora["target_modules"],
+            ))
         max_length = int(config["tokenization"]["max_sequence_length"])
         sampling_policy = config.get("sampling") or {}
         train_rows = read_jsonl(ROOT / config["dataset"]["train"])
