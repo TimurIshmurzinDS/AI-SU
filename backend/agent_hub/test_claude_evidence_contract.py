@@ -5,6 +5,7 @@ import unittest
 from backend.agent_hub.decision_pipeline import DecisionSynthesizer
 from backend.agent_hub.evidence_contract import (
     build_evidence_state,
+    safe_evidence_response,
     validate_synthesis_draft,
 )
 from backend.agent_hub.prompts.claude_system import CLAUDE_SYSTEM_PROMPT
@@ -39,12 +40,32 @@ def statistical_evidence(
 
 
 class EvidenceContractUnitTests(unittest.TestCase):
+    def test_safe_fallback_does_not_present_graph_triple_count_as_domain_metric(self) -> None:
+        state = build_evidence_state(
+            "Есть ли связь?",
+            {"graph": {"neighborhoods": [{
+                "subject": "HPP",
+                "predicate": "https://aiforenergy.kz/ontology/locatedOn",
+                "object": "River",
+            }]}},
+        )
+        response = safe_evidence_response(state)
+        self.assertIn("GraphDB triples", response)
+        self.assertNotIn("(1)", response)
+
     def test_case_1_null_statistic_rejects_confirmation(self) -> None:
         state = build_evidence_state("Есть ли связь?", statistical_evidence())
         violations = validate_synthesis_draft(
             "Установлена прямая и статистически подтверждённая связь.", state
         )
         self.assertIn("STATISTICAL_ASSOCIATION_UNSUPPORTED", {item.code for item in violations})
+
+    def test_single_pair_does_not_establish_statistical_association(self) -> None:
+        state = build_evidence_state(
+            "Есть ли связь?",
+            statistical_evidence(paired=1, pearson=0.8, coverage=True),
+        )
+        self.assertFalse(state.statistical_analysis_available)
 
     def test_case_2_not_causal_rejects_causal_conclusion(self) -> None:
         state = build_evidence_state("Что влияет?", statistical_evidence(paired=8, pearson=0.7, coverage=True))

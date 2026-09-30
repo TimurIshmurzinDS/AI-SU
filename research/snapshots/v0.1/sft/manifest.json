@@ -1,0 +1,41 @@
+{
+  "schema": "ai-energy-grounded-sft/v1",
+  "snapshot_id": "research-v0.1-7979051292e2ebc2",
+  "scope": "Ile-Balkhash Basin",
+  "temporal_window": [
+    "2024-01-01",
+    "2026-09-26"
+  ],
+  "format": "chat-completions JSONL",
+  "split_policy": "canonical entity grouped; deterministic 90/5/5 hash split",
+  "examples": 24193,
+  "files": {
+    "train": {
+      "path": "research\\snapshots\\v0.1\\sft\\train.jsonl",
+      "examples": 22673,
+      "sha256": "bd0188b6ff1f3b2cfb2b3ad57968f93b9558e4fef0f367cefe231c8d10bcdc40"
+    },
+    "validation": {
+      "path": "research\\snapshots\\v0.1\\sft\\validation.jsonl",
+      "examples": 1056,
+      "sha256": "eceac1725be2f26d16474680c7de790027f7d36d94153e2e0d0b5eff0d44cb82"
+    },
+    "test": {
+      "path": "research\\snapshots\\v0.1\\sft\\test.jsonl",
+      "examples": 464,
+      "sha256": "b49a779e37d357ebebd8ee46a6ee80771cfa5e5c12c9454b2029b401521549ab"
+    }
+  },
+  "sources": {
+    "KEGOC": 57,
+    "Samruk-Energy": 1,
+    "kazhydromet": 24135
+  },
+  "entity_types": {
+    "hydrological_station": 24052,
+    "hydropower_plant": 58,
+    "reservoir": 83
+  },
+  "synthetic_facts": 0,
+  "hidden_reasoning": false
+}

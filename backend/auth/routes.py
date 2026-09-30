@@ -1,3 +1,5 @@
+import os
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -34,6 +36,13 @@ router = APIRouter(
 )
 
 
+def _registration_enabled() -> bool:
+    configured = os.getenv("REGISTRATION_ENABLED")
+    if configured is not None:
+        return configured.strip().lower() in {"1", "true", "yes", "on"}
+    return os.getenv("APP_ENV", "development").strip().lower() != "production"
+
+
 @router.post(
     "/register",
     response_model=UserResponse,
@@ -43,6 +52,11 @@ def register(
     request: RegisterRequest,
     db: Session = Depends(get_db),
 ):
+    if not _registration_enabled():
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Public registration is disabled.",
+        )
     email = request.email.lower().strip()
 
     existing_user = db.scalar(

@@ -6,9 +6,9 @@ services:
     environment:
       POSTGRES_DB: hydro_dwh
       POSTGRES_USER: hydro
-      POSTGRES_PASSWORD: hydro
+      POSTGRES_PASSWORD: ${DWH_DB_PASSWORD:?Set DWH_DB_PASSWORD in the private .env file}
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - hydro_dwh_postgres_data:/var/lib/postgresql/data
     healthcheck:

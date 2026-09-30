@@ -77,9 +77,9 @@
     "deterministic": true
   },
   "source_url": "https://stac.dataspace.copernicus.eu/v1/collections/sentinel-2-l2a/items/S2B_MSIL2A_20250516T053639_N0511_R005_T44TLN_20250516T074822",
-  "path": "C:\\Users\\Timur\\Desktop\\AI-For-Energy\\data\\derived_gis\\derived_vectors\\eo-b8ef89d79ea6372780858c2e.geojson",
+      "path": "data/derived_gis/derived_vectors/eo-b8ef89d79ea6372780858c2e.geojson",
   "raster": {
-    "path": "C:\\Users\\Timur\\Desktop\\AI-For-Energy\\data\\derived_gis\\processed_raster\\eo-b8ef89d79ea6372780858c2e.tif",
+      "path": "data/derived_gis/processed_raster/eo-b8ef89d79ea6372780858c2e.tif",
     "checksum_sha256": "5bcc0af16fc1b2c3c74d3fbe42e9561033ba48a221a81508ae93efb9e3fb5887",
     "crs": "EPSG:32644",
     "legend": {

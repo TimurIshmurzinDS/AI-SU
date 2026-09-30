@@ -19,6 +19,11 @@ class EvidenceType(str, Enum):
     DOCUMENT = "DOCUMENT"
     PROVENANCE = "PROVENANCE"
     EARTH_OBSERVATION = "EARTH_OBSERVATION"
+    STATISTICAL = "STATISTICAL"
+    HYDROLOGICAL_IMPACT = "HYDROLOGICAL_IMPACT_EVIDENCE"
+    WATER_RESOURCE_DATA = "WATER_RESOURCE_DATA"
+    HYDROLOGY_DATA = "HYDROLOGY_DATA"
+    FULL_WATER_BALANCE = "FULL_WATER_BALANCE"
 
 
 class EpistemicType(str, Enum):
@@ -288,6 +293,7 @@ class EvidenceRequirementAnalyzer:
             [question]
             + [str(value) for value in (demand.get("metrics") or [])]
             + [str(value) for value in (demand.get("analysis_tasks") or [])]
+            + [str(demand.get("notes") or "")]
         ).casefold()
         requirements: list[EvidenceRequirement] = []
 
@@ -295,6 +301,26 @@ class EvidenceRequirementAnalyzer:
             identifier = f"r{len(requirements) + 1}"
             requirements.append(EvidenceRequirement(identifier, kind, **kwargs))
             return identifier
+
+        semantic_intents = {
+            str(value).upper()
+            for value in (demand.get("semantic_intents") or [demand.get("intent")])
+            if value
+        }
+        overview_intent = bool(semantic_intents & {"DOMAIN_OVERVIEW", "RESOURCE_INVENTORY", "WATER_BALANCE"})
+        if overview_intent:
+            add(EvidenceType.WATER_RESOURCE_DATA, target="basin water-resource inventory")
+            if semantic_intents & {"DOMAIN_OVERVIEW", "WATER_BALANCE"}:
+                add(EvidenceType.HYDROLOGY_DATA, target="available hydrological observations")
+                add(EvidenceType.NUMERIC, parameter="water-resource summary", mandatory=False)
+            if "WATER_BALANCE" in semantic_intents:
+                add(EvidenceType.FULL_WATER_BALANCE, target="complete water-balance components")
+            add(EvidenceType.PROVENANCE, target="source lineage")
+            return {
+                "entities": as_json(entities),
+                "requirements": requirements,
+                "out_of_domain": self.is_out_of_domain(question),
+            }
 
         entity_id = add(EvidenceType.ENTITY, target=entities[0].mention) if entities else None
         relation_markers = ("располож", "на какой рек", "связ", "relation", "located", "ownership")
@@ -311,7 +337,7 @@ class EvidenceRequirementAnalyzer:
         )) or ("площад" in text and any(marker in text for marker in ("водохранилищ", "озер", "озёр", "водоем", "водоём")))
         area_intent = eo_intent and any(marker in text for marker in ("площад", "extent", "area", "маск", "mask", "сравн", "измен"))
 
-        relation_intent = any(marker in text for marker in relation_markers)
+        relation_intent = bool(semantic_intents & {"RELATIONSHIP", "IMPACT_ANALYSIS", "CAUSAL_ANALYSIS"}) or any(marker in text for marker in relation_markers)
         topology_intent = any(marker in text for marker in topology_markers) or (
             ("речн" in text and "сет" in text)
             or ("водн" in text and "объект" in text and ("связ" in text or "рек" in text))
@@ -339,6 +365,17 @@ class EvidenceRequirementAnalyzer:
                 EvidenceType.NUMERIC,
                 parameter=(demand.get("metrics") or ["water_level" if gauge_intent else None])[0],
                 depends_on=(topology_id,) if topology_id else (),
+            )
+        impact_intent = bool(semantic_intents & {"IMPACT_ANALYSIS", "CAUSAL_ANALYSIS"}) or any(marker in question.casefold() for marker in (
+            "impact", "impact_assessment", "impact_quantification", "influence", "effect",
+            "causal", "импакт", "влияние", "воздействие", "эффект", "влияет",
+        ))
+        if impact_intent:
+            dependencies = tuple(value for value in (topology_id,) if value)
+            add(
+                EvidenceType.HYDROLOGICAL_IMPACT,
+                target="source-backed HPP hydrological impact diagnostic",
+                depends_on=dependencies,
             )
         period = self._period(question, demand)
         if period:
@@ -380,6 +417,15 @@ class StoreCapabilityRegistry:
                 (StoreType.DWH, StoreType.GRAPH), (StoreType.SOURCE_CATALOG,)
             ),
             EvidenceType.EARTH_OBSERVATION: StoreCapability((StoreType.EO,)),
+            EvidenceType.STATISTICAL: StoreCapability((StoreType.DWH,)),
+            EvidenceType.HYDROLOGICAL_IMPACT: StoreCapability(
+                (StoreType.DWH, StoreType.GRAPH), (StoreType.COMPUTE,)
+            ),
+            EvidenceType.WATER_RESOURCE_DATA: StoreCapability(
+                (StoreType.DWH, StoreType.GRAPH), (StoreType.GIS,)
+            ),
+            EvidenceType.HYDROLOGY_DATA: StoreCapability((StoreType.DWH,)),
+            EvidenceType.FULL_WATER_BALANCE: StoreCapability((StoreType.DWH,)),
         }
 
     def capability(self, evidence_type: EvidenceType) -> StoreCapability:
@@ -423,15 +469,15 @@ class AdaptiveCrossStorePlanner:
     def plan(self, question: str, requirements: Iterable[EvidenceRequirement]) -> RetrievalPlan:
         requirements = list(requirements)
         kinds = {item.type for item in requirements}
-        need_graph = bool(kinds & {EvidenceType.RELATION, EvidenceType.TOPOLOGY, EvidenceType.SPATIAL, EvidenceType.EARTH_OBSERVATION})
+        need_graph = bool(kinds & {EvidenceType.RELATION, EvidenceType.TOPOLOGY, EvidenceType.SPATIAL, EvidenceType.EARTH_OBSERVATION, EvidenceType.HYDROLOGICAL_IMPACT, EvidenceType.WATER_RESOURCE_DATA})
         need_dwh = any(item.type == EvidenceType.NUMERIC and item.parameter != "surface_water_area"
-                       for item in requirements) or (EvidenceType.TEMPORAL in kinds and EvidenceType.EARTH_OBSERVATION not in kinds)
+                       for item in requirements) or (EvidenceType.TEMPORAL in kinds and EvidenceType.EARTH_OBSERVATION not in kinds) or bool(kinds & {EvidenceType.HYDROLOGICAL_IMPACT, EvidenceType.WATER_RESOURCE_DATA, EvidenceType.HYDROLOGY_DATA, EvidenceType.FULL_WATER_BALANCE})
         steps: list[RetrievalStep] = []
 
         if need_graph:
             graph_ids = tuple(
                 item.id for item in requirements
-                if item.type in {EvidenceType.ENTITY, EvidenceType.RELATION, EvidenceType.TOPOLOGY, EvidenceType.SPATIAL, EvidenceType.PROVENANCE}
+                if item.type in {EvidenceType.ENTITY, EvidenceType.RELATION, EvidenceType.TOPOLOGY, EvidenceType.SPATIAL, EvidenceType.PROVENANCE, EvidenceType.HYDROLOGICAL_IMPACT, EvidenceType.WATER_RESOURCE_DATA}
             )
             steps.append(RetrievalStep(
                 "step-graph", StoreType.GRAPH,
@@ -442,7 +488,7 @@ class AdaptiveCrossStorePlanner:
         if need_dwh:
             dwh_ids = tuple(
                 item.id for item in requirements
-                if item.type in {EvidenceType.ENTITY, EvidenceType.NUMERIC, EvidenceType.TEMPORAL, EvidenceType.PROVENANCE}
+                if item.type in {EvidenceType.ENTITY, EvidenceType.NUMERIC, EvidenceType.TEMPORAL, EvidenceType.PROVENANCE, EvidenceType.STATISTICAL, EvidenceType.HYDROLOGICAL_IMPACT, EvidenceType.WATER_RESOURCE_DATA, EvidenceType.HYDROLOGY_DATA, EvidenceType.FULL_WATER_BALANCE}
             )
             steps.append(RetrievalStep(
                 "step-dwh", StoreType.DWH,
@@ -528,7 +574,11 @@ class EvidenceSufficiencyController:
                 requirement.id, requirement.type, status,
                 tuple(item.evidence_id for item in matched), reason,
             ))
-        if not missing and all(item.status == RequirementStatus.SATISFIED for item in coverage if item.requirement_id):
+        mandatory_ids = {item.id for item in requirements if item.mandatory}
+        if not missing and all(
+            item.status == RequirementStatus.SATISFIED
+            for item in coverage if item.requirement_id in mandatory_ids
+        ):
             decision = DecisionState.ANSWER
         elif any(item in retrievable_missing for item in missing):
             decision = DecisionState.RETRIEVE_MORE
@@ -732,6 +782,7 @@ def evidence_items_from_bundle(
         "hasupstream", "hasdownstream", "observes", "onriver",
     }
     metadata_predicates = {"type", "label", "altlabel", "sourcesystem", "sourcerecordid", "sourcesheet"}
+    minimum_paired_quarters = 2
 
     def local_name(value: Any) -> str:
         return re.split(r"[/#]", str(value or ""))[-1].casefold()
@@ -749,6 +800,17 @@ def evidence_items_from_bundle(
                     pass
         return values
 
+    def is_numeric_value(value: Any) -> bool:
+        if value is None or isinstance(value, bool):
+            return False
+        if isinstance(value, (int, float)):
+            return True
+        try:
+            float(str(value).strip())
+            return True
+        except (TypeError, ValueError):
+            return False
+
     def bind(
         store: StoreType,
         payload: dict[str, Any],
@@ -758,50 +820,85 @@ def evidence_items_from_bundle(
         *,
         partial_ids: list[str] | None = None,
         item_time_range: TimeRange | None = None,
-    ) -> None:
-        if not supported:
-            return
+        primary_type: EvidenceType | None = None,
+        diagnostic: bool = False,
+        metadata: dict[str, Any] | None = None,
+    ) -> EvidenceItem | None:
+        if not supported and not diagnostic:
+            return None
         ids = tuple(dict.fromkeys(r.id for r in supported))
         types = tuple(dict.fromkeys(r.type for r in supported))
         rows = [row for row in payload.get("rows", []) if isinstance(row, dict)]
         only = rows[0] if len(rows) == 1 else {}
-        result.append(EvidenceItem(
-            f"ev-{len(result) + 1}", ids[0], store, types[0], EpistemicType.DIRECT,
+        evidence_type = primary_type or (types[0] if types else EvidenceType.PROVENANCE)
+        item = EvidenceItem(
+            f"ev-{len(result) + 1}", ids[0] if ids else "diagnostic", store,
+            evidence_type, EpistemicType.DIRECT,
             value=payload, time_range=item_time_range, source_id=source,
             retrieval_step_id=step,
-            metadata={"partial_requirement_ids": tuple(partial_ids or ())},
-            requirement_ids=ids, supported_evidence_types=types,
+            metadata={
+                "partial_requirement_ids": tuple(partial_ids or ()),
+                **(metadata or {}),
+            },
+            requirement_ids=ids,
+            supported_evidence_types=tuple(dict.fromkeys((evidence_type, *types))),
             canonical_entity_id=str(only.get("entity_id") or only.get("station_entity_id")) if (only.get("entity_id") or only.get("station_entity_id")) else None,
             observed_at=str(only.get("observation_date")) if only.get("observation_date") else None,
             valid_from=str(only.get("valid_from")) if only.get("valid_from") else None,
             valid_to=str(only.get("valid_to")) if only.get("valid_to") else None,
             source_published_at=str(only.get("source_published_at")) if only.get("source_published_at") else None,
             retrieved_at=str(recorded_at) if (recorded_at := evidence.get("retrieved_at")) else None,
-        ))
+        )
+        result.append(item)
+        return item
 
     for record in (evidence.get("dwh") or {}).get("sql_results") or []:
         payload = record.get("result") or {}
         rows = [row for row in payload.get("rows", []) if isinstance(row, dict)]
+        source_name = str(record.get("name") or "dwh_query")
+        field_names = {str(key).casefold() for row in rows for key in row}
+        is_association = bool({"paired_quarter_count", "pearson_correlation"} & field_names)
+        is_discharge_timeseries = bool(
+            {"observation_date", "value_numeric"}.issubset(field_names)
+            and any("discharge" in str(row.get("parameter_name") or "").casefold() for row in rows)
+        )
+        hydrology_tokens = (
+            "hydrolog", "water", "river", "lake", "reservoir", "discharge",
+            "level", "inflow", "outflow", "precip", "evap", "storage",
+        )
+        hydrology_text = " ".join(
+            [source_name, *field_names]
+            + [str(row.get("parameter_name") or row.get("parameter") or row.get("metric") or "") for row in rows[:50]]
+        ).casefold()
+        is_hydrology_data = bool(rows and any(token in hydrology_text for token in hydrology_tokens))
         if not rows:
             bind(StoreType.DWH, payload, record.get("name") or "dwh_query", "step-dwh", by_type[EvidenceType.PROVENANCE])
             continue
         supported: list[EvidenceRequirement] = []
-        if any(any(row.get(key) not in (None, "") for key in entity_fields) for row in rows):
+        if not (is_association or is_discharge_timeseries) and any(any(row.get(key) not in (None, "") for key in entity_fields) for row in rows):
             supported.extend(by_type[EvidenceType.ENTITY])
         has_numeric = any(
             any(
-                row.get(key) is not None
+                is_numeric_value(row.get(key))
                 for key in row
-                if key in numeric_fields or any(token in key.casefold() for token in ("value", "generation", "discharge", "amount", "total", "maximum", "average"))
+                if key in numeric_fields or any(token in key.casefold() for token in (
+                    "value", "generation", "discharge", "amount", "total", "maximum",
+                    "average", "count", "avg_", "area_km", "distance_",
+                ))
             )
             for row in rows
         )
-        if has_numeric:
+        if has_numeric and not is_association:
             supported.extend(by_type[EvidenceType.NUMERIC])
         dates = parsed_dates(rows)
         temporal = by_type[EvidenceType.TEMPORAL] if dates or any(row.get("quarter") is not None for row in rows) else []
         supported.extend(temporal)
         supported.extend(by_type[EvidenceType.PROVENANCE])
+        if is_hydrology_data:
+            supported.extend(by_type[EvidenceType.HYDROLOGY_DATA])
+            supported.extend(by_type[EvidenceType.WATER_RESOURCE_DATA])
+        if is_association:
+            supported.extend(by_type[EvidenceType.STATISTICAL])
         partial_ids: list[str] = []
         observed_range = TimeRange(str(min(dates)), str(max(dates))) if dates else None
         quarters = {row.get("quarter") for row in rows if row.get("quarter") is not None}
@@ -816,8 +913,25 @@ def evidence_items_from_bundle(
                 partial = True
             if partial:
                 partial_ids.append(requirement.id)
-        bind(StoreType.DWH, payload, record.get("name") or "dwh_query", "step-dwh", supported,
-             partial_ids=partial_ids, item_time_range=observed_range)
+        statistical_available = any(
+            isinstance(row.get("pearson_correlation"), (int, float))
+            and int(row.get("paired_quarter_count") or 0) >= minimum_paired_quarters
+            for row in rows
+        ) if is_association else None
+        bind(
+            StoreType.DWH, payload, source_name, "step-dwh", supported,
+            partial_ids=partial_ids, item_time_range=observed_range,
+            primary_type=(EvidenceType.STATISTICAL if is_association else EvidenceType.NUMERIC if is_discharge_timeseries else None),
+            diagnostic=is_association,
+            metadata=(
+                {
+                    "statistical_association_available": statistical_available,
+                    "minimum_required_paired_quarters": minimum_paired_quarters,
+                    "impact_diagnostic_only": not bool(statistical_available),
+                }
+                if is_association else None
+            ),
+        )
 
     graph = evidence.get("graph") or {}
     graph_results = (graph.get("search_results") or []) + (graph.get("neighborhoods") or []) + (graph.get("sparql_results") or [])
@@ -829,6 +943,12 @@ def evidence_items_from_bundle(
         if not rows:
             continue
         predicates = {local_name(row.get("predicate")) for row in rows if row.get("predicate")}
+        graph_text = " ".join(
+            str(value)
+            for row in rows[:100]
+            for value in row.values()
+            if value is not None
+        ).casefold()
         supported: list[EvidenceRequirement] = []
         if predicates & {"type", "label", "altlabel"} or any(row.get("subject") or row.get("object") for row in rows):
             supported.extend(by_type[EvidenceType.ENTITY])
@@ -839,9 +959,144 @@ def evidence_items_from_bundle(
         if predicates & {"geometry", "latitude", "longitude", "coordinates", "wkt"}:
             supported.extend(by_type[EvidenceType.SPATIAL])
         supported.extend(by_type[EvidenceType.PROVENANCE])
+        if any(token in graph_text for token in (
+            "river", "lake", "reservoir", "hydrologicalstation", "waterbody",
+            "река", "озеро", "водохранилищ", "гидропост",
+        )):
+            supported.extend(by_type[EvidenceType.WATER_RESOURCE_DATA])
         bind(StoreType.GRAPH, {"row_count": len(rows), "rows": rows},
              record.get("term") or record.get("iri") or record.get("name") or "graph_assertion",
              "step-graph", supported)
+
+    impact_requirements = by_type[EvidenceType.HYDROLOGICAL_IMPACT]
+    if impact_requirements:
+        dwh_items = [item for item in result if item.store == StoreType.DWH and isinstance(item.value, dict)]
+        all_rows = [
+            (item, row)
+            for item in dwh_items
+            for row in item.value.get("rows", [])
+            if isinstance(row, dict)
+        ]
+        basis: str | None = None
+        input_ids: list[str] = []
+        details: dict[str, Any] = {}
+
+        valid_associations = [
+            (item, row) for item, row in all_rows
+            if isinstance(row.get("pearson_correlation"), (int, float))
+            and int(row.get("paired_quarter_count") or 0) >= minimum_paired_quarters
+        ]
+        if valid_associations:
+            basis = "VALID_PRECOMPUTED_STATISTICAL_ASSOCIATION"
+            input_ids = list(dict.fromkeys(item.evidence_id for item, _ in valid_associations))
+            details = {
+                "valid_row_count": len(valid_associations),
+                "minimum_required_paired_quarters": minimum_paired_quarters,
+                "statistical_association_available": True,
+            }
+
+        if basis is None:
+            paired_rows = [
+                (item, row) for item, row in all_rows
+                if isinstance(row.get("generation_value"), (int, float))
+                and any(isinstance(row.get(key), (int, float)) for key in (
+                    "validated_hydrology_value_mean", "discharge_mean", "value_numeric", "discharge",
+                ))
+                and row.get("meets_coverage_threshold") is not False
+            ]
+            if len(paired_rows) >= minimum_paired_quarters:
+                basis = "TEMPORALLY_MATCHED_OPERATION_AND_DISCHARGE"
+                input_ids = list(dict.fromkeys(item.evidence_id for item, _ in paired_rows))
+                details = {"paired_observation_count": len(paired_rows)}
+
+        if basis is None:
+            role_dates: dict[tuple[str, str], set[str]] = {}
+            role_items: dict[tuple[str, str], set[str]] = {}
+            for item, row in all_rows:
+                role = str(row.get("station_role") or "").upper()
+                role = "UPSTREAM" if "UPSTREAM" in role else "DOWNSTREAM" if "DOWNSTREAM" in role else ""
+                hpp_id = str(row.get("hpp_entity_id") or row.get("facility_entity_id") or "")
+                observed = str(row.get("observation_date") or row.get("date") or "")[:10]
+                if not (role and hpp_id and observed and isinstance(row.get("value_numeric"), (int, float))):
+                    continue
+                role_dates.setdefault((hpp_id, role), set()).add(observed)
+                role_items.setdefault((hpp_id, role), set()).add(item.evidence_id)
+            for hpp_id in {key[0] for key in role_dates}:
+                overlap = role_dates.get((hpp_id, "UPSTREAM"), set()) & role_dates.get((hpp_id, "DOWNSTREAM"), set())
+                if overlap:
+                    basis = "TEMPORALLY_COMPARABLE_UPSTREAM_DOWNSTREAM_DISCHARGE"
+                    input_ids = sorted(
+                        role_items.get((hpp_id, "UPSTREAM"), set())
+                        | role_items.get((hpp_id, "DOWNSTREAM"), set())
+                    )
+                    details = {"hpp_entity_id": hpp_id, "comparable_date_count": len(overlap)}
+                    break
+
+        if basis:
+            requirement_ids = tuple(item.id for item in impact_requirements)
+            result.append(EvidenceItem(
+                f"ev-{len(result) + 1}", requirement_ids[0], StoreType.COMPUTE,
+                EvidenceType.HYDROLOGICAL_IMPACT, EpistemicType.COMPUTED,
+                value={
+                    "analytical_basis": basis,
+                    "causal_impact_established": False,
+                    **details,
+                },
+                source_id="backend_hydrological_impact_diagnostic/v1",
+                retrieval_step_id="step-dwh",
+                requirement_ids=requirement_ids,
+                supported_evidence_types=(EvidenceType.HYDROLOGICAL_IMPACT,),
+                metadata={
+                    "input_evidence_ids": tuple(input_ids),
+                    "causal_inference_allowed": False,
+                    "diagnostic_scope": "analytical association or upstream/downstream diagnostic; not causal design",
+                },
+            ))
+
+    balance_requirements = by_type[EvidenceType.FULL_WATER_BALANCE]
+    if balance_requirements:
+        component_aliases = {
+            "precipitation": ("precipitation", "осадк"),
+            "inflow": ("inflow", "приток"),
+            "outflow": ("outflow", "discharge", "сброс", "расход"),
+            "evaporation": ("evaporation", "evapotranspiration", "испар"),
+            "withdrawals": ("withdrawal", "abstraction", "водозабор"),
+            "transfers": ("transfer", "переброс"),
+            "storage_change": ("storage_change", "storage change", "изменение запас"),
+        }
+        found: set[str] = set()
+        inputs: list[str] = []
+        for item in result:
+            if item.store != StoreType.DWH or not isinstance(item.value, dict):
+                continue
+            for row in item.value.get("rows", []):
+                if not isinstance(row, dict):
+                    continue
+                row_text = " ".join(
+                    str(row.get(key) or "")
+                    for key in ("component", "parameter_name", "parameter", "metric", "name")
+                ).casefold()
+                matched = {
+                    component
+                    for component, aliases in component_aliases.items()
+                    if any(alias in row_text for alias in aliases)
+                }
+                if matched:
+                    found.update(matched)
+                    inputs.append(item.evidence_id)
+        required_components = set(component_aliases)
+        if required_components.issubset(found):
+            requirement_ids = tuple(item.id for item in balance_requirements)
+            result.append(EvidenceItem(
+                f"ev-{len(result) + 1}", requirement_ids[0], StoreType.COMPUTE,
+                EvidenceType.FULL_WATER_BALANCE, EpistemicType.COMPUTED,
+                value={"components_available": sorted(found), "complete": True},
+                source_id="backend_water_balance_component_check/v1",
+                retrieval_step_id="step-dwh",
+                requirement_ids=requirement_ids,
+                supported_evidence_types=(EvidenceType.FULL_WATER_BALANCE,),
+                metadata={"input_evidence_ids": tuple(dict.fromkeys(inputs))},
+            ))
     return result
 
 

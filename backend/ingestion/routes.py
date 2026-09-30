@@ -12,7 +12,7 @@ from fastapi import (
     UploadFile,
 )
 
-from backend.auth.dependencies import get_current_user
+from backend.auth.dependencies import get_current_user, require_platform_admin
 from backend.auth.models import User
 
 from .jobs.schemas import (
@@ -89,7 +89,7 @@ def ingestion_health():
 )
 def upload_file(
     file: UploadFile = File(...),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_platform_admin),
 ):
 
     if not file.filename:
@@ -172,7 +172,7 @@ def upload_file(
 )
 def ingest_event(
     payload: dict,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_platform_admin),
 ):
 
     job = jobs.create(
@@ -232,7 +232,7 @@ def get_job(
 )
 def process_job(
     job_id: str,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_platform_admin),
 ):
     job = jobs.get(
         job_id,

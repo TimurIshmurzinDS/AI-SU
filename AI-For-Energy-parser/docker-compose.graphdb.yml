@@ -4,7 +4,7 @@ services:
     container_name: hydro-data-platform-graphdb
     restart: unless-stopped
     ports:
-      - "7201:7200"
+      - "127.0.0.1:7201:7200"
     volumes:
       - hydro_graphdb_data:/opt/graphdb/home
       - type: bind

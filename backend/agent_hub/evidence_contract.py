@@ -15,6 +15,7 @@ from typing import Any, Iterable
 STATISTICAL_PAIR_KEYS = ("paired_observation_count", "paired_quarter_count")
 STATISTICAL_CORRELATION_KEYS = ("pearson_correlation", "pearson")
 COVERAGE_KEYS = ("coverage_threshold_met", "meets_coverage_threshold")
+MINIMUM_STATISTICAL_PAIR_COUNT = 2
 PROTECTED_RELATIONS = {
     "locatedon": (
         r"\blocated\s+on\b",
@@ -56,6 +57,10 @@ class EvidenceContractState:
     conflicting_evidence: bool = False
     external_domain_knowledge_allowed: bool = False
     statistical_records: tuple[dict[str, Any], ...] = field(default_factory=tuple)
+    query_intent: str | None = None
+    allowed_conclusions: tuple[str, ...] = ()
+    water_resource_overview_satisfied: bool = False
+    full_water_balance_satisfied: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -152,6 +157,16 @@ def build_evidence_state(question: str, evidence: dict[str, Any]) -> EvidenceCon
     explicit_causal_allowance = False
     not_causal = False
     conflicting = False
+    adaptive = evidence.get("adaptive_evidence") or {}
+    query_intent = str(adaptive.get("query_intent") or "").strip().upper() or None
+    allowed_conclusions = tuple(str(value) for value in adaptive.get("allowed_conclusions") or [])
+    requirement_coverage = (adaptive.get("coverage") or {}).get("requirements") or []
+    coverage_by_type = {
+        str(item.get("evidence_type") or ""): str(item.get("status") or "")
+        for item in requirement_coverage if isinstance(item, dict)
+    }
+    overview_satisfied = coverage_by_type.get("WATER_RESOURCE_DATA") == "SATISFIED"
+    full_balance_satisfied = coverage_by_type.get("FULL_WATER_BALANCE") == "SATISFIED"
 
     for path, value in _walk(evidence):
         if (
@@ -239,7 +254,7 @@ def build_evidence_state(question: str, evidence: dict[str, Any]) -> EvidenceCon
         statistical_records
         and pearson is not None
         and paired is not None
-        and paired > 0
+        and paired >= MINIMUM_STATISTICAL_PAIR_COUNT
         and coverage is not False
     )
     causal_allowed = bool(explicit_causal_allowance and not not_causal)
@@ -248,12 +263,20 @@ def build_evidence_state(question: str, evidence: dict[str, Any]) -> EvidenceCon
     forbidden: list[str] = []
     if confirmed_relations:
         supported.append("Only the listed instantiated source-backed relations are confirmed.")
-    if statistical_available:
-        supported.append("The supplied deterministic result supports a statistical association.")
+    overview_mode = query_intent in {"DOMAIN_OVERVIEW", "RESOURCE_INVENTORY", "WATER_BALANCE"}
+    if overview_mode:
+        supported.extend(allowed_conclusions)
+        if overview_satisfied:
+            supported.append("The retrieved evidence supports a water-resource overview.")
+        if query_intent == "WATER_BALANCE" and not full_balance_satisfied:
+            forbidden.append("A complete quantitative water balance is not supported because required components are missing.")
     else:
-        forbidden.append("Statistical confirmation or quantified association is not supported.")
-    if not causal_allowed:
-        forbidden.append("Causal or impact conclusions are not supported.")
+        if statistical_available:
+            supported.append("The supplied deterministic result supports a statistical association.")
+        else:
+            forbidden.append("Statistical confirmation or quantified association is not supported.")
+        if not causal_allowed:
+            forbidden.append("Causal or impact conclusions are not supported.")
     if coverage is False:
         forbidden.append("A complete-coverage conclusion is not supported.")
     if ontology_predicates - confirmed_predicates:
@@ -274,6 +297,10 @@ def build_evidence_state(question: str, evidence: dict[str, Any]) -> EvidenceCon
         conflicting_evidence=conflicting,
         external_domain_knowledge_allowed=_domain_context_requested(question),
         statistical_records=tuple(statistical_records),
+        query_intent=query_intent,
+        allowed_conclusions=allowed_conclusions,
+        water_resource_overview_satisfied=overview_satisfied,
+        full_water_balance_satisfied=full_balance_satisfied,
     )
 
 
@@ -289,6 +316,9 @@ def render_evidence_state(state: EvidenceContractState) -> str:
     return "\n".join(
         (
             "EVIDENCE_STATE",
+            f"USER_INTENT: {scalar(state.query_intent)}",
+            f"WATER_RESOURCE_OVERVIEW_SATISFIED: {scalar(state.water_resource_overview_satisfied)}",
+            f"FULL_WATER_BALANCE_SATISFIED: {scalar(state.full_water_balance_satisfied)}",
             f"STATISTICAL_ANALYSIS_AVAILABLE: {scalar(state.statistical_analysis_available)}",
             f"PAIRED_OBSERVATION_COUNT: {scalar(state.paired_observation_count)}",
             f"PEARSON_CORRELATION: {scalar(state.pearson_correlation)}",
@@ -300,6 +330,7 @@ def render_evidence_state(state: EvidenceContractState) -> str:
             "MISSING_RELATIONS: " + json.dumps(state.missing_relations, ensure_ascii=False),
             "SUPPORTED_CONCLUSIONS: " + json.dumps(state.supported_conclusions, ensure_ascii=False),
             "FORBIDDEN_CONCLUSIONS: " + json.dumps(state.forbidden_conclusions, ensure_ascii=False),
+            "ALLOWED_QUERY_SPECIFIC_CONCLUSIONS: " + json.dumps(state.allowed_conclusions, ensure_ascii=False),
         )
     )
 
@@ -421,11 +452,42 @@ def build_regeneration_user(original_payload: str, draft: str, violations: list[
 
 def safe_evidence_response(state: EvidenceContractState) -> str:
     """Return a deterministic, evidence-bounded response after a failed retry."""
+    if state.query_intent in {"DOMAIN_OVERVIEW", "RESOURCE_INVENTORY", "WATER_BALANCE"}:
+        balance_limit = (
+            "Полный количественный водный баланс по имеющемуся bundle вычислить нельзя: "
+            "не представлен полный набор компонентов (осадки, приток, отток, испарение, "
+            "водозабор/перебросы и изменение запасов)."
+            if state.query_intent == "WATER_BALANCE" and not state.full_water_balance_satisfied
+            else "Запрос не требует расчёта полного водного баланса."
+        )
+        overview = (
+            "Доступный evidence позволяет описать представленные водные объекты и "
+            "гидрологические наблюдения."
+            if state.water_resource_overview_satisfied
+            else "Доступного evidence недостаточно даже для подтверждённого обзора водных ресурсов."
+        )
+        return (
+            "# Вывод\n\n" + overview + " " + balance_limit + "\n\n"
+            "# Фактические данные\n\n"
+            "Следует использовать только перечисленные в evidence bundle реки, озёра, "
+            "водохранилища, гидропосты и фактически найденные показатели расхода/уровня.\n\n"
+            "# Анализ\n\n"
+            "Доступные наблюдения подходят для характеристики ресурсов, покрытия и динамики; "
+            "они не заменяют отсутствующие компоненты балансового уравнения.\n\n"
+            "# Риски и ограничения\n\n- " + balance_limit + "\n\n"
+            "# Рекомендации\n\n"
+            "Для полного баланса нужны сопоставимые по периоду и пространственному контуру "
+            "все входные, выходные и накопительные компоненты.\n\n"
+            "# Источники данных платформы\n\n"
+            "Использован только переданный backend evidence bundle.\n\n"
+            "```claim_trace_json\n{\"claims\": []}\n```"
+        )
     facts: list[str] = []
     if state.confirmed_relations:
         facts.append(
-            f"Подтверждены только перечисленные source-backed связи ({len(state.confirmed_relations)}); "
-            "они не доказывают статистическую или причинную зависимость."
+            "В evidence bundle присутствуют instantiated GraphDB triples; они подтверждают "
+            "только явно перечисленные топологические/контекстные связи и не доказывают "
+            "статистическую или причинную зависимость."
         )
     else:
         facts.append("Подтверждённых entity-level связей, достаточных для требуемого вывода, не найдено.")

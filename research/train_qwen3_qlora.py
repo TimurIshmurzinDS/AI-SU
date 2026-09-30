@@ -268,7 +268,7 @@ def main() -> int:
             if config_path.is_relative_to(ROOT) else config_path.as_posix()
         ),
         "config_sha256": sha(config_path), "dataset_manifest_sha256": config["dataset"]["manifest_sha256"],
-        "benchmark_manifest_sha256": config["benchmark"]["manifest_sha256"],
+        "benchmark_manifest_sha256": config["benchmark"].get("manifest_sha256"),
         "base_model": config["model"]["base_model"], "model_revision": config["model"]["revision"],
         "tokenizer_revision": config["model"]["tokenizer_revision"],
         "git_commit": git_commit(), "seed": config["training"]["seed"],

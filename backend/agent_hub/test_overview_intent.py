@@ -1,0 +1,102 @@
+from backend.agent_hub.adaptive_evidence import (
+    DecisionState,
+    EvidenceRequirementAnalyzer,
+    EvidenceSufficiencyController,
+    EvidenceType,
+    RequirementStatus,
+    evidence_items_from_bundle,
+)
+from backend.agent_hub.decision_pipeline import classify_semantic_intent, normalize_semantic_demand
+
+
+def _analyze(question: str):
+    demand = normalize_semantic_demand(question, {})
+    return demand, EvidenceRequirementAnalyzer().analyze(question, demand)["requirements"]
+
+
+def test_overview_intent_does_not_require_relation_or_impact():
+    demand, requirements = _analyze("Что можешь рассказать по водным ресурсам?")
+    kinds = {item.type for item in requirements}
+    assert demand["intent"] == "DOMAIN_OVERVIEW"
+    assert EvidenceType.WATER_RESOURCE_DATA in kinds
+    assert EvidenceType.HYDROLOGY_DATA in kinds
+    assert EvidenceType.RELATION not in kinds
+    assert EvidenceType.HYDROLOGICAL_IMPACT not in kinds
+
+
+def test_required_intent_taxonomy_boundaries():
+    cases = {
+        "Как связаны ГЭС и уровень воды?": "RELATIONSHIP",
+        "Каков импакт ГЭС на расход?": "IMPACT_ANALYSIS",
+        "Вызывает ли работа ГЭС снижение расхода?": "CAUSAL_ANALYSIS",
+        "Каков водный баланс бассейна?": "WATER_BALANCE",
+        "Какие реки и водохранилища есть?": "RESOURCE_INVENTORY",
+    }
+    assert {query: classify_semantic_intent(query)["intent"] for query in cases} == cases
+
+
+def test_requirement_sets_differ_by_semantic_intent():
+    requirement_sets = {
+        classify_semantic_intent(query)["intent"]: {item.type for item in _analyze(query)[1]}
+        for query in (
+            "Что можешь рассказать по водным ресурсам?",
+            "Как связаны ГЭС и уровень воды?",
+            "Каков импакт ГЭС на расход?",
+            "Каков водный баланс бассейна?",
+            "Какие реки и водохранилища есть?",
+        )
+    }
+    assert requirement_sets["DOMAIN_OVERVIEW"] != requirement_sets["RELATIONSHIP"]
+    assert EvidenceType.HYDROLOGICAL_IMPACT in requirement_sets["IMPACT_ANALYSIS"]
+    assert EvidenceType.FULL_WATER_BALANCE in requirement_sets["WATER_BALANCE"]
+    assert EvidenceType.HYDROLOGY_DATA not in requirement_sets["RESOURCE_INVENTORY"]
+
+
+def test_overview_can_answer_without_relation_evidence():
+    _, requirements = _analyze("Что можешь рассказать по водным ресурсам?")
+    bundle = {"dwh": {"sql_results": [{
+        "name": "hydrology_inventory",
+        "result": {"row_count": 1, "rows": [{
+            "station_name": "Station A", "parameter_name": "water level"
+        }]},
+    }]}, "graph": {}}
+    items = evidence_items_from_bundle(requirements, bundle)
+    coverage = EvidenceSufficiencyController().evaluate(requirements, items)
+    assert coverage.decision == DecisionState.ANSWER
+    assert all(item.evidence_type != EvidenceType.RELATION for item in coverage.requirements)
+
+
+def test_water_balance_preserves_satisfied_overview_and_explicit_balance_gap():
+    _, requirements = _analyze("Каков водный баланс бассейна?")
+    bundle = {"dwh": {"sql_results": [{
+        "name": "hydrology_observations",
+        "result": {"row_count": 1, "rows": [{
+            "station_name": "Station A", "parameter_name": "discharge", "value_numeric": 12.0
+        }]},
+    }]}, "graph": {}}
+    items = evidence_items_from_bundle(requirements, bundle)
+    coverage = EvidenceSufficiencyController().evaluate(requirements, items)
+    statuses = {item.evidence_type: item.status for item in coverage.requirements}
+    assert statuses[EvidenceType.WATER_RESOURCE_DATA] == RequirementStatus.SATISFIED
+    assert statuses[EvidenceType.HYDROLOGY_DATA] == RequirementStatus.SATISFIED
+    assert statuses[EvidenceType.FULL_WATER_BALANCE] == RequirementStatus.MISSING
+    assert coverage.decision == DecisionState.PARTIAL
+
+
+def test_complete_balance_components_can_satisfy_balance_requirement():
+    _, requirements = _analyze("Каков водный баланс бассейна?")
+    components = [
+        "precipitation", "inflow", "outflow", "evaporation",
+        "withdrawal", "transfer", "storage_change",
+    ]
+    bundle = {"dwh": {"sql_results": [{
+        "name": "water_balance_components",
+        "result": {"row_count": len(components), "rows": [
+            {"component": component, "value_numeric": index + 1.0}
+            for index, component in enumerate(components)
+        ]},
+    }]}, "graph": {}}
+    items = evidence_items_from_bundle(requirements, bundle)
+    coverage = EvidenceSufficiencyController().evaluate(requirements, items)
+    assert any(item.evidence_type == EvidenceType.FULL_WATER_BALANCE for item in items)
+    assert coverage.decision == DecisionState.ANSWER

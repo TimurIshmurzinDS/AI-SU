@@ -832,6 +832,78 @@ class OpenAICompatibleRuntime:
         )
 
 
+def classify_semantic_intent(question: str) -> dict[str, Any]:
+    """Deterministic intent boundary; overview must not inherit impact semantics."""
+    text = " ".join(str(question or "").casefold().split())
+    causal = any(marker in text for marker in (
+        "вызывает", "приводит ли", "является ли причиной", "causes", "causal",
+    ))
+    impact = any(marker in text for marker in (
+        "импакт", "воздейств", "влияние", "эффект", "impact", "influence", "effect",
+    ))
+    relationship = any(marker in text for marker in (
+        "как связ", "есть ли связь", "связаны", "relationship", "associated",
+    ))
+    water_balance = bool(re.search(r"\bводн\w*\s+баланс\w*\b", text)) or "water balance" in text
+    inventory = (
+        any(marker in text for marker in ("какие реки", "какие озера", "какие озёра", "какие водохранилища"))
+        or ("какие" in text and "реки" in text and "водохранилищ" in text)
+    )
+    overview = any(marker in text for marker in (
+        "что можешь рассказать", "что есть по водн", "расскажи про водн",
+        "какие данные есть по гидролог", "состояни водн", "water resources overview",
+    ))
+    spatial = any(marker in text for marker in ("на карте", "координат", "геометри", "spatial"))
+    provenance = any(marker in text for marker in ("источник", "происхождени", "provenance"))
+    comparison = any(marker in text for marker in ("сравни", "comparison", "versus", " vs "))
+    temporal = any(marker in text for marker in ("динамик", "тренд", "по времени", "timeseries", "trend"))
+
+    if causal:
+        primary, intents = "CAUSAL_ANALYSIS", ["CAUSAL_ANALYSIS"]
+    elif impact:
+        primary, intents = "IMPACT_ANALYSIS", ["IMPACT_ANALYSIS"]
+    elif relationship:
+        primary, intents = "RELATIONSHIP", ["RELATIONSHIP"]
+    elif water_balance:
+        primary, intents = "WATER_BALANCE", ["DOMAIN_OVERVIEW", "WATER_BALANCE"]
+    elif inventory:
+        primary, intents = "RESOURCE_INVENTORY", ["RESOURCE_INVENTORY"]
+    elif overview:
+        primary, intents = "DOMAIN_OVERVIEW", ["DOMAIN_OVERVIEW"]
+    elif spatial:
+        primary, intents = "SPATIAL_ANALYSIS", ["SPATIAL_ANALYSIS"]
+    elif provenance:
+        primary, intents = "PROVENANCE", ["PROVENANCE"]
+    elif comparison:
+        primary, intents = "COMPARISON", ["COMPARISON"]
+    elif temporal:
+        primary, intents = "TEMPORAL_ANALYSIS", ["TEMPORAL_ANALYSIS"]
+    else:
+        primary, intents = "NUMERIC_SUMMARY", ["NUMERIC_SUMMARY"]
+    return {"intent": primary, "semantic_intents": intents}
+
+
+def normalize_semantic_demand(question: str, plan: dict[str, Any]) -> dict[str, Any]:
+    classification = classify_semantic_intent(question)
+    plan["intent"] = classification["intent"]
+    plan["semantic_intents"] = classification["semantic_intents"]
+    if classification["intent"] in {"DOMAIN_OVERVIEW", "RESOURCE_INVENTORY", "WATER_BALANCE"}:
+        plan["need_dwh"] = classification["intent"] != "RESOURCE_INVENTORY"
+        plan["need_graph"] = True
+        plan["analysis_tasks"] = list(classification["semantic_intents"])
+        plan["dwh_search_terms"] = _dedupe([
+            *(plan.get("dwh_search_terms") or []),
+            "hydrology observations", "discharge", "water level", "reservoir state",
+            "temporal coverage", "water quality summary",
+        ])
+        plan["graph_search_terms"] = _dedupe([
+            *(plan.get("graph_search_terms") or []),
+            "river", "lake", "reservoir", "hydrological station",
+        ])[:MAX_GRAPH_SEARCH_TERMS]
+        plan["entities"] = []
+    return plan
+
+
 class DecisionPlanner:
     SYSTEM = """
 Ты DecisionPlanner платформы AI-For-Energy.
@@ -847,7 +919,7 @@ class DecisionPlanner:
 JSON CONTRACT:
 {
   "chat_title": "3-7 word topic title in the same language as the user",
-  "intent": "timeseries_analysis | comparison | entity_lookup | relationship_analysis | risk_analysis | data_quality | general_analysis",
+  "intent": "DOMAIN_OVERVIEW | RESOURCE_INVENTORY | NUMERIC_SUMMARY | TEMPORAL_ANALYSIS | RELATIONSHIP | IMPACT_ANALYSIS | CAUSAL_ANALYSIS | COMPARISON | PROVENANCE | SPATIAL_ANALYSIS | WATER_BALANCE",
   "domain": ["hydropower", "hydrology", "..."],
   "entities": ["названия объектов из вопроса"],
   "metrics": ["requested metric concepts"],
@@ -957,7 +1029,36 @@ JSON CONTRACT:
             "",
         )
 
+        normalize_semantic_demand(question, plan)
+
         return plan, meta
+
+
+def _normalize_hpp_hydrology_purposes(plan: dict[str, Any]) -> dict[str, Any]:
+    """Prevent planner prose from claiming analytical support absent from its SQL."""
+    for query in plan.get("sql_queries") or []:
+        if not isinstance(query, dict):
+            continue
+        sql = str(query.get("sql") or "").casefold()
+        if "vw_hpp_hydrology_daily" in sql:
+            query["purpose"] = (
+                "Retrieve discharge observations at source-backed HPP-linked stations for "
+                "hydrological characterization and possible impact analysis when combined "
+                "with sufficient operational evidence."
+            )
+        elif "vw_hpp_hydrology_quarterly_association" in sql:
+            query["purpose"] = (
+                "Retrieve precomputed generation-discharge association diagnostics; validity "
+                "requires adequate paired observations and a non-null correlation and does "
+                "not establish causality."
+            )
+        elif "vw_hpp_hydrology_quarterly" in sql:
+            query["purpose"] = (
+                "Retrieve temporally aligned quarterly HPP generation and hydrology values "
+                "for deterministic analytical diagnostics; these observations alone do not "
+                "establish causality."
+            )
+    return plan
 
 
 class RetrievalPlanner:
@@ -1147,6 +1248,8 @@ SPECIAL ILI-BALKHASH HYDROLOGY RULE:
             "retrieval_notes",
             "",
         )
+
+        _normalize_hpp_hydrology_purposes(plan)
 
         return plan, meta
 
@@ -2327,6 +2430,17 @@ class DecisionPipeline:
             coverage = replace(coverage, decision=DecisionState.PARTIAL)
             evidence["earth_observation"]["volume_guard"] = "Surface area is not water volume; a validated level-volume or bathymetry model is required."
         evidence["adaptive_evidence"] = {
+            "query_intent": demand.get("intent"),
+            "semantic_intents": demand.get("semantic_intents") or [demand.get("intent")],
+            "allowed_conclusions": (
+                [
+                    "describe available water-resource objects and hydrological data",
+                    "summarize numeric and temporal coverage from retrieved evidence",
+                    "identify missing components required for a complete water balance",
+                ]
+                if demand.get("intent") in {"DOMAIN_OVERVIEW", "RESOURCE_INVENTORY", "WATER_BALANCE"}
+                else []
+            ),
             "entities": requirement_analysis["entities"],
             "requirements": as_json(requirements),
             "store_capabilities": self.cross_store_planner.registry.to_dict(),

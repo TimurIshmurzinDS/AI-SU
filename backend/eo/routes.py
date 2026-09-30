@@ -5,7 +5,8 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from backend.auth.dependencies import get_current_user
+from backend.auth.dependencies import get_current_user, require_platform_admin
+from backend.auth.models import User
 from .artifacts import list_artifacts, list_comparisons, read_artifact
 from .models import ActionType
 from .service import configured_provider, execute_water_extent, plan_for_entity, preview_execution
@@ -65,7 +66,10 @@ def plan(request: EORequest):
 
 
 @router.post("/execute")
-def execute(request: EORequest):
+def execute(
+    request: EORequest,
+    current_user: User = Depends(require_platform_admin),
+):
     try:
         return execute_water_extent(request.entity_iri, request.action,
                                     tuple(str(p) for p in request.periods),
@@ -75,7 +79,10 @@ def execute(request: EORequest):
 
 
 @router.post("/preview")
-def preview(request: EORequest):
+def preview(
+    request: EORequest,
+    current_user: User = Depends(require_platform_admin),
+):
     try:
         return preview_execution(request.entity_iri, request.action,
                                  tuple(str(p) for p in request.periods), threshold=request.threshold)

@@ -1,324 +1,319 @@
 # AI-For-Energy
 
-The Decision Agent includes a typed, bounded adaptive evidence-aware cross-store
-retrieval layer for GraphDB and PostgreSQL DWH. Its requirements, route, evidence
-coverage, epistemic labels and provenance are documented in
-[`docs/adaptive_evidence_retrieval.md`](docs/adaptive_evidence_retrieval.md).
+AI-For-Energy (AI-Su) is an evidence-aware research and application platform for hydrology, water resources, and hydropower analysis in the Ile–Balkhash basin of Kazakhstan. It integrates heterogeneous source material into a PostgreSQL data warehouse, a semantic knowledge graph, a provenance-backed spatial registry, Earth-observation workflows, and an interactive analytical application.
 
-AI-For-Energy — локальная платформа данных и аналитики для энергетики и
-гидрологии Казахстана. Она объединяет React-интерфейс, FastAPI, прикладную
-PostgreSQL, отдельный parser/data platform с DWH и GraphDB, а также read-only
-QGIS Server для публикации WMS.
+The language model is not an authoritative data source. Facts, identifiers, calculations, geometry, citations, and provenance come from deterministic platform layers. The LLM interprets a bounded evidence bundle, expresses uncertainty, and synthesizes a response that is validated by the backend.
 
-Текущий рабочий домен приложения намеренно ограничен Иле–Балхашским бассейном.
-Raw/bronze-источники могут содержать данные по всему Казахстану, но они не
-публикуются в canonical, DWH views, GraphDB, GIS или RAG без детерминированного
-source-backed доказательства принадлежности бассейну.
+- Project: [github.com/TimurIshmurzinDS/AI-For-Energy](https://github.com/TimurIshmurzinDS/AI-For-Energy)
+- Local model: [AI-Su-model-8b](https://huggingface.co/TimurIshmurzinDS/AI-Su-model-8b) — release pending
+- Training dataset: [AI-Su-dataset](https://huggingface.co/datasets/TimurIshmurzinDS/AI-Su-dataset) — release pending and subject to source-license review
 
-## Архитектура
+## Overview
 
-```text
-Browser :5173
-  ├── React / Leaflet ──────────────── FastAPI :8000
-  │      ├── APP DATA markers ──────────┼── PostgreSQL DWH :5433
-  │      │                              └── GraphDB :7201 / hydro-kg
-  │      └── QGIS WMS overlay ───────────── FastAPI read-only proxy
-  │                                              ↓
-  │                                         Nginx :8081
-  │                                              ↓
-  │                                  QGIS FastCGI :9993 (internal)
-  └── account and application API ───── application PostgreSQL :5434
+The platform supports:
 
-AI-For-Energy-parser/ → Bronze → Silver → candidates → canonical
-                     → DWH → semantic/provenance graphs
+- source acquisition, immutable raw assets, checksums, and record-level provenance;
+- canonical identity resolution for stations, rivers, lakes, reservoirs, hydropower plants, organizations, and regions;
+- numerical and temporal analysis in PostgreSQL DWH;
+- topology and source-backed semantic relations in GraphDB;
+- physical geometry, representative points, EO analysis zones, and QGIS publication;
+- Sentinel-2 catalogue and bounded NDWI workflows where suitable imagery is available;
+- an evidence pipeline and a Claude-backed production Decision Agent;
+- dashboards, a Data Lake catalogue, a knowledge-graph viewer, an application map, analytics, and automation controls.
+
+The application scope is basin-first. National or global records may be retained as context or reference data, but they do not enter the application layer unless their basin membership or entity link is supported by evidence.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    S[Registered data sources] --> P[Parser: Raw/Bronze, extraction, validation]
+    P --> C[Canonical identity and scope resolution]
+    C --> D[(PostgreSQL DWH)]
+    C --> K[(GraphDB knowledge graph)]
+    C --> G[(Spatial registry / QGIS)]
+    C --> O[Earth observation catalogue and derived evidence]
+    D --> E[Evidence pipeline]
+    K --> E
+    G --> E
+    O --> E
+    E --> A[Requirements, sufficiency, conflict analysis]
+    A --> L[Claude production synthesis]
+    L --> V[Deterministic envelope and claim validation]
+    V --> U[FastAPI + React application]
 ```
 
-Parser и его `storage/` являются источником истины. QGIS получает только
-воспроизводимый GeoJSON snapshot через существующий backend map service и не
-пишет в DWH или GraphDB.
+The backend owns retrieval, canonical identity, numerical/statistical calculations, source provenance, citations, tool selection, and resolved entity IDs. The LLM receives short aliases such as `E1` and `E2` and is responsible for semantic decision and answer synthesis. The backend deterministically reconstructs authoritative identifiers and rejects unsupported output.
 
-> В старой конфигурации упоминался FastCGI `5555`. Закреплённый образ
-> `qgis/qgis-server:3.44.14-noble` фактически запускает FastCGI на `9993`,
-> поэтому текущий compose и Nginx используют этот внутренний порт.
+## Evidence pipeline
 
-## Состав репозитория
+The Decision Agent performs:
 
-| Путь | Назначение |
+1. query and intent classification;
+2. semantic evidence-requirement planning;
+3. canonical entity resolution;
+4. routing across DWH, KG, spatial, EO, and provenance layers;
+5. bounded evidence retrieval;
+6. sufficiency and conflict analysis;
+7. provider-based semantic synthesis;
+8. deterministic envelope reconstruction, citation checks, and final rendering.
+
+The internal semantic decisions are `SATISFIED`, `INSUFFICIENT`, `CONFLICTING`, and `NOT_APPLICABLE`. The application maps them to user-facing answer, partial/insufficient, conflict, or abstention behavior. Generic numerical rows do not satisfy a causal or impact requirement unless the required analytical basis is present.
+
+## Data layers
+
+| Layer | Responsibility |
 |---|---|
-| `frontend/` | React 19, TypeScript, Vite, Leaflet, ECharts |
-| `backend/` | FastAPI, auth, analytics, ingestion, agent hub, GIS gateway |
-| `AI-For-Energy-parser/` | ingestion/parsing, data lake, DWH и knowledge graph |
-| `qgis/` | generated snapshots, PyQGIS builder и Nginx config |
-| `scripts/` | экспорт и refresh QGIS, служебные workflows |
-| `storage/` | исторические/операционные данные; не удалять как build artifact |
+| PostgreSQL DWH | Canonical dimensions, observations, time series, deterministic aggregates, and analytical views |
+| Knowledge Graph | Ontology, canonical entities, source-backed relations, hydrological topology, and PROV-O links |
+| Spatial Registry | Versioned source-backed points, lines, polygons, geometry roles, and validation status |
+| Earth Observation | Scene metadata, bounded analysis zones, spectral inputs, and explicitly derived products |
+| Provenance | Source registry, immutable assets, checksums, locators, processing lineage, and evidence links |
 
-## Порты
+Current counts are intentionally not copied into this README. Use the current immutable snapshot manifest and the application Data Lake catalogue rather than stale documentation values.
 
-| Сервис | Адрес |
-|---|---|
-| Frontend | `http://localhost:5173` |
-| FastAPI / Swagger | `http://localhost:8000`, `/docs` |
-| Application PostgreSQL | `localhost:5434`, DB/user `ai_energy` |
-| Parser DWH | `localhost:5433`, DB `hydro_dwh`, user `hydro` |
-| Parser GraphDB | `http://localhost:7201`, repository `hydro-kg` |
-| QGIS HTTP gateway | `http://localhost:8081` |
-| QGIS FastCGI | `9993`, только сеть Docker |
+## Hydrology and hydropower capabilities
 
-## Требования и быстрый старт
+The current data model and analytical routes cover hydrological stations, discharge, water level, water-level change, critical levels, inflow and release when source-backed, rivers, lakes, reservoirs, HPP capacity and generation, HPP–station topology, water-quality summaries, spatial relations, and bounded EO products.
 
-Нужны Windows PowerShell 5.1+, Python 3.11/3.12, Node.js/npm и Docker Desktop
-с Compose v2.
+Important constraints:
+
+- missing data is not zero;
+- statistical association is not causality;
+- a representative point is not physical river or waterbody geometry;
+- surface area is not storage volume without a source-backed area–volume relationship;
+- gauge discharge is not turbine discharge;
+- a complete water balance requires precipitation, evaporation, withdrawals, storage change, and other relevant components, which are not universally available;
+- EO-derived area is a derived observation and is not a source assertion or independently validated volume estimate.
+
+## LLM provider
+
+The production Decision Agent is Claude-only. The backend owns retrieval, calculations, sufficiency and identifiers; Claude only synthesizes the bounded evidence response. The trained AI-Su Qwen3-8B QLoRA adapter remains a research/Hugging Face artifact and is not connected to the application. Existing generic provider code is retained for research compatibility, but the Decision Agent route rejects non-Anthropic runtimes.
+
+## Installation
+
+### Prerequisites
+
+- Python 3.11 or 3.12;
+- Node.js compatible with `frontend/package.json`;
+- Docker Desktop for PostgreSQL, GraphDB, and optional QGIS services;
+- GraphDB licensing supplied locally when required by the selected image;
+- PowerShell 5.1 or newer on Windows.
+
+The automated installer is intended for a local workstation. It does not make the deployment internet-safe and it never invents a GraphDB licence or an Anthropic key.
+
+### One-command Windows installation from a release bundle
+
+Put these files in one directory:
+
+- `AI-For-Energy-source.zip` (required);
+- `AI-For-Energy-docker-core-images.zip` (optional, useful offline);
+- `AI-For-Energy-docker-qgis-image.zip` (optional, only with QGIS);
+- the extracted private `AI-Su-dataset` hand-off or its ZIP (required for the current DWH/KG state);
+- your authorized `graphdb.license` (optional but required for GraphDB);
+- a private `.env` (optional; use it only when you already configured `ANTHROPIC_API_KEY`).
+
+Open PowerShell in that directory and run one command:
 
 ```powershell
-cd C:\Users\Timur\Desktop\AI-For-Energy
-py -3.12 -m venv .venv
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; Expand-Archive -LiteralPath '.\AI-For-Energy-source.zip' -DestinationPath '.\installed' -Force; & '.\installed\AI-For-Energy\scripts\install_windows.ps1' -BundleDirectory (Get-Location) -IncludeQgis"
+```
+
+If a private `.env` is present beside the ZIP files, the installer uses it without printing its values. Otherwise it creates `.env` from the public template; add `ANTHROPIC_API_KEY` afterward and rerun the extracted-repository command with `-SkipDependencies -SkipDockerImages`. If QGIS is not needed, remove `-IncludeQgis`. The installer:
+
+1. checks Docker Desktop, Python 3.12, Node.js and Compose;
+2. loads optional offline Docker image bundles;
+3. creates `.env` without overwriting an existing one and generates missing local application secrets;
+4. installs the unified Python environment and frontend packages;
+5. creates Docker volume/network resources and starts PostgreSQL, DWH and available optional services;
+6. detects the deployment snapshot, verifies checksums, restores 404,501 DWH table rows and 22,767 GraphDB triples, and verifies the restored counts;
+7. starts FastAPI and Vite in hidden processes;
+8. waits for health endpoints and writes process logs to ignored `.runtime/`.
+
+The final URLs are `http://127.0.0.1:5173` and `http://127.0.0.1:8000/docs`. If GraphDB has no authorized licence, installation continues in degraded mode and prints an explicit warning.
+
+### One command from an already extracted repository
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install_windows.ps1 -BundleDirectory .. -IncludeQgis
+```
+
+Run `Get-Help .\scripts\install_windows.ps1 -Detailed` or inspect the declared parameters for offline bundles, an explicit GraphDB licence path, install-only mode and dependency/image skips.
+
+### Manual installation and troubleshooting
+
+#### Clone and configure
+
+```bash
+git clone https://github.com/TimurIshmurzinDS/AI-For-Energy.git
+cd AI-For-Energy
+python -m venv .venv
+```
+
+On Windows PowerShell:
+
+```powershell
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -r requirements-all.txt
 Copy-Item .env.example .env
 ```
 
-Не коммитьте локальный `.env` и секреты. Основные GIS settings:
+Keep real credentials only in the ignored `.env` or a deployment secret store.
 
-```dotenv
-QGIS_WMS_INTERNAL_URL=http://localhost:8081/qgis-server/
-QGIS_WMS_VERSION=1.3.0
-GRAPHDB_URL=http://localhost:7201
-GRAPHDB_REPOSITORY=hydro-kg
-```
-
-Application PostgreSQL использует внешний постоянный volume:
+#### Start services
 
 ```powershell
-cd AI-For-Energy-parser
-docker compose -f docker-compose.dwh.yml up -d
-docker compose -f docker-compose.graphdb.yml up -d
-cd ..
-docker volume create ai_energy_postgres_data
-docker compose up -d
-docker network create ai-energy-gis
-docker compose -f docker-compose.qgis.yml up -d
+docker compose --env-file .env up -d
+docker compose --env-file .env -f AI-For-Energy-parser/docker-compose.dwh.yml up -d
+docker compose --env-file .env -f AI-For-Energy-parser/docker-compose.graphdb.yml up -d
 ```
 
-Если volume или сеть уже существуют, повторно создавать их не требуется; Docker
-сообщит об этом без потери данных. Backend:
+Optional QGIS WMS gateway:
+
+```powershell
+docker compose --env-file .env -f docker-compose.qgis.yml up -d
+```
+
+Start the backend:
 
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn backend.api:app --reload --host 127.0.0.1 --port 8000
-curl.exe http://localhost:8000/api/health
 ```
 
-Frontend:
+Start the frontend in another terminal:
 
 ```powershell
 cd frontend
-npm.cmd install
-npm.cmd run dev
+npm install
+npm run dev
 ```
 
-Frontend использует `VITE_API_URL` (по умолчанию `http://localhost:8000`).
-Прямые `VITE_QGIS_*` больше не нужны.
-
-## Изоляция пользователей, пароль и LLM
-
-Администраторы общеплатформенного расписания задаются отдельно от обычных
-пользователей:
-
-```dotenv
-PLATFORM_ADMIN_EMAILS=admin@example.com
-OLLAMA_BASE_URL=http://127.0.0.1:11434
-```
-
-Профили, настройки, зашифрованные API-ключи, LLM-предпочтения, чаты, отчёты и
-ручные ingestion jobs фильтруются строго по `user_id`; `NULL` не означает общий
-объект. Расписание, ручной production run и журнал запусков доступны только роли
-`admin` или email из `PLATFORM_ADMIN_EMAILS`.
-
-Пользователь сохраняет токены Anthropic/OpenAI в профиле, а в настройках выбирает
-провайдера, принадлежащий ему credential и модель из живого каталога API. Ollama
-читает локальный `/api/tags`. Секрет расшифровывается только сервером на время
-вызова и никогда не возвращается браузеру. Пароль меняется через
-`POST /api/auth/change-password` с обязательной проверкой текущего пароля.
-
-LLM API: `GET/PUT /api/llm/preference`, `GET /api/llm/catalog`.
-Каталог OpenAI отфильтрован до совместимых текстовых/рассуждающих моделей; для
-старых Chat Completions моделей предусмотрена совместимость `max_tokens`.
-Без внешнего API key остаются доступны карта, аналитика, GraphDB и QGIS; для
-Decision Agent можно выбрать локальный Ollama. Первого администратора задайте
-через `PLATFORM_ADMIN_EMAILS` в `.env`, затем зарегистрируйте пользователя с тем
-же email обычным UI/API регистрации.
-
-Проверка Decision Agent после входа: откройте Agent Workspace и задайте вопрос
-«Какие гидроэнергетические и гидрологические объекты связаны с рекой Или?». Для
-проверки scope запрос об Иртыше должен вернуть явный `out_of_scope`, без вызова
-retrieval и LLM.
-
-Для запросов по конкретному гидропосту GraphDB и PostgreSQL связываются по
-стабильному `entity_id`. В `vw_hydropost_observations` поле `basin` содержит
-человекочитаемый scope `Ili-Balkhash Basin`, а `basin_code` — исходный код
-`BALHASH-ALAKOL`; фильтрация только по переведённому названию станции ненадёжна.
-
-## Массовое обновление гидрологических данных
-
-Новые временные archive/web ingestion-запросы ограничены тремя текущими
-календарными годами и сегодняшним днём: на 2026-09-07 это
-`2024-01-01..2026-09-07`. Application-facing представления используют окно
-2024–2026. Старые локальные файлы, Raw/Bronze и общая DWH history сохраняются.
-Повторный harvest пропускает уже известные URL до скачивания.
+#### Parser
 
 ```powershell
 cd AI-For-Energy-parser
-.\.venv\Scripts\python.exe -m src.cli ingest-all --from-date 2024-01-01 --to-date 2026-09-07 --apply
-.\.venv\Scripts\python.exe -m src.hydrology.ibb_temporal_pipeline --from-date 2024-01-01 --to-date 2026-09-07
-```
-
-План включает KEGOC, GEM/IHA, архив и водные разделы Казгидромета, GeoNames KZ,
-реестр именованных рек/озёр/водохранилищ Казахстана и доказанную топологию
-Или–Балхаш. Оригиналы сохраняются в Bronze/raw; повторные запуски используют
-стабильные идентификаторы и checksum.
-
-Онтология допускает `HydropowerPlant LOCATED_ON River|Lake|Reservoir`; конкретное
-ребро публикуется только при наличии source assertion. Для `locatedOn`,
-`registeredTo` и `observes` заданы формальные domain/range.
-
-## GIS / QGIS Server
-
-Карта сохраняет OSM, Satellite, Hybrid, поиск, категории DWH/GraphDB, карточку
-объекта, координаты курсора EPSG:4326 и светлую/тёмную темы. Слои разделены:
-
-В Energy Data Lake верхняя панель показывает отдельные Semantic и Provenance
-счётчики и общий счётчик «Триплеты» (`knowledge_triples`, то есть их сумма).
-Граф имеет два режима: «Весь граф» для общей топологии и «Один элемент» для
-пошагового исследования. Двойной щелчок по узлу загружает его непосредственные
-связи и позволяет раскрывать граф дальше, не возвращая все временные наблюдения
-отдельными узлами. `ObservationSummary` сохраняются в GraphDB и учитываются в
-счётчике триплетов, но исключены из обзорной визуализации. Для выбранного
-гидропоста инспектор показывает application-facing ряд из PostgreSQL за текущее
-трёхлетнее окно.
-
-- **APP DATA** — интерактивные Leaflet markers из DWH/GraphDB;
-- **QGIS LAYERS** — отдельный WMS overlay, список из реального
-  `GetCapabilities`.
-
-Порядок отрисовки: basemap → QGIS WMS → app markers → tooltips.
-Подтверждённые отношения `feeds`/`connectedTo` с координатами обоих концов
-публикуются отдельным линейным слоем `energy_network_links` и отображаются в
-интерактивной карте. Схематические PDF-карты не выдаются за геодезические
-трассы, а предполагаемые зоны обслуживания не смешиваются с фактами.
-
-### Полное обновление публикации
-
-```powershell
-.\scripts\refresh_qgis.ps1
-```
-
-Workflow экспортирует реальные features, атомарно создаёт шесть точечных
-EPSG:4326 GeoJSON FeatureCollection, доказательный линейный слой энергосвязей
-и полигон границы бассейна из `mapshape`,
-строит `qgis/projects/energy_kz.qgz` через PyQGIS,
-обновляет только два QGIS-сервиса и проверяет HTTP/WMS. Пустые категории
-остаются валидным GeoJSON и не превращаются в вымышленные слои. Координаты
-всегда `[longitude, latitude]`.
-
-На Windows workflow кратко останавливает только `qgis-server`, чтобы OGR не
-блокировал атомарную замену bind-mounted GeoJSON; `finally`-guard восстанавливает
-renderer даже при ошибке экспорта или сборки.
-
-### Ручной запуск и диагностика
-
-```powershell
-docker compose -f docker-compose.qgis.yml config
-docker compose -f docker-compose.qgis.yml up -d
-docker exec ai-energy-qgis-nginx nginx -t
-curl.exe http://localhost:8081/
-curl.exe "http://localhost:8081/qgis-server/?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities"
-curl.exe http://localhost:8000/api/gis/qgis/status
-curl.exe "http://localhost:8000/api/gis/qgis/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities"
-```
-
-Backend предоставляет:
-
-- `GET /api/gis/qgis/status` — XML probe и опубликованные leaf layers;
-- `GET /api/gis/qgis/wms` — публичный read-only binary proxy.
-
-Proxy разрешает только `GetCapabilities`, `GetMap`, `GetFeatureInfo` и
-`GetLegendGraphic`, отклоняет `MAP`, дубли управляющих параметров и чрезмерные
-изображения. Browser credentials/cookies не пересылаются upstream. Подробнее:
-`qgis/README.md`.
-
-## Parser / data platform
-
-Parser — самостоятельный вложенный проект с собственной средой:
-
-```powershell
-cd AI-For-Energy-parser
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements-dwh.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements-graph.txt
 .\.venv\Scripts\python.exe -m src.cli --help
 .\.venv\Scripts\python.exe -m src.cli production-check --strict
 ```
 
-Полная инструкция: `AI-For-Energy-parser/README.md`.
+See the [parser README](AI-For-Energy-parser/README.md) before running any `apply`, `load`, or production command.
 
-## Основные API
+## Services and ports
 
-| Endpoint | Назначение |
-|---|---|
-| `GET /api/health` | health приложения |
-| `GET /api/analytics/map/features` | реальные map features |
-| `GET /api/analytics/graph/entity` | сведения выбранного graph entity |
-| `GET /api/analytics/graph/neighborhood` | ближайшие связи узла для пошагового раскрытия |
-| `GET /api/analytics/graph/entity/observations` | временной ряд выбранного гидропоста из PostgreSQL |
-| `GET /api/gis/qgis/status` | QGIS availability и published layers |
-| `GET /api/gis/qgis/wms` | read-only WMS proxy |
-| `/docs` | OpenAPI документация |
+| Service | Local endpoint | Configuration |
+|---|---|---|
+| React/Vite frontend | `http://localhost:5173` | Vite dev server |
+| FastAPI backend | `http://localhost:8000` | backend launch command |
+| Parser DWH PostgreSQL | `localhost:5433` | `AI-For-Energy-parser/docker-compose.dwh.yml` |
+| Application PostgreSQL | `localhost:5434` | `docker-compose.yml` |
+| GraphDB | `http://localhost:7201` | `AI-For-Energy-parser/docker-compose.graphdb.yml` |
+| QGIS gateway | `http://localhost:8081/qgis-server/` | `docker-compose.qgis.yml` |
 
-Остальные auth, profile, settings, ingestion и agent-hub endpoints доступны в
-Swagger и модулях `backend/`.
+## Configuration
 
-## Проверки
+Start from [.env.example](.env.example). Settings cover application authentication, DWH and application databases, GraphDB, Anthropic Claude, Copernicus Data Space, and QGIS. Do not commit `.env`, API keys, passwords, database dumps, cookies, authorization headers, GraphDB licenses, or source files whose redistribution is restricted.
+
+## Public-domain deployment
+
+The one-command installer is for a trusted local workstation. Digital Bridge or any public-domain deployment must use a TLS reverse proxy and a separate production environment. Never expose FastAPI, PostgreSQL, DWH, GraphDB or QGIS management endpoints directly to the internet.
+
+Minimum production values:
+
+```dotenv
+APP_ENV=production
+REGISTRATION_ENABLED=false
+ALLOWED_HOSTS=energy.example.kz
+CORS_ORIGINS=https://energy.example.kz
+FRONTEND_URL=https://energy.example.kz
+PASSWORD_RESET_DEV_MODE=false
+PLATFORM_ADMIN_EMAILS=admin@example.kz
+```
+
+Generate unique high-entropy values for `JWT_SECRET_KEY`, `CREDENTIAL_ENCRYPTION_KEY`, `APP_DB_PASSWORD` and `DWH_DB_PASSWORD`. Store them in a deployment secret manager or a server-only `.env` with restricted filesystem permissions, never in Git. The compose files bind PostgreSQL, DWH and GraphDB to `127.0.0.1`; keep those bindings. Only the reverse proxy should listen publicly on ports 80/443, redirect HTTP to HTTPS, apply request/body limits and rate limits to `/api/auth/*` and `/api/agent-hub/decision`, and forward the real client/protocol headers through a trusted proxy configuration.
+
+Create the first administrator from the server console; the password is requested without echo and never appears in the process list:
 
 ```powershell
-.\.venv\Scripts\python.exe -m compileall backend scripts\export_qgis_layers.py
-.\.venv\Scripts\python.exe -m pytest backend\gis\test_qgis_service.py tests\test_export_qgis_layers.py -q -p no:cacheprovider --basetemp _pytest_gis_tmp
+.\.venv\Scripts\python.exe scripts\create_admin.py --email admin@example.kz
+```
+
+Production mode disables public registration and API documentation automatically. Data ingestion and EO preview/execution require a platform administrator. Authenticated users retain read access to the shared research catalogue/DWH/KG and their own Agent conversations; if the event requires anonymous public browsing, expose only explicitly reviewed read-only endpoints through the reverse proxy rather than enabling open registration.
+
+Before DNS cutover:
+
+- terminate TLS with a valid certificate and enable HSTS only after HTTPS is verified;
+- configure SMTP for password reset and verify that development reset URLs are absent;
+- add proxy/WAF rate limiting, request-size limits and access-log redaction;
+- restrict the server firewall to SSH administration and public 80/443;
+- back up both PostgreSQL stores, GraphDB and immutable source manifests, then test restore;
+- run the release secret scan and regression suite, rotate any credential ever committed or shared, and verify `.env` remains ignored;
+- run `docker compose --env-file .env config` locally and inspect the effective port bindings without saving its secret-bearing output.
+
+## Research model and dataset
+
+The current research candidate adapts `Qwen/Qwen3-8B` with QLoRA for evidence-conditioned semantic response generation. The v0.2.3 architecture removes opaque canonical/evidence identifiers from the model target: the model selects bounded aliases, while the backend rebuilds authoritative identifiers deterministically. This addresses a structural failure observed in earlier experiments where copying long opaque IDs caused autoregressive degeneration.
+
+The model is trained to reason over supplied evidence, not to memorize authoritative hydrological facts. Research configs, builders, evaluation code, response contracts, and compact manifests live under `research/` and `scripts/`.
+
+## Project structure
+
+```text
+backend/                 FastAPI, Agent Hub, retrieval, GIS/EO and providers
+frontend/                React/Vite application
+AI-For-Energy-parser/    ingestion, validation and publication pipeline
+research/                datasets, contracts, configs and evaluation code
+scripts/                 reproducibility, audits, exports and release tooling
+tests/                   cross-component regression tests
+docs/                    architecture and research documentation
+qgis/                    QGIS configuration and generated local outputs
+release/                 release inventory and validation artifacts
+```
+
+## Screenshots
+
+The application includes Dashboard, Data Lake, DWH, Knowledge Graph, Map, Agent, Analytics, and Automation views. Public screenshots are not currently tracked; this section intentionally contains no private or broken local paths.
+
+## Testing and reproducibility
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
 cd frontend
-npm.cmd run build
+npm run build
+npm run test:graph
+npm run test:map-relations
 ```
 
-WMS smoke test должен вернуть `200 image/png`:
+Release preparation is non-destructive:
 
 ```powershell
-curl.exe -o NUL -w "%{http_code} %{content_type}" "http://localhost:8000/api/gis/qgis/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=hydropower&STYLES=&CRS=EPSG:3857&BBOX=8000000,5000000,9100000,6200000&WIDTH=512&HEIGHT=512&FORMAT=image/png&TRANSPARENT=TRUE"
+.\.venv\Scripts\python.exe scripts\release_inventory.py
+.\.venv\Scripts\python.exe scripts\validate_release.py
 ```
 
-## Безопасность данных
+See [architecture and research documentation](docs/PROJECT_ARCHITECTURE_AND_RESEARCH.md) and compact manifests under `research/` and `release/`.
 
-- Не выполнять `docker compose down -v`, `docker volume rm` или
-  `docker system prune --volumes`.
-- Не удалять volumes DWH, GraphDB и application PostgreSQL.
-- Не считать `storage/`, parser datasets, source ZIP/HTML и исторические
-  выгрузки временными файлами.
-- Не писать из QGIS в базы: GIS snapshot — только публикационная копия.
-- `energy_kz.qgz` сейчас полностью генерируется и игнорируется Git.
-- Patch scripts, context dumps и `.bak/.backup` перед очисткой переносите с
-  сохранением относительных путей в игнорируемый `.cleanup-backups/`; data lake
-  и source artifacts в такую очистку не включаются.
+## Source and security policy
 
-## Troubleshooting
+- Secrets are provided through environment variables or a deployment secret store.
+- Evidence retrieval is read-only where applicable; mutation is isolated in explicit ingestion/publication workflows.
+- NISVR/qazsu.gov.kz is excluded from automated acquisition. Only manually supplied, authorized local exports may be processed.
+- Source access, attribution, and redistribution restrictions are preserved. A local research asset is not automatically eligible for a public dataset.
+- Repository and derived-dataset licenses remain explicit release gates; no license is inferred automatically.
 
-**`Empty reply from server` на 8081.** Проверьте `docker ps -a`, логи Nginx,
-`nginx -t`, отсутствие BOM в `qgis/nginx/default.conf` и FastCGI `9993`.
+## Limitations
 
-**QGIS status OFFLINE.** Проверьте gateway `8081`, `GetCapabilities`, наличие
-`energy_kz.qgz` и `QGIS_WMS_INTERNAL_URL` в процессе backend.
+- Open-source coverage is incomplete and uneven across stations, HPPs, waterbodies, dates, and parameters.
+- Answers depend on supplied evidence and may correctly return insufficient or conflicting evidence.
+- The research adapter is not a production application provider.
+- Causal HPP-impact claims generally require stronger operational or quasi-experimental evidence than topology plus discharge observations.
+- A full basin water balance is not available for all periods or objects.
+- EO coverage depends on scene availability, cloud masking, valid geometry, and independent validation.
+- Some source families may remain private because access or redistribution rights are unresolved.
 
-**В QGIS слой пуст.** Это нормально: шесть точечных тематических слоёв, граница
-бассейна и энергосвязи публикуются всегда, но категории без подтверждённых
-координат или отношений остаются пустыми.
+## License status
 
-**`npm.ps1` запрещён execution policy.** Используйте `npm.cmd`.
-
-**Pytest не имеет доступа к Temp/cache.** Используйте локальный `--basetemp` и
-`-p no:cacheprovider`.
-
-## Документация
-
-При изменении портов, запуска, env, API, структуры данных или GIS workflow
-одновременно обновляйте этот README и профильный README компонента.
+`LICENSE_DECISION_REQUIRED`: a public source-code license has not yet been selected by the repository owner. Dataset publication is separately blocked until the source-family redistribution audit is resolved. The Qwen base model and every bundled dependency or data source retain their own terms.

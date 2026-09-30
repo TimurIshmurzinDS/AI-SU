@@ -1,0 +1,16 @@
+{
+  "schema": "ai-energy-leakage-audit/v1",
+  "dataset_manifest_sha256": "6ba00e0b701e784db98443517bb05fc8a027dcf27a9bfbcb068fb48ea0ea56cf",
+  "benchmark_manifest_sha256": "75e7440fe3f670c71a13ee089c866d76e8564d1772c3d1e5e56522fb2c19a046",
+  "entity_leakage_internal": {},
+  "document_leakage_internal": {},
+  "fact_leakage_internal": {},
+  "time_series_leakage_internal": {},
+  "exact_question_leakage": {},
+  "template_reuse_across_splits": 6,
+  "template_reuse_interpretation": "Template reuse alone is not evidence leakage; entity/document/fact/time-series isolation is enforced.",
+  "benchmark_dev_entity_overlap_with_sft_train": [],
+  "benchmark_test_entity_overlap_with_sft_train": [],
+  "hpp_system_chain_policy": "all referenced HPP/river/reservoir/station entities are unioned before split",
+  "source_asset_limitation": "Compiled HPP closure rows do not expose every upstream source_asset_id; relation IDs are audited, and missing upstream asset granularity is retained as a limitation."
+}

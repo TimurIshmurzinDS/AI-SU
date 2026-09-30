@@ -415,6 +415,10 @@ def decision(
 
     try:
         runtime = resolve_user_runtime(db, current_user.id)
+        if runtime is not None and getattr(runtime, "provider", None) != "anthropic":
+            # Decision Agent remains Claude-only until a separately validated local
+            # model is explicitly promoted to production.
+            runtime = None
     except ValueError as exc:
         raise HTTPException(
             status_code=400,

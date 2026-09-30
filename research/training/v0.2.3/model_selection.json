@@ -1,0 +1,76 @@
+{
+  "schema": "ai-energy-v023-model-selection/v1",
+  "created_at": "2026-09-30T12:02:13.171262+00:00",
+  "selection_split": "frozen DEV",
+  "final_test_used_for_selection": false,
+  "evaluation_contract_commit": "e832848f6352935fd8d9dea5ba2184c5acfe443d",
+  "response_contract_sha256": "4e06acae0fdf2ab0b586c4b8f23995ccc043abc4a6c934cffc6ca45b307b6aa7",
+  "formula": "0.25*decision_correct + 0.20*answer_correct + 0.15*provenance_correct + 0.10*store_selection_correct + 0.10*entity_resolution_correct + 0.10*abstention_f1 + 0.10*faithful",
+  "weights": {
+    "decision_correct": 0.25,
+    "answer_correct": 0.2,
+    "provenance_correct": 0.15,
+    "store_selection_correct": 0.1,
+    "entity_resolution_correct": 0.1,
+    "abstention_f1": 0.1,
+    "faithful": 0.1
+  },
+  "candidates": [
+    {
+      "candidate": "repair-200",
+      "adapter": "research/checkpoints/qwen3-8b-qlora-v0.2.3/repair-200/checkpoint-200",
+      "dev": "research/runs/finetuned-dev-v0.2.3/repair-200/summary_dev.json",
+      "calibration": "research/runs/calibration-v0.2.3/repair-200/summary_internal_calibration.json",
+      "dev_composite": 0.7870445344129555,
+      "dev_metrics": {
+        "decision_correct": 0.9230769230769231,
+        "answer_correct": 0.2692307692307692,
+        "provenance_correct": 0.9230769230769231,
+        "store_selection_correct": 0.7307692307692307,
+        "entity_resolution_correct": 0.9615384615384616,
+        "abstention_f1": 0.9473684210526316,
+        "faithful": 1.0
+      },
+      "format_diagnostics": {
+        "parse_errors": 1,
+        "envelope_errors": 1,
+        "alias_violations": 1
+      },
+      "calibration_hard_gate_pass": true,
+      "adapter_sha256": "4d35d7687559f2c5ad72d557a30b74641d81f35d295c6d1820ddaac35089c1e5",
+      "dev_summary_sha256": "d6d6e995aa9b59daf47a264047b4191f5148167de7f1f5cba2da103767e71daa",
+      "calibration_summary_sha256": "cd20c25e1b25d4a4b57fe2891216b67531a6082af4223554d2bdf1d5ae68078f"
+    },
+    {
+      "candidate": "full-282",
+      "adapter": "research/checkpoints/qwen3-8b-qlora-v0.2.3/full-282/final-adapter",
+      "dev": "research/runs/finetuned-dev-v0.2.3/full-282/summary_dev.json",
+      "calibration": "research/runs/calibration-v0.2.3/full-282/summary_internal_calibration.json",
+      "dev_composite": 0.7858818011257036,
+      "dev_metrics": {
+        "decision_correct": 0.8076923076923077,
+        "answer_correct": 0.34615384615384615,
+        "provenance_correct": 1.0,
+        "store_selection_correct": 0.8076923076923077,
+        "entity_resolution_correct": 0.9615384615384616,
+        "abstention_f1": 0.878048780487805,
+        "faithful": 1.0
+      },
+      "format_diagnostics": {
+        "parse_errors": 0,
+        "envelope_errors": 0,
+        "alias_violations": 0
+      },
+      "calibration_hard_gate_pass": true,
+      "adapter_sha256": "0471e292d7ee81a6909b11c3e6e0e366548054e912ff273ade5212d23d087f82",
+      "dev_summary_sha256": "28e93f199172ca2067728e14f5620642f5c6fce7e0309cd6750a96399d1d080f",
+      "calibration_summary_sha256": "99ab3eff92cffe5320ff00c2f3d2885bc44389447c29141ade9a5d9f3691b52d"
+    }
+  ],
+  "selected_candidate": "repair-200",
+  "selected_adapter": "research/checkpoints/qwen3-8b-qlora-v0.2.3/repair-200/checkpoint-200",
+  "selected_adapter_sha256": "4d35d7687559f2c5ad72d557a30b74641d81f35d295c6d1820ddaac35089c1e5",
+  "selection_margin": 0.0011627332872519158,
+  "selection_reason": "Highest pre-specified frozen DEV composite; FINAL TEST was not used for selection.",
+  "post_selection_tuning_allowed": false
+}

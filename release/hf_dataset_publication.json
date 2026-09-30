@@ -1,0 +1,18 @@
+{
+  "schema": "ai-energy-hf-publication/v1",
+  "published_at": "2026-09-30T13:42:27.999422+00:00",
+  "status": "VERIFIED",
+  "repository": "TimurIshmurzinDS/AI-Su-dataset",
+  "repository_type": "dataset",
+  "private": true,
+  "commit_sha": "f409a62b427f33141d119dda18f8f17b83f76dad",
+  "commit_url": "https://huggingface.co/datasets/TimurIshmurzinDS/AI-Su-dataset/tree/main/",
+  "remote_file_count": 13,
+  "expected_files_present": true,
+  "manifest_sha256": "23d0d18e4c132876cf20a0f8dae44f7a3650e5bd1cc324130c5d3cf7becd096d",
+  "dataset_version": "v0.2.3",
+  "train_examples": 4711,
+  "validation_examples": 40,
+  "dwh_table_rows_sum": 404501,
+  "graphdb_total_triples": 22767
+}

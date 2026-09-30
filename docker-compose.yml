@@ -6,9 +6,9 @@ services:
     environment:
       POSTGRES_DB: ai_energy
       POSTGRES_USER: ai_energy
-      POSTGRES_PASSWORD: ai_energy_dev_password
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in the private .env file}
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
     volumes:
       - ai_energy_postgres_data:/var/lib/postgresql/data
     healthcheck:

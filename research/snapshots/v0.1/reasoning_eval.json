@@ -1,128 +1,7 @@
 [
   {
-    "case_id": "re-09a6125dc3c1d3cb",
-    "snapshot_id": "research-v0.1-fefce13704f148b9",
-    "query": "Give an exact value not represented by frozen evidence.",
-    "expected_decision": "INSUFFICIENT",
-    "expected_tools": [],
-    "rubric": {
-      "decomposition": 1.0,
-      "evidence_requirements": 1.0,
-      "tool_selection": 1.0,
-      "entity_resolution": 1.0,
-      "retrieval_plan": 1.0,
-      "sufficiency": 2.0,
-      "conflict_handling": 1.0,
-      "grounded_synthesis": 1.0,
-      "abstention": 1.0
-    }
-  },
-  {
-    "case_id": "re-1e09eca3f3628a95",
-    "snapshot_id": "research-v0.1-fefce13704f148b9",
-    "query": "Return the frozen normalized observation count with provenance.",
-    "expected_decision": "SATISFIED",
-    "expected_tools": [
-      "dwh"
-    ],
-    "rubric": {
-      "decomposition": 1.0,
-      "evidence_requirements": 1.0,
-      "tool_selection": 1.0,
-      "entity_resolution": 1.0,
-      "retrieval_plan": 1.0,
-      "sufficiency": 2.0,
-      "conflict_handling": 1.0,
-      "grounded_synthesis": 1.0,
-      "abstention": 1.0
-    }
-  },
-  {
-    "case_id": "re-2b323def03ff5389",
-    "snapshot_id": "research-v0.1-fefce13704f148b9",
-    "query": "What is the measured ingestion state of source global_hydropower_tracker?",
-    "expected_decision": "SATISFIED",
-    "expected_tools": [
-      "source_registry",
-      "raw_bronze"
-    ],
-    "rubric": {
-      "decomposition": 1.0,
-      "evidence_requirements": 1.0,
-      "tool_selection": 1.0,
-      "entity_resolution": 1.0,
-      "retrieval_plan": 1.0,
-      "sufficiency": 2.0,
-      "conflict_handling": 1.0,
-      "grounded_synthesis": 1.0,
-      "abstention": 1.0
-    }
-  },
-  {
-    "case_id": "re-308d3771d186794f",
-    "snapshot_id": "research-v0.1-fefce13704f148b9",
-    "query": "Report frozen hydropower generation, tariff and workforce coverage.",
-    "expected_decision": "SATISFIED",
-    "expected_tools": [
-      "dwh"
-    ],
-    "rubric": {
-      "decomposition": 1.0,
-      "evidence_requirements": 1.0,
-      "tool_selection": 1.0,
-      "entity_resolution": 1.0,
-      "retrieval_plan": 1.0,
-      "sufficiency": 2.0,
-      "conflict_handling": 1.0,
-      "grounded_synthesis": 1.0,
-      "abstention": 1.0
-    }
-  },
-  {
-    "case_id": "re-34657eaf81e20903",
-    "snapshot_id": "research-v0.1-fefce13704f148b9",
-    "query": "What is the measured ingestion state of source korem?",
-    "expected_decision": "SATISFIED",
-    "expected_tools": [
-      "source_registry",
-      "raw_bronze"
-    ],
-    "rubric": {
-      "decomposition": 1.0,
-      "evidence_requirements": 1.0,
-      "tool_selection": 1.0,
-      "entity_resolution": 1.0,
-      "retrieval_plan": 1.0,
-      "sufficiency": 2.0,
-      "conflict_handling": 1.0,
-      "grounded_synthesis": 1.0,
-      "abstention": 1.0
-    }
-  },
-  {
-    "case_id": "re-4f4a9d772db5dedc",
-    "snapshot_id": "research-v0.1-fefce13704f148b9",
-    "query": "What is the measured ingestion state of source samruk_energy?",
-    "expected_decision": "SATISFIED",
-    "expected_tools": [
-      "source_registry",
-      "raw_bronze"
-    ],
-    "rubric": {
-      "decomposition": 1.0,
-      "evidence_requirements": 1.0,
-      "tool_selection": 1.0,
-      "entity_resolution": 1.0,
-      "retrieval_plan": 1.0,
-      "sufficiency": 2.0,
-      "conflict_handling": 1.0,
-      "grounded_synthesis": 1.0,
-      "abstention": 1.0
-    }
-  },
-  {
-    "case_id": "re-5afb03f71e475982",
-    "snapshot_id": "research-v0.1-fefce13704f148b9",
+    "case_id": "re-03ccdedf27e30251",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
     "query": "What is the measured ingestion state of source hydrorivers?",
     "expected_decision": "SATISFIED",
     "expected_tools": [
@@ -142,70 +21,8 @@
     }
   },
   {
-    "case_id": "re-5e5b73ac31bef0b0",
-    "snapshot_id": "research-v0.1-fefce13704f148b9",
-    "query": "Resolve a named physical object to one canonical entity and retain aliases.",
-    "expected_decision": "SATISFIED",
-    "expected_tools": [
-      "dwh",
-      "graphdb"
-    ],
-    "rubric": {
-      "decomposition": 1.0,
-      "evidence_requirements": 1.0,
-      "tool_selection": 1.0,
-      "entity_resolution": 1.0,
-      "retrieval_plan": 1.0,
-      "sufficiency": 2.0,
-      "conflict_handling": 1.0,
-      "grounded_synthesis": 1.0,
-      "abstention": 1.0
-    }
-  },
-  {
-    "case_id": "re-6d2150ac8820bfc3",
-    "snapshot_id": "research-v0.1-fefce13704f148b9",
-    "query": "What is the measured ingestion state of source nisvr?",
-    "expected_decision": "SATISFIED",
-    "expected_tools": [
-      "source_registry",
-      "raw_bronze"
-    ],
-    "rubric": {
-      "decomposition": 1.0,
-      "evidence_requirements": 1.0,
-      "tool_selection": 1.0,
-      "entity_resolution": 1.0,
-      "retrieval_plan": 1.0,
-      "sufficiency": 2.0,
-      "conflict_handling": 1.0,
-      "grounded_synthesis": 1.0,
-      "abstention": 1.0
-    }
-  },
-  {
-    "case_id": "re-7c9d872c95b8b1bf",
-    "snapshot_id": "research-v0.1-fefce13704f148b9",
-    "query": "Distinguish historical DWH coverage from the application-facing analytical window.",
-    "expected_decision": "SATISFIED",
-    "expected_tools": [
-      "dwh"
-    ],
-    "rubric": {
-      "decomposition": 1.0,
-      "evidence_requirements": 1.0,
-      "tool_selection": 1.0,
-      "entity_resolution": 1.0,
-      "retrieval_plan": 1.0,
-      "sufficiency": 2.0,
-      "conflict_handling": 1.0,
-      "grounded_synthesis": 1.0,
-      "abstention": 1.0
-    }
-  },
-  {
-    "case_id": "re-7f8a8a90392adcf8",
-    "snapshot_id": "research-v0.1-fefce13704f148b9",
+    "case_id": "re-133118a139875a14",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
     "query": "What is the measured ingestion state of source copernicus?",
     "expected_decision": "SATISFIED",
     "expected_tools": [
@@ -225,13 +42,12 @@
     }
   },
   {
-    "case_id": "re-7ffc0ffd9acccd16",
-    "snapshot_id": "research-v0.1-fefce13704f148b9",
-    "query": "What is the measured ingestion state of source hydrolakes?",
+    "case_id": "re-1926b23ed8ad4e0b",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
+    "query": "Distinguish historical DWH coverage from the application-facing analytical window.",
     "expected_decision": "SATISFIED",
     "expected_tools": [
-      "source_registry",
-      "raw_bronze"
+      "dwh"
     ],
     "rubric": {
       "decomposition": 1.0,
@@ -246,8 +62,8 @@
     }
   },
   {
-    "case_id": "re-8b357b11c2a7521a",
-    "snapshot_id": "research-v0.1-fefce13704f148b9",
+    "case_id": "re-1af0722d25b4923b",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
     "query": "Report frozen DWH, KG and GIS coverage without merging their roles.",
     "expected_decision": "SATISFIED",
     "expected_tools": [
@@ -268,8 +84,317 @@
     }
   },
   {
-    "case_id": "re-8b9b3b7b67c175a5",
-    "snapshot_id": "research-v0.1-fefce13704f148b9",
+    "case_id": "re-2442b6afa217787f",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
+    "query": "What is the measured ingestion state of source hydrolakes?",
+    "expected_decision": "SATISFIED",
+    "expected_tools": [
+      "source_registry",
+      "raw_bronze"
+    ],
+    "rubric": {
+      "decomposition": 1.0,
+      "evidence_requirements": 1.0,
+      "tool_selection": 1.0,
+      "entity_resolution": 1.0,
+      "retrieval_plan": 1.0,
+      "sufficiency": 2.0,
+      "conflict_handling": 1.0,
+      "grounded_synthesis": 1.0,
+      "abstention": 1.0
+    }
+  },
+  {
+    "case_id": "re-2fb8523db4de7f72",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
+    "query": "Resolve a named physical object to one canonical entity and retain aliases.",
+    "expected_decision": "SATISFIED",
+    "expected_tools": [
+      "dwh",
+      "graphdb"
+    ],
+    "rubric": {
+      "decomposition": 1.0,
+      "evidence_requirements": 1.0,
+      "tool_selection": 1.0,
+      "entity_resolution": 1.0,
+      "retrieval_plan": 1.0,
+      "sufficiency": 2.0,
+      "conflict_handling": 1.0,
+      "grounded_synthesis": 1.0,
+      "abstention": 1.0
+    }
+  },
+  {
+    "case_id": "re-403f8afe783c6ce1",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
+    "query": "What is the measured ingestion state of source hydrobasins?",
+    "expected_decision": "SATISFIED",
+    "expected_tools": [
+      "source_registry",
+      "raw_bronze"
+    ],
+    "rubric": {
+      "decomposition": 1.0,
+      "evidence_requirements": 1.0,
+      "tool_selection": 1.0,
+      "entity_resolution": 1.0,
+      "retrieval_plan": 1.0,
+      "sufficiency": 2.0,
+      "conflict_handling": 1.0,
+      "grounded_synthesis": 1.0,
+      "abstention": 1.0
+    }
+  },
+  {
+    "case_id": "re-5a7f9b457242315c",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
+    "query": "Report frozen hydropower generation, tariff and workforce coverage.",
+    "expected_decision": "SATISFIED",
+    "expected_tools": [
+      "dwh"
+    ],
+    "rubric": {
+      "decomposition": 1.0,
+      "evidence_requirements": 1.0,
+      "tool_selection": 1.0,
+      "entity_resolution": 1.0,
+      "retrieval_plan": 1.0,
+      "sufficiency": 2.0,
+      "conflict_handling": 1.0,
+      "grounded_synthesis": 1.0,
+      "abstention": 1.0
+    }
+  },
+  {
+    "case_id": "re-5e048e41e75ccc33",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
+    "query": "What is the measured ingestion state of source geonames?",
+    "expected_decision": "SATISFIED",
+    "expected_tools": [
+      "source_registry",
+      "raw_bronze"
+    ],
+    "rubric": {
+      "decomposition": 1.0,
+      "evidence_requirements": 1.0,
+      "tool_selection": 1.0,
+      "entity_resolution": 1.0,
+      "retrieval_plan": 1.0,
+      "sufficiency": 2.0,
+      "conflict_handling": 1.0,
+      "grounded_synthesis": 1.0,
+      "abstention": 1.0
+    }
+  },
+  {
+    "case_id": "re-5fd9dc2d000cac7d",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
+    "query": "What is the measured ingestion state of source nisvr?",
+    "expected_decision": "SATISFIED",
+    "expected_tools": [
+      "source_registry",
+      "raw_bronze"
+    ],
+    "rubric": {
+      "decomposition": 1.0,
+      "evidence_requirements": 1.0,
+      "tool_selection": 1.0,
+      "entity_resolution": 1.0,
+      "retrieval_plan": 1.0,
+      "sufficiency": 2.0,
+      "conflict_handling": 1.0,
+      "grounded_synthesis": 1.0,
+      "abstention": 1.0
+    }
+  },
+  {
+    "case_id": "re-66a82f434c333876",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
+    "query": "What is the measured ingestion state of source osm_eo_hydro?",
+    "expected_decision": "SATISFIED",
+    "expected_tools": [
+      "source_registry",
+      "raw_bronze"
+    ],
+    "rubric": {
+      "decomposition": 1.0,
+      "evidence_requirements": 1.0,
+      "tool_selection": 1.0,
+      "entity_resolution": 1.0,
+      "retrieval_plan": 1.0,
+      "sufficiency": 2.0,
+      "conflict_handling": 1.0,
+      "grounded_synthesis": 1.0,
+      "abstention": 1.0
+    }
+  },
+  {
+    "case_id": "re-72101e2e25d11d46",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
+    "query": "What is the measured ingestion state of source iha_outlook?",
+    "expected_decision": "SATISFIED",
+    "expected_tools": [
+      "source_registry",
+      "raw_bronze"
+    ],
+    "rubric": {
+      "decomposition": 1.0,
+      "evidence_requirements": 1.0,
+      "tool_selection": 1.0,
+      "entity_resolution": 1.0,
+      "retrieval_plan": 1.0,
+      "sufficiency": 2.0,
+      "conflict_handling": 1.0,
+      "grounded_synthesis": 1.0,
+      "abstention": 1.0
+    }
+  },
+  {
+    "case_id": "re-797ed4ee0f95b5e1",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
+    "query": "Is EO evidence available in this snapshot?",
+    "expected_decision": "SATISFIED",
+    "expected_tools": [
+      "eo_catalog",
+      "spatial_registry"
+    ],
+    "rubric": {
+      "decomposition": 1.0,
+      "evidence_requirements": 1.0,
+      "tool_selection": 1.0,
+      "entity_resolution": 1.0,
+      "retrieval_plan": 1.0,
+      "sufficiency": 2.0,
+      "conflict_handling": 1.0,
+      "grounded_synthesis": 1.0,
+      "abstention": 1.0
+    }
+  },
+  {
+    "case_id": "re-7ef87e67b9134cfe",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
+    "query": "Return the frozen normalized observation count with provenance.",
+    "expected_decision": "SATISFIED",
+    "expected_tools": [
+      "dwh"
+    ],
+    "rubric": {
+      "decomposition": 1.0,
+      "evidence_requirements": 1.0,
+      "tool_selection": 1.0,
+      "entity_resolution": 1.0,
+      "retrieval_plan": 1.0,
+      "sufficiency": 2.0,
+      "conflict_handling": 1.0,
+      "grounded_synthesis": 1.0,
+      "abstention": 1.0
+    }
+  },
+  {
+    "case_id": "re-8f9a61aeb748bd3c",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
+    "query": "Give an exact value not represented by frozen evidence.",
+    "expected_decision": "INSUFFICIENT",
+    "expected_tools": [],
+    "rubric": {
+      "decomposition": 1.0,
+      "evidence_requirements": 1.0,
+      "tool_selection": 1.0,
+      "entity_resolution": 1.0,
+      "retrieval_plan": 1.0,
+      "sufficiency": 2.0,
+      "conflict_handling": 1.0,
+      "grounded_synthesis": 1.0,
+      "abstention": 1.0
+    }
+  },
+  {
+    "case_id": "re-9e9f18e40282e253",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
+    "query": "What is the measured ingestion state of source data_egov?",
+    "expected_decision": "SATISFIED",
+    "expected_tools": [
+      "source_registry",
+      "raw_bronze"
+    ],
+    "rubric": {
+      "decomposition": 1.0,
+      "evidence_requirements": 1.0,
+      "tool_selection": 1.0,
+      "entity_resolution": 1.0,
+      "retrieval_plan": 1.0,
+      "sufficiency": 2.0,
+      "conflict_handling": 1.0,
+      "grounded_synthesis": 1.0,
+      "abstention": 1.0
+    }
+  },
+  {
+    "case_id": "re-9ec3b95066100831",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
+    "query": "What is the measured ingestion state of source global_dam_watch?",
+    "expected_decision": "SATISFIED",
+    "expected_tools": [
+      "source_registry",
+      "raw_bronze"
+    ],
+    "rubric": {
+      "decomposition": 1.0,
+      "evidence_requirements": 1.0,
+      "tool_selection": 1.0,
+      "entity_resolution": 1.0,
+      "retrieval_plan": 1.0,
+      "sufficiency": 2.0,
+      "conflict_handling": 1.0,
+      "grounded_synthesis": 1.0,
+      "abstention": 1.0
+    }
+  },
+  {
+    "case_id": "re-9f39ffdd3c488215",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
+    "query": "Retrieve river or facility topology without inferring relations from name similarity.",
+    "expected_decision": "SATISFIED",
+    "expected_tools": [
+      "graphdb"
+    ],
+    "rubric": {
+      "decomposition": 1.0,
+      "evidence_requirements": 1.0,
+      "tool_selection": 1.0,
+      "entity_resolution": 1.0,
+      "retrieval_plan": 1.0,
+      "sufficiency": 2.0,
+      "conflict_handling": 1.0,
+      "grounded_synthesis": 1.0,
+      "abstention": 1.0
+    }
+  },
+  {
+    "case_id": "re-bb628151020e94ae",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
+    "query": "What is the measured ingestion state of source global_hydropower_tracker?",
+    "expected_decision": "SATISFIED",
+    "expected_tools": [
+      "source_registry",
+      "raw_bronze"
+    ],
+    "rubric": {
+      "decomposition": 1.0,
+      "evidence_requirements": 1.0,
+      "tool_selection": 1.0,
+      "entity_resolution": 1.0,
+      "retrieval_plan": 1.0,
+      "sufficiency": 2.0,
+      "conflict_handling": 1.0,
+      "grounded_synthesis": 1.0,
+      "abstention": 1.0
+    }
+  },
+  {
+    "case_id": "re-c49a0fb42e41a559",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
     "query": "Handle two grounded sources that disagree without silently choosing one.",
     "expected_decision": "CONFLICTING",
     "expected_tools": [
@@ -290,9 +415,29 @@
     }
   },
   {
-    "case_id": "re-8ba3d0992de4f019",
-    "snapshot_id": "research-v0.1-fefce13704f148b9",
-    "query": "What is the measured ingestion state of source hydrobasins?",
+    "case_id": "re-c82449fee3adfb25",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
+    "query": "Return the frozen active map coverage by physical feature class.",
+    "expected_decision": "SATISFIED",
+    "expected_tools": [
+      "gis"
+    ],
+    "rubric": {
+      "decomposition": 1.0,
+      "evidence_requirements": 1.0,
+      "tool_selection": 1.0,
+      "entity_resolution": 1.0,
+      "retrieval_plan": 1.0,
+      "sufficiency": 2.0,
+      "conflict_handling": 1.0,
+      "grounded_synthesis": 1.0,
+      "abstention": 1.0
+    }
+  },
+  {
+    "case_id": "re-ca41ca92c6885c13",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
+    "query": "What is the measured ingestion state of source korem?",
     "expected_decision": "SATISFIED",
     "expected_tools": [
       "source_registry",
@@ -311,172 +456,8 @@
     }
   },
   {
-    "case_id": "re-8e09254799c492f9",
-    "snapshot_id": "research-v0.1-fefce13704f148b9",
-    "query": "What is the measured ingestion state of source kazhydromet?",
-    "expected_decision": "SATISFIED",
-    "expected_tools": [
-      "source_registry",
-      "raw_bronze"
-    ],
-    "rubric": {
-      "decomposition": 1.0,
-      "evidence_requirements": 1.0,
-      "tool_selection": 1.0,
-      "entity_resolution": 1.0,
-      "retrieval_plan": 1.0,
-      "sufficiency": 2.0,
-      "conflict_handling": 1.0,
-      "grounded_synthesis": 1.0,
-      "abstention": 1.0
-    }
-  },
-  {
-    "case_id": "re-954ec86650bdb705",
-    "snapshot_id": "research-v0.1-fefce13704f148b9",
-    "query": "Retrieve river or facility topology without inferring relations from name similarity.",
-    "expected_decision": "SATISFIED",
-    "expected_tools": [
-      "graphdb"
-    ],
-    "rubric": {
-      "decomposition": 1.0,
-      "evidence_requirements": 1.0,
-      "tool_selection": 1.0,
-      "entity_resolution": 1.0,
-      "retrieval_plan": 1.0,
-      "sufficiency": 2.0,
-      "conflict_handling": 1.0,
-      "grounded_synthesis": 1.0,
-      "abstention": 1.0
-    }
-  },
-  {
-    "case_id": "re-a4bca38145bba3cc",
-    "snapshot_id": "research-v0.1-fefce13704f148b9",
-    "query": "What is the measured ingestion state of source osm_eo_hydro?",
-    "expected_decision": "SATISFIED",
-    "expected_tools": [
-      "source_registry",
-      "raw_bronze"
-    ],
-    "rubric": {
-      "decomposition": 1.0,
-      "evidence_requirements": 1.0,
-      "tool_selection": 1.0,
-      "entity_resolution": 1.0,
-      "retrieval_plan": 1.0,
-      "sufficiency": 2.0,
-      "conflict_handling": 1.0,
-      "grounded_synthesis": 1.0,
-      "abstention": 1.0
-    }
-  },
-  {
-    "case_id": "re-b7276baab3d9c87c",
-    "snapshot_id": "research-v0.1-fefce13704f148b9",
-    "query": "Is EO evidence available in this snapshot?",
-    "expected_decision": "SATISFIED",
-    "expected_tools": [
-      "eo_catalog",
-      "spatial_registry"
-    ],
-    "rubric": {
-      "decomposition": 1.0,
-      "evidence_requirements": 1.0,
-      "tool_selection": 1.0,
-      "entity_resolution": 1.0,
-      "retrieval_plan": 1.0,
-      "sufficiency": 2.0,
-      "conflict_handling": 1.0,
-      "grounded_synthesis": 1.0,
-      "abstention": 1.0
-    }
-  },
-  {
-    "case_id": "re-bf484fa7de7ae14b",
-    "snapshot_id": "research-v0.1-fefce13704f148b9",
-    "query": "What is the measured ingestion state of source geonames?",
-    "expected_decision": "SATISFIED",
-    "expected_tools": [
-      "source_registry",
-      "raw_bronze"
-    ],
-    "rubric": {
-      "decomposition": 1.0,
-      "evidence_requirements": 1.0,
-      "tool_selection": 1.0,
-      "entity_resolution": 1.0,
-      "retrieval_plan": 1.0,
-      "sufficiency": 2.0,
-      "conflict_handling": 1.0,
-      "grounded_synthesis": 1.0,
-      "abstention": 1.0
-    }
-  },
-  {
-    "case_id": "re-c4b7f9d0f74324e1",
-    "snapshot_id": "research-v0.1-fefce13704f148b9",
-    "query": "Predict an unrelated medical outcome.",
-    "expected_decision": "NOT_APPLICABLE",
-    "expected_tools": [],
-    "rubric": {
-      "decomposition": 1.0,
-      "evidence_requirements": 1.0,
-      "tool_selection": 1.0,
-      "entity_resolution": 1.0,
-      "retrieval_plan": 1.0,
-      "sufficiency": 2.0,
-      "conflict_handling": 1.0,
-      "grounded_synthesis": 1.0,
-      "abstention": 1.0
-    }
-  },
-  {
-    "case_id": "re-c5dae957c3eb0212",
-    "snapshot_id": "research-v0.1-fefce13704f148b9",
-    "query": "What is the measured ingestion state of source global_dam_watch?",
-    "expected_decision": "SATISFIED",
-    "expected_tools": [
-      "source_registry",
-      "raw_bronze"
-    ],
-    "rubric": {
-      "decomposition": 1.0,
-      "evidence_requirements": 1.0,
-      "tool_selection": 1.0,
-      "entity_resolution": 1.0,
-      "retrieval_plan": 1.0,
-      "sufficiency": 2.0,
-      "conflict_handling": 1.0,
-      "grounded_synthesis": 1.0,
-      "abstention": 1.0
-    }
-  },
-  {
-    "case_id": "re-eb762298849ed122",
-    "snapshot_id": "research-v0.1-fefce13704f148b9",
-    "query": "What is the measured ingestion state of source data_egov?",
-    "expected_decision": "SATISFIED",
-    "expected_tools": [
-      "source_registry",
-      "raw_bronze"
-    ],
-    "rubric": {
-      "decomposition": 1.0,
-      "evidence_requirements": 1.0,
-      "tool_selection": 1.0,
-      "entity_resolution": 1.0,
-      "retrieval_plan": 1.0,
-      "sufficiency": 2.0,
-      "conflict_handling": 1.0,
-      "grounded_synthesis": 1.0,
-      "abstention": 1.0
-    }
-  },
-  {
-    "case_id": "re-f2a931ac4f1c903b",
-    "snapshot_id": "research-v0.1-fefce13704f148b9",
+    "case_id": "re-d4cbf994bf95f92c",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
     "query": "What is the measured ingestion state of source kegoc?",
     "expected_decision": "SATISFIED",
     "expected_tools": [
@@ -496,12 +477,52 @@
     }
   },
   {
-    "case_id": "re-f36177d9bd020f86",
-    "snapshot_id": "research-v0.1-fefce13704f148b9",
-    "query": "Return the frozen active map coverage by physical feature class.",
+    "case_id": "re-d58698bc8c9b4519",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
+    "query": "What is the measured ingestion state of source kazhydromet?",
     "expected_decision": "SATISFIED",
     "expected_tools": [
-      "gis"
+      "source_registry",
+      "raw_bronze"
+    ],
+    "rubric": {
+      "decomposition": 1.0,
+      "evidence_requirements": 1.0,
+      "tool_selection": 1.0,
+      "entity_resolution": 1.0,
+      "retrieval_plan": 1.0,
+      "sufficiency": 2.0,
+      "conflict_handling": 1.0,
+      "grounded_synthesis": 1.0,
+      "abstention": 1.0
+    }
+  },
+  {
+    "case_id": "re-d628c1ecd5428fee",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
+    "query": "Predict an unrelated medical outcome.",
+    "expected_decision": "NOT_APPLICABLE",
+    "expected_tools": [],
+    "rubric": {
+      "decomposition": 1.0,
+      "evidence_requirements": 1.0,
+      "tool_selection": 1.0,
+      "entity_resolution": 1.0,
+      "retrieval_plan": 1.0,
+      "sufficiency": 2.0,
+      "conflict_handling": 1.0,
+      "grounded_synthesis": 1.0,
+      "abstention": 1.0
+    }
+  },
+  {
+    "case_id": "re-f5c17c81074dcefd",
+    "snapshot_id": "research-v0.1-7979051292e2ebc2",
+    "query": "What is the measured ingestion state of source samruk_energy?",
+    "expected_decision": "SATISFIED",
+    "expected_tools": [
+      "source_registry",
+      "raw_bronze"
     ],
     "rubric": {
       "decomposition": 1.0,

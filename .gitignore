@@ -1,11 +1,29 @@
 # Secrets
 .env
+.env.*
+!.env.example
+/.runtime/
+/.install-cache/
+!**/.env.example
+!**/.env.*.example
+AI-For-Energy-parser/*.license
+AI-For-Energy-parser/secrets/*.license
+**/secrets/*
+!**/secrets/README.md
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Root-local API/auth diagnostics (never publish)
+/.tmp-*-auth.json
+/.tmp-openapi.json
+/openapi-local.json
 
 # Python
 __pycache__/
 *.py[cod]
-.venv/
-.venv-qlora/
+.venv*/
 venv/
 
 # IDE
@@ -19,6 +37,9 @@ Thumbs.db
 # Tests/cache
 .pytest_cache/
 .mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
 # Logs
 *.log
@@ -27,12 +48,46 @@ Thumbs.db
 *.bak
 *.backup
 *.tmp
+*.swp
+*.swo
 .cleanup-backups/
 .test-tmp/
 _pytest*_tmp*/
-frontend/dist/
+node_modules/
+dist/
+build/
 research/checkpoints/
 research/model-cache/
+/research/diagnostics/
+/research/datasets/**/*.jsonl
+/research/snapshots/**/dataset.jsonl
+/research/snapshots/**/sft/*.jsonl
+/research/runs/**/raw_predictions*.jsonl
+/data/derived_gis/network_audit/bounded_discovery/
+/release/github/
+/release/hf-model/
+/release/hf-dataset/
+/release/staging/
+/release/*.zip
+/release/*.tar.gz
+/release/inventory.json
+/release/inventory.md
+/release/deletion_plan.json
+/release/readme_validation.json
+/release/shared_env_validation.json
+/release/manifests/checkpoint_cleanup_plan.json
+
+# Generated training sample plans are reproducible and belong outside Git.
+/research/training/**/*_sample_plan.jsonl
+
+# Model artifacts belong in Hugging Face release staging, not ordinary Git
+*.safetensors
+*.pt
+*.pth
+*.bin
+
+# Superseded local-only audit/report output
+/PAGES_I18N_AUDIT.txt
 
 # QGIS publication snapshots are generated from the parser source of truth
 qgis/data/generated/*
