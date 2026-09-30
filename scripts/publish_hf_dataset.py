@@ -134,7 +134,7 @@ def main() -> int:
         "repository_type": "dataset",
         "private": bool(info.private),
         "commit_sha": info.sha,
-        "commit_url": str(commit) if commit is not None else f"https://huggingface.co/datasets/{repo_id}/commit/{info.sha}",
+        "commit_url": f"https://huggingface.co/datasets/{repo_id}/commit/{info.sha}",
         "remote_file_count": len(remote_files),
         "expected_files_present": True,
         "manifest_sha256": local_manifest_sha,
