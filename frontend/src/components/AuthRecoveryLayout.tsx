@@ -20,7 +20,7 @@ export default function AuthRecoveryLayout({ children }: { children: ReactNode }
           <div className="login-logo">
             <div className="login-logo-icon"><Zap size={25} /></div>
             <div>
-              <div className="login-logo-title">AI Energy KZ</div>
+              <div className="login-logo-title">AI-Su</div>
               <div className="login-logo-subtitle">Intelligent Energy Platform</div>
             </div>
           </div>
@@ -30,7 +30,7 @@ export default function AuthRecoveryLayout({ children }: { children: ReactNode }
             <p>{t("auth.recovery.brandDescription")}</p>
           </div>
         </div>
-        <div className="login-brand-footer">AI Energy Center · Kazakhstan</div>
+        <div className="login-brand-footer">AI-Su · Kazakhstan</div>
       </section>
 
       <section className="login-form-side">

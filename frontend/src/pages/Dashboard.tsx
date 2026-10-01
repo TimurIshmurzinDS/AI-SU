@@ -71,7 +71,7 @@ type Copy = {
 
 const COPY: Record<"ru" | "kk" | "en", Copy> = {
   ru: {
-    eyebrow: "AI Energy KZ · гидроэнергетическая платформа",
+    eyebrow: "AI-Su · гидроэнергетическая платформа",
     title: "Энергия воды. Данные для решений.",
     subtitle:
       "Единая рабочая среда для гидрологических данных, энергетической аналитики, карты, графа знаний и автоматизации.",
@@ -106,7 +106,7 @@ const COPY: Record<"ru" | "kk" | "en", Copy> = {
     reliabilityText: "Проверяемые источники, provenance и явные границы доступных фактов.",
   },
   kk: {
-    eyebrow: "AI Energy KZ · гидроэнергетикалық платформа",
+    eyebrow: "AI-Su · гидроэнергетикалық платформа",
     title: "Су энергиясы. Шешімдерге арналған деректер.",
     subtitle:
       "Гидрологиялық деректер, энергетикалық аналитика, карта, білім графы және автоматтандыруға арналған бірыңғай орта.",
@@ -141,7 +141,7 @@ const COPY: Record<"ru" | "kk" | "en", Copy> = {
     reliabilityText: "Тексерілетін дереккөздер, provenance және нақты фактілер шекарасы.",
   },
   en: {
-    eyebrow: "AI Energy KZ · hydropower platform",
+    eyebrow: "AI-Su · hydropower platform",
     title: "Water to power. Data to decisions.",
     subtitle:
       "A unified workspace for hydrological data, energy analytics, maps, knowledge graphs and automation.",

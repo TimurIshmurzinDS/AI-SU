@@ -731,7 +731,7 @@ class GraphSchemaInspector:
 def main() -> None:
     print("=" * 70)
     print(
-        "AI Energy KZ - GraphDB Schema Inspector"
+        "AI-Su - GraphDB Schema Inspector"
     )
     print("=" * 70)
 

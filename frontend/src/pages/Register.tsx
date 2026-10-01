@@ -175,7 +175,7 @@ export default function Register() {
               <div
                 className="login-logo-title"
               >
-                AI Energy KZ
+                AI-Su
               </div>
 
               <div

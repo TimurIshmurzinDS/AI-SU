@@ -38,7 +38,7 @@ const ru = {
   },
 
   topbar: {
-    product: "AI ENERGY KZ",
+    product: "AI-Su",
     synced: "Данные синхронизированы",
     systemOperational: "Система работает",
     allServicesAvailable: "Все сервисы доступны",
@@ -48,7 +48,7 @@ const ru = {
     profile: "Профиль",
     settings: "Настройки",
     signOut: "Выйти",
-    defaultUser: "Пользователь AI Energy",
+    defaultUser: "Пользователь AI-Su",
   },
 
   auth: {
@@ -69,7 +69,7 @@ const ru = {
         "Решения ИИ проходят экспертную проверку",
       formTitle: "Вход в платформу",
       formDescription:
-        "Используйте учетную запись AI Energy KZ.",
+        "Используйте учетную запись AI-Su.",
       email: "Email",
       password: "Пароль",
       emailPlaceholder: "name@organization.kz",
@@ -89,7 +89,7 @@ const ru = {
     recovery: {
       brandTitle: "Безопасное восстановление доступа",
       brandDescription:
-        "Получите одноразовую ссылку и задайте новый пароль для своей учетной записи AI Energy KZ.",
+        "Получите одноразовую ссылку и задайте новый пароль для своей учетной записи AI-Su.",
       forgotTitle: "Восстановление пароля",
       forgotDescription: "Укажите email, использованный при регистрации.",
       emailRequired: "Введите email.",
@@ -125,7 +125,7 @@ const ru = {
         "Получите доступ к Energy Data Lake, ИИ-агентам, аналитике и будущей платформе автоматизации процессов.",
       formTitle: "Регистрация",
       formDescription:
-        "Создайте учетную запись AI Energy KZ.",
+        "Создайте учетную запись AI-Su.",
       fullName: "Полное имя",
       fullNamePlaceholder: "Имя пользователя",
       email: "Email",
@@ -144,7 +144,7 @@ const ru = {
     eyebrow: "АККАУНТ",
     title: "Профиль пользователя",
     description:
-      "Управление персональной информацией, интеграциями и доступом к AI Energy KZ.",
+      "Управление персональной информацией, интеграциями и доступом к AI-Su.",
 
     editProfile: "Редактировать профиль",
     email: "Email",
@@ -235,7 +235,7 @@ const ru = {
     platform: {
       title: "Платформа",
       description:
-        "Системные настройки AI Energy KZ.",
+        "Системные настройки AI-Su.",
       language: "Язык",
       languageDescription:
         "Язык интерфейса платформы",
@@ -249,7 +249,7 @@ const ru = {
       description:
         "Расширенные настройки платформы.",
       backend: "API backend",
-      backendDescription: "REST API AI Energy KZ",
+      backendDescription: "REST API AI-Su",
       storage: "Хранилище настроек аккаунта",
       storageDescription:
         "Постоянное хранение в PostgreSQL",

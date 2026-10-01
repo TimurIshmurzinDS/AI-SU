@@ -470,7 +470,7 @@ export default function Profile() {
           <p>
             Управление персональной
             информацией, интеграциями
-            и доступом к AI Energy KZ.
+            и доступом к AI-Su.
           </p>
         </div>
       </div>
@@ -530,7 +530,7 @@ export default function Profile() {
               <div>
                 <h2>
                   {profile?.full_name ||
-                    "AI Energy User"}
+                    "AI-Su User"}
                 </h2>
 
                 <p>

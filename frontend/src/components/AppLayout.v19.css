@@ -5,3 +5,54 @@
 .sidebar a[aria-current="page"] svg,.app-sidebar a[aria-current="page"] svg,.layout-sidebar a[aria-current="page"] svg,.navigation-sidebar a[aria-current="page"] svg{color:currentColor!important;stroke:currentColor!important}
 .sidebar nav a,.app-sidebar nav a,.layout-sidebar nav a,.navigation-sidebar nav a{border:1px solid transparent!important}.sidebar nav a:hover,.app-sidebar nav a:hover,.layout-sidebar nav a:hover,.navigation-sidebar nav a:hover{background:rgba(255,255,255,.065)!important;color:#fff!important}
 .topbar,.app-header,.header-bar,.main-header{overflow:visible!important}
+
+/* AI-Su water surface for the navigation rail. */
+.sidebar {
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(2, 28, 49, .76), rgba(1, 31, 49, .84)),
+    url("../assets/ai-su-water-sidebar-v1.png") 46% center / cover no-repeat !important;
+  background-blend-mode: multiply, normal;
+}
+
+.sidebar::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(1, 20, 34, .18), transparent 38%, rgba(0, 22, 38, .24)),
+    linear-gradient(180deg, rgba(1, 21, 37, .08), rgba(1, 22, 37, .26));
+}
+
+.sidebar::after {
+  z-index: 0;
+  height: 46% !important;
+  opacity: .82;
+  background:
+    linear-gradient(180deg, transparent, rgba(0, 23, 39, .42)),
+    radial-gradient(ellipse at 40% 118%, rgba(19, 177, 191, .18), transparent 58%) !important;
+}
+
+.sidebar > * {
+  position: relative;
+  z-index: 1;
+}
+
+.sidebar .brand-title {
+  color: #effffc !important;
+  text-shadow: 0 1px 14px rgba(74, 226, 207, .18);
+}
+
+.sidebar .brand-subtitle,
+.sidebar .sidebar-label {
+  color: rgba(220, 246, 247, .58) !important;
+}
+
+.sidebar .brand-icon {
+  color: #067b70 !important;
+  background: linear-gradient(145deg, #c7fff0, #9eecd9) !important;
+  box-shadow: 0 8px 24px rgba(2, 23, 31, .2);
+}

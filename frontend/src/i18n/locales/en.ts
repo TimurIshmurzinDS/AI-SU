@@ -38,7 +38,7 @@ const en = {
   },
 
   topbar: {
-    product: "AI ENERGY KZ",
+    product: "AI-Su",
     synced: "Data synced",
     systemOperational: "System operational",
     allServicesAvailable: "All services available",
@@ -48,7 +48,7 @@ const en = {
     profile: "Profile",
     settings: "Settings",
     signOut: "Sign out",
-    defaultUser: "AI Energy User",
+    defaultUser: "AI-Su User",
   },
 
   auth: {
@@ -69,7 +69,7 @@ const en = {
         "AI decisions pass expert review",
       formTitle: "Sign in",
       formDescription:
-        "Use your AI Energy KZ account.",
+        "Use your AI-Su account.",
       email: "Email",
       password: "Password",
       emailPlaceholder: "name@organization.kz",
@@ -89,7 +89,7 @@ const en = {
     recovery: {
       brandTitle: "Secure account recovery",
       brandDescription:
-        "Get a one-time link and set a new password for your AI Energy KZ account.",
+        "Get a one-time link and set a new password for your AI-Su account.",
       forgotTitle: "Reset your password",
       forgotDescription: "Enter the email address used for registration.",
       emailRequired: "Enter your email.",
@@ -125,7 +125,7 @@ const en = {
         "Access the Energy Data Lake, AI agents, analytics, and the future automation platform.",
       formTitle: "Register",
       formDescription:
-        "Create your AI Energy KZ account.",
+        "Create your AI-Su account.",
       fullName: "Full name",
       fullNamePlaceholder: "User name",
       email: "Email",
@@ -144,7 +144,7 @@ const en = {
     eyebrow: "ACCOUNT",
     title: "User Profile",
     description:
-      "Manage personal information, integrations, and access to AI Energy KZ.",
+      "Manage personal information, integrations, and access to AI-Su.",
 
     editProfile: "Edit profile",
     email: "Email",
@@ -231,7 +231,7 @@ const en = {
 
     platform: {
       title: "Platform",
-      description: "AI Energy KZ system settings.",
+      description: "AI-Su system settings.",
       language: "Language",
       languageDescription:
         "Platform interface language",
@@ -244,7 +244,7 @@ const en = {
       title: "Advanced",
       description: "Advanced platform settings.",
       backend: "API backend",
-      backendDescription: "AI Energy KZ REST API",
+      backendDescription: "AI-Su REST API",
       storage: "Account settings storage",
       storageDescription:
         "PostgreSQL persistent storage",

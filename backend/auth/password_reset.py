@@ -66,7 +66,7 @@ def _send_reset_email(recipient: str, reset_url: str) -> None:
     use_starttls = _as_bool(os.getenv("SMTP_STARTTLS"), default=not use_ssl)
 
     message = EmailMessage()
-    message["Subject"] = "AI Energy KZ — password reset"
+    message["Subject"] = "AI-Su — password reset"
     message["From"] = sender
     message["To"] = recipient
     message.set_content(
@@ -75,7 +75,7 @@ def _send_reset_email(recipient: str, reset_url: str) -> None:
     )
     escaped_url = html.escape(reset_url, quote=True)
     message.add_alternative(
-        "<p>Use the link below to set a new AI Energy KZ password.</p>"
+        "<p>Use the link below to set a new AI-Su password.</p>"
         f'<p><a href="{escaped_url}">Reset password</a></p>'
         "<p>The link expires in 30 minutes. If you did not request this, "
         "ignore this message.</p>",

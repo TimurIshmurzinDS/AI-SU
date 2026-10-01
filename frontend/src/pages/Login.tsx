@@ -196,7 +196,7 @@ export default function Login() {
               <div
                 className="login-logo-title"
               >
-                AI Energy KZ
+                AI-Su
               </div>
 
               <div
@@ -315,7 +315,7 @@ export default function Login() {
         <div
           className="login-brand-footer"
         >
-          AI Energy Center · Kazakhstan
+          AI-Su · Kazakhstan
         </div>
       </section>
 

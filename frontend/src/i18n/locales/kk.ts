@@ -38,7 +38,7 @@ const kk = {
   },
 
   topbar: {
-    product: "AI ENERGY KZ",
+    product: "AI-Su",
     synced: "Деректер синхрондалды",
     systemOperational: "Жүйе қалыпты жұмыс істеуде",
     allServicesAvailable: "Барлық сервистер қолжетімді",
@@ -48,7 +48,7 @@ const kk = {
     profile: "Профиль",
     settings: "Баптаулар",
     signOut: "Шығу",
-    defaultUser: "AI Energy пайдаланушысы",
+    defaultUser: "AI-Su пайдаланушысы",
   },
 
   auth: {
@@ -69,7 +69,7 @@ const kk = {
         "AI шешімдері сараптамалық тексеруден өтеді",
       formTitle: "Платформаға кіру",
       formDescription:
-        "AI Energy KZ есептік жазбасын пайдаланыңыз.",
+        "AI-Su есептік жазбасын пайдаланыңыз.",
       email: "Email",
       password: "Құпиясөз",
       emailPlaceholder: "name@organization.kz",
@@ -89,7 +89,7 @@ const kk = {
     recovery: {
       brandTitle: "Қолжетімділікті қауіпсіз қалпына келтіру",
       brandDescription:
-        "Бір реттік сілтеме алып, AI Energy KZ тіркелгісіне жаңа құпиясөз орнатыңыз.",
+        "Бір реттік сілтеме алып, AI-Su тіркелгісіне жаңа құпиясөз орнатыңыз.",
       forgotTitle: "Құпиясөзді қалпына келтіру",
       forgotDescription: "Тіркелу кезінде пайдаланылған email мекенжайын енгізіңіз.",
       emailRequired: "Email енгізіңіз.",
@@ -125,7 +125,7 @@ const kk = {
         "Energy Data Lake, AI агенттері, аналитика және болашақ автоматтандыру платформасына қол жеткізіңіз.",
       formTitle: "Тіркелу",
       formDescription:
-        "AI Energy KZ есептік жазбасын құрыңыз.",
+        "AI-Su есептік жазбасын құрыңыз.",
       fullName: "Толық аты-жөні",
       fullNamePlaceholder: "Пайдаланушы аты",
       email: "Email",
@@ -144,7 +144,7 @@ const kk = {
     eyebrow: "ЕСЕПТІК ЖАЗБА",
     title: "Пайдаланушы профилі",
     description:
-      "Жеке ақпаратты, интеграцияларды және AI Energy KZ платформасына қолжетімділікті басқару.",
+      "Жеке ақпаратты, интеграцияларды және AI-Su платформасына қолжетімділікті басқару.",
 
     editProfile: "Профильді өңдеу",
     email: "Email",
@@ -235,7 +235,7 @@ const kk = {
     platform: {
       title: "Платформа",
       description:
-        "AI Energy KZ жүйелік баптаулары.",
+        "AI-Su жүйелік баптаулары.",
       language: "Тіл",
       languageDescription:
         "Платформа интерфейсінің тілі",
@@ -249,7 +249,7 @@ const kk = {
       description:
         "Платформаның кеңейтілген баптаулары.",
       backend: "API backend",
-      backendDescription: "AI Energy KZ REST API",
+      backendDescription: "AI-Su REST API",
       storage: "Есептік жазба баптауларын сақтау",
       storageDescription:
         "PostgreSQL-де тұрақты сақтау",

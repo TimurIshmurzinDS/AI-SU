@@ -83,7 +83,7 @@ export default function AppLayout() {
 
           <div>
             <div className="brand-title">
-              AI Energy
+              AI-Su
             </div>
 
             <div className="brand-subtitle">

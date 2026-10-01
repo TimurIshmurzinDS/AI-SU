@@ -39,8 +39,8 @@ def _csv_setting(name: str, default: str) -> list[str]:
 
 
 app = FastAPI(
-    title="AI Energy KZ API",
-    description="Backend API for AI Energy KZ platform",
+    title="AI-Su API",
+    description="Backend API for the AI-Su platform",
     version="0.2.0",
     docs_url=None if IS_PRODUCTION else "/docs",
     redoc_url=None if IS_PRODUCTION else "/redoc",
@@ -114,7 +114,7 @@ def health():
 
     return {
         "status": "ok",
-        "service": "AI Energy KZ",
+        "service": "AI-Su",
         "version": "0.2.0",
         **runtime_build(),
     }
@@ -158,7 +158,7 @@ def ready():
 )
 def root():
     return {
-        "service": "AI Energy KZ API",
+        "service": "AI-Su API",
         "status": "running",
         "docs": None if IS_PRODUCTION else "/docs",
         "health": "/api/health",
