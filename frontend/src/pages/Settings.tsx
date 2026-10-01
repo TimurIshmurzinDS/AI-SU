@@ -56,7 +56,7 @@ export default function Settings() {
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [credentials, setCredentials] = useState<Credential[]>([]);
   const [llm, setLlm] = useState<{
-    provider: "anthropic" | "openai" | "ollama";
+    provider: "anthropic";
     credential_id: number | null;
     model: string;
   }>({ provider: "anthropic", credential_id: null, model: "" });
@@ -642,20 +642,17 @@ export default function Settings() {
               }}
             >
               <option value="anthropic">Anthropic</option>
-              <option value="openai">OpenAI</option>
-              <option value="ollama">Ollama (локально)</option>
             </select>
             <select
               className="settings-select"
               value={llm.credential_id ?? ""}
-              disabled={llm.provider === "ollama"}
               onChange={(event) => setLlm({
                 ...llm,
                 credential_id: event.target.value ? Number(event.target.value) : null,
                 model: "",
               })}
             >
-              <option value="">{llm.provider === "anthropic" ? "Ключ проекта (.env)" : "Выберите ключ"}</option>
+              <option value="">Ключ проекта (.env)</option>
               {credentials.filter((item) => item.provider.toLowerCase() === llm.provider).map((item) => (
                 <option key={item.id} value={item.id}>{item.name} · {item.masked_value}</option>
               ))}

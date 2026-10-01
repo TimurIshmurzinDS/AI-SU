@@ -2,12 +2,9 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
-import subprocess
 from pathlib import Path
 from typing import Any, Callable
 
-import httpx
 from dotenv import load_dotenv
 
 
@@ -366,15 +363,25 @@ class AnthropicDecisionProvider:
         )
 
 
-class OllamaDigestProvider:
-    """Local digest provider with native, OpenAI-compatible and CLI fallbacks."""
+class AnthropicDigestProvider:
+    """Claude-backed narrative layer for deterministic platform metrics."""
 
     def __init__(self) -> None:
-        self.base_url = os.getenv(
-            "OLLAMA_BASE_URL",
-            "http://127.0.0.1:11434",
-        ).rstrip("/")
-        self.model = os.getenv("OLLAMA_MODEL", "qwen3:8b").strip()
+        api_key = os.getenv("ANTHROPIC_API_KEY", "").strip()
+        self.model = os.getenv("CLAUDE_MODEL", "").strip()
+        if not api_key:
+            raise RuntimeError(
+                "ANTHROPIC_API_KEY is not configured in the project .env"
+            )
+        if not self.model:
+            raise RuntimeError(
+                "CLAUDE_MODEL is not configured in the project .env"
+            )
+
+        import anthropic
+
+        self.client = anthropic.Anthropic(api_key=api_key)
+        self.sdk_version = getattr(anthropic, "__version__", "unknown")
 
     @staticmethod
     def _system_prompt() -> str:
@@ -392,167 +399,29 @@ class OllamaDigestProvider:
             "пробелы/ошибки и что проверить дальше."
         )
 
-    @staticmethod
-    def _payload_text(payload: dict[str, Any]) -> str:
-        return json.dumps(payload, ensure_ascii=False, default=str)
-
-    def _candidate_bases(self) -> list[str]:
-        extra = [
-            value.strip().rstrip("/")
-            for value in os.getenv("OLLAMA_ALT_BASE_URLS", "").split(",")
-            if value.strip()
-        ]
-        values = [
-            self.base_url,
-            "http://127.0.0.1:11434",
-            "http://localhost:11434",
-            *extra,
-        ]
-        result: list[str] = []
-        for value in values:
-            if value and value not in result:
-                result.append(value)
-        return result
-
-    @staticmethod
-    def _brief_exc(exc: Exception) -> str:
-        response = getattr(exc, "response", None)
-        status = getattr(response, "status_code", None)
-        if status is not None:
-            return f"HTTP {status}"
-        name = type(exc).__name__
-        text = str(exc).strip().replace("\n", " ")
-        if len(text) > 150:
-            text = text[:147] + "..."
-        return f"{name}: {text}" if text else name
-
-    def _native_chat(self, base_url: str, payload: dict[str, Any]) -> str:
-        response = httpx.post(
-            f"{base_url}/api/chat",
-            json={
-                "model": self.model,
-                "stream": False,
-                "messages": [
-                    {"role": "system", "content": self._system_prompt()},
-                    {"role": "user", "content": self._payload_text(payload)},
-                ],
-                "options": {"temperature": 0.1},
-            },
-            timeout=180.0,
-        )
-        response.raise_for_status()
-        content = ((response.json().get("message") or {}).get("content") or "").strip()
-        if not content:
-            raise RuntimeError("empty /api/chat response")
-        return content
-
-    def _native_generate(self, base_url: str, payload: dict[str, Any]) -> str:
-        response = httpx.post(
-            f"{base_url}/api/generate",
-            json={
-                "model": self.model,
-                "stream": False,
-                "prompt": self._system_prompt() + "\n\nDATA JSON:\n" + self._payload_text(payload),
-                "options": {"temperature": 0.1},
-            },
-            timeout=180.0,
-        )
-        response.raise_for_status()
-        content = str(response.json().get("response") or "").strip()
-        if not content:
-            raise RuntimeError("empty /api/generate response")
-        return content
-
-    def _openai_compatible(self, base_url: str, payload: dict[str, Any]) -> str:
-        response = httpx.post(
-            f"{base_url}/v1/chat/completions",
-            json={
-                "model": self.model,
-                "messages": [
-                    {"role": "system", "content": self._system_prompt()},
-                    {"role": "user", "content": self._payload_text(payload)},
-                ],
-                "temperature": 0.1,
-                "stream": False,
-            },
-            timeout=180.0,
-        )
-        response.raise_for_status()
-        choices = response.json().get("choices") or []
-        content = ""
-        if choices:
-            content = ((choices[0].get("message") or {}).get("content") or "").strip()
-        if not content:
-            raise RuntimeError("empty /v1/chat/completions response")
-        return content
-
-    def _cli_generate(self, payload: dict[str, Any]) -> str:
-        executable = shutil.which("ollama")
-        if not executable:
-            raise RuntimeError("ollama executable is not in PATH")
-
-        prompt = self._system_prompt() + "\n\nDATA JSON:\n" + self._payload_text(payload)
-        env = os.environ.copy()
-        if self.base_url:
-            env.setdefault("OLLAMA_HOST", self.base_url)
-
-        creationflags = 0
-        if os.name == "nt":
-            creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-
-        completed = subprocess.run(
-            [executable, "run", self.model, prompt],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=240,
-            env=env,
-            creationflags=creationflags,
-        )
-
-        if completed.returncode != 0:
-            stderr = (completed.stderr or "").strip()
-            if len(stderr) > 350:
-                stderr = stderr[:347] + "..."
-            raise RuntimeError(stderr or f"ollama run exited with {completed.returncode}")
-
-        content = (completed.stdout or "").strip()
-        if not content:
-            raise RuntimeError("ollama CLI returned an empty response")
-        return content
-
     def generate(self, *, payload: dict[str, Any]) -> str:
-        errors: list[str] = []
-
-        for base_url in self._candidate_bases():
-            for label, method in (
-                ("api/chat", self._native_chat),
-                ("api/generate", self._native_generate),
-                ("v1/chat/completions", self._openai_compatible),
-            ):
-                try:
-                    return method(base_url, payload)
-                except Exception as exc:
-                    errors.append(f"{base_url} {label}: {self._brief_exc(exc)}")
-
-        cli_enabled = os.getenv("OLLAMA_CLI_FALLBACK", "1").strip().lower() not in {
-            "0", "false", "no", "off"
-        }
-        if cli_enabled:
-            try:
-                return self._cli_generate(payload)
-            except Exception as exc:
-                errors.append("ollama CLI: " + self._brief_exc(exc))
-
-        compact = "; ".join(errors[-5:])
-        if len(compact) > 650:
-            compact = compact[:647] + "..."
-
-        raise RuntimeError(
-            "Local Data Digest model is unavailable. "
-            f"model={self.model}. " + compact
+        response = self.client.messages.create(
+            model=self.model,
+            max_tokens=1800,
+            system=self._system_prompt(),
+            messages=[
+                {
+                    "role": "user",
+                    "content": json.dumps(
+                        payload, ensure_ascii=False, default=str
+                    ),
+                }
+            ],
         )
+        texts = [
+            str(getattr(block, "text", ""))
+            for block in response.content
+            if getattr(block, "type", "") == "text"
+        ]
+        content = "\n".join(text for text in texts if text).strip()
+        if not content:
+            raise RuntimeError("Anthropic Data Digest returned an empty response")
+        return content
 
 def provider_status() -> dict[str, Any]:
     anthropic_model = os.getenv("CLAUDE_MODEL", "").strip()
@@ -573,45 +442,6 @@ def provider_status() -> dict[str, Any]:
     except Exception:
         pass
 
-    ollama = OllamaDigestProvider()
-    ollama_ok = False
-    ollama_models: list[str] = []
-    ollama_error = None
-    endpoint_mode = None
-
-    try:
-        response = httpx.get(
-            f"{ollama.base_url}/api/tags",
-            timeout=3.0,
-        )
-        response.raise_for_status()
-        ollama_ok = True
-        endpoint_mode = "ollama-native"
-        ollama_models = [
-            str(item.get("name"))
-            for item in response.json().get("models", [])
-            if item.get("name")
-        ][:30]
-    except Exception as native_exc:
-        try:
-            response = httpx.get(
-                f"{ollama.base_url}/v1/models",
-                timeout=3.0,
-            )
-            response.raise_for_status()
-            ollama_ok = True
-            endpoint_mode = "openai-compatible"
-            ollama_models = [
-                str(item.get("id"))
-                for item in response.json().get("data", [])
-                if item.get("id")
-            ][:30]
-        except Exception as compat_exc:
-            ollama_error = (
-                f"/api/tags: {native_exc}; "
-                f"/v1/models: {compat_exc}"
-            )
-
     return {
         "decision_agent": {
             "provider": "anthropic",
@@ -620,12 +450,9 @@ def provider_status() -> dict[str, Any]:
             "sdk_version": anthropic_sdk,
         },
         "data_digest_agent": {
-            "provider": "ollama/local",
-            "reachable": ollama_ok,
-            "endpoint_mode": endpoint_mode,
-            "base_url": ollama.base_url,
-            "model": ollama.model,
-            "installed_models": ollama_models,
-            "error": ollama_error,
+            "provider": "anthropic",
+            "configured": anthropic_configured,
+            "model": anthropic_model or None,
+            "sdk_version": anthropic_sdk,
         },
     }

@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import os
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from typing import Any
 
 from .db import insert_report
 from .profiler import observation_stats, platform_snapshot, source_coverage
-from .providers import OllamaDigestProvider
+from .providers import AnthropicDigestProvider
 
 
 ALMATY_TZ = ZoneInfo("Asia/Almaty")
@@ -20,7 +21,7 @@ def _fallback_markdown(payload: dict[str, Any], error: str) -> str:
 
     return f"""# Сводка данных
 
-Детерминированная часть отчёта сформирована успешно. Локальная модель Data Digest сейчас недоступна, поэтому генеративные комментарии пропущены.
+Детерминированная часть отчёта сформирована успешно. Claude Data Digest сейчас недоступен, поэтому генеративные комментарии пропущены.
 
 ## DWH
 
@@ -42,7 +43,7 @@ def _fallback_markdown(payload: dict[str, Any], error: str) -> str:
 
 ## Data Digest
 
-Статус локальной модели: **временно недоступна**.
+Статус Claude: **временно недоступен**.
 
 Система продолжила работу в безопасном детерминированном режиме. Техническая диагностика сохранена в metadata отчёта и не выводится в основной текст.
 """.strip()
@@ -73,12 +74,14 @@ def create_data_digest_report(
         "parser_run": parser_run or {},
     }
 
-    provider = OllamaDigestProvider()
     status = "completed"
-    provider_name = "ollama"
+    provider_name = "anthropic"
+    model = os.getenv("CLAUDE_MODEL", "").strip() or None
     error = None
 
     try:
+        provider = AnthropicDigestProvider()
+        model = provider.model
         markdown = provider.generate(payload=payload)
     except Exception as exc:
         error = str(exc)
@@ -100,7 +103,7 @@ def create_data_digest_report(
         content_json=payload,
         agent_name="Data Digest Agent",
         provider=provider_name,
-        model=provider.model,
+        model=model,
         trigger_type=trigger_type,
         status=status,
         source_refs=[
@@ -123,12 +126,12 @@ def create_data_digest_report(
             "semantic_triples": graph.get("semantic_triples"),
             "provenance_triples": graph.get("provenance_triples"),
             "knowledge_triples_total": graph.get("knowledge_triples_total"),
-            "ollama_error": error,
+            "anthropic_error": error,
         },
         created_by_user_id=user_id,
         thread_id=thread_id,
         error=(
-            "Local Data Digest model unavailable; "
+            "Claude Data Digest unavailable; "
             "deterministic fallback used."
             if status != "completed"
             else None

@@ -111,12 +111,9 @@ export interface AgentStatus {
   };
   data_digest_agent: {
     provider: string;
-    reachable: boolean;
-    endpoint_mode?: string | null;
-    base_url: string;
-    model: string;
-    installed_models: string[];
-    error: string | null;
+    configured: boolean;
+    model: string | null;
+    sdk_version?: string | null;
   };
 }
 

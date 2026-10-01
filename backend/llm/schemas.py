@@ -1,10 +1,11 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
 
 class LlmPreferenceUpdate(BaseModel):
-    provider: str = Field(pattern="^(anthropic|openai|ollama)$")
+    provider: Literal["anthropic"]
     model: str = Field(min_length=1, max_length=255)
     credential_id: int | None = None
 

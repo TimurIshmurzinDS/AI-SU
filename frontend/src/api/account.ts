@@ -50,7 +50,7 @@ export interface CredentialCreate {
 export interface LlmPreference {
   id: number;
   user_id: number;
-  provider: "anthropic" | "openai" | "ollama";
+  provider: "anthropic";
   model: string;
   credential_id: number | null;
   created_at: string;
@@ -194,7 +194,7 @@ export function getLlmCatalog(
 }
 
 export function updateLlmPreference(data: {
-  provider: "anthropic" | "openai" | "ollama";
+  provider: "anthropic";
   model: string;
   credential_id: number | null;
 }): Promise<LlmPreference> {

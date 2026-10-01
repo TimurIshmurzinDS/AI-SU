@@ -89,6 +89,11 @@ research/model-cache/
 
 # Superseded local-only audit/report output
 /PAGES_I18N_AUDIT.txt
+/PROJECT_FULL_DESCRIPTION_AND_STATUS_*.txt
+
+# Local experiment output and release staging belong in Hugging Face, not Git.
+/research/runs/
+/research/releases/AI-Su-model-8b-v0.3.0/
 
 # QGIS publication snapshots are generated from the parser source of truth
 qgis/data/generated/*

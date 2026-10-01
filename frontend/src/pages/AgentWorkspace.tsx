@@ -76,7 +76,7 @@ const AGENT_WORKSPACE_I18N = {
     send: "Отправить",
     analyzing: "Анализ…",
     digestDescription:
-      "Backend сначала считает DWH/GraphDB статистику; локальная модель только оформляет выжимку.",
+      "Backend сначала считает DWH/GraphDB статистику; Claude только оформляет текстовую выжимку.",
     createDigest: "Создать сводку",
     digestCreating: "Формирование…",
     independentHistory: "Независимая история",
@@ -206,7 +206,7 @@ const AGENT_WORKSPACE_I18N = {
     send: "Send",
     analyzing: "Analyzing…",
     digestDescription:
-      "The backend calculates DWH/GraphDB statistics first; the local model only writes the narrative digest.",
+      "The backend calculates DWH/GraphDB statistics first; Claude only writes the narrative digest.",
     createDigest: "Create digest",
     digestCreating: "Creating…",
     independentHistory: "Independent history",
@@ -2510,7 +2510,7 @@ export default function AgentWorkspace() {
                     + (
                       status
                         ?.data_digest_agent
-                        .reachable
+                        .configured
                         ? "online"
                         : "warning"
                     )

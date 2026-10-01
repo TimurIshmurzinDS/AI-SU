@@ -5,8 +5,8 @@ AI-For-Energy (AI-Su) is an evidence-aware research and application platform for
 The language model is not an authoritative data source. Facts, identifiers, calculations, geometry, citations, and provenance come from deterministic platform layers. The LLM interprets a bounded evidence bundle, expresses uncertainty, and synthesizes a response that is validated by the backend.
 
 - Project: [github.com/TimurIshmurzinDS/AI-For-Energy](https://github.com/TimurIshmurzinDS/AI-For-Energy)
-- Local model: [AI-Su-model-8b](https://huggingface.co/TimurIshmurzinDS/AI-Su-model-8b) — release pending
-- Training dataset: [AI-Su-dataset](https://huggingface.co/datasets/TimurIshmurzinDS/AI-Su-dataset) — release pending and subject to source-license review
+- Research model (not used by the application): [AI-Su-model-8b](https://huggingface.co/TimurIshmurzinDS/AI-Su-model-8b) — private v0.3.0 release
+- Dataset and deployment snapshot: [AI-Su-dataset](https://huggingface.co/datasets/TimurIshmurzinDS/AI-Su-dataset) — private release
 
 ## Overview
 
@@ -88,7 +88,7 @@ Important constraints:
 
 ## LLM provider
 
-The production Decision Agent is Claude-only. The backend owns retrieval, calculations, sufficiency and identifiers; Claude only synthesizes the bounded evidence response. The trained AI-Su Qwen3-8B QLoRA adapter remains a research/Hugging Face artifact and is not connected to the application. Existing generic provider code is retained for research compatibility, but the Decision Agent route rejects non-Anthropic runtimes.
+All application LLM features are Claude-only: both Decision Agent and Data Digest use the server-side Anthropic configuration. The backend owns retrieval, calculations, sufficiency and identifiers; Claude only synthesizes bounded evidence or deterministic metrics. If Claude is unavailable, Data Digest returns a deterministic fallback instead of starting a local model. The trained AI-Su Qwen3-8B QLoRA adapter remains a separate research/Hugging Face artifact and is not connected to or downloaded by the application deployment.
 
 ## Installation
 
@@ -100,11 +100,13 @@ The production Decision Agent is Claude-only. The backend owns retrieval, calcul
 - GraphDB licensing supplied locally when required by the selected image;
 - PowerShell 5.1 or newer on Windows, or Ubuntu 22.04/24.04 with `sudo` access.
 
+No GPU, Ollama, local model weights, CUDA, PyTorch, Transformers or PEFT installation is required for the application deployment.
+
 The automated installers are intended for a local or loopback-bound demo host. They do not make the deployment internet-safe and they never invent a GraphDB licence or an Anthropic key.
 
 ### From a private GitHub clone: download everything and deploy
 
-The release data is downloaded from the private Hugging Face dataset repository. The approved bundle includes the DWH/KG snapshots, GIS/QGIS files, OCR language data and the authorized GraphDB licence. Git authenticates through the configured Git credential manager; the bootstrap asks for a Hugging Face read token if `HF_TOKEN` is not already set. Neither token is written to the repository.
+The release data is downloaded from the private Hugging Face dataset repository. The approved bundle includes the DWH/KG snapshots, GIS/QGIS files, OCR language data and the authorized GraphDB licence. It does not download the research model. Git authenticates through the configured Git credential manager; the bootstrap asks for a Hugging Face read token if `HF_TOKEN` is not already set. Neither token is written to the repository.
 
 Windows PowerShell (after installing Git, Python 3.12, Node.js LTS and Docker Desktop):
 
