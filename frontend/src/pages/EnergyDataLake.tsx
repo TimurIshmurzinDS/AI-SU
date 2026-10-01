@@ -643,6 +643,10 @@ export default function EnergyDataLake() {
         <div className="lake-header-stats">
           <div><span>Таблицы</span><strong>{graphCounter(catalog?.table_count, catalogStatus)}</strong></div>
           <div><span>Views</span><strong>{graphCounter(catalog?.view_count, catalogStatus)}</strong></div>
+          <div>
+            <span title="Сумма строк физических таблиц DWH; views не учитываются">Строки DWH</span>
+            <strong>{graphCounter(catalog?.total_rows, catalogStatus)}</strong>
+          </div>
           <div><span>Semantic</span><strong>{graphCounter(graphStats?.semantic_triples, graphStatsStatus)}</strong></div>
           <div><span>Provenance</span><strong>{graphCounter(graphStats?.provenance_triples, graphStatsStatus)}</strong></div>
           <div>

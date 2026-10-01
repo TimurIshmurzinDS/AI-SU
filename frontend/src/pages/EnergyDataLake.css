@@ -3,7 +3,7 @@
 .lake-kicker { display:block; font-size:10px; font-weight:800; letter-spacing:.15em; opacity:.48; }
 .lake-header h1 { margin:4px 0; font-size:29px; }
 .lake-header p { margin:0; font-size:12px; opacity:.58; }
-.lake-header-stats { display:grid; grid-template-columns:repeat(5,auto); gap:8px; }
+.lake-header-stats { display:grid; grid-template-columns:repeat(6,auto); gap:8px; }
 .lake-header-stats>div { min-width:90px; padding:10px 12px; border:1px solid rgba(127,127,127,.18); border-radius:10px; background:rgba(127,127,127,.035); }
 .lake-header-stats span,.lake-header-stats strong { display:block; }
 .lake-header-stats span { font-size:9px; opacity:.52; }
