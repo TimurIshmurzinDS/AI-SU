@@ -26,6 +26,10 @@ import type {
 } from "react";
 
 import {
+  useTranslation,
+} from "react-i18next";
+
+import {
   changePassword,
   createCredential,
   deleteCredential,
@@ -45,6 +49,8 @@ import {
 
 
 export default function Profile() {
+  const { t } = useTranslation();
+
   const {
     refreshUser,
   } = useAuth();
@@ -260,7 +266,7 @@ export default function Profile() {
       !credentialSecret.trim()
     ) {
       setError(
-        "Provider, credential name and API key are required."
+        t("profile.credentials.required")
       );
 
       return;
@@ -295,13 +301,13 @@ export default function Profile() {
       setShowCredentialForm(false);
 
       setSuccess(
-        "Credential encrypted and saved."
+        t("profile.credentials.saved")
       );
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Failed to save credential"
+          : t("profile.credentials.saveError")
       );
     } finally {
       setCredentialSaving(false);
@@ -969,13 +975,11 @@ export default function Profile() {
           >
             <div>
               <h2>
-                AI Credentials
+                {t("profile.credentials.title")}
               </h2>
 
               <p>
-                Зашифрованные API credentials
-                для AI-провайдеров
-                и будущих workflows.
+                {t("profile.credentials.description")}
               </p>
             </div>
 
@@ -990,7 +994,7 @@ export default function Profile() {
                 marginTop: 20,
               }}
             >
-              No credentials configured.
+              {t("profile.credentials.empty")}
             </div>
           )}
 
@@ -1048,7 +1052,7 @@ export default function Profile() {
               }
             >
               <Plus size={14} />
-              Add credential
+              {t("profile.credentials.add")}
             </button>
           ) : (
             <form
@@ -1063,7 +1067,7 @@ export default function Profile() {
             >
               <label>
                 <span>
-                  Provider
+                  {t("profile.credentials.provider")}
                 </span>
 
                 <select
@@ -1087,36 +1091,13 @@ export default function Profile() {
                     Anthropic
                   </option>
 
-                  <option
-                    value="openai"
-                  >
-                    OpenAI
-                  </option>
-
-                  <option
-                    value="google"
-                  >
-                    Google Gemini
-                  </option>
-
-                  <option
-                    value="openrouter"
-                  >
-                    OpenRouter
-                  </option>
-
-                  <option
-                    value="other"
-                  >
-                    Other
-                  </option>
                 </select>
               </label>
 
 
               <label>
                 <span>
-                  Credential name
+                  {t("profile.credentials.name")}
                 </span>
 
                 <div
@@ -1133,7 +1114,7 @@ export default function Profile() {
                         event.target.value
                       )
                     }
-                    placeholder="Claude Production"
+                    placeholder={t("profile.credentials.namePlaceholder")}
                   />
                 </div>
               </label>
@@ -1141,7 +1122,7 @@ export default function Profile() {
 
               <label>
                 <span>
-                  API key / secret
+                  {t("profile.credentials.secret")}
                 </span>
 
                 <div
@@ -1162,7 +1143,7 @@ export default function Profile() {
                       )
                     }
                     autoComplete="off"
-                    placeholder="sk-..."
+                    placeholder={t("profile.credentials.secretPlaceholder")}
                   />
                 </div>
               </label>
@@ -1184,8 +1165,8 @@ export default function Profile() {
                   <Save size={14} />
 
                   {credentialSaving
-                    ? "Encrypting..."
-                    : "Save credential"}
+                    ? t("profile.credentials.encrypting")
+                    : t("profile.credentials.save")}
                 </button>
 
                 <button
@@ -1201,7 +1182,7 @@ export default function Profile() {
                     );
                   }}
                 >
-                  Cancel
+                  {t("common.cancel")}
                 </button>
               </div>
             </form>

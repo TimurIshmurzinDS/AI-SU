@@ -162,7 +162,7 @@ const ru = {
     credentials: {
       title: "AI Credentials",
       description:
-        "Зашифрованные API-ключи для AI-провайдеров и будущих workflow.",
+        "Зашифрованный персональный API-ключ Anthropic Claude.",
       empty: "Credentials ещё не настроены.",
       add: "Добавить credential",
       provider: "Провайдер",
@@ -228,7 +228,7 @@ const ru = {
       description: "Внешние платформы и сервисы.",
       aiProviders: "AI-провайдеры",
       aiProvidersDescription:
-        "Anthropic, OpenAI, Gemini и другие",
+        "Anthropic Claude",
       credentialsProfile: "Credentials в профиле",
     },
 

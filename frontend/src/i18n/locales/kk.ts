@@ -162,7 +162,7 @@ const kk = {
     credentials: {
       title: "AI Credentials",
       description:
-        "AI провайдерлері мен болашақ workflow үшін шифрланған API кілттері.",
+        "Anthropic Claude үшін шифрланған жеке API кілті.",
       empty: "Credentials әлі бапталмаған.",
       add: "Credential қосу",
       provider: "Провайдер",
@@ -228,7 +228,7 @@ const kk = {
       description: "Сыртқы платформалар мен сервистер.",
       aiProviders: "AI провайдерлері",
       aiProvidersDescription:
-        "Anthropic, OpenAI, Gemini және басқалары",
+        "Anthropic Claude",
       credentialsProfile: "Профильдегі credentials",
     },
 

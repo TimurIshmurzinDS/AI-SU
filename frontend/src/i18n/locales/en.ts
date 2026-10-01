@@ -162,7 +162,7 @@ const en = {
     credentials: {
       title: "AI Credentials",
       description:
-        "Encrypted API credentials for AI providers and future workflows.",
+        "Encrypted personal API credential for Anthropic Claude.",
       empty: "No credentials configured.",
       add: "Add credential",
       provider: "Provider",
@@ -225,7 +225,7 @@ const en = {
       description: "External platforms and services.",
       aiProviders: "AI providers",
       aiProvidersDescription:
-        "Anthropic, OpenAI, Gemini, and others",
+        "Anthropic Claude",
       credentialsProfile: "Credentials in profile",
     },
 

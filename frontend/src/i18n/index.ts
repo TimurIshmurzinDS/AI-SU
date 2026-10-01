@@ -56,6 +56,9 @@ function getInitialLanguage(): AppLanguage {
   return "ru";
 }
 
+const initialLanguage = getInitialLanguage();
+document.documentElement.lang = initialLanguage;
+
 void i18n
   .use(initReactI18next)
   .init({
@@ -73,7 +76,7 @@ void i18n
       },
     },
 
-    lng: getInitialLanguage(),
+    lng: initialLanguage,
 
     fallbackLng: "ru",
 
