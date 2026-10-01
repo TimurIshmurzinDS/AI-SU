@@ -40,6 +40,31 @@ SYSTEM_PROMPT = (
 )
 
 
+def _compact_local_value(value: Any, *, depth: int = 0) -> Any:
+    """Keep production prompts inside the frozen 896-token input boundary."""
+    if isinstance(value, str):
+        return value[:600]
+    if value is None or isinstance(value, (bool, int, float)):
+        return value
+    if depth > 7:
+        return "<NESTING_LIMIT>"
+    if isinstance(value, dict):
+        return {
+            str(key): _compact_local_value(child, depth=depth + 1)
+            for key, child in list(value.items())[:24]
+            if key not in {"sql", "columns", "limit"}
+        }
+    if isinstance(value, (list, tuple)):
+        result = [
+            _compact_local_value(child, depth=depth + 1)
+            for child in list(value)[:8]
+        ]
+        if len(value) > 8:
+            result.append({"truncated_items": len(value) - 8})
+        return result
+    return str(value)[:600]
+
+
 def _endpoint() -> str:
     return os.getenv("AI_SU_LOCAL_URL", "http://127.0.0.1:8010").rstrip("/")
 
@@ -137,7 +162,32 @@ class AiSuEvidenceSynthesizer:
         evidence: dict[str, Any],
         authoritative_decision: DecisionState,
     ) -> tuple[str, dict[str, Any]]:
-        view, aliases, _ = build_anthropic_synthesis_view(evidence)
+        view, aliases, _ = build_anthropic_synthesis_view(evidence, maximum_items=8)
+        compact_items = []
+        for item in view.get("evidence_items") or []:
+            compact_items.append({
+                "evidence_ref": item.get("evidence_ref"),
+                "evidence_type": item.get("evidence_type"),
+                "epistemic_type": item.get("epistemic_type"),
+                "value": item.get("value"),
+                "unit": item.get("unit"),
+                "time_range": item.get("time_range"),
+                "source": item.get("source"),
+            })
+        coverage = dict(view.get("coverage") or {})
+        coverage["decision"] = {
+            "ANSWER": "SATISFIED",
+            "PARTIAL": "INSUFFICIENT",
+            "ABSTAIN": "NOT_APPLICABLE",
+            "RETRIEVE_MORE": "INSUFFICIENT",
+        }.get(str(coverage.get("decision") or ""), "INSUFFICIENT")
+        view = _compact_local_value({
+            "contract": view.get("contract"),
+            "evidence_items": compact_items,
+            "coverage": coverage,
+            "computations": view.get("computations"),
+            "conflicts": view.get("conflicts"),
+        })
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {

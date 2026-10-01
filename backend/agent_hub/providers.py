@@ -445,9 +445,8 @@ def provider_status() -> dict[str, Any]:
     from .ai_su_local import local_status
 
     ai_su = local_status()
-    ai_su["planner_provider"] = "anthropic"
-    ai_su["available"] = bool(ai_su.get("available") and anthropic_configured)
-    ai_su["configured"] = bool(ai_su.get("configured") and anthropic_configured)
+    ai_su["planner_provider"] = "backend_deterministic"
+    ai_su["claude_fallback_available"] = anthropic_configured
 
     return {
         "decision_agent": {

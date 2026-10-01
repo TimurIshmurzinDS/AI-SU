@@ -88,7 +88,7 @@ Important constraints:
 
 ## LLM provider
 
-Claude remains the default production model and the Data Digest provider. Decision Agent can optionally use the independently evaluated AI-Su v0.3.0 adapter for the bounded evidence-synthesis stage; Claude still plans retrieval and is the explicit fallback if local inference is unavailable or violates the response schema. The backend owns retrieval, calculations, sufficiency, identifiers and the authoritative decision. The base installer does not download or load local model weights.
+Claude remains the default production model and the Data Digest provider. Decision Agent can optionally use the independently evaluated AI-Su v0.3.0 adapter with schema-pinned deterministic backend planning and bounded evidence synthesis, without any Anthropic call. An explicit `AI-Su Local` request never falls back to an external LLM: local failures produce a deterministic backend-safe response and diagnostic metadata. The backend owns retrieval, calculations, sufficiency, identifiers and the authoritative decision. The base installer does not download or load local model weights.
 
 ## Installation
 

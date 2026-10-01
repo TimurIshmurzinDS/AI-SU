@@ -4,6 +4,10 @@ from types import SimpleNamespace
 
 from backend.agent_hub.adaptive_evidence import DecisionState
 from backend.agent_hub.ai_su_local import AiSuEvidenceSynthesizer
+from backend.agent_hub.decision_pipeline import (
+    DecisionPipeline,
+    DeterministicRetrievalPlanner,
+)
 
 
 def _evidence() -> dict:
@@ -76,3 +80,26 @@ def test_invalid_schema_gets_one_strict_retry(monkeypatch):
     assert len(calls) == 2
     assert "STRICT FORMAT RETRY" in calls[1]["messages"][-1]["content"]
     assert meta["schema_retry_used"] is True
+
+
+def test_local_pipeline_uses_no_anthropic_planner():
+    pipeline = DecisionPipeline(
+        synthesis_provider="ai_su_local",
+    )
+
+    assert isinstance(pipeline.retrieval_planner, DeterministicRetrievalPlanner)
+    assert pipeline.runtime.provider == "backend"
+    assert pipeline.runtime.model == "deterministic-local-planner"
+
+
+def test_deterministic_units_plan_queries_generation_and_hydrology_units():
+    plan, meta = DeterministicRetrievalPlanner().plan(
+        question="Какие единицы измерения используются в данных о выработке ГЭС и расходе воды?",
+        demand={"need_dwh": True, "need_graph": True, "entities": [], "graph_search_terms": []},
+        catalog={},
+        graph_vocabulary={},
+    )
+
+    names = {item["name"] for item in plan["sql_queries"]}
+    assert names == {"generation_units", "hydrology_units"}
+    assert meta["mode"] == "deterministic_local_retrieval"

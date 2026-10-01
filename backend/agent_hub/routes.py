@@ -413,17 +413,17 @@ def decision(
             payload.thread_id
         )
 
-    try:
-        runtime = resolve_user_runtime(db, current_user.id)
-        if runtime is not None and getattr(runtime, "provider", None) != "anthropic":
-            # Decision Agent remains Claude-only until a separately validated local
-            # model is explicitly promoted to production.
-            runtime = None
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=400,
-            detail="The current user's LLM configuration is invalid.",
-        ) from exc
+    runtime = None
+    if payload.model_provider == "claude":
+        try:
+            runtime = resolve_user_runtime(db, current_user.id)
+            if runtime is not None and getattr(runtime, "provider", None) != "anthropic":
+                runtime = None
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=400,
+                detail="The current user's LLM configuration is invalid.",
+            ) from exc
 
     try:
         item = create_decision_report(

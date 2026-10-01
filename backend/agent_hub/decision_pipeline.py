@@ -1499,6 +1499,18 @@ class OpenAICompatibleRuntime:
         )
 
 
+@dataclass
+class DisabledExternalRuntime:
+    provider: str = "backend"
+    model: str = "deterministic-local-planner"
+
+    def invoke(self, **_: Any):
+        raise RuntimeError("EXTERNAL_LLM_DISABLED_FOR_AI_SU_LOCAL")
+
+    def continue_text(self, **_: Any):
+        raise RuntimeError("EXTERNAL_LLM_DISABLED_FOR_AI_SU_LOCAL")
+
+
 def classify_semantic_intent(question: str) -> dict[str, Any]:
     """Deterministic intent boundary; overview must not inherit impact semantics."""
     text = " ".join(str(question or "").casefold().split())
@@ -2054,6 +2066,149 @@ SPECIAL ILI-BALKHASH HYDROLOGY RULE:
             queries = []
 
         return queries, meta
+
+
+class DeterministicRetrievalPlanner:
+    """Safe schema-pinned retrieval for AI-Su Local without an external LLM."""
+
+    @staticmethod
+    def _query(name: str, purpose: str, sql: str, limit: int = 120) -> dict[str, Any]:
+        return {"name": name, "purpose": purpose, "sql": sql, "limit": limit}
+
+    def plan(
+        self,
+        *,
+        question: str,
+        demand: dict[str, Any],
+        catalog: dict[str, Any],
+        graph_vocabulary: dict[str, Any],
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        text = " ".join(str(question or "").casefold().split())
+        queries: list[dict[str, Any]] = []
+        selected: list[str] = []
+
+        def add(dataset: str, query: dict[str, Any]) -> None:
+            if dataset not in selected:
+                selected.append(dataset)
+            queries.append(query)
+
+        units_query = any(marker in text for marker in ("единиц", "unit", "измерен"))
+        if units_query:
+            add("vw_hydropower_generation_registry", self._query(
+                "generation_units",
+                "Retrieve source-backed units and unit validation status for HPP generation.",
+                "SELECT generation_unit, unit_status, COUNT(*) AS fact_count, "
+                "MIN(year) AS period_start_year, MAX(year) AS period_end_year "
+                "FROM vw_hydropower_generation_registry "
+                "GROUP BY generation_unit, unit_status ORDER BY fact_count DESC",
+            ))
+            add("vw_hydropost_observations", self._query(
+                "hydrology_units",
+                "Retrieve source-backed parameter and unit combinations for hydrological observations.",
+                "SELECT parameter_name, unit, COUNT(*) AS observation_count, "
+                "MIN(observation_date) AS period_start, MAX(observation_date) AS period_end "
+                "FROM vw_hydropost_observations "
+                "GROUP BY parameter_name, unit ORDER BY observation_count DESC",
+            ))
+
+        if any(marker in text for marker in (
+            "коррел", "влиян", "импакт", "эффект", "impact", "influence", "effect",
+        )):
+            add("vw_hpp_hydrology_quarterly_association", self._query(
+                "hpp_hydrology_association",
+                "Retrieve generation-discharge association diagnostics without causal interpretation.",
+                "SELECT hpp_name, station_name, parameter_name, unit, generation_unit, "
+                "paired_quarter_count, pearson_correlation, period_start, period_end, interpretation "
+                "FROM vw_hpp_hydrology_quarterly_association "
+                "ORDER BY paired_quarter_count DESC NULLS LAST",
+            ))
+            add("vw_hpp_hydrology_closure", self._query(
+                "hpp_hydrology_closure",
+                "Retrieve source-backed HPP/station closure and explicit evidence blockers.",
+                "SELECT * FROM vw_hpp_hydrology_closure ORDER BY hpp_name",
+            ))
+
+        if any(marker in text for marker in ("выработ", "генерац", "generation")) and not any(
+            item["name"] == "generation_units" for item in queries
+        ):
+            add("vw_hydropower_generation_registry", self._query(
+                "hpp_generation",
+                "Retrieve HPP generation at its native source resolution with unit status.",
+                "SELECT station_name, year, quarter, generation_value, generation_unit, unit_status, source_name "
+                "FROM vw_hydropower_generation_registry "
+                "WHERE year >= 2024 ORDER BY station_name, year, quarter",
+                250,
+            ))
+
+        if any(marker in text for marker in (
+            "гидропост", "станц", "наблюден", "расход", "уров", "discharge", "station", "observation",
+        )) and not any(item["name"] == "hydrology_units" for item in queries):
+            add("vw_hydropost_observations", self._query(
+                "hydropost_coverage",
+                "Retrieve basin-scoped station, parameter, unit and temporal observation coverage.",
+                "SELECT entity_id, station_name, water_object_name, parameter_name, unit, "
+                "COUNT(*) AS observation_count, MIN(observation_date) AS period_start, "
+                "MAX(observation_date) AS period_end "
+                "FROM vw_hydropost_observations WHERE observation_date >= DATE '2024-01-01' "
+                "GROUP BY entity_id, station_name, water_object_name, parameter_name, unit "
+                "ORDER BY observation_count DESC",
+                250,
+            ))
+
+        if any(marker in text for marker in ("тариф", "tariff")):
+            add("vw_hydropower_tariff_registry", self._query(
+                "hpp_tariffs",
+                "Retrieve source tariff values without inventing an unspecified unit.",
+                "SELECT station_name, tariff_value, tariff_value_raw, tariff_unit, unit_status, source_name "
+                "FROM vw_hydropower_tariff_registry ORDER BY station_name",
+            ))
+
+        if any(marker in text for marker in ("персонал", "рабочи", "workforce", "jobs")):
+            add("vw_hydropower_workforce_registry", self._query(
+                "hpp_workforce",
+                "Retrieve source-backed jobs/workplaces fields, not inferred employee headcount.",
+                "SELECT station_name, female_jobs, male_jobs, total_jobs, total_jobs_derivation, source_name "
+                "FROM vw_hydropower_workforce_registry ORDER BY station_name",
+            ))
+
+        if (not units_query or any(marker in text for marker in ("тополог", "связан", "reservoir", "river", "topology"))) and any(marker in text for marker in (
+            "гэс", "водохранилищ", "рек", "тополог", "связан", "hpp", "reservoir", "river", "topology",
+        )):
+            add("vw_hydropower_topology", self._query(
+                "hpp_topology",
+                "Retrieve canonical HPP-to-river, reservoir and region topology.",
+                "SELECT facility_entity_id, facility_name, capacity_mw, status, river_name, region_name, reservoir_name "
+                "FROM vw_hydropower_topology ORDER BY facility_name",
+            ))
+
+        if bool(demand.get("need_dwh", True)) and not queries:
+            add("vw_hydro_scope_entities", self._query(
+                "basin_entities",
+                "Retrieve canonical application entities in the Ile-Balkhash scope.",
+                "SELECT entity_type, canonical_name, status, scope_name "
+                "FROM vw_hydro_scope_entities ORDER BY entity_type, canonical_name",
+                250,
+            ))
+
+        plan = {
+            "selected_datasets": selected,
+            "sql_queries": queries[:MAX_SQL_QUERIES],
+            "graph_search_terms": _dedupe(
+                [str(value) for value in demand.get("graph_search_terms", [])]
+                + [str(value) for value in demand.get("entities", [])]
+                + _question_terms(question)
+            )[:MAX_GRAPH_SEARCH_TERMS],
+            "sparql_queries": [],
+            "retrieval_notes": "Schema-pinned deterministic AI-Su Local retrieval plan.",
+        }
+        return plan, {
+            "provider": "backend",
+            "model": None,
+            "mode": "deterministic_local_retrieval",
+        }
+
+    def repair_sql(self, **_: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        return [], {"provider": "backend", "mode": "no_dynamic_sql_repair"}
 
 
 class HybridRetriever:
@@ -3030,17 +3185,17 @@ class DecisionPipeline:
         synthesis_provider: str = "claude",
     ) -> None:
         model = os.getenv("CLAUDE_MODEL", "").strip()
-        self.runtime = runtime or AnthropicRuntime(model=model)
-        self.synthesis_provider = synthesis_provider
-        self.decision_planner = (
-            DecisionPlanner(
-                self.runtime
-            )
+        self.runtime = runtime or (
+            DisabledExternalRuntime()
+            if synthesis_provider == "ai_su_local"
+            else AnthropicRuntime(model=model)
         )
+        self.synthesis_provider = synthesis_provider
+        self.decision_planner = DecisionPlanner(self.runtime)
         self.retrieval_planner = (
-            RetrievalPlanner(
-                self.runtime
-            )
+            DeterministicRetrievalPlanner()
+            if synthesis_provider == "ai_su_local"
+            else RetrievalPlanner(self.runtime)
         )
         self.retriever = (
             HybridRetriever(
@@ -3126,11 +3281,22 @@ class DecisionPipeline:
                 },
             }
 
-        demand, demand_meta = (
-            self.decision_planner.plan(
-                question
-            )
-        )
+        if self.synthesis_provider == "ai_su_local":
+            demand = _fallback_decision_demand(question)
+            normalize_semantic_demand(question, demand)
+            normalized_question = question.casefold()
+            if any(marker in normalized_question for marker in ("единиц", "unit", "измерен")):
+                demand["entities"] = []
+                demand["graph_search_terms"] = []
+                demand["need_graph"] = False
+                demand["need_dwh"] = True
+            demand_meta = {
+                "provider": "backend",
+                "model": None,
+                "mode": "deterministic_local_demand",
+            }
+        else:
+            demand, demand_meta = self.decision_planner.plan(question)
 
         requirement_analysis = self.requirement_analyzer.analyze(
             question,
@@ -3242,16 +3408,16 @@ class DecisionPipeline:
                     authoritative_decision=coverage.decision,
                 )
             except Exception as exc:
-                report, synthesis_meta = self.synthesizer.synthesize(
-                    question=question,
-                    evidence=evidence,
-                )
+                evidence_state = build_evidence_state(question, evidence)
+                report = safe_evidence_response(evidence_state)
                 synthesis_meta = {
-                    **synthesis_meta,
                     "provider_requested": "ai_su_local",
-                    "provider_effective": "anthropic",
+                    "provider_effective": "backend",
                     "fallback_reason": type(exc).__name__,
+                    "fallback_detail": str(exc)[:160],
                     "fallback_visible": True,
+                    "status": "deterministic_safe_fallback",
+                    "external_llm_called": False,
                 }
         else:
             report, synthesis_meta = self.synthesizer.synthesize(
