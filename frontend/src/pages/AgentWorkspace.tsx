@@ -1250,13 +1250,13 @@ function ReportDrawer({
             </section>
           )}
 
-          <EvidenceTrace report={report} />
-
           <MarkdownReport
             markdown={
               report.content_markdown
             }
           />
+
+          <EvidenceTrace report={report} />
 
           {report.source_refs_json
             ?.length > 0
@@ -2663,13 +2663,13 @@ export default function AgentWorkspace() {
 
                         {isOpen ? (
                           <>
-                            <EvidenceTrace report={report} />
                             <MarkdownReport
                               markdown={
                                 report
                                   .content_markdown
                               }
                             />
+                            <EvidenceTrace report={report} />
                           </>
                         ) : (
                           <div className="aw-report-summary">

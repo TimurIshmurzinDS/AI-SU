@@ -53,6 +53,24 @@ def test_production_russian_inflections_keep_semantic_intent():
     assert EvidenceType.STATISTICAL in {item.type for item in requirements}
 
 
+def test_query_scenario_matrix_routes_user_operations_semantically():
+    cases = {
+        "Сделай анализ датасета": "DATASET_ANALYSIS",
+        "Какие есть реки в бассене?": "RESOURCE_INVENTORY",
+        "Какие озёра и водохранилища есть?": "RESOURCE_INVENTORY",
+        "Найди гидропосты на реке Или": "STATION_DISCOVERY",
+        "Покажи динамику расхода воды": "TEMPORAL_ANALYSIS",
+        "Есть ли связь между ГЭС и расходом?": "RELATIONSHIP",
+        "Каково влияние ГЭС на расход?": "IMPACT_ANALYSIS",
+        "Вызывает ли ГЭС изменение уровня?": "CAUSAL_ANALYSIS",
+        "Сравни расход выше и ниже ГЭС": "COMPARISON",
+        "Каков водный баланс бассейна?": "WATER_BALANCE",
+        "Покажи источники данных": "PROVENANCE",
+        "Где объект находится на карте?": "SPATIAL_ANALYSIS",
+    }
+    assert {query: classify_semantic_intent(query)["intent"] for query in cases} == cases
+
+
 def test_station_ranking_has_multi_intent_classification_and_explicit_subtasks():
     question = (
         "Найди гидропосты на реке Или. Выбери пост с наибольшим количеством "

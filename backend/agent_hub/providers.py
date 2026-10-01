@@ -445,7 +445,7 @@ def provider_status() -> dict[str, Any]:
     from .ai_su_local import local_status
 
     ai_su = local_status()
-    ai_su["planner_provider"] = "backend_deterministic"
+    ai_su["planner_provider"] = "ai_su_local_semantic_research"
     ai_su["claude_fallback_available"] = anthropic_configured
 
     return {

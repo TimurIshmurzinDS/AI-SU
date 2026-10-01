@@ -98,6 +98,51 @@ def test_hpp_inventory_uses_canonical_topology_instead_of_raw_graph_labels(monke
     assert "ГЭС A" in result["report"] and "река: Иле" in result["report"]
     assert "1 из 2" in result["report"]
 
+    linked = pipeline._hpp_inventory_summary(
+        "Какие ГЭС Иле-Балхашского бассейна связаны с подтверждёнными реками?"
+    )
+    assert "С подтверждёнными реками связаны **1 ГЭС**" in linked["report"]
+    assert "ГЭС A" in linked["report"]
+    assert "**ГЭС B**" not in linked["report"]
+
+
+def test_river_inventory_does_not_require_numeric_or_causal_evidence(monkeypatch):
+    monkeypatch.setattr(pipeline, "run_readonly_sql", lambda sql, limit: {"rows": [
+        {"entity_type": "river", "canonical_name": "Иле", "status": "ACTIVE",
+         "scope_name": "Ile-Balkhash"},
+        {"entity_type": "river", "canonical_name": "Шарын", "status": "ACTIVE",
+         "scope_name": "Ile-Balkhash"},
+    ]})
+    result = pipeline._water_object_inventory_summary("Какие есть реки в бассене?")
+    assert result["decision_state"] == "ANSWER"
+    assert "Реки — 2" in result["report"]
+    assert "Иле" in result["report"] and "Шарын" in result["report"]
+    assert {item["evidence_type"] for item in result["evidence"]["adaptive_evidence"]["requirements"]} == {
+        "WATER_RESOURCE_DATA", "PROVENANCE",
+    }
+
+
+def test_dataset_analysis_profiles_live_stores_instead_of_sample_rows(monkeypatch):
+    monkeypatch.setattr("backend.agent_hub.profiler.platform_snapshot", lambda: {
+        "dwh": {"status": "ok", "tables": 24, "views": 25,
+                "counts": {"dim_entity": 228, "dim_source": 14, "dim_document": 20,
+                           "fact_observation": 1000, "bridge_hpp_hydrology_station": 15},
+                "view_counts": {"vw_hydro_scope_entities": 228,
+                                "vw_hydro_scope_observations": 900,
+                                "vw_hydropower_generation_registry": 172}},
+        "graph": {"status": "ok", "semantic_triples": 100, "provenance_triples": 200,
+                  "knowledge_triples_total": 300},
+    })
+    monkeypatch.setattr("backend.agent_hub.profiler.observation_stats", lambda: {
+        "fact_observation": 1000, "hydrological_stations": 28, "parameters": 5,
+        "hydropost_parameters": {"discharge": 400, "water_level": 600},
+    })
+    result = pipeline._dataset_analysis_summary("Сделай анализ датасета")
+    assert result["decision_state"] == "ANSWER"
+    assert "1 000" not in result["report"] or "1000" in result["report"]
+    assert "Semantic triples: 100" in result["report"]
+    assert result["metadata"]["retrieval"] == "deterministic_dataset_profile"
+
 
 def test_ili_discharge_dynamics_is_monthly_and_period_bounded(monkeypatch):
     captured = []

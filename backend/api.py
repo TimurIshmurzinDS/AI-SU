@@ -110,10 +110,13 @@ def data_sources():
     tags=["System"],
 )
 def health():
+    from .runtime_version import runtime_build
+
     return {
         "status": "ok",
         "service": "AI Energy KZ",
         "version": "0.2.0",
+        **runtime_build(),
     }
 
 
@@ -122,6 +125,8 @@ def health():
     tags=["System"],
 )
 def ready():
+    from .runtime_version import runtime_build
+
     checks: dict[str, bool] = {
         "app_database": False,
         "dwh_database": False,
@@ -144,7 +149,7 @@ def ready():
             detail={"status": "not_ready", "checks": checks},
         ) from exc
 
-    return {"status": "ready", "checks": checks}
+    return {"status": "ready", "checks": checks, **runtime_build()}
 
 
 @app.get(

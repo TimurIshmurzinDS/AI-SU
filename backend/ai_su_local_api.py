@@ -33,10 +33,19 @@ class Message(BaseModel):
 
 class GenerateRequest(BaseModel):
     messages: list[Message] = Field(min_length=2, max_length=8)
-    max_new_tokens: int = Field(default=128, ge=1, le=128)
+    # Planner JSON for a compositional multi-intent question can legitimately
+    # exceed the old 128-token synthesis-only ceiling.  This changes only the
+    # serving budget; model weights and the frozen evaluation contract stay
+    # untouched.
+    max_new_tokens: int = Field(default=128, ge=1, le=512)
     do_sample: Literal[False] = False
     enable_thinking: Literal[False] = False
     contract_version: Literal["v0.3.0"] = CONTRACT_VERSION
+    # The LoRA is specialized for evidence synthesis.  Semantic planning uses
+    # the same local Qwen model with the adapter temporarily disabled, avoiding
+    # a second model copy and preventing synthesis-template overfit from
+    # corrupting tool plans.
+    adapter_mode: Literal["synthesis", "planner"] = "synthesis"
 
 
 def _authorize(authorization: str | None = Header(default=None)) -> None:
@@ -110,6 +119,8 @@ def _load():
 
 @app.get("/health")
 def health() -> dict:
+    from .runtime_version import runtime_build
+
     return {
         "ready": True,
         "loaded": _model is not None,
@@ -117,6 +128,7 @@ def health() -> dict:
         "revision": MODEL_REVISION,
         "contract_version": CONTRACT_VERSION,
         "cuda_required": True,
+        **runtime_build(),
     }
 
 
@@ -133,17 +145,22 @@ def generate(payload: GenerateRequest) -> dict:
         enable_thinking=False,
         return_tensors="pt",
     ).to("cuda")
-    if input_ids.shape[1] > 896:
+    if input_ids.shape[1] > 4096:
         raise HTTPException(status_code=422, detail="AI_SU_INPUT_TOKEN_BUDGET_EXCEEDED")
+    generation_args = {
+        "input_ids": input_ids,
+        "attention_mask": torch.ones_like(input_ids),
+        "max_new_tokens": payload.max_new_tokens,
+        "do_sample": False,
+        "pad_token_id": tokenizer.pad_token_id,
+        "eos_token_id": tokenizer.eos_token_id,
+    }
     with _lock, torch.inference_mode():
-        output = model.generate(
-            input_ids=input_ids,
-            attention_mask=torch.ones_like(input_ids),
-            max_new_tokens=payload.max_new_tokens,
-            do_sample=False,
-            pad_token_id=tokenizer.pad_token_id,
-            eos_token_id=tokenizer.eos_token_id,
-        )
+        if payload.adapter_mode == "planner":
+            with model.disable_adapter():
+                output = model.generate(**generation_args)
+        else:
+            output = model.generate(**generation_args)
     continuation = output[0, input_ids.shape[1]:]
     return {
         "text": tokenizer.decode(continuation, skip_special_tokens=True).strip(),
@@ -152,4 +169,5 @@ def generate(payload: GenerateRequest) -> dict:
         "contract_version": CONTRACT_VERSION,
         "input_tokens": int(input_ids.shape[1]),
         "output_tokens": int(continuation.shape[0]),
+        "adapter_mode": payload.adapter_mode,
     }
