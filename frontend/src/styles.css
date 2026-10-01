@@ -281,7 +281,7 @@ input {
 
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
 
   padding: 0 32px;
 
@@ -298,15 +298,6 @@ input {
   transition:
     background 0.2s ease,
     border-color 0.2s ease;
-}
-
-.topbar-product {
-  font-size: 11px;
-  font-weight: 600;
-
-  letter-spacing: 0.16em;
-
-  color: var(--text-muted);
 }
 
 .topbar-actions {

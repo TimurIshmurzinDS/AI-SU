@@ -227,11 +227,6 @@ export default function AppLayout() {
       <main className="main">
 
         <header className="topbar">
-
-          <div className="topbar-product">
-            {t("topbar.product")}
-          </div>
-
           <div className="topbar-actions">
 
             <div className="sync-status">
