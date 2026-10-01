@@ -131,6 +131,8 @@ function groupLabel(group: string) {
   }
 }
 
+const HIDDEN_SOURCE_IDS = new Set(["nisvr"]);
+
 function groupIcon(group: string) {
   switch (group) {
     case "facts": return "▦";
@@ -166,7 +168,10 @@ export default function EnergyDataLake() {
   async function refreshSources() {
     setSourcesLoading(true);
     setSourcesError("");
-    try { setSources((await analyticsApi.sources()).sources); }
+    try {
+      const response = await analyticsApi.sources();
+      setSources(response.sources.filter((source) => !HIDDEN_SOURCE_IDS.has(source.source_id)));
+    }
     catch (cause) { setSourcesError(cause instanceof Error ? cause.message : String(cause)); }
     finally { setSourcesLoading(false); }
   }
