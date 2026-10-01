@@ -294,52 +294,293 @@ def _broad_generation_summary(question: str) -> dict[str, Any] | None:
 
 
 def _water_2026_summary(question: str) -> dict[str, Any] | None:
-    """Bounded 2026 water evidence summary; never calls a paid LLM."""
+    """Bounded annual water evidence summary; never calls an external LLM."""
     normalized = " ".join(question.casefold().strip(" .!?\n").split())
-    if normalized != "сделай анализ водных ресурсов на 2026 год":
+    annual_request = re.search(
+        r"(?:анализ|обзор|состояни\w*)\s+(?:водн\w*\s+ресурс\w*|гидролог\w*)[^0-9]{0,30}\b(20\d{2})\b",
+        normalized,
+    )
+    if not annual_request:
         return None
-    sql = (
+    year = int(annual_request.group(1))
+    if year < 2024 or year > 2026:
+        return None
+    start = f"{year}-01-01"
+    end = f"{year + 1}-01-01"
+    parameter_sql = (
         "SELECT parameter_name, unit, COUNT(*) AS record_count, "
         "COUNT(DISTINCT entity_id) AS entity_count, "
+        "COUNT(DISTINCT observation_date) AS observation_days, "
+        "MIN(value_numeric) AS minimum_value, AVG(value_numeric) AS average_value, "
+        "MAX(value_numeric) AS maximum_value, "
         "MIN(observation_date) AS first_date, MAX(observation_date) AS last_date "
         "FROM vw_hydropost_observations "
-        "WHERE observation_date >= DATE '2026-01-01' "
-        "AND observation_date < DATE '2027-01-01' "
+        f"WHERE observation_date >= DATE '{start}' "
+        f"AND observation_date < DATE '{end}' "
         "AND parameter_name IN ('water_level', 'discharge', 'inflow', 'release', "
         "'actual_volume', 'water_state') "
         "GROUP BY parameter_name, unit ORDER BY parameter_name, unit LIMIT 30"
     )
+    station_sql = (
+        "SELECT station_name, water_object_name, COUNT(*) AS record_count, "
+        "COUNT(DISTINCT observation_date) AS observation_days, "
+        "COUNT(DISTINCT parameter_name) AS parameter_count, "
+        "MIN(observation_date) AS first_date, MAX(observation_date) AS last_date "
+        "FROM vw_hydropost_observations "
+        f"WHERE observation_date >= DATE '{start}' "
+        f"AND observation_date < DATE '{end}' "
+        "AND (value_numeric IS NOT NULL OR NULLIF(value_text, '') IS NOT NULL) "
+        "GROUP BY station_name, water_object_name "
+        "ORDER BY record_count DESC, station_name LIMIT 15"
+    )
+    monthly_sql = (
+        "SELECT EXTRACT(MONTH FROM observation_date)::int AS month, parameter_name, unit, "
+        "COUNT(*) FILTER (WHERE value_numeric IS NOT NULL) AS numeric_count, "
+        "AVG(value_numeric) AS average_value, MIN(value_numeric) AS minimum_value, "
+        "MAX(value_numeric) AS maximum_value "
+        "FROM vw_hydropost_observations "
+        f"WHERE observation_date >= DATE '{start}' AND observation_date < DATE '{end}' "
+        "AND parameter_name IN ('water_level', 'discharge') "
+        "GROUP BY EXTRACT(MONTH FROM observation_date), parameter_name, unit "
+        "ORDER BY month, parameter_name LIMIT 36"
+    )
     try:
-        result = run_readonly_sql(sql, limit=30)
+        parameter_result = run_readonly_sql(parameter_sql, limit=30)
+        station_result = run_readonly_sql(station_sql, limit=15)
+        monthly_result = run_readonly_sql(monthly_sql, limit=36)
     except Exception as exc:
         reason = type(exc).__name__
-        return {"report": ("# Водные ресурсы: 2026\n\nDWH не удалось прочитать. "
+        return {"report": (f"# Водные ресурсы: {year}\n\nDWH не удалось прочитать. "
                            f"Причина: {reason}. Числа не сформированы."),
-                "decision_state": "PARTIAL", "demand": {"intent": "water_2026", "need_dwh": True},
+                "decision_state": "PARTIAL", "demand": {"intent": "annual_water_analysis", "need_dwh": True},
                 "evidence": {"dwh": {"sql_failures": [{"error_type": reason}], "sql_results": []}},
                 "metadata": {"retrieval": "dwh_only", "synthesis_skipped": True,
                              "llm_usage": "none_deterministic_path"}}
-    rows = result.get("rows") or []
+    rows = parameter_result.get("rows") or []
+    stations = station_result.get("rows") or []
+    monthly = monthly_result.get("rows") or []
     dates = [str(row[key]) for row in rows for key in ("first_date", "last_date") if row.get(key)]
-    lines = ["# Водные ресурсы: данные за 2026 год", "",
-             "Источник: PostgreSQL DWH, vw_hydropost_observations (бассейновая проекция); исходные документы связаны через fact_provenance.",
-             "Это обзор покрытия наблюдений, а не оценка всех водных запасов бассейна.",
+    total_records = sum(int(row.get("record_count") or 0) for row in rows)
+    station_ids = max((int(row.get("entity_count") or 0) for row in rows), default=0)
+    lines = ["# Фактический ответ", "", f"## Анализ водных ресурсов за {year} год", "",
+             f"В выборке **{total_records} наблюдений** по **{station_ids} гидропостам**. "
+             "Это анализ доступного мониторингового покрытия, а не оценка полного объёма водных запасов бассейна.",
              f"Фактический охват записей: {min(dates) if dates else 'нет данных'} — {max(dates) if dates else 'нет данных'}.",
-             ""]
+             "", "## Показатели", ""]
     for row in rows:
-        lines.append(f"- {row.get('parameter_name')}: {row.get('record_count')} записей, "
-                     f"{row.get('entity_count')} объектов, {row.get('first_date')} — {row.get('last_date')}; "
-                     f"единица: {row.get('unit') or 'не задана'}.")
-    lines += ["", "# Ограничения", "",
-              "Год неполный; показатели уровня, расхода, притока, сброса и объёма не суммируются между собой. "
-              "Покрытие станций не доказывает полноту водных ресурсов региона.",
-              "LLM не вызывался: использован явный детерминированный путь DWH."]
+        minimum = row.get("minimum_value") if row.get("minimum_value") is not None else "—"
+        average = round(float(row["average_value"]), 2) if row.get("average_value") is not None else "—"
+        maximum = row.get("maximum_value") if row.get("maximum_value") is not None else "—"
+        lines.append(f"- **{row.get('parameter_name')}**: {row.get('record_count')} записей, "
+                     f"{row.get('entity_count')} постов, {row.get('observation_days')} календарных дней, "
+                     f"{row.get('first_date')} — {row.get('last_date')}; "
+                     f"единица: {row.get('unit') or 'не задана'}; "
+                     f"минимум/среднее/максимум: {minimum} / {average} / {maximum}.")
+    lines += ["", "## Помесячная динамика доступных числовых наблюдений", ""]
+    month_names = {1: "январь", 2: "февраль", 3: "март", 4: "апрель", 5: "май",
+                   6: "июнь", 7: "июль", 8: "август", 9: "сентябрь", 10: "октябрь",
+                   11: "ноябрь", 12: "декабрь"}
+    for row in monthly:
+        average = round(float(row["average_value"]), 2) if row.get("average_value") is not None else "—"
+        lines.append(
+            f"- {month_names.get(int(row['month']), row['month'])}, **{row.get('parameter_name')}**: "
+            f"n={row.get('numeric_count')}, среднее {average} {row.get('unit') or ''}; "
+            f"диапазон {row.get('minimum_value')}–{row.get('maximum_value')}."
+        )
+    lines += ["", "## Наиболее насыщенные наблюдениями посты", ""]
+    for row in stations[:10]:
+        lines.append(
+            f"- **{row.get('station_name') or 'Без названия'}**"
+            f" ({row.get('water_object_name') or 'водный объект не указан'}): "
+            f"{row.get('record_count')} записей, {row.get('observation_days')} дней, "
+            f"{row.get('parameter_count')} параметров; {row.get('first_date')} — {row.get('last_date')}."
+        )
+    full_year = bool(dates) and min(dates) <= start and max(dates) >= f"{year}-12-31"
+    coverage_note = (
+        "Наблюдения охватывают календарный год по крайним датам."
+        if full_year else
+        "Наблюдения не охватывают весь календарный год по крайним датам; годовой вывод является частичным."
+    )
+    lines += ["", "## Вывод", "",
+              f"Доступные данные позволяют охарактеризовать наблюдаемые уровни/расходы и покрытие постов. {coverage_note}",
+              "", "# Технические детали", "", "## Источник и границы", "",
+              "PostgreSQL DWH, `vw_hydropost_observations`, бассейновая проекция; исходные документы связаны через `fact_provenance`.",
+              "", "## Ограничения", "",
+              "Показатели уровня, расхода, притока, сброса, состояния и объёма имеют разные физические смыслы и не суммируются. "
+              "Для полного водного баланса дополнительно нужны согласованные осадки, испарение, водозабор, приток, отток и изменение запасов.",
+              "Ответ рассчитан детерминированно из DWH; локальная модель не заменяет отсутствующие измерения предположениями."]
+    requirements = [
+        {"requirement_id": "HYDROLOGY_DATA", "evidence_type": "HYDROLOGY_DATA",
+         "status": "SATISFIED" if rows else "MISSING",
+         "evidence_ids": ["annual_parameter_coverage"] if rows else [],
+         "reason": "year-filtered hydropost observations"},
+        {"requirement_id": "NUMERIC", "evidence_type": "NUMERIC",
+         "status": "SATISFIED" if total_records else "MISSING",
+         "evidence_ids": ["annual_parameter_coverage", "annual_station_coverage", "annual_monthly_statistics"] if total_records else [],
+         "reason": "aggregated observation and station coverage"},
+        {"requirement_id": "TEMPORAL", "evidence_type": "TEMPORAL",
+         "status": "SATISFIED" if dates else "MISSING",
+         "evidence_ids": ["annual_parameter_coverage"] if dates else [], "reason": f"bounded to {year}"},
+        {"requirement_id": "PROVENANCE", "evidence_type": "PROVENANCE",
+         "status": "SATISFIED", "evidence_ids": ["annual_parameter_coverage", "annual_station_coverage"],
+         "reason": "named basin-scoped DWH projection with fact provenance"},
+    ]
     return {"report": "\n".join(lines), "decision_state": "PARTIAL",
-            "demand": {"intent": "water_2026", "need_dwh": True, "need_graph": False},
-            "evidence": {"dwh": {"sql_results": [{"name": "water_2026_coverage", "result": result}],
+            "demand": {"intent": "DOMAIN_OVERVIEW", "semantic_intents": ["DOMAIN_OVERVIEW"],
+                       "need_dwh": True, "need_graph": False,
+                       "time_constraints": {"start": start, "end": f"{year}-12-31"}},
+            "evidence": {"dwh": {"sql_results": [
+                                     {"name": "annual_parameter_coverage", "result": parameter_result},
+                                     {"name": "annual_station_coverage", "result": station_result},
+                                     {"name": "annual_monthly_statistics", "result": monthly_result}],
                                  "selected_dataset_descriptions": [
-                                     {"name": "vw_hydropost_observations"}]}},
-            "metadata": {"retrieval": "dwh_only", "synthesis_skipped": True,
+                                     {"name": "vw_hydropost_observations"}]},
+                         "adaptive_evidence": {"query_intent": "DOMAIN_OVERVIEW",
+                           "requirements": requirements,
+                           "coverage": {"requirements": requirements, "decision": "PARTIAL",
+                                        "missing_mandatory": ([] if rows else ["HYDROLOGY_DATA", "NUMERIC", "TEMPORAL"])}}},
+            "metadata": {"retrieval": "deterministic_annual_water_analysis", "synthesis_skipped": True,
+                         "llm_usage": "none_deterministic_path"}}
+
+
+def _hpp_inventory_summary(question: str) -> dict[str, Any] | None:
+    """Return canonical HPP inventory and only source-backed topology relations."""
+    text = " ".join(str(question or "").casefold().split())
+    if not any(marker in text for marker in ("гэс", "гидроэлектростан", "hpp", "hydropower")):
+        return None
+    if not any(marker in text for marker in (
+        "какие", "перечис", "список", "что есть", "на каких рек", "где расположен", "inventory", "list",
+    )):
+        return None
+    sql = """
+        SELECT facility_name, river_name, reservoir_name, region_name,
+               capacity_mw, status
+        FROM vw_hydropower_topology
+        ORDER BY facility_name
+    """.strip()
+    try:
+        result = run_readonly_sql(sql, limit=120)
+    except Exception as exc:
+        return {
+            "report": "# Фактический ответ\n\nНе удалось прочитать канонический реестр ГЭС из DWH.\n\n"
+                      f"# Технические детали\n\nОшибка чтения: {type(exc).__name__}.",
+            "decision_state": "PARTIAL", "demand": {"intent": "RESOURCE_INVENTORY", "need_dwh": True},
+            "evidence": {"dwh": {"sql_results": [], "sql_failures": [{"error_type": type(exc).__name__}]}},
+            "metadata": {"retrieval": "deterministic_hpp_inventory", "synthesis_skipped": True,
+                         "llm_usage": "none_deterministic_path"},
+        }
+    rows = result.get("rows") or []
+    with_river = sum(bool(row.get("river_name")) for row in rows)
+    with_reservoir = sum(bool(row.get("reservoir_name")) for row in rows)
+    with_capacity = sum(row.get("capacity_mw") is not None for row in rows)
+    lines = [
+        "# Фактический ответ", "", "## ГЭС Иле–Балхашского бассейна", "",
+        f"В каноническом DWH зарегистрировано **{len(rows)} ГЭС**. Для **{with_river}** подтверждена "
+        f"связь с рекой, для **{with_reservoir}** — с водохранилищем, для **{with_capacity}** указана мощность.", "",
+    ]
+    for row in rows:
+        details = []
+        if row.get("river_name"):
+            details.append(f"река: {row['river_name']}")
+        if row.get("reservoir_name"):
+            details.append(f"водохранилище: {row['reservoir_name']}")
+        if row.get("region_name"):
+            details.append(f"регион: {row['region_name']}")
+        if row.get("capacity_mw") is not None:
+            details.append(f"мощность: {row['capacity_mw']} МВт")
+        if row.get("status"):
+            details.append(f"статус: {row['status']}")
+        lines.append(f"- **{row.get('facility_name') or 'Без названия'}** — " +
+                     ("; ".join(details) if details else "дополнительные атрибуты не подтверждены" ) + ".")
+    missing_river = len(rows) - with_river
+    lines += [
+        "", "# Технические детали", "", "## Достаточность", "",
+        f"Список ГЭС получен полностью из текущей канонической проекции. У **{missing_river} из {len(rows)}** "
+        "нет активной source-backed `LOCATED_ON`-связи с рекой; река для них не додумывается.",
+        "", "## Источник", "",
+        "PostgreSQL DWH: `vw_hydropower_topology` (канонические ГЭС и активные evidence-backed relations).",
+    ]
+    decision = "ANSWER" if rows and missing_river == 0 else "PARTIAL"
+    requirements = [
+        {"requirement_id": "HPP_INVENTORY", "evidence_type": "ENTITY",
+         "status": "SATISFIED" if rows else "MISSING", "evidence_ids": ["hpp_inventory"] if rows else [],
+         "reason": "canonical HPP topology projection"},
+        {"requirement_id": "HPP_RIVER_RELATIONS", "evidence_type": "RELATION",
+         "status": "SATISFIED" if rows and missing_river == 0 else "PARTIAL",
+         "evidence_ids": ["hpp_inventory"] if with_river else [],
+         "reason": f"source-backed river relation available for {with_river} of {len(rows)} HPPs"},
+    ]
+    return {
+        "report": "\n".join(lines), "decision_state": decision,
+        "demand": {"intent": "RESOURCE_INVENTORY", "semantic_intents": ["RESOURCE_INVENTORY"],
+                   "need_dwh": True, "need_graph": False},
+        "evidence": {"dwh": {"sql_results": [{"name": "hpp_inventory", "result": result}],
+                              "sql_failures": []},
+                     "adaptive_evidence": {"query_intent": "RESOURCE_INVENTORY",
+                       "requirements": requirements,
+                       "coverage": {"requirements": requirements, "decision": decision,
+                                    "missing_mandatory": (["HPP_RIVER_RELATIONS"] if missing_river else [])}}},
+        "metadata": {"retrieval": "deterministic_hpp_inventory", "synthesis_skipped": True,
+                     "llm_usage": "none_deterministic_path"},
+    }
+
+
+def _ili_discharge_dynamics_summary(question: str) -> dict[str, Any] | None:
+    """Compute a bounded monthly discharge summary for the Ili river."""
+    text = " ".join(str(question or "").casefold().split())
+    if not ("расход" in text and any(marker in text for marker in ("динамик", "по месяц", "тренд"))):
+        return None
+    if not any(marker in text for marker in ("реки или", "реке или", "река или", "р. или", "ili")):
+        return None
+    years = [int(value) for value in re.findall(r"\b20\d{2}\b", text)]
+    start_year, end_year = (min(years), max(years)) if years else (2024, 2026)
+    sql = f"""
+        SELECT DATE_TRUNC('month', observation_date)::date AS month_start,
+               unit, COUNT(*) FILTER (WHERE value_numeric IS NOT NULL) AS observation_count,
+               COUNT(DISTINCT entity_id) AS station_count,
+               AVG(value_numeric) AS average_discharge,
+               MIN(value_numeric) AS minimum_discharge,
+               MAX(value_numeric) AS maximum_discharge
+        FROM vw_hydropost_observations
+        WHERE observation_date >= DATE '{start_year}-01-01'
+          AND observation_date < DATE '{end_year + 1}-01-01'
+          AND parameter_name = 'discharge'
+          AND LOWER(water_object_name) IN ('иле', 'или', 'іле', 'ili')
+        GROUP BY DATE_TRUNC('month', observation_date), unit
+        ORDER BY month_start
+    """.strip()
+    try:
+        result = run_readonly_sql(sql, limit=60)
+    except Exception as exc:
+        return None
+    rows = result.get("rows") or []
+    period_label = str(start_year) if start_year == end_year else f"{start_year}–{end_year}"
+    lines = ["# Фактический ответ", "", f"## Динамика расхода реки Иле за {period_label}", ""]
+    if not rows:
+        lines.append("В выбранном периоде числовые наблюдения расхода по постам реки Иле не найдены.")
+    for row in rows:
+        average = round(float(row["average_discharge"]), 2) if row.get("average_discharge") is not None else "—"
+        lines.append(
+            f"- **{row.get('month_start')}**: среднее {average} {row.get('unit') or ''}; "
+            f"диапазон {row.get('minimum_discharge')}–{row.get('maximum_discharge')}; "
+            f"{row.get('observation_count')} наблюдений, {row.get('station_count')} постов."
+        )
+    expected_months = (end_year - start_year + 1) * 12
+    complete = len({str(row.get("month_start"))[:7] for row in rows}) == expected_months
+    lines += ["", "## Вывод", "",
+              ("Помесячное покрытие периода полное." if complete else
+               f"Доступно {len(rows)} из {expected_months} ожидаемых месячных срезов; динамика описывает только имеющееся покрытие."),
+              "", "# Технические детали", "", "## Источник и ограничения", "",
+              "PostgreSQL DWH: `vw_hydropost_observations`; только `parameter_name=discharge` и канонические варианты названия Иле. "
+              "Средние объединяют доступные посты и не являются расходом в одной фиксированной створной точке."]
+    decision = "ANSWER" if complete and rows else "PARTIAL"
+    return {"report": "\n".join(lines), "decision_state": decision,
+            "demand": {"intent": "TEMPORAL_ANALYSIS", "semantic_intents": ["TEMPORAL_ANALYSIS"],
+                       "need_dwh": True, "need_graph": False,
+                       "time_constraints": {"start": f"{start_year}-01-01", "end": f"{end_year}-12-31"}},
+            "evidence": {"dwh": {"sql_results": [{"name": "ili_monthly_discharge", "result": result}],
+                                 "sql_failures": []}},
+            "metadata": {"retrieval": "deterministic_ili_discharge_dynamics", "synthesis_skipped": True,
                          "llm_usage": "none_deterministic_path"}}
 
 
@@ -905,6 +1146,31 @@ def _hpp_hydrology_relationship_summary(question: str) -> dict[str, Any] | None:
             FROM vw_hpp_hydrology_quarterly_association
             WHERE parameter_name = '{parameter}'
         """),
+        ("upstream_downstream", "Compare same-day source-backed upstream/downstream discharge", """
+            WITH role_daily AS (
+              SELECT hpp_entity_id, hpp_name, observation_date, station_role,
+                     AVG(value_numeric) AS daily_value
+              FROM vw_hpp_hydrology_daily
+              WHERE parameter_name = 'discharge'
+                AND value_numeric IS NOT NULL
+                AND station_role IN ('UPSTREAM', 'DOWNSTREAM')
+              GROUP BY hpp_entity_id, hpp_name, observation_date, station_role
+            ), paired AS (
+              SELECT u.hpp_entity_id, u.hpp_name, u.observation_date,
+                     u.daily_value AS upstream_value,
+                     d.daily_value AS downstream_value
+              FROM role_daily u
+              JOIN role_daily d ON d.hpp_entity_id = u.hpp_entity_id
+                               AND d.observation_date = u.observation_date
+              WHERE u.station_role = 'UPSTREAM' AND d.station_role = 'DOWNSTREAM'
+            )
+            SELECT COUNT(*) AS comparable_date_count,
+                   COUNT(DISTINCT hpp_entity_id) AS comparable_hpp_count,
+                   AVG(upstream_value) AS upstream_mean,
+                   AVG(downstream_value) AS downstream_mean,
+                   AVG(downstream_value - upstream_value) AS mean_difference
+            FROM paired
+        """),
     ]
     results = []
     failures = []
@@ -921,17 +1187,29 @@ def _hpp_hydrology_relationship_summary(question: str) -> dict[str, Any] | None:
     hydrology = values["hydrology"]
     overlap = values["quarterly_overlap"]
     association = values["association"]
+    paired_roles = values["upstream_downstream"]
     valid_association = int(association.get("valid_association_count") or 0) > 0
     valid_overlap = int(overlap.get("valid_paired_quarter_rows") or 0) > 0
+    comparable_roles = int(paired_roles.get("comparable_date_count") or 0) > 0
     impact = classification["intent"] in {"IMPACT_ANALYSIS", "CAUSAL_ANALYSIS"}
     metric_label = "уровня воды" if parameter == "water_level" else "расхода воды"
     if impact:
-        conclusion = (
-            f"Топологическая связь ГЭС с гидропостами и наблюдения {metric_label} подтверждены, "
-            "но гидрологический импакт ГЭС по текущим данным **не установлен**. "
-            "Нет достаточных синхронизированных данных о работе/выработке ГЭС либо "
-            "доказанной пары постов выше и ниже по течению для причинного вывода."
-        )
+        if comparable_roles:
+            conclusion = (
+                f"Для {paired_roles['comparable_hpp_count']} ГЭС найдено "
+                f"{paired_roles['comparable_date_count']} сопоставимых дат с доказанными постами выше и ниже. "
+                f"Средний расход выше: {round(float(paired_roles['upstream_mean']), 2)} m3/s; "
+                f"ниже: {round(float(paired_roles['downstream_mean']), 2)} m3/s; "
+                f"средняя разность: {round(float(paired_roles['mean_difference']), 2)} m3/s. "
+                "Это описательная upstream/downstream-диагностика, а не доказательство причинного влияния ГЭС."
+            )
+        else:
+            conclusion = (
+                f"Топологическая связь ГЭС с гидропостами и наблюдения {metric_label} подтверждены, "
+                "но гидрологический импакт ГЭС по текущим данным **не установлен**. "
+                "Нет достаточных синхронизированных данных о работе/выработке ГЭС либо "
+                "доказанной пары постов выше и ниже по течению для причинного вывода."
+            )
     else:
         statistical = (
             "Валидная статистическая ассоциация присутствует, но она не доказывает причинность."
@@ -943,7 +1221,7 @@ def _hpp_hydrology_relationship_summary(question: str) -> dict[str, Any] | None:
             f"для них доступны наблюдения {metric_label}. {statistical}"
         )
     lines = [
-        f"# Связь ГЭС и {metric_label}", "", conclusion, "",
+        "# Фактический ответ", "", f"## Связь ГЭС и {metric_label}", "", conclusion, "",
         "## Подтверждённые данные", "",
         f"- Доказанные связи: **{topology['bridge_row_count']}** для **{topology['linked_hpp_count']} ГЭС**, "
         f"**{topology['linked_station_count']} гидропостов** и **{topology['linked_river_count']} рек**.",
@@ -953,9 +1231,14 @@ def _hpp_hydrology_relationship_summary(question: str) -> dict[str, Any] | None:
         f"для **{overlap['paired_hpp_count']} ГЭС**.",
         f"- Валидных статистических связей: **{association['valid_association_count']}**; "
         f"максимум парных кварталов: {association['maximum_paired_quarters']}.",
-        "", "## Ограничение", "",
+        f"- Сопоставимых дат для доказанной пары постов выше/ниже ГЭС: "
+        f"**{paired_roles['comparable_date_count']}** для **{paired_roles['comparable_hpp_count']} ГЭС**.",
+        "", "# Технические детали", "", "## Достаточность и ограничения", "",
         "Топология, общий водный объект и отдельный гидрологический ряд не являются доказательством "
         "воздействия. Для причинного вывода нужен отдельный доказательный дизайн.",
+        "", "## Источники", "",
+        "DWH: `bridge_hpp_hydrology_station`, `vw_hpp_hydrology_daily`, "
+        "`vw_hpp_hydrology_quarterly`, `vw_hpp_hydrology_quarterly_association`.",
     ]
     requirements = [
         {"requirement_id": "HPP_HYDROLOGY_RELATIONS", "evidence_type": "TOPOLOGY",
@@ -976,9 +1259,14 @@ def _hpp_hydrology_relationship_summary(question: str) -> dict[str, Any] | None:
     if impact:
         requirements.append({
             "requirement_id": "HYDROLOGICAL_IMPACT_EVIDENCE",
-            "evidence_type": "HYDROLOGICAL_IMPACT_EVIDENCE", "status": "MISSING",
-            "evidence_ids": [],
-            "reason": "topology and generic hydrology do not establish HPP impact",
+            "evidence_type": "HYDROLOGICAL_IMPACT_EVIDENCE",
+            "status": "SATISFIED" if (valid_association or valid_overlap or comparable_roles) else "MISSING",
+            "evidence_ids": (["upstream_downstream"] if comparable_roles else
+                             ["association"] if valid_association else
+                             ["quarterly_overlap"] if valid_overlap else []),
+            "reason": ("a deterministic analytical diagnostic is available; it is not a causal design"
+                       if (valid_association or valid_overlap or comparable_roles)
+                       else "topology and generic hydrology do not establish HPP impact"),
         })
     demand = {**classification, "need_dwh": True, "need_graph": False,
               "subtasks": decompose_semantic_query(question, classification)}
@@ -1540,10 +1828,10 @@ def classify_semantic_intent(question: str) -> dict[str, Any]:
         "вызывает", "приводит ли", "является ли причиной", "causes", "causal",
     ))
     impact = any(marker in text for marker in (
-        "импакт", "воздейств", "влияние", "эффект", "impact", "influence", "effect",
+        "импакт", "воздейств", "влиян", "эффект", "impact", "influence", "effect",
     ))
     relationship = any(marker in text for marker in (
-        "как связ", "есть ли связь", "связаны", "relationship", "associated",
+        "как связ", "есть ли связь", "связаны", "связь", "корреляц", "relationship", "associated", "correlation",
     ))
     water_balance = bool(re.search(r"\bводн\w*\s+баланс\w*\b", text)) or "water balance" in text
     inventory = (
@@ -1552,7 +1840,8 @@ def classify_semantic_intent(question: str) -> dict[str, Any]:
     )
     overview = any(marker in text for marker in (
         "что можешь рассказать", "что есть по водн", "расскажи про водн",
-        "какие данные есть по гидролог", "состояни водн", "water resources overview",
+        "какие данные есть по гидролог", "состояни водн", "анализ водн", "обзор водн",
+        "водные ресурсы", "водных ресурсов", "анализ гидролог", "water resources overview",
     ))
     spatial = any(marker in text for marker in ("на карте", "координат", "геометри", "spatial"))
     provenance = any(marker in text for marker in ("источник", "происхождени", "provenance"))
@@ -3217,6 +3506,9 @@ class DecisionPipeline:
         self,
         question: str,
     ) -> dict[str, Any]:
+        ili_discharge_dynamics = _ili_discharge_dynamics_summary(question)
+        if ili_discharge_dynamics is not None:
+            return ili_discharge_dynamics
         ili_station_ranking = _ili_station_ranking_summary(question)
         if ili_station_ranking is not None:
             return ili_station_ranking
@@ -3226,6 +3518,9 @@ class DecisionPipeline:
         hpp_hydrology_relationship = _hpp_hydrology_relationship_summary(question)
         if hpp_hydrology_relationship is not None:
             return hpp_hydrology_relationship
+        hpp_inventory = _hpp_inventory_summary(question)
+        if hpp_inventory is not None:
+            return hpp_inventory
         broad_generation = _broad_generation_summary(question)
         if broad_generation is not None:
             return broad_generation
@@ -3399,7 +3694,7 @@ class DecisionPipeline:
         }
 
         if self.synthesis_provider == "ai_su_local":
-            from .ai_su_local import AiSuEvidenceSynthesizer
+            from .ai_su_local import AiSuEvidenceSynthesizer, deterministic_fallback_report
 
             try:
                 report, synthesis_meta = AiSuEvidenceSynthesizer().synthesize(
@@ -3408,8 +3703,9 @@ class DecisionPipeline:
                     authoritative_decision=coverage.decision,
                 )
             except Exception as exc:
-                evidence_state = build_evidence_state(question, evidence)
-                report = safe_evidence_response(evidence_state)
+                report = deterministic_fallback_report(
+                    question, evidence, coverage.decision, failure=type(exc).__name__
+                )
                 synthesis_meta = {
                     "provider_requested": "ai_su_local",
                     "provider_effective": "backend",

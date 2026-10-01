@@ -3,7 +3,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from backend.agent_hub.adaptive_evidence import DecisionState
-from backend.agent_hub.ai_su_local import AiSuEvidenceSynthesizer
+from backend.agent_hub.ai_su_local import AiSuEvidenceSynthesizer, _unit_answer_guard
 from backend.agent_hub.decision_pipeline import (
     DecisionPipeline,
     DeterministicRetrievalPlanner,
@@ -103,3 +103,32 @@ def test_deterministic_units_plan_queries_generation_and_hydrology_units():
     names = {item["name"] for item in plan["sql_queries"]}
     assert names == {"generation_units", "hydrology_units"}
     assert meta["mode"] == "deterministic_local_retrieval"
+
+
+def test_unit_answer_guard_keeps_generation_and_discharge_distinct():
+    answer = _unit_answer_guard(
+        "Какие единицы измерения используются для выработки и расхода?",
+        {
+            "evidence_items": [
+                {"value": {"rows": [{
+                    "generation_unit": None,
+                    "unit_status": "UNSPECIFIED_IN_SOURCE",
+                    "fact_count": 172,
+                    "period_start_year": 2024,
+                    "period_end_year": 2026,
+                }]}},
+                {"value": {"rows": [{
+                    "parameter_name": "discharge",
+                    "unit": "m3/s",
+                    "observation_count": 5724,
+                    "period_start": "2024-03-04",
+                    "period_end": "2026-09-07",
+                }]}},
+            ]
+        },
+    )
+
+    assert answer is not None
+    assert "Выработка ГЭС" in answer
+    assert "UNSPECIFIED_IN_SOURCE" in answer
+    assert "Расход воды: m3/s" in answer

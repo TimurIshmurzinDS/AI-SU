@@ -39,6 +39,20 @@ def test_required_intent_taxonomy_boundaries():
     assert {query: classify_semantic_intent(query)["intent"] for query in cases} == cases
 
 
+def test_production_russian_inflections_keep_semantic_intent():
+    assert classify_semantic_intent(
+        "Сравни расход воды выше и ниже ГЭС. Достаточно ли данных для вывода о влиянии ГЭС?"
+    )["intent"] == "IMPACT_ANALYSIS"
+    assert classify_semantic_intent(
+        "Сделай анализ водных ресурсов на 2025 год"
+    )["intent"] == "DOMAIN_OVERVIEW"
+    demand, requirements = _analyze(
+        "Есть ли связь между выработкой ГЭС и расходом воды? Покажи коэффициент корреляции."
+    )
+    assert demand["intent"] == "RELATIONSHIP"
+    assert EvidenceType.STATISTICAL in {item.type for item in requirements}
+
+
 def test_station_ranking_has_multi_intent_classification_and_explicit_subtasks():
     question = (
         "Найди гидропосты на реке Или. Выбери пост с наибольшим количеством "

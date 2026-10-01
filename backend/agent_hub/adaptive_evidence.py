@@ -368,7 +368,7 @@ class EvidenceRequirementAnalyzer:
             )
         impact_intent = bool(semantic_intents & {"IMPACT_ANALYSIS", "CAUSAL_ANALYSIS"}) or any(marker in question.casefold() for marker in (
             "impact", "impact_assessment", "impact_quantification", "influence", "effect",
-            "causal", "импакт", "влияние", "воздействие", "эффект", "влияет",
+            "causal", "импакт", "влиян", "воздейств", "эффект",
         ))
         if impact_intent:
             dependencies = tuple(value for value in (topology_id,) if value)
@@ -376,6 +376,15 @@ class EvidenceRequirementAnalyzer:
                 EvidenceType.HYDROLOGICAL_IMPACT,
                 target="source-backed HPP hydrological impact diagnostic",
                 depends_on=dependencies,
+            )
+        statistical_intent = any(marker in text for marker in (
+            "корреляц", "коэффициент", "pearson", "spearman", "статистическ", "correlation",
+        ))
+        if statistical_intent:
+            add(
+                EvidenceType.STATISTICAL,
+                target="validated statistical association with adequate paired coverage",
+                depends_on=(topology_id,) if topology_id else (),
             )
         period = self._period(question, demand)
         if period:

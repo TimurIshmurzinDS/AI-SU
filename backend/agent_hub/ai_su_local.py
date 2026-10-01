@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -31,19 +32,16 @@ AI_SU_EVALUATION_CONTRACT = "2ea1ea0"
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 SYSTEM_PROMPT = (
-    "You are the AI-For-Energy planner/synthesizer for the Ile-Balkhash "
-    "evidence platform. Return one JSON object only and no chain-of-thought. "
-    "Use only supplied evidence. Never infer identity from proximity/name "
-    "similarity and never treat missing values as zero. Decisions are "
-    "SATISFIED, INSUFFICIENT, CONFLICTING, NOT_APPLICABLE. Each factual claim "
-    "must select only supplied short evidence aliases."
+    "You synthesize Ile-Balkhash platform evidence. Return one JSON object only. "
+    "Use only supplied facts; missing is not zero. Never infer identity. Decisions: "
+    "SATISFIED, INSUFFICIENT, CONFLICTING, NOT_APPLICABLE. Cite only supplied E aliases."
 )
 
 
 def _compact_local_value(value: Any, *, depth: int = 0) -> Any:
     """Keep production prompts inside the frozen 896-token input boundary."""
     if isinstance(value, str):
-        return value[:600]
+        return value[:240]
     if value is None or isinstance(value, (bool, int, float)):
         return value
     if depth > 7:
@@ -51,18 +49,41 @@ def _compact_local_value(value: Any, *, depth: int = 0) -> Any:
     if isinstance(value, dict):
         return {
             str(key): _compact_local_value(child, depth=depth + 1)
-            for key, child in list(value.items())[:24]
+            for key, child in list(value.items())[:10]
             if key not in {"sql", "columns", "limit"}
         }
     if isinstance(value, (list, tuple)):
         result = [
             _compact_local_value(child, depth=depth + 1)
-            for child in list(value)[:8]
+            for child in list(value)[:3]
         ]
-        if len(value) > 8:
-            result.append({"truncated_items": len(value) - 8})
+        if len(value) > 3:
+            result.append({"truncated_items": len(value) - 3})
         return result
     return str(value)[:600]
+
+
+def _compact_evidence_value(value: Any) -> Any:
+    """Preserve representative facts while bounding raw retrieval payloads."""
+    if not isinstance(value, dict):
+        return _compact_local_value(value)
+    rows = value.get("rows")
+    if not isinstance(rows, list):
+        return _compact_local_value(value)
+    compact_rows = []
+    for row in rows[:2]:
+        if isinstance(row, dict):
+            compact_rows.append({
+                str(key): _compact_local_value(child)
+                for key, child in list(row.items())[:6]
+            })
+        else:
+            compact_rows.append(_compact_local_value(row))
+    return {
+        "row_count": value.get("row_count", len(rows)),
+        "rows": compact_rows,
+        **({"truncated_rows": len(rows) - len(compact_rows)} if len(rows) > len(compact_rows) else {}),
+    }
 
 
 def _endpoint() -> str:
@@ -108,8 +129,20 @@ def _authoritative_internal_decision(decision: DecisionState) -> str:
     }.get(decision, "INSUFFICIENT")
 
 
-def _report(answer: str, unsupported: list[str], decision: DecisionState) -> str:
+def _report(
+    answer: str,
+    unsupported: list[str],
+    decision: DecisionState,
+    *,
+    deterministic_guard: bool = False,
+    evidence_summary: list[str] | None = None,
+) -> str:
     limitations = [f"- {item}" for item in unsupported]
+    if deterministic_guard:
+        limitations.append(
+            "- Единица измерения выработки отсутствует в источнике; "
+            "unit_status=UNSPECIFIED_IN_SOURCE."
+        )
     if decision != DecisionState.ANSWER:
         limitations.insert(
             0,
@@ -118,12 +151,176 @@ def _report(answer: str, unsupported: list[str], decision: DecisionState) -> str
     if not limitations:
         limitations.append("- None declared by the model.")
     limitations_text = "\n".join(limitations)
+    method = (
+        "AI-Su Local выполнила evidence synthesis; backend unit guard детерминированно "
+        "сохранил обязательное разделение показателей и исходные единицы."
+        if deterministic_guard
+        else "AI-Su Local сформировала фактический вывод только из переданного backend evidence; "
+        "достаточность и итоговый decision определены backend."
+    )
+    evidence_lines = evidence_summary or ["- Backend не передал модели пригодные для показа ссылки на evidence."]
+    evidence_text = "\n".join(evidence_lines)
+    sufficiency = {
+        DecisionState.ANSWER: "Достаточно для ответа в заявленных границах.",
+        DecisionState.PARTIAL: "Частично достаточно: подтверждённые факты приведены, более сильный вывод ограничен.",
+        DecisionState.ABSTAIN: "Недостаточно применимых данных для предметного ответа.",
+        DecisionState.RETRIEVE_MORE: "Нужно дополнительное извлечение данных.",
+    }.get(decision, "Частично достаточно.")
     return (
         f"<!-- authoritative-decision:{decision.value} -->\n\n"
-        f"# Вывод\n\n{answer.strip()}\n\n"
-        f"# Ограничения evidence\n\n{limitations_text}\n\n"
-        "# Метод\n\nAI-Su Local сформировала краткий вывод только из переданного backend evidence; "
-        "достаточность и итоговый decision определены backend."
+        f"# Фактический ответ\n\n{answer.strip()}\n\n"
+        f"# Технические детали\n\n"
+        f"## Использованные данные\n\n{evidence_text}\n\n"
+        f"## Достаточность\n\n{sufficiency}\n\n"
+        f"## Ограничения\n\n{limitations_text}\n\n"
+        f"## Метод\n\n{method}"
+    )
+
+
+def _technical_evidence_summary(view: dict[str, Any], refs: tuple[str, ...]) -> list[str]:
+    """Render safe human-facing evidence details without leaking internal identifiers."""
+    selected = set(refs)
+    lines: list[str] = []
+    for item in view.get("evidence_items") or []:
+        if selected and item.get("evidence_ref") not in selected:
+            continue
+        parts = [str(item.get("evidence_type") or "EVIDENCE")]
+        time_range = item.get("time_range")
+        if isinstance(time_range, dict) and (time_range.get("start") or time_range.get("end")):
+            parts.append(f"период {time_range.get('start') or '—'} — {time_range.get('end') or '—'}")
+        elif time_range:
+            parts.append(f"период {time_range}")
+        if item.get("unit"):
+            parts.append(f"единица {item['unit']}")
+        source = item.get("source")
+        if isinstance(source, str) and source.strip():
+            parts.append(f"источник {source[:160]}")
+        elif isinstance(source, dict):
+            label = next((source.get(key) for key in (
+                "source_name", "dataset_name", "dataset", "table", "view", "title",
+            ) if source.get(key)), None)
+            if label:
+                parts.append(f"источник {str(label)[:160]}")
+        lines.append("- " + "; ".join(parts) + ".")
+    return lines
+
+
+def deterministic_fallback_report(
+    question: str,
+    evidence: dict[str, Any],
+    decision: DecisionState,
+    *,
+    failure: str,
+) -> str:
+    """Expose retrieved human-readable facts when local JSON synthesis fails."""
+    del question
+    items = ((evidence.get("adaptive_evidence") or {}).get("evidence_items") or [])
+    facts: list[str] = []
+    row_total = 0
+    blocked_keys = ("id", "iri", "uuid", "hash", "checksum", "subject", "predicate", "graph")
+    for item in items:
+        value = item.get("value") if isinstance(item, dict) else None
+        rows = value.get("rows") if isinstance(value, dict) else None
+        if not isinstance(rows, list):
+            continue
+        row_total += int(value.get("row_count") or len(rows))
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            visible = []
+            for key, child in row.items():
+                lowered = str(key).casefold()
+                if any(token in lowered for token in blocked_keys) or child in (None, "", []):
+                    continue
+                rendered = str(child)
+                if contains_opaque_identifier(rendered):
+                    continue
+                visible.append(f"{key}: {rendered[:120]}")
+                if len(visible) == 6:
+                    break
+            if visible:
+                fact = "- " + "; ".join(visible) + "."
+                if fact not in facts:
+                    facts.append(fact)
+            if len(facts) == 12:
+                break
+        if len(facts) == 12:
+            break
+    factual = "\n".join(facts) if facts else (
+        "Backend извлёк evidence, но в нём нет безопасных человекочитаемых полей, "
+        "которые можно вывести без искажения."
+    )
+    sufficiency = (
+        "Backend классифицировал evidence как достаточный в заявленных границах."
+        if decision == DecisionState.ANSWER else
+        "Evidence частично отвечает на запрос; недостающие обязательные элементы не заменялись предположениями."
+    )
+    return (
+        f"# Фактический ответ\n\nИзвлечено {row_total} строк evidence. Доступные факты:\n\n{factual}\n\n"
+        f"# Технические детали\n\n## Достаточность\n\n{sufficiency}\n\n"
+        f"## Ограничение синтеза\n\nЛокальная модель не сформировала валидный JSON-ответ "
+        f"({failure}); поэтому backend показал извлечённые факты без генеративных дополнений."
+    )
+
+
+def _unit_answer_guard(question: str, view: dict[str, Any]) -> str | None:
+    text = str(question or "").casefold()
+    if not any(marker in text for marker in ("единиц", "unit", "измерен")):
+        return None
+    generation: dict[str, Any] | None = None
+    discharge: dict[str, Any] | None = None
+    for item in view.get("evidence_items") or []:
+        value = item.get("value") if isinstance(item, dict) else None
+        for row in (value or {}).get("rows") or []:
+            if not isinstance(row, dict):
+                continue
+            if "generation_unit" in row:
+                generation = row
+            if str(row.get("parameter_name") or "").casefold() == "discharge":
+                discharge = row
+    if generation is None or discharge is None:
+        return None
+
+    generation_unit = generation.get("generation_unit")
+    generation_status = str(generation.get("unit_status") or "").strip()
+    generation_text = str(generation_unit).strip() if generation_unit else "не указана в источнике"
+    if generation_status and generation_status != "VERIFIED" and generation_status not in generation_text:
+        generation_text += f" ({generation_status})"
+    fact_count = generation.get("fact_count")
+    year_start = generation.get("period_start_year")
+    year_end = generation.get("period_end_year")
+    def count_text(value: Any, forms: tuple[str, str, str]) -> str:
+        try:
+            number = int(value)
+        except (TypeError, ValueError):
+            return str(value)
+        tail = number % 100
+        if 11 <= tail <= 14:
+            form = forms[2]
+        elif number % 10 == 1:
+            form = forms[0]
+        elif 2 <= number % 10 <= 4:
+            form = forms[1]
+        else:
+            form = forms[2]
+        return f"{number:,}".replace(",", " ") + f" {form}"
+
+    generation_scope = (
+        f"; {count_text(fact_count, ('факт', 'факта', 'фактов'))}, {year_start}–{year_end}"
+        if fact_count is not None and year_start is not None and year_end is not None
+        else ""
+    )
+    discharge_scope = ""
+    if discharge.get("observation_count") is not None:
+        discharge_scope = "; " + count_text(
+            discharge["observation_count"],
+            ("наблюдение", "наблюдения", "наблюдений"),
+        )
+    if discharge.get("period_start") and discharge.get("period_end"):
+        discharge_scope += f", {discharge['period_start']}–{discharge['period_end']}"
+    return (
+        f"Выработка ГЭС: единица {generation_text}{generation_scope}. "
+        f"Расход воды: {discharge.get('unit') or 'единица не указана'}{discharge_scope}."
     )
 
 
@@ -148,6 +345,11 @@ class AiSuEvidenceSynthesizer:
             },
             timeout=self.timeout_seconds,
         )
+        if getattr(response, "is_error", False):
+            raise RuntimeError(
+                f"AI_SU_LOCAL_HTTP_{response.status_code}: {response.text[:360]}; "
+                f"prompt_chars={sum(len(item.get('content') or '') for item in messages)}"
+            )
         response.raise_for_status()
         body = response.json()
         raw = str(body.get("text") or "").strip()
@@ -162,19 +364,34 @@ class AiSuEvidenceSynthesizer:
         evidence: dict[str, Any],
         authoritative_decision: DecisionState,
     ) -> tuple[str, dict[str, Any]]:
-        view, aliases, _ = build_anthropic_synthesis_view(evidence, maximum_items=8)
+        view, aliases, _ = build_anthropic_synthesis_view(evidence, maximum_items=2)
+        full_view = view
+        guarded_answer = _unit_answer_guard(question, view)
         compact_items = []
         for item in view.get("evidence_items") or []:
             compact_items.append({
                 "evidence_ref": item.get("evidence_ref"),
                 "evidence_type": item.get("evidence_type"),
                 "epistemic_type": item.get("epistemic_type"),
-                "value": item.get("value"),
+                "value": _compact_evidence_value(item.get("value")),
                 "unit": item.get("unit"),
                 "time_range": item.get("time_range"),
                 "source": item.get("source"),
             })
-        coverage = dict(view.get("coverage") or {})
+        raw_coverage = dict(view.get("coverage") or {})
+        coverage = {
+            "decision": raw_coverage.get("decision"),
+            "missing_mandatory": list(raw_coverage.get("missing_mandatory") or [])[:6],
+            "requirements": [
+                {
+                    "type": item.get("evidence_type") or item.get("type"),
+                    "status": item.get("status"),
+                    "reason": str(item.get("reason") or "")[:120],
+                }
+                for item in (raw_coverage.get("requirements") or [])[:4]
+                if isinstance(item, dict)
+            ],
+        }
         coverage["decision"] = {
             "ANSWER": "SATISFIED",
             "PARTIAL": "INSUFFICIENT",
@@ -185,8 +402,7 @@ class AiSuEvidenceSynthesizer:
             "contract": view.get("contract"),
             "evidence_items": compact_items,
             "coverage": coverage,
-            "computations": view.get("computations"),
-            "conflicts": view.get("conflicts"),
+            "has_conflicts": bool(view.get("conflicts")),
         })
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
@@ -195,10 +411,9 @@ class AiSuEvidenceSynthesizer:
                 "content": (
                     f"Question: {question}\nEvidence mode: E_QLORA_EVIDENCE_PIPELINE\n"
                     f"Evidence:\n{json.dumps(view, ensure_ascii=False, default=str)}\n"
-                    "Return exactly four keys: decision, answer, evidence_refs, unsupported_claims. "
-                    "evidence_refs may contain only supplied E aliases. answer <=35 words. "
-                    "Do not emit canonical IDs, evidence IDs, asset IDs, UUIDs, hashes, tools, stores, "
-                    "citations, provenance IDs, or hidden reasoning."
+                    "Return keys decision, answer, evidence_refs, unsupported_claims only. "
+                    "Use only E aliases. Give the fullest factual answer, <=65 words; put gaps in "
+                    "unsupported_claims. Never emit IDs, UUIDs, hashes, tools, stores or reasoning."
                 ),
             },
         ]
@@ -220,6 +435,8 @@ class AiSuEvidenceSynthesizer:
         envelope = assemble_external_response(internal, aliases)
         if envelope.violations:
             raise ValueError("AI_SU_LOCAL_EVIDENCE_ALIAS_VIOLATION")
+        if re.fullmatch(r"\s*E\d+(?:\s*[,;]\s*E\d+)*\s*", str(envelope.response["answer"]), re.I):
+            raise ValueError("AI_SU_LOCAL_ALIAS_ONLY_ANSWER")
         if contains_opaque_identifier(
             str(envelope.response["answer"])
             + " "
@@ -229,9 +446,13 @@ class AiSuEvidenceSynthesizer:
         model_decision = str(envelope.response["decision"])
         authoritative = _authoritative_internal_decision(authoritative_decision)
         report = _report(
-            str(envelope.response["answer"]),
+            guarded_answer or str(envelope.response["answer"]),
             list(envelope.response["unsupported_claims"]),
             authoritative_decision,
+            deterministic_guard=guarded_answer is not None,
+            evidence_summary=_technical_evidence_summary(
+                full_view, tuple(envelope.validated_evidence_refs)
+            ),
         )
         return report, {
             "provider_requested": "ai_su_local",
@@ -244,6 +465,11 @@ class AiSuEvidenceSynthesizer:
             "model_decision": model_decision,
             "authoritative_decision": authoritative,
             "decision_overridden_by_backend": model_decision != authoritative,
+            "deterministic_answer_guard": (
+                "GENERATION_AND_DISCHARGE_UNITS"
+                if guarded_answer is not None
+                else None
+            ),
             "validated_evidence_refs": list(envelope.validated_evidence_refs),
             "alias_violations": list(envelope.violations),
             "deterministic_aliases": {

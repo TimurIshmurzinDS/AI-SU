@@ -35,9 +35,20 @@ def test_authentication_failure_is_persisted_as_controlled_report(monkeypatch):
 def test_water_2026_query_keeps_scoped_evidence_without_llm(monkeypatch):
     def fake_sql(sql, *, limit):
         assert "vw_hydropost_observations" in sql
-        return {"rows": [{"parameter_name": "discharge", "unit": "m3/s",
-                          "record_count": 8, "entity_count": 2,
-                          "first_date": "2026-03-01", "last_date": "2026-09-07"}]}
+        if "EXTRACT(MONTH" in sql:
+            rows = [{"month": 3, "parameter_name": "discharge", "unit": "m3/s",
+                     "numeric_count": 8, "average_value": 12.0,
+                     "minimum_value": 10.0, "maximum_value": 14.0}]
+        elif "GROUP BY station_name" in sql:
+            rows = [{"station_name": "Иле - аул Жидели", "water_object_name": "Иле",
+                     "record_count": 8, "observation_days": 4, "parameter_count": 1,
+                     "first_date": "2026-03-01", "last_date": "2026-09-07"}]
+        else:
+            rows = [{"parameter_name": "discharge", "unit": "m3/s",
+                     "record_count": 8, "entity_count": 2, "observation_days": 4,
+                     "minimum_value": 10.0, "average_value": 12.0, "maximum_value": 14.0,
+                     "first_date": "2026-03-01", "last_date": "2026-09-07"}]
+        return {"rows": rows}
 
     monkeypatch.setattr(pipeline, "run_readonly_sql", fake_sql)
     result = pipeline._water_2026_summary("Сделай анализ водных ресурсов на 2026 год")
@@ -45,6 +56,65 @@ def test_water_2026_query_keeps_scoped_evidence_without_llm(monkeypatch):
     assert result["metadata"]["llm_usage"] == "none_deterministic_path"
     assert result["evidence"]["dwh"]["sql_results"][0]["result"]["rows"][0]["record_count"] == 8
     assert "2026-09-07" in result["report"]
+
+
+def test_annual_water_analysis_supports_2025_and_returns_user_answer_first(monkeypatch):
+    def fake_sql(sql, *, limit):
+        if "EXTRACT(MONTH" in sql:
+            rows = [{"month": 3, "parameter_name": "water_level", "unit": "cm",
+                     "numeric_count": 3, "average_value": 101.0,
+                     "minimum_value": 99.0, "maximum_value": 103.0}]
+        elif "GROUP BY station_name" in sql:
+            rows = [{"station_name": "Пост A", "water_object_name": "Иле",
+                     "record_count": 3, "observation_days": 3, "parameter_count": 1,
+                     "first_date": "2025-03-01", "last_date": "2025-03-03"}]
+        else:
+            rows = [{"parameter_name": "water_level", "unit": "cm",
+                     "record_count": 3, "entity_count": 1, "observation_days": 3,
+                     "minimum_value": 99.0, "average_value": 101.0, "maximum_value": 103.0,
+                     "first_date": "2025-03-01", "last_date": "2025-03-03"}]
+        return {"rows": rows}
+
+    monkeypatch.setattr(pipeline, "run_readonly_sql", fake_sql)
+    result = pipeline._water_2026_summary("Сделай анализ водных ресурсов на 2025 год")
+    assert result["report"].startswith("# Фактический ответ")
+    assert "2025" in result["report"]
+    assert "# Технические детали" in result["report"]
+    assert result["metadata"]["retrieval"] == "deterministic_annual_water_analysis"
+
+
+def test_hpp_inventory_uses_canonical_topology_instead_of_raw_graph_labels(monkeypatch):
+    monkeypatch.setattr(pipeline, "run_readonly_sql", lambda sql, limit: {"rows": [
+        {"facility_name": "ГЭС A", "river_name": "Иле", "reservoir_name": None,
+         "region_name": "Алматы", "capacity_mw": 10.0, "status": "operating"},
+        {"facility_name": "ГЭС B", "river_name": None, "reservoir_name": None,
+         "region_name": "Жетісу", "capacity_mw": None, "status": None},
+    ]})
+    result = pipeline._hpp_inventory_summary(
+        "Какие ГЭС есть в Иле-Балхашском бассейне и на каких реках они расположены?"
+    )
+    assert result["decision_state"] == "PARTIAL"
+    assert result["report"].startswith("# Фактический ответ")
+    assert "ГЭС A" in result["report"] and "река: Иле" in result["report"]
+    assert "1 из 2" in result["report"]
+
+
+def test_ili_discharge_dynamics_is_monthly_and_period_bounded(monkeypatch):
+    captured = []
+    def fake_sql(sql, *, limit):
+        captured.append(sql)
+        return {"rows": [{"month_start": "2024-03-01", "unit": "m3/s",
+                          "observation_count": 85, "station_count": 4,
+                          "average_discharge": 277.76, "minimum_discharge": 1.94,
+                          "maximum_discharge": 435.0}]}
+    monkeypatch.setattr(pipeline, "run_readonly_sql", fake_sql)
+    result = pipeline._ili_discharge_dynamics_summary(
+        "Покажи динамику расхода воды по гидропостам реки Или за 2024 год."
+    )
+    assert result["decision_state"] == "PARTIAL"
+    assert "за 2024" in result["report"]
+    assert "277.76 m3/s" in result["report"]
+    assert "DATE '2024-01-01'" in captured[0] and "DATE '2025-01-01'" in captured[0]
 
 
 def test_water_resources_overview_and_balance_are_intent_specific(monkeypatch):
@@ -235,6 +305,9 @@ def test_hpp_relationship_and_impact_use_parameter_scoped_diagnostics(monkeypatc
         if "FROM bridge_hpp_hydrology_station" in sql:
             row = {"bridge_row_count": 15, "linked_hpp_count": 3,
                    "linked_station_count": 8, "linked_river_count": 2}
+        elif "WITH role_daily AS" in sql:
+            row = {"comparable_date_count": 0, "comparable_hpp_count": 0,
+                   "upstream_mean": None, "downstream_mean": None, "mean_difference": None}
         elif "FROM vw_hpp_hydrology_daily" in sql:
             assert "parameter_name =" in sql
             row = {"observation_count": 2089, "hpp_count": 3, "station_count": 5,
