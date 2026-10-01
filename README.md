@@ -297,7 +297,7 @@ Before DNS cutover:
 
 ## Research model and dataset
 
-The current research candidate adapts `Qwen/Qwen3-8B` with QLoRA for evidence-conditioned semantic response generation. The v0.2.3 architecture removes opaque canonical/evidence identifiers from the model target: the model selects bounded aliases, while the backend rebuilds authoritative identifiers deterministically. This addresses a structural failure observed in earlier experiments where copying long opaque IDs caused autoregressive degeneration.
+The separately published research candidate adapts `Qwen/Qwen3-8B` with QLoRA for evidence-conditioned semantic response generation. Release v0.3.0 uses bounded aliases in the model target while the backend rebuilds authoritative identifiers deterministically. This addresses a structural failure observed in earlier experiments where copying long opaque IDs caused autoregressive degeneration. The adapter is not part of the application installer or runtime.
 
 The model is trained to reason over supplied evidence, not to memorize authoritative hydrological facts. Research configs, builders, evaluation code, response contracts, and compact manifests live under `research/` and `scripts/`.
 
@@ -358,4 +358,4 @@ See [architecture and research documentation](docs/PROJECT_ARCHITECTURE_AND_RESE
 
 ## License status
 
-`LICENSE_DECISION_REQUIRED`: a public source-code license has not yet been selected by the repository owner. Dataset publication is separately blocked until the source-family redistribution audit is resolved. The Qwen base model and every bundled dependency or data source retain their own terms.
+`LICENSE_DECISION_REQUIRED`: a public source-code license has not yet been selected by the repository owner. The deployment snapshot and evidence archive are published only in the private Hugging Face dataset repository; this private hand-off does not grant public redistribution rights. The Qwen base model and every bundled dependency or data source retain their own terms.
