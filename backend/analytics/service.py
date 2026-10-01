@@ -17,7 +17,7 @@ PROJECT_ENV = PROJECT_ROOT / ".env"
 
 # Parser DWH/GraphDB are the source of truth.
 # override=True prevents stale shell variables from forcing port 7200.
-load_dotenv(PROJECT_ENV, override=True)
+load_dotenv(PROJECT_ENV, override=False)
 
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import Engine

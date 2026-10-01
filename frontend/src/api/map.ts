@@ -2,7 +2,7 @@ const configuredApiUrl =
   (import.meta.env.VITE_API_URL as string | undefined)?.trim();
 
 export const API_URL =
-  (configuredApiUrl || "http://localhost:8000").replace(/\/+$/, "");
+  (configuredApiUrl || (import.meta.env.PROD ? "" : "http://localhost:8000")).replace(/\/+$/, "");
 
 export const QGIS_WMS_PROXY_URL =
   `${API_URL}/api/gis/qgis/wms`;

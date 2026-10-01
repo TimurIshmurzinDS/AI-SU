@@ -88,7 +88,7 @@ Important constraints:
 
 ## LLM provider
 
-Claude remains the default production model and the Data Digest provider. Decision Agent can optionally use the independently evaluated AI-Su v0.3.0 adapter with schema-pinned deterministic backend planning and bounded evidence synthesis, without any Anthropic call. An explicit `AI-Su Local` request never falls back to an external LLM: local failures produce a deterministic backend-safe response and diagnostic metadata. The backend owns retrieval, calculations, sufficiency, identifiers and the authoritative decision. The base installer does not download or load local model weights.
+Claude remains the default production model and the Data Digest provider. Decision Agent can optionally use the independently evaluated AI-Su v0.3.0 adapter with schema-pinned deterministic backend planning and bounded evidence synthesis, without any Anthropic call. An explicit `AI-Su Local` request never falls back to an external LLM: local failures produce a deterministic backend-safe response and diagnostic metadata. The backend owns retrieval, calculations, sufficiency, identifiers and the authoritative decision. The base installer does not download or load local model weights; pass `-IncludeLocalModel` on Windows or `--include-local-model` on Ubuntu to install and start the CUDA service explicitly.
 
 ## Installation
 
@@ -100,24 +100,26 @@ Claude remains the default production model and the Data Digest provider. Decisi
 - GraphDB licensing supplied locally when required by the selected image;
 - PowerShell 5.1 or newer on Windows, or Ubuntu 22.04/24.04 with `sudo` access.
 
-No GPU, Ollama, local model weights, CUDA, PyTorch, Transformers or PEFT installation is required for the default Claude deployment.
+No GPU, Ollama, local model weights, CUDA, PyTorch, Transformers or PEFT installation is required for the default Claude deployment. The optional AI-Su deployment requires an NVIDIA CUDA GPU; a 12 GB VRAM host is the currently verified minimum configuration for the quantized 8B runtime.
 
 The automated installers are intended for a local or loopback-bound demo host. They do not make the deployment internet-safe and they never invent a GraphDB licence or an Anthropic key.
 
 ### From a private GitHub clone: download everything and deploy
 
-The release data is downloaded from the private Hugging Face dataset repository. The approved bundle includes the DWH/KG snapshots, GIS/QGIS files, OCR language data and the authorized GraphDB licence. It does not download the optional AI-Su model. Git authenticates through the configured Git credential manager; the bootstrap asks for a Hugging Face read token if `HF_TOKEN` is not already set. Neither token is written to the repository.
+The release data is downloaded from the private Hugging Face dataset repository. The approved bundle includes the DWH/KG snapshots, GIS/QGIS files, OCR language data and the authorized GraphDB licence. With the local-model flag, the installer also downloads the pinned AI-Su adapter and Qwen base into the ignored model cache and verifies a real CUDA inference before reporting success. Git authenticates through the configured Git credential manager; the bootstrap asks for a Hugging Face read token if `HF_TOKEN` is not already set. Neither token is written to the repository.
+
+On a GPU demo/server host, append `-IncludeLocalModel` (Windows) or `--include-local-model` (Ubuntu) to the commands below. The flag verifies `nvidia-smi`, installs the isolated `.venv-qlora`, enables `AI_SU_LOCAL_ENABLED=true`, starts the pinned AI-Su revision on port 8010 and waits for its health endpoint. The first inference may download/load the pinned Qwen base and private adapter, so `HF_TOKEN` must have read access to both repositories.
 
 Windows PowerShell (after installing Git, Python 3.12, Node.js LTS and Docker Desktop):
 
 ```powershell
-$ErrorActionPreference='Stop'; git clone https://github.com/TimurIshmurzinDS/AI-For-Energy.git; if ($LASTEXITCODE -ne 0) { throw 'git clone failed' }; Set-Location AI-For-Energy; powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\bootstrap_windows.ps1 -IncludeQgis -PromptEnvironment
+$ErrorActionPreference='Stop'; git clone https://github.com/TimurIshmurzinDS/AI-For-Energy.git; if ($LASTEXITCODE -ne 0) { throw 'git clone failed' }; Set-Location AI-For-Energy; powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\bootstrap_windows.ps1 -IncludeQgis -IncludeLocalModel -Production -PromptEnvironment
 ```
 
 Ubuntu 22.04/24.04 (the command installs the small bootstrap prerequisites, clones the private repository, downloads the private HF bundle and starts installation):
 
 ```bash
-sudo apt-get update && sudo apt-get install -y git python3 python3-venv && git clone https://github.com/TimurIshmurzinDS/AI-For-Energy.git && cd AI-For-Energy && chmod +x scripts/*.sh && ./scripts/bootstrap_ubuntu.sh --include-qgis --prompt-env
+sudo apt-get update && sudo apt-get install -y git python3 python3-venv && git clone https://github.com/TimurIshmurzinDS/AI-For-Energy.git && cd AI-For-Energy && chmod +x scripts/*.sh && ./scripts/bootstrap_ubuntu.sh --include-qgis --include-local-model --production --prompt-env
 ```
 
 When `--prompt-env`/`-PromptEnvironment` is shown, paste the full private `.env`, then enter `__AI_ENERGY_ENV_END__` on its own line. At minimum, the deployment owner must supply a valid `ANTHROPIC_API_KEY`; public-domain deployment additionally requires production host, CORS, registration and reverse-proxy/TLS settings described under Security.
@@ -136,7 +138,7 @@ Put these files in one directory:
 Open PowerShell in that directory and run one command:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; Expand-Archive -LiteralPath '.\AI-For-Energy-source.zip' -DestinationPath '.\installed' -Force; & '.\installed\AI-For-Energy\scripts\install_windows.ps1' -BundleDirectory (Get-Location) -IncludeQgis -PromptEnvironment"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; Expand-Archive -LiteralPath '.\AI-For-Energy-source.zip' -DestinationPath '.\installed' -Force; & '.\installed\AI-For-Energy\scripts\install_windows.ps1' -BundleDirectory (Get-Location) -IncludeQgis -IncludeLocalModel -Production -PromptEnvironment"
 ```
 
 With `-PromptEnvironment`, paste the complete private `.env` text and finish with a line containing only `__AI_ENERGY_ENV_END__`. The text is written only to the ignored local `.env`; it is not passed as a command-line argument and is not committed. Alternatively, omit `-PromptEnvironment` and put a private `.env` beside the ZIP files, or pass `-EnvironmentFile C:\secure\AI-For-Energy.env`. If none is supplied, the installer creates `.env` from the public template. If QGIS is not needed, remove `-IncludeQgis`. The installer:
@@ -148,15 +150,16 @@ With `-PromptEnvironment`, paste the complete private `.env` text and finish wit
 5. creates Docker volume/network resources and starts PostgreSQL, DWH and available optional services;
 6. detects the deployment snapshot, verifies checksums, restores 404,501 DWH table rows and 22,767 GraphDB triples, and verifies the restored counts;
 7. restores the packaged QGIS/EO-derived layers, basin shapefile and OCR language data;
-8. starts FastAPI and Vite in hidden processes;
-9. waits for strict readiness endpoints, creates/resets a random initial administrator and writes its credentials plus process logs to ignored `.runtime/`.
+8. starts AI-Su Local when requested, loads the pinned model on CUDA and requires a successful bounded inference;
+9. starts FastAPI and Vite in hidden processes;
+10. waits for strict readiness endpoints, creates/resets a random initial administrator and writes its credentials plus process logs to ignored `.runtime/`.
 
 The final URLs are `http://127.0.0.1:5173` and `http://127.0.0.1:8000/docs`. If GraphDB has no authorized licence, installation continues in degraded mode and prints an explicit warning.
 
 ### One command from an already extracted repository
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install_windows.ps1 -BundleDirectory .. -IncludeQgis -PromptEnvironment
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install_windows.ps1 -BundleDirectory .. -IncludeQgis -IncludeLocalModel -Production -PromptEnvironment
 ```
 
 Run `Get-Help .\scripts\install_windows.ps1 -Detailed` or inspect the declared parameters for offline bundles, an explicit GraphDB licence path, install-only mode and dependency/image skips.
@@ -166,19 +169,31 @@ Run `Get-Help .\scripts\install_windows.ps1 -Detailed` or inspect the declared p
 Supported hosts are Ubuntu 22.04 and 24.04. Put the extracted private HF dataset and the source ZIP in one directory. The approved private hand-off already contains the authorized GraphDB licence; for a different hand-off, place `graphdb.license` beside the bundle. Then run:
 
 ```bash
-sudo apt-get update && sudo apt-get install -y unzip && unzip -o AI-For-Energy-source.zip -d installed && chmod +x installed/AI-For-Energy/scripts/*.sh && installed/AI-For-Energy/scripts/install_ubuntu.sh --bundle-dir "$PWD" --include-qgis --prompt-env
+sudo apt-get update && sudo apt-get install -y unzip && unzip -o AI-For-Energy-source.zip -d installed && chmod +x installed/AI-For-Energy/scripts/*.sh && installed/AI-For-Energy/scripts/install_ubuntu.sh --bundle-dir "$PWD" --include-qgis --include-local-model --production --prompt-env
 ```
 
 From an existing private clone:
 
 ```bash
 chmod +x scripts/*.sh
-./scripts/install_ubuntu.sh --bundle-dir /path/to/extracted/AI-Su-dataset --include-qgis --prompt-env
+./scripts/install_ubuntu.sh --bundle-dir /path/to/extracted/AI-Su-dataset --include-qgis --include-local-model --production --prompt-env
 ```
 
 With `--prompt-env`, paste the complete private `.env` text and finish with a line containing only `__AI_ENERGY_ENV_END__`. The installer stores it as local mode-`0600` `.env`. For unattended deployment, omit `--prompt-env` and use `--env-file /secure/path/AI-For-Energy.env` instead. Do not place secret values directly in the shell command because they can remain in shell history and process logs.
 
 The Ubuntu installer installs Docker/Python/Node prerequisites and Tesseract with Kazakh, Russian and English language packs; generates missing secrets; restores and verifies DWH/KG; installs the packaged GIS/QGIS assets; creates a random initial administrator; and starts the loopback-bound application. Initial administrator credentials are written with mode `0600` to `.runtime/initial_admin.txt`. Access tokens and the Anthropic key remain in the server-only `.env` and are never part of Git/HF artifacts.
+
+The install command also starts the platform. After a reboot, start the already installed platform without downloading, reinstalling, restoring data or changing the administrator:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start_platform_windows.ps1 -IncludeQgis
+```
+
+```bash
+./scripts/start_platform_ubuntu.sh --include-qgis
+```
+
+These launchers read the saved `.env`, start the existing Docker data services, start AI-Su Local only when enabled, and choose the built production SPA or Vite development server from `APP_ENV`.
 
 The private deployment snapshot is sufficient to reproduce the current application-visible state: 404,501 DWH rows, 22,767 KG triples, the generated QGIS layers/project, basin geometry, EO-derived application layers and OCR language data. The optional full source/evidence archive is for reparsing and research provenance; it is not required to start the demo.
 
@@ -234,7 +249,8 @@ npm run dev
 
 AI-Su Local is opt-in and requires an NVIDIA CUDA GPU, access to the private
 `TimurIshmurzinDS/AI-Su-model-8b` repository, and enough disk space for the pinned
-`Qwen/Qwen3-8B` base model. It is not started by the normal installer. Set
+`Qwen/Qwen3-8B` base model. Use `-IncludeLocalModel`/`--include-local-model` during
+automated installation. For an existing installation, set
 `AI_SU_LOCAL_ENABLED=true` and `HF_TOKEN` in the ignored `.env`, then start the
 isolated inference process.
 
@@ -256,8 +272,8 @@ adapter into `AI_SU_MODEL_CACHE`; normal application startup never does. The
 local model receives only a bounded alias-based evidence view, uses greedy
 generation with thinking disabled and a 128-token output limit, and cannot
 override the backend sufficiency decision. If inference is unavailable or its
-JSON fails the single strict-format retry, the same request is synthesized by
-Claude and the fallback is recorded in report metadata.
+JSON fails validation, the request receives a deterministic backend-safe response
+and diagnostic metadata; an explicit local request is never sent to Claude.
 
 #### Parser
 
@@ -291,7 +307,7 @@ Start from [.env.example](.env.example). Settings cover application authenticati
 
 ## Public-domain deployment
 
-The one-command installer is for a trusted local workstation. Digital Bridge or any public-domain deployment must use a TLS reverse proxy and a separate production environment. Never expose FastAPI, PostgreSQL, DWH, GraphDB or QGIS management endpoints directly to the internet.
+Pass `-Production`/`--production` for Digital Bridge or another public-domain host. This builds the React frontend and serves it together with `/api` from loopback port 8000; it does not run the Vite development server. Put a TLS reverse proxy in front of that single application endpoint and keep PostgreSQL, DWH, GraphDB, the local-model port and QGIS management endpoints private.
 
 Minimum production values:
 
@@ -380,7 +396,7 @@ See [architecture and research documentation](docs/PROJECT_ARCHITECTURE_AND_RESE
 
 - Open-source coverage is incomplete and uneven across stations, HPPs, waterbodies, dates, and parameters.
 - Answers depend on supplied evidence and may correctly return insufficient or conflicting evidence.
-- The research adapter is not a production application provider.
+- AI-Su Local is an optional production application provider on a CUDA host; Claude remains the default provider.
 - Causal HPP-impact claims generally require stronger operational or quasi-experimental evidence than topology plus discharge observations.
 - A full basin water balance is not available for all periods or objects.
 - EO coverage depends on scene availability, cloud masking, valid geometry, and independent validation.

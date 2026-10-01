@@ -76,6 +76,7 @@ research/model-cache/
 /release/readme_validation.json
 /release/shared_env_validation.json
 /release/hf_dataset_publication.json
+/release/hf_model_publication.json
 /release/manifests/checkpoint_cleanup_plan.json
 
 # Generated training sample plans are reproducible and belong outside Git.

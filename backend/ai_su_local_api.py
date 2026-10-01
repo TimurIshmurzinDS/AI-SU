@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env")
 
 MODEL_REPOSITORY = os.getenv("AI_SU_LOCAL_MODEL", "TimurIshmurzinDS/AI-Su-model-8b")
-MODEL_REVISION = "86e31823a05b23b1bfa236424d7581501d4c2e94"
+MODEL_REVISION = "9a6b22ba349a84627fa415be24245bb917f7a6e6"
 BASE_MODEL = "Qwen/Qwen3-8B"
 BASE_REVISION = "b968826d9c46dd6066d109eabc6255188de91218"
 CONTRACT_VERSION = "v0.3.0"

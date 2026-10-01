@@ -7,7 +7,9 @@ param(
     [switch]$SkipDockerImages,
     [switch]$SkipDependencies,
     [switch]$SkipStart,
-    [switch]$IncludeQgis
+    [switch]$IncludeQgis,
+    [switch]$IncludeLocalModel,
+    [switch]$Production
 )
 
 $ErrorActionPreference = "Stop"
@@ -40,6 +42,21 @@ function Set-EnvValueIfEmpty([string]$Path, [string]$Name, [string]$Value) {
         $content = [regex]::Replace($content, $emptyPattern, "$Name=$Value", 1)
         [System.IO.File]::WriteAllText($Path, $content, [System.Text.UTF8Encoding]::new($false))
     } elseif (-not [regex]::IsMatch($content, $anyPattern)) {
+        [System.IO.File]::AppendAllText(
+            $Path,
+            [Environment]::NewLine + "$Name=$Value" + [Environment]::NewLine,
+            [System.Text.UTF8Encoding]::new($false)
+        )
+    }
+}
+
+function Set-EnvValue([string]$Path, [string]$Name, [string]$Value) {
+    $content = [System.IO.File]::ReadAllText($Path)
+    $anyPattern = "(?m)^" + [regex]::Escape($Name) + "=.*$"
+    if ([regex]::IsMatch($content, $anyPattern)) {
+        $content = [regex]::Replace($content, $anyPattern, "$Name=$Value", 1)
+        [System.IO.File]::WriteAllText($Path, $content, [System.Text.UTF8Encoding]::new($false))
+    } else {
         [System.IO.File]::AppendAllText(
             $Path,
             [Environment]::NewLine + "$Name=$Value" + [Environment]::NewLine,
@@ -85,6 +102,28 @@ function Wait-Http([string]$Url, [int]$Attempts = 45) {
         }
     }
     throw "Service did not become ready: $Url"
+}
+
+function Stop-ManagedProcess([string]$PidPath) {
+    if (-not (Test-Path -LiteralPath $PidPath -PathType Leaf)) { return }
+    $rawPid = [System.IO.File]::ReadAllText($PidPath).Trim()
+    $managedPid = 0
+    if ([int]::TryParse($rawPid, [ref]$managedPid)) {
+        $process = Get-Process -Id $managedPid -ErrorAction SilentlyContinue
+        if ($process) {
+            Stop-Process -Id $managedPid -Force
+            $process.WaitForExit(10000) | Out-Null
+        }
+    }
+    Remove-Item -LiteralPath $PidPath -Force -ErrorAction SilentlyContinue
+}
+
+function Assert-StartedProcess([System.Diagnostics.Process]$Process, [string]$Name) {
+    Start-Sleep -Seconds 2
+    $Process.Refresh()
+    if ($Process.HasExited) {
+        throw "$Name exited during startup. Check the corresponding .runtime log; a stale process may own its port."
+    }
 }
 
 if ($env:OS -ne "Windows_NT") {
@@ -141,6 +180,13 @@ Set-EnvValueIfEmpty $envPath "JWT_SECRET_KEY" (New-UrlSafeSecret 48)
 Set-EnvValueIfEmpty $envPath "CREDENTIAL_ENCRYPTION_KEY" (New-UrlSafeSecret 32)
 Set-EnvValueIfEmpty $envPath "APP_DB_PASSWORD" (New-UrlSafeSecret 32)
 Set-EnvValueIfEmpty $envPath "DWH_DB_PASSWORD" (New-UrlSafeSecret 32)
+if ($IncludeLocalModel) {
+    Set-EnvValue $envPath "AI_SU_LOCAL_ENABLED" "true"
+}
+if ($Production) {
+    Set-EnvValue $envPath "APP_ENV" "production"
+    Set-EnvValue $envPath "REGISTRATION_ENABLED" "false"
+}
 
 $parserRoot = Join-Path $ProjectRoot "AI-For-Energy-parser"
 $parserEnv = Join-Path $parserRoot ".env"
@@ -177,17 +223,40 @@ if (-not $SkipDependencies) {
     Invoke-Checked $venvPython @("-m", "pip", "install", "--upgrade", "pip")
     Invoke-Checked $venvPython @("-m", "pip", "install", "-r", (Join-Path $ProjectRoot "requirements-all.txt"))
 
+    if ($IncludeLocalModel) {
+        Require-Command "nvidia-smi" "Install a supported NVIDIA driver before enabling AI-Su Local."
+        $localModelPython = Join-Path $ProjectRoot ".venv-qlora\Scripts\python.exe"
+        if (-not (Test-Path -LiteralPath $localModelPython -PathType Leaf)) {
+            Invoke-Checked "py" @("-3.12", "-m", "venv", (Join-Path $ProjectRoot ".venv-qlora"))
+        }
+        Invoke-Checked $localModelPython @("-m", "pip", "install", "--upgrade", "pip")
+        Invoke-Checked $localModelPython @("-m", "pip", "install", "-r", (Join-Path $ProjectRoot "requirements-local-model.txt"))
+    }
+
     $npmArguments = if (Test-Path -LiteralPath (Join-Path $ProjectRoot "frontend\package-lock.json")) {
         @("ci")
     } else {
         @("install")
     }
+    $frontendEnv = Join-Path $ProjectRoot "frontend\.env.local"
+    $frontendApiValue = if ($Production) { "" } else { "http://127.0.0.1:8000" }
+    [System.IO.File]::WriteAllText(
+        $frontendEnv,
+        "VITE_API_URL=$frontendApiValue$([Environment]::NewLine)",
+        [System.Text.UTF8Encoding]::new($false)
+    )
     Push-Location (Join-Path $ProjectRoot "frontend")
     try {
         Invoke-Checked "npm.cmd" $npmArguments
+        if ($Production) {
+            Invoke-Checked "npm.cmd" @("run", "build")
+        }
     } finally {
         Pop-Location
     }
+}
+if ($Production -and -not (Test-Path -LiteralPath (Join-Path $ProjectRoot "frontend\dist\index.html") -PathType Leaf)) {
+    throw "Production frontend build is missing. Run without -SkipDependencies first."
 }
 
 & docker volume inspect ai_energy_postgres_data *> $null
@@ -272,14 +341,42 @@ if (-not $SkipStart) {
     $backendErr = Join-Path $RuntimeDirectory "backend.stderr.log"
     $frontendOut = Join-Path $RuntimeDirectory "frontend.stdout.log"
     $frontendErr = Join-Path $RuntimeDirectory "frontend.stderr.log"
-    Start-Process -FilePath $venvPython -ArgumentList @(
+
+    Stop-ManagedProcess (Join-Path $RuntimeDirectory "backend.pid")
+    Stop-ManagedProcess (Join-Path $RuntimeDirectory "frontend.pid")
+    if ($IncludeLocalModel) {
+        Stop-ManagedProcess (Join-Path $RuntimeDirectory "ai-su-local.pid")
+        $localModelPython = Join-Path $ProjectRoot ".venv-qlora\Scripts\python.exe"
+        if (-not (Test-Path -LiteralPath $localModelPython -PathType Leaf)) {
+            throw "AI-Su Local environment is missing. Run without -SkipDependencies first."
+        }
+        $localProcess = Start-Process -FilePath $localModelPython -ArgumentList @(
+            "-m", "uvicorn", "backend.ai_su_local_api:app", "--host", "127.0.0.1", "--port", "8010"
+        ) -WorkingDirectory $ProjectRoot -WindowStyle Hidden -RedirectStandardOutput (Join-Path $RuntimeDirectory "ai-su-local.stdout.log") -RedirectStandardError (Join-Path $RuntimeDirectory "ai-su-local.stderr.log") -PassThru
+        Assert-StartedProcess $localProcess "AI-Su Local"
+        [System.IO.File]::WriteAllText((Join-Path $RuntimeDirectory "ai-su-local.pid"), [string]$localProcess.Id)
+        Wait-Http "http://127.0.0.1:8010/health" 90
+        Invoke-Checked $venvPython @((Join-Path $ProjectRoot "scripts\smoke_ai_su_local.py"))
+    }
+
+    $backendProcess = Start-Process -FilePath $venvPython -ArgumentList @(
         "-m", "uvicorn", "backend.api:app", "--host", "127.0.0.1", "--port", "8000"
-    ) -WorkingDirectory $ProjectRoot -WindowStyle Hidden -RedirectStandardOutput $backendOut -RedirectStandardError $backendErr
-    Start-Process -FilePath "npm.cmd" -ArgumentList @(
-        "run", "dev", "--", "--host", "127.0.0.1"
-    ) -WorkingDirectory (Join-Path $ProjectRoot "frontend") -WindowStyle Hidden -RedirectStandardOutput $frontendOut -RedirectStandardError $frontendErr
+    ) -WorkingDirectory $ProjectRoot -WindowStyle Hidden -RedirectStandardOutput $backendOut -RedirectStandardError $backendErr -PassThru
+    Assert-StartedProcess $backendProcess "Backend"
+    [System.IO.File]::WriteAllText((Join-Path $RuntimeDirectory "backend.pid"), [string]$backendProcess.Id)
+    if (-not $Production) {
+        $frontendProcess = Start-Process -FilePath "npm.cmd" -ArgumentList @(
+            "run", "dev", "--", "--host", "127.0.0.1"
+        ) -WorkingDirectory (Join-Path $ProjectRoot "frontend") -WindowStyle Hidden -RedirectStandardOutput $frontendOut -RedirectStandardError $frontendErr -PassThru
+        Assert-StartedProcess $frontendProcess "Frontend"
+        [System.IO.File]::WriteAllText((Join-Path $RuntimeDirectory "frontend.pid"), [string]$frontendProcess.Id)
+    }
     Wait-Http "http://127.0.0.1:8000/api/ready"
-    Wait-Http "http://127.0.0.1:5173"
+    if ($Production) {
+        Wait-Http "http://127.0.0.1:8000/"
+    } else {
+        Wait-Http "http://127.0.0.1:5173"
+    }
 
     $adminEmail = "admin@ai-energy.local"
     $adminPassword = New-UrlSafeSecret 24
@@ -313,8 +410,8 @@ if (-not $SkipStart) {
 
 Write-Host ""
 Write-Host "AI-For-Energy installation completed." -ForegroundColor Green
-Write-Host "Frontend: http://127.0.0.1:5173"
-Write-Host "Backend:  http://127.0.0.1:8000/docs"
+Write-Host "Frontend: $(if ($Production) { 'http://127.0.0.1:8000' } else { 'http://127.0.0.1:5173' })"
+Write-Host "Backend:  $(if ($Production) { 'http://127.0.0.1:8000/api/ready' } else { 'http://127.0.0.1:8000/docs' })"
 Write-Host "DWH:      localhost:5433"
 Write-Host "App DB:   localhost:5434"
 if ($graphDbStarted) {
@@ -322,6 +419,9 @@ if ($graphDbStarted) {
 }
 if ($IncludeQgis) {
     Write-Host "QGIS:     http://127.0.0.1:8081/qgis-server/"
+}
+if ($IncludeLocalModel) {
+    Write-Host "AI-Su:    http://127.0.0.1:8010/health (CUDA inference verified)"
 }
 Write-Host "Runtime logs: $RuntimeDirectory"
 if (-not $SkipStart) {

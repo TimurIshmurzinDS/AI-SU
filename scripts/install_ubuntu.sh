@@ -7,9 +7,11 @@ graphdb_license_path=""
 environment_file=""
 prompt_environment=0
 include_qgis=0
+include_local_model=0
 skip_docker_images=0
 skip_dependencies=0
 skip_start=0
+production=0
 
 usage() {
   cat <<'EOF'
@@ -21,6 +23,8 @@ Options:
   --env-file FILE          Private environment file (never copied to Git)
   --prompt-env             Paste private .env text; finish with __AI_ENERGY_ENV_END__
   --include-qgis           Build and start the QGIS publication layer
+  --include-local-model    Install and start the CUDA AI-Su Local service
+  --production             Build and serve the frontend from FastAPI
   --skip-docker-images     Do not load optional offline Docker image ZIPs
   --skip-dependencies      Reuse existing Python/Node dependencies
   --skip-start             Install and restore data without starting application processes
@@ -39,6 +43,8 @@ while [[ $# -gt 0 ]]; do
     --env-file) environment_file="$2"; shift 2 ;;
     --prompt-env) prompt_environment=1; shift ;;
     --include-qgis) include_qgis=1; shift ;;
+    --include-local-model) include_local_model=1; shift ;;
+    --production) production=1; shift ;;
     --skip-docker-images) skip_docker_images=1; shift ;;
     --skip-dependencies) skip_dependencies=1; shift ;;
     --skip-start) skip_start=1; shift ;;
@@ -123,6 +129,23 @@ path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 PY
 }
 
+set_env_value() {
+  local path="$1" name="$2" value="$3"
+  python3 - "$path" "$name" "$value" <<'PY'
+from pathlib import Path
+import sys
+path, name, value = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+lines = path.read_text(encoding="utf-8").splitlines()
+for index, line in enumerate(lines):
+    if line.startswith(name + "="):
+        lines[index] = name + "=" + value
+        break
+else:
+    lines.append(name + "=" + value)
+path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+PY
+}
+
 new_secret() {
   openssl rand -base64 "$1" | tr '+/' '-_' | tr -d '=\n'
 }
@@ -160,6 +183,13 @@ set_env_if_empty "$env_path" JWT_SECRET_KEY "$(new_secret 48)"
 set_env_if_empty "$env_path" CREDENTIAL_ENCRYPTION_KEY "$(new_secret 32)"
 set_env_if_empty "$env_path" APP_DB_PASSWORD "$(new_secret 32)"
 set_env_if_empty "$env_path" DWH_DB_PASSWORD "$(new_secret 32)"
+if (( include_local_model == 1 )); then
+  set_env_value "$env_path" AI_SU_LOCAL_ENABLED true
+fi
+if (( production == 1 )); then
+  set_env_value "$env_path" APP_ENV production
+  set_env_value "$env_path" REGISTRATION_ENABLED false
+fi
 
 parser_root="$project_root/AI-For-Energy-parser"
 cp "$env_path" "$parser_root/.env"
@@ -198,17 +228,40 @@ if [[ -d "$snapshot_directory/gis/mapshape" ]]; then
   cp -a "$snapshot_directory/gis/mapshape/." "$project_root/mapshape/"
 fi
 
+frontend_env="$project_root/frontend/.env.local"
+if (( production == 1 )); then
+  printf '%s\n' 'VITE_API_URL=' >"$frontend_env"
+else
+  printf '%s\n' 'VITE_API_URL=http://127.0.0.1:8000' >"$frontend_env"
+fi
+chmod 600 "$frontend_env"
+
 if (( skip_dependencies == 0 )); then
   if [[ ! -x "$project_root/.venv/bin/python" ]]; then
     python3 -m venv "$project_root/.venv"
   fi
   "$project_root/.venv/bin/python" -m pip install --upgrade pip
   "$project_root/.venv/bin/python" -m pip install -r "$project_root/requirements-all.txt"
+  if (( include_local_model == 1 )); then
+    command -v nvidia-smi >/dev/null 2>&1 || { echo "nvidia-smi is required for AI-Su Local" >&2; exit 1; }
+    if [[ ! -x "$project_root/.venv-qlora/bin/python" ]]; then
+      python3 -m venv "$project_root/.venv-qlora"
+    fi
+    "$project_root/.venv-qlora/bin/python" -m pip install --upgrade pip
+    "$project_root/.venv-qlora/bin/python" -m pip install -r "$project_root/requirements-local-model.txt"
+  fi
   if [[ -f "$project_root/frontend/package-lock.json" ]]; then
     (cd "$project_root/frontend" && npm ci)
   else
     (cd "$project_root/frontend" && npm install)
   fi
+  if (( production == 1 )); then
+    (cd "$project_root/frontend" && npm run build)
+  fi
+fi
+if (( production == 1 )) && [[ ! -f "$project_root/frontend/dist/index.html" ]]; then
+  echo "Production frontend build is missing. Run without --skip-dependencies first." >&2
+  exit 1
 fi
 
 if (( skip_docker_images == 0 )); then
@@ -273,17 +326,37 @@ if (( include_qgis == 1 )); then
 fi
 
 if (( skip_start == 0 )); then
-  frontend_env="$project_root/frontend/.env.local"
-  printf '%s\n' 'VITE_API_URL=http://127.0.0.1:8000' >"$frontend_env"
-  chmod 600 "$frontend_env"
-
-  if ! curl --silent --fail http://127.0.0.1:8000/api/health >/dev/null 2>&1; then
-    nohup "$project_root/.venv/bin/python" -m uvicorn backend.api:app \
-      --host 127.0.0.1 --port 8000 \
-      >"$runtime_directory/backend.stdout.log" 2>"$runtime_directory/backend.stderr.log" &
-    echo $! >"$runtime_directory/backend.pid"
+  stop_managed_process() {
+    local pid_file="$1"
+    [[ -f "$pid_file" ]] || return 0
+    local managed_pid
+    managed_pid="$(cat "$pid_file")"
+    if [[ "$managed_pid" =~ ^[0-9]+$ ]] && kill -0 "$managed_pid" 2>/dev/null; then
+      kill "$managed_pid"
+      for _ in $(seq 1 20); do kill -0 "$managed_pid" 2>/dev/null || break; sleep 0.5; done
+      kill -9 "$managed_pid" 2>/dev/null || true
+    fi
+    rm -f "$pid_file"
+  }
+  stop_managed_process "$runtime_directory/backend.pid"
+  stop_managed_process "$runtime_directory/frontend.pid"
+  if (( include_local_model == 1 )); then
+    stop_managed_process "$runtime_directory/ai-su-local.pid"
+    [[ -x "$project_root/.venv-qlora/bin/python" ]] || { echo "AI-Su Local environment is missing" >&2; exit 1; }
+    nohup "$project_root/.venv-qlora/bin/python" -m uvicorn backend.ai_su_local_api:app \
+      --host 127.0.0.1 --port 8010 \
+      >"$runtime_directory/ai-su-local.stdout.log" 2>"$runtime_directory/ai-su-local.stderr.log" &
+    echo $! >"$runtime_directory/ai-su-local.pid"
+    sleep 2
+    kill -0 "$(cat "$runtime_directory/ai-su-local.pid")" 2>/dev/null || { echo "AI-Su Local failed to start" >&2; exit 1; }
   fi
-  if ! curl --silent --fail http://127.0.0.1:5173 >/dev/null 2>&1; then
+  nohup "$project_root/.venv/bin/python" -m uvicorn backend.api:app \
+    --host 127.0.0.1 --port 8000 \
+    >"$runtime_directory/backend.stdout.log" 2>"$runtime_directory/backend.stderr.log" &
+  echo $! >"$runtime_directory/backend.pid"
+  sleep 2
+  kill -0 "$(cat "$runtime_directory/backend.pid")" 2>/dev/null || { echo "Backend failed to start; check whether port 8000 is occupied" >&2; exit 1; }
+  if (( production == 0 )); then
     (cd "$project_root/frontend" && nohup npm run dev -- --host 127.0.0.1 \
       >"$runtime_directory/frontend.stdout.log" 2>"$runtime_directory/frontend.stderr.log" & echo $! >"$runtime_directory/frontend.pid")
   fi
@@ -292,11 +365,23 @@ if (( skip_start == 0 )); then
     [[ $attempt -lt 60 ]] || { echo "Backend readiness check failed" >&2; exit 1; }
     sleep 2
   done
-  for attempt in $(seq 1 60); do
-    if curl --silent --fail http://127.0.0.1:5173 >/dev/null; then break; fi
-    [[ $attempt -lt 60 ]] || { echo "Frontend readiness check failed" >&2; exit 1; }
-    sleep 2
-  done
+  if (( include_local_model == 1 )); then
+    for attempt in $(seq 1 90); do
+      if curl --silent --fail http://127.0.0.1:8010/health >/dev/null; then break; fi
+      [[ $attempt -lt 90 ]] || { echo "AI-Su Local readiness check failed" >&2; exit 1; }
+      sleep 2
+    done
+    "$project_root/.venv/bin/python" "$project_root/scripts/smoke_ai_su_local.py"
+  fi
+  if (( production == 1 )); then
+    curl --silent --fail http://127.0.0.1:8000/ >/dev/null || { echo "Production frontend readiness check failed" >&2; exit 1; }
+  else
+    for attempt in $(seq 1 60); do
+      if curl --silent --fail http://127.0.0.1:5173 >/dev/null; then break; fi
+      [[ $attempt -lt 60 ]] || { echo "Frontend readiness check failed" >&2; exit 1; }
+      sleep 2
+    done
+  fi
 fi
 
 admin_email="admin@ai-energy.local"
@@ -311,11 +396,20 @@ chmod 600 "$credentials_path"
 
 echo
 echo "AI-For-Energy Ubuntu installation completed."
-echo "Frontend: http://127.0.0.1:5173"
-echo "Backend:  http://127.0.0.1:8000/docs"
+if (( production == 1 )); then
+  echo "Frontend: http://127.0.0.1:8000"
+else
+  echo "Frontend: http://127.0.0.1:5173"
+fi
+if (( production == 1 )); then
+  echo "Backend:  http://127.0.0.1:8000/api/ready"
+else
+  echo "Backend:  http://127.0.0.1:8000/docs"
+fi
 echo "DWH:      127.0.0.1:5433"
 echo "App DB:   127.0.0.1:5434"
 (( graphdb_started == 0 )) || echo "GraphDB:  http://127.0.0.1:7201"
 (( include_qgis == 0 )) || echo "QGIS:     http://127.0.0.1:8081/qgis-server/"
+(( include_local_model == 0 )) || echo "AI-Su:    http://127.0.0.1:8010/health (CUDA inference verified)"
 echo "Initial admin credentials: $credentials_path (mode 600)"
 echo "Runtime logs: $runtime_directory"

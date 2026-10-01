@@ -3,6 +3,8 @@ param(
     [string]$DatasetRepository = "TimurIshmurzinDS/AI-Su-dataset",
     [string]$BundleDirectory = "",
     [switch]$IncludeQgis,
+    [switch]$IncludeLocalModel,
+    [switch]$Production,
     [switch]$PromptEnvironment
 )
 
@@ -52,10 +54,15 @@ snapshot_download(
 '@
 & $BootstrapPython -c $downloadCode $DatasetRepository $BundleDirectory
 if ($LASTEXITCODE -ne 0) { throw "The private Hugging Face dataset download failed." }
-$env:HF_TOKEN = $null
 
 $installerArguments = @("-BundleDirectory", $BundleDirectory)
 if ($IncludeQgis) { $installerArguments += "-IncludeQgis" }
+if ($IncludeLocalModel) { $installerArguments += "-IncludeLocalModel" }
+if ($Production) { $installerArguments += "-Production" }
 if ($PromptEnvironment) { $installerArguments += "-PromptEnvironment" }
-& (Join-Path $PSScriptRoot "install_windows.ps1") @installerArguments
+try {
+    & (Join-Path $PSScriptRoot "install_windows.ps1") @installerArguments
+} finally {
+    $env:HF_TOKEN = $null
+}
 

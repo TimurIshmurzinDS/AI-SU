@@ -1,0 +1,92 @@
+[CmdletBinding()]
+param([switch]$IncludeQgis)
+
+$ErrorActionPreference = "Stop"
+$ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$RuntimeDirectory = Join-Path $ProjectRoot ".runtime"
+$EnvPath = Join-Path $ProjectRoot ".env"
+
+if (-not (Test-Path -LiteralPath $EnvPath -PathType Leaf)) {
+    throw "Missing .env. Run bootstrap_windows.ps1 first."
+}
+New-Item -ItemType Directory -Force -Path $RuntimeDirectory | Out-Null
+
+function Get-EnvValue([string]$Name) {
+    $line = Get-Content -LiteralPath $EnvPath | Where-Object {
+        $_ -match ("^" + [regex]::Escape($Name) + "=")
+    } | Select-Object -Last 1
+    if ($null -eq $line) { return "" }
+    return ($line -split "=", 2)[1].Trim()
+}
+
+function Stop-Managed([string]$Name) {
+    $path = Join-Path $RuntimeDirectory "$Name.pid"
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return }
+    $value = [System.IO.File]::ReadAllText($path).Trim()
+    $managedPid = 0
+    if ([int]::TryParse($value, [ref]$managedPid)) {
+        Stop-Process -Id $managedPid -Force -ErrorAction SilentlyContinue
+    }
+    Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+}
+
+function Start-Managed([string]$Name, [string]$Program, [string[]]$Arguments, [string]$WorkingDirectory) {
+    Stop-Managed $Name
+    $process = Start-Process -FilePath $Program -ArgumentList $Arguments `
+        -WorkingDirectory $WorkingDirectory -WindowStyle Hidden `
+        -RedirectStandardOutput (Join-Path $RuntimeDirectory "$Name.stdout.log") `
+        -RedirectStandardError (Join-Path $RuntimeDirectory "$Name.stderr.log") -PassThru
+    Start-Sleep -Seconds 2
+    $process.Refresh()
+    if ($process.HasExited) {
+        throw "$Name failed to start. Inspect .runtime/$Name.stderr.log and check for an occupied port."
+    }
+    [System.IO.File]::WriteAllText((Join-Path $RuntimeDirectory "$Name.pid"), [string]$process.Id)
+}
+
+function Wait-Ready([string]$Url, [int]$Attempts = 60) {
+    for ($i = 1; $i -le $Attempts; $i++) {
+        try {
+            $response = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 3
+            if ($response.StatusCode -lt 400) { return }
+        } catch { Start-Sleep -Seconds 2 }
+    }
+    throw "Readiness check failed: $Url"
+}
+
+& docker compose --env-file $EnvPath -f (Join-Path $ProjectRoot "docker-compose.yml") -p ai-energy-app up -d
+if ($LASTEXITCODE -ne 0) { throw "Application database startup failed." }
+& docker compose --env-file $EnvPath -f (Join-Path $ProjectRoot "AI-For-Energy-parser\docker-compose.dwh.yml") -p ai-energy-dwh up -d
+if ($LASTEXITCODE -ne 0) { throw "DWH startup failed." }
+$license = Join-Path $ProjectRoot "AI-For-Energy-parser\secrets\graphdb.license"
+if (Test-Path -LiteralPath $license -PathType Leaf) {
+    & docker compose --env-file $EnvPath -f (Join-Path $ProjectRoot "AI-For-Energy-parser\docker-compose.graphdb.yml") -p ai-energy-graphdb up -d
+    if ($LASTEXITCODE -ne 0) { throw "GraphDB startup failed." }
+}
+if ($IncludeQgis) {
+    & docker compose --env-file $EnvPath -f (Join-Path $ProjectRoot "docker-compose.qgis.yml") -p ai-energy-qgis up -d
+    if ($LASTEXITCODE -ne 0) { throw "QGIS startup failed." }
+}
+
+$localEnabled = (Get-EnvValue "AI_SU_LOCAL_ENABLED") -match "^(1|true|yes|on)$"
+if ($localEnabled) {
+    $localPython = Join-Path $ProjectRoot ".venv-qlora\Scripts\python.exe"
+    if (-not (Test-Path -LiteralPath $localPython -PathType Leaf)) { throw "Missing .venv-qlora." }
+    Start-Managed "ai-su-local" $localPython @("-m", "uvicorn", "backend.ai_su_local_api:app", "--host", "127.0.0.1", "--port", "8010") $ProjectRoot
+    Wait-Ready "http://127.0.0.1:8010/health" 90
+}
+
+$python = Join-Path $ProjectRoot ".venv\Scripts\python.exe"
+if (-not (Test-Path -LiteralPath $python -PathType Leaf)) { throw "Missing .venv." }
+Start-Managed "backend" $python @("-m", "uvicorn", "backend.api:app", "--host", "127.0.0.1", "--port", "8000") $ProjectRoot
+Wait-Ready "http://127.0.0.1:8000/api/ready"
+
+$production = (Get-EnvValue "APP_ENV").ToLowerInvariant() -eq "production"
+if ($production) {
+    Wait-Ready "http://127.0.0.1:8000/"
+    Write-Host "AI-Su started: http://127.0.0.1:8000" -ForegroundColor Green
+} else {
+    Start-Managed "frontend" "npm.cmd" @("run", "dev", "--", "--host", "127.0.0.1") (Join-Path $ProjectRoot "frontend")
+    Wait-Ready "http://127.0.0.1:5173"
+    Write-Host "AI-Su started: http://127.0.0.1:5173" -ForegroundColor Green
+}

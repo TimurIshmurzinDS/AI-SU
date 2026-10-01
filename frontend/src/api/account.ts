@@ -5,7 +5,7 @@ const CONFIGURED_API_URL =
 
 // Keep the local default while allowing deployments to configure the API.
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-const RESOLVED_API_URL = CONFIGURED_API_URL || API_URL;
+const RESOLVED_API_URL = CONFIGURED_API_URL || (import.meta.env.PROD ? "" : API_URL);
 
 export interface ProfileData {
   id: number;

@@ -1,7 +1,7 @@
 const DEFAULT_API_URL = "http://localhost:8000";
 const API_URL =
   (import.meta.env.VITE_API_URL as string | undefined)?.trim() ||
-  DEFAULT_API_URL;
+  (import.meta.env.PROD ? "" : DEFAULT_API_URL);
 
 interface ForgotPasswordResponse {
   message: string;

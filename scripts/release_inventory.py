@@ -132,7 +132,9 @@ def scan_public_risks(tracked: list[str]) -> tuple[list[dict], list[dict]]:
     for item in tracked:
         path = ROOT / item
         low = item.lower()
-        if low.endswith(".license") or "/secrets/" in f"/{low}":
+        if low.endswith(".license") or (
+            "/secrets/" in f"/{low}" and path.name.casefold() != "readme.md"
+        ):
             secrets.append({"path": item, "type": "TRACKED_LICENSE_OR_SECRET_FILE", "remediation": "remove from public index; preserve locally"})
         if not path.is_file() or path.suffix.lower() not in TEXT_SUFFIXES:
             continue

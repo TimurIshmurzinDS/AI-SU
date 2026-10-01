@@ -26,7 +26,7 @@ from .deterministic_envelope import (
 
 AI_SU_CONTRACT_VERSION = "v0.3.0"
 AI_SU_MODEL_REPOSITORY = "TimurIshmurzinDS/AI-Su-model-8b"
-AI_SU_MODEL_REVISION = "86e31823a05b23b1bfa236424d7581501d4c2e94"
+AI_SU_MODEL_REVISION = "9a6b22ba349a84627fa415be24245bb917f7a6e6"
 AI_SU_EVALUATION_CONTRACT = "2ea1ea0"
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")

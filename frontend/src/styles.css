@@ -1675,6 +1675,8 @@ input {
   font-size: clamp(36px, 4vw, 58px);
   font-weight: 600;
 
+  color: #ffffff;
+
   line-height: 1.07;
 
   letter-spacing: -0.055em;

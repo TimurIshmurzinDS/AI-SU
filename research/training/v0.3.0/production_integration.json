@@ -1,0 +1,11 @@
+{
+  "schema": "ai-su-production-integration/v1",
+  "version": "v0.3.0",
+  "repository": "TimurIshmurzinDS/AI-Su-model-8b",
+  "revision": "9a6b22ba349a84627fa415be24245bb917f7a6e6",
+  "adapter_sha256": "8754444ee4de4a280b368de0b4a401ac695855cc4b3fffdf595a8a785453a5f9",
+  "provider_mode": "optional_cuda",
+  "claude_default": true,
+  "external_fallback_for_explicit_local_request": false,
+  "deployment_smoke_required": true
+}

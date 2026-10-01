@@ -1,7 +1,9 @@
 import os
+from pathlib import Path
 
 from backend.ingestion.routes import router as ingestion_router
 from fastapi import FastAPI, HTTPException, Request, status
+from fastapi.responses import FileResponse
 from sqlalchemy import text
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
@@ -28,10 +30,14 @@ from backend.gis.routes import router as gis_router
 from backend.eo.routes import router as eo_router
 from backend.data_snapshot import read_snapshot
 from backend.source_inventory import source_inventory
+from dotenv import load_dotenv
 
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+load_dotenv(PROJECT_ROOT / ".env")
 APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
 IS_PRODUCTION = APP_ENV == "production"
+FRONTEND_DIST = PROJECT_ROOT / "frontend" / "dist"
 
 
 def _csv_setting(name: str, default: str) -> list[str]:
@@ -157,6 +163,9 @@ def ready():
     tags=["System"],
 )
 def root():
+    frontend_index = FRONTEND_DIST / "index.html"
+    if IS_PRODUCTION and frontend_index.is_file():
+        return FileResponse(frontend_index)
     return {
         "service": "AI-Su API",
         "status": "running",
@@ -176,3 +185,19 @@ def _agent_hub_startup():
 @app.on_event("shutdown")
 def _agent_hub_shutdown():
     stop_agent_scheduler()
+
+
+@app.get("/{frontend_path:path}", include_in_schema=False)
+def production_frontend(frontend_path: str):
+    """Serve the built SPA in production without shadowing any API route."""
+    if not IS_PRODUCTION or not FRONTEND_DIST.is_dir():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    candidate = (FRONTEND_DIST / frontend_path).resolve()
+    dist_root = FRONTEND_DIST.resolve()
+    if candidate.is_file() and candidate.is_relative_to(dist_root):
+        return FileResponse(candidate)
+    if frontend_path.startswith("api/") or frontend_path in {
+        "docs", "redoc", "openapi.json"
+    }:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    return FileResponse(FRONTEND_DIST / "index.html")
