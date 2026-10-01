@@ -432,6 +432,7 @@ def decision(
             user_id=current_user.id,
             thread_id=thread_id,
             runtime=runtime,
+            synthesis_provider=payload.model_provider,
         )
 
         set_thread_title_if_default(

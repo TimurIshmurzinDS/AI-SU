@@ -18,7 +18,7 @@ The platform supports:
 - topology and source-backed semantic relations in GraphDB;
 - physical geometry, representative points, EO analysis zones, and QGIS publication;
 - Sentinel-2 catalogue and bounded NDWI workflows where suitable imagery is available;
-- an evidence pipeline and a Claude-backed production Decision Agent;
+- an evidence pipeline with Claude by default and an optional AI-Su Local evidence synthesizer;
 - dashboards, a Data Lake catalogue, a knowledge-graph viewer, an application map, analytics, and automation controls.
 
 The application scope is basin-first. National or global records may be retained as context or reference data, but they do not enter the application layer unless their basin membership or entity link is supported by evidence.
@@ -38,7 +38,7 @@ flowchart TD
     G --> E
     O --> E
     E --> A[Requirements, sufficiency, conflict analysis]
-    A --> L[Claude production synthesis]
+    A --> L[Claude or optional AI-Su Local synthesis]
     L --> V[Deterministic envelope and claim validation]
     V --> U[FastAPI + React application]
 ```
@@ -88,7 +88,7 @@ Important constraints:
 
 ## LLM provider
 
-All application LLM features are Claude-only: both Decision Agent and Data Digest use the server-side Anthropic configuration. The backend owns retrieval, calculations, sufficiency and identifiers; Claude only synthesizes bounded evidence or deterministic metrics. If Claude is unavailable, Data Digest returns a deterministic fallback instead of starting a local model. The trained AI-Su Qwen3-8B QLoRA adapter remains a separate research/Hugging Face artifact and is not connected to or downloaded by the application deployment.
+Claude remains the default production model and the Data Digest provider. Decision Agent can optionally use the independently evaluated AI-Su v0.3.0 adapter for the bounded evidence-synthesis stage; Claude still plans retrieval and is the explicit fallback if local inference is unavailable or violates the response schema. The backend owns retrieval, calculations, sufficiency, identifiers and the authoritative decision. The base installer does not download or load local model weights.
 
 ## Installation
 
@@ -100,13 +100,13 @@ All application LLM features are Claude-only: both Decision Agent and Data Diges
 - GraphDB licensing supplied locally when required by the selected image;
 - PowerShell 5.1 or newer on Windows, or Ubuntu 22.04/24.04 with `sudo` access.
 
-No GPU, Ollama, local model weights, CUDA, PyTorch, Transformers or PEFT installation is required for the application deployment.
+No GPU, Ollama, local model weights, CUDA, PyTorch, Transformers or PEFT installation is required for the default Claude deployment.
 
 The automated installers are intended for a local or loopback-bound demo host. They do not make the deployment internet-safe and they never invent a GraphDB licence or an Anthropic key.
 
 ### From a private GitHub clone: download everything and deploy
 
-The release data is downloaded from the private Hugging Face dataset repository. The approved bundle includes the DWH/KG snapshots, GIS/QGIS files, OCR language data and the authorized GraphDB licence. It does not download the research model. Git authenticates through the configured Git credential manager; the bootstrap asks for a Hugging Face read token if `HF_TOKEN` is not already set. Neither token is written to the repository.
+The release data is downloaded from the private Hugging Face dataset repository. The approved bundle includes the DWH/KG snapshots, GIS/QGIS files, OCR language data and the authorized GraphDB licence. It does not download the optional AI-Su model. Git authenticates through the configured Git credential manager; the bootstrap asks for a Hugging Face read token if `HF_TOKEN` is not already set. Neither token is written to the repository.
 
 Windows PowerShell (after installing Git, Python 3.12, Node.js LTS and Docker Desktop):
 
@@ -230,6 +230,35 @@ npm install
 npm run dev
 ```
 
+#### Optional AI-Su Local v0.3.0
+
+AI-Su Local is opt-in and requires an NVIDIA CUDA GPU, access to the private
+`TimurIshmurzinDS/AI-Su-model-8b` repository, and enough disk space for the pinned
+`Qwen/Qwen3-8B` base model. It is not started by the normal installer. Set
+`AI_SU_LOCAL_ENABLED=true` and `HF_TOKEN` in the ignored `.env`, then start the
+isolated inference process.
+
+Windows PowerShell:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start_ai_su_local.ps1 -Install
+```
+
+Ubuntu:
+
+```bash
+chmod +x scripts/start_ai_su_local.sh && ./scripts/start_ai_su_local.sh --install
+```
+
+Keep that process running, restart the backend, and select `AI-Su Local` in the
+Agent composer. The first explicit start downloads the pinned base model and
+adapter into `AI_SU_MODEL_CACHE`; normal application startup never does. The
+local model receives only a bounded alias-based evidence view, uses greedy
+generation with thinking disabled and a 128-token output limit, and cannot
+override the backend sufficiency decision. If inference is unavailable or its
+JSON fails the single strict-format retry, the same request is synthesized by
+Claude and the fallback is recorded in report metadata.
+
 #### Parser
 
 ```powershell
@@ -254,6 +283,7 @@ See the [parser README](AI-For-Energy-parser/README.md) before running any `appl
 | Application PostgreSQL | `localhost:5434` | `docker-compose.yml` |
 | GraphDB | `http://localhost:7201` | `AI-For-Energy-parser/docker-compose.graphdb.yml` |
 | QGIS gateway | `http://localhost:8081/qgis-server/` | `docker-compose.qgis.yml` |
+| AI-Su Local (optional) | `http://127.0.0.1:8010` | `scripts/start_ai_su_local.*` |
 
 ## Configuration
 
@@ -297,7 +327,7 @@ Before DNS cutover:
 
 ## Research model and dataset
 
-The separately published research candidate adapts `Qwen/Qwen3-8B` with QLoRA for evidence-conditioned semantic response generation. Release v0.3.0 uses bounded aliases in the model target while the backend rebuilds authoritative identifiers deterministically. This addresses a structural failure observed in earlier experiments where copying long opaque IDs caused autoregressive degeneration. The adapter is not part of the application installer or runtime.
+The separately published research candidate adapts `Qwen/Qwen3-8B` with QLoRA for evidence-conditioned semantic response generation. Release v0.3.0 uses bounded aliases in the model target while the backend rebuilds authoritative identifiers deterministically. It passed the independent FINAL gate at 98.53% system answer accuracy, 99.71% model-owned quality, 100% faithfulness, with zero parse errors and zero alias violations. It is now available as an optional, isolated evidence-synthesis runtime; it is still excluded from the base installer and never replaces backend retrieval or sufficiency logic.
 
 The model is trained to reason over supplied evidence, not to memorize authoritative hydrological facts. Research configs, builders, evaluation code, response contracts, and compact manifests live under `research/` and `scripts/`.
 

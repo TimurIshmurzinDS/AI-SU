@@ -211,12 +211,20 @@ def create_decision_report(
     user_id: int | None = None,
     thread_id: int | None = None,
     runtime: Any | None = None,
+    synthesis_provider: str = "claude",
 ) -> dict[str, Any]:
     generated_at = datetime.now(
         ALMATY_TZ
     )
 
-    pipeline = DecisionPipeline(runtime=runtime)
+    pipeline = (
+        DecisionPipeline(runtime=runtime)
+        if synthesis_provider == "claude"
+        else DecisionPipeline(
+            runtime=runtime,
+            synthesis_provider=synthesis_provider,
+        )
+    )
 
     try:
         result = pipeline.run(
@@ -283,9 +291,11 @@ def create_decision_report(
             },
             agent_name="Decision Agent",
             provider=("dwh" if metadata.get("llm_usage") == "none_deterministic_path"
-                      else getattr(pipeline.runtime, "provider", "anthropic")),
+                      else (metadata.get("synthesis") or {}).get("provider_effective")
+                      or getattr(pipeline.runtime, "provider", "anthropic")),
             model=(None if metadata.get("llm_usage") == "none_deterministic_path"
-                   else pipeline.runtime.model),
+                   else (metadata.get("synthesis") or {}).get("model")
+                   or pipeline.runtime.model),
             trigger_type="manual",
             status="completed",
             source_refs=_source_refs(

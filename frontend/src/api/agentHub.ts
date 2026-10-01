@@ -115,6 +115,17 @@ export interface AgentStatus {
     model: string | null;
     sdk_version?: string | null;
   };
+  decision_models: {
+    default: "claude";
+    options: Array<{
+      id: "claude" | "ai_su_local";
+      label: string;
+      configured: boolean;
+      available: boolean;
+      model: string | null;
+      contract_version?: string;
+    }>;
+  };
 }
 
 export interface AutomationSchedule {
@@ -248,6 +259,7 @@ export const agentHubApi = {
     question: string,
     threadId?: number | null,
     title?: string,
+    modelProvider: "claude" | "ai_su_local" = "claude",
   ) =>
     request<AgentReport>(
       "/api/agent-hub/decision",
@@ -258,6 +270,8 @@ export const agentHubApi = {
           title: title || null,
           thread_id:
             threadId || null,
+          model_provider:
+            modelProvider,
         }),
       },
     ),

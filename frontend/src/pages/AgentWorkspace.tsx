@@ -28,6 +28,10 @@ type AgentMode =
   | "decision"
   | "data_digest";
 
+type DecisionModel =
+  | "claude"
+  | "ai_su_local";
+
 type ReportFilter =
   | "all"
   | "decision"
@@ -1376,6 +1380,15 @@ export default function AgentWorkspace() {
     "decision",
   );
 
+  const [decisionModel, setDecisionModel] = useState<DecisionModel>(() => {
+    const stored = localStorage.getItem("ai-su:decision-model");
+    return stored === "ai_su_local" ? "ai_su_local" : "claude";
+  });
+
+  useEffect(() => {
+    localStorage.setItem("ai-su:decision-model", decisionModel);
+  }, [decisionModel]);
+
   const [
     reportFilter,
     setReportFilter,
@@ -2064,6 +2077,8 @@ export default function AgentWorkspace() {
       await agentHubApi.decision(
         value,
         threadId,
+        undefined,
+        decisionModel,
       );
 
       await refreshAfterRun(
@@ -2744,11 +2759,28 @@ export default function AgentWorkspace() {
                   />
 
                   <div className="aw-composer-footer">
-                    <span>
-                      {tr(
-                        "sendHint",
-                      )}
-                    </span>
+                    <div className="aw-model-controls">
+                      <label htmlFor="aw-decision-model">Model</label>
+                      <select
+                        id="aw-decision-model"
+                        value={decisionModel}
+                        disabled={loading}
+                        onChange={(event) => setDecisionModel(event.target.value as DecisionModel)}
+                      >
+                        {(status?.decision_models?.options || [
+                          { id: "claude", label: "Claude", configured: true, available: true, model: null },
+                        ]).map((option) => (
+                          <option
+                            key={option.id}
+                            value={option.id}
+                            disabled={!option.configured || !option.available}
+                          >
+                            {option.label}{!option.available ? " (offline)" : ""}
+                          </option>
+                        ))}
+                      </select>
+                      <span>{tr("sendHint")}</span>
+                    </div>
 
                     <button
                       className="aw-primary-button"

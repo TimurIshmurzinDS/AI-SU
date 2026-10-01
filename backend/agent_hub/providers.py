@@ -442,6 +442,13 @@ def provider_status() -> dict[str, Any]:
     except Exception:
         pass
 
+    from .ai_su_local import local_status
+
+    ai_su = local_status()
+    ai_su["planner_provider"] = "anthropic"
+    ai_su["available"] = bool(ai_su.get("available") and anthropic_configured)
+    ai_su["configured"] = bool(ai_su.get("configured") and anthropic_configured)
+
     return {
         "decision_agent": {
             "provider": "anthropic",
@@ -454,5 +461,22 @@ def provider_status() -> dict[str, Any]:
             "configured": anthropic_configured,
             "model": anthropic_model or None,
             "sdk_version": anthropic_sdk,
+        },
+        "decision_models": {
+            "default": "claude",
+            "options": [
+                {
+                    "id": "claude",
+                    "label": "Claude",
+                    "configured": anthropic_configured,
+                    "available": anthropic_configured,
+                    "model": anthropic_model or None,
+                },
+                {
+                    "id": "ai_su_local",
+                    "label": "AI-Su Local",
+                    **ai_su,
+                },
+            ],
         },
     }

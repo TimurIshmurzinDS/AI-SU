@@ -697,6 +697,29 @@
   opacity: 0.45;
 }
 
+.aw-model-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 11px;
+}
+
+.aw-model-controls label,
+.aw-model-controls span {
+  opacity: 0.55;
+}
+
+.aw-model-controls select {
+  max-width: 180px;
+  padding: 6px 9px;
+  border: 1px solid var(--aw-border);
+  border-radius: 8px;
+  background: var(--aw-soft);
+  color: inherit;
+  font: inherit;
+}
+
 .aw-primary-button {
   padding: 8px 15px;
   border: 0;

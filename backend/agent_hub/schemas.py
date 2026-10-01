@@ -18,6 +18,10 @@ class DecisionRequest(BaseModel):
         default=None,
         ge=1,
     )
+    model_provider: Literal[
+        "claude",
+        "ai_su_local",
+    ] = "claude"
 
 
 class DigestRequest(BaseModel):

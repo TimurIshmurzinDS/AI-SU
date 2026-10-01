@@ -3023,9 +3023,15 @@ class DecisionPipeline:
     There is deliberately NO open-ended Claude tool loop.
     """
 
-    def __init__(self, runtime: Any | None = None) -> None:
+    def __init__(
+        self,
+        runtime: Any | None = None,
+        *,
+        synthesis_provider: str = "claude",
+    ) -> None:
         model = os.getenv("CLAUDE_MODEL", "").strip()
         self.runtime = runtime or AnthropicRuntime(model=model)
+        self.synthesis_provider = synthesis_provider
         self.decision_planner = (
             DecisionPlanner(
                 self.runtime
@@ -3226,12 +3232,37 @@ class DecisionPipeline:
             "claim_evidence_links": [],
         }
 
-        report, synthesis_meta = (
-            self.synthesizer.synthesize(
+        if self.synthesis_provider == "ai_su_local":
+            from .ai_su_local import AiSuEvidenceSynthesizer
+
+            try:
+                report, synthesis_meta = AiSuEvidenceSynthesizer().synthesize(
+                    question=question,
+                    evidence=evidence,
+                    authoritative_decision=coverage.decision,
+                )
+            except Exception as exc:
+                report, synthesis_meta = self.synthesizer.synthesize(
+                    question=question,
+                    evidence=evidence,
+                )
+                synthesis_meta = {
+                    **synthesis_meta,
+                    "provider_requested": "ai_su_local",
+                    "provider_effective": "anthropic",
+                    "fallback_reason": type(exc).__name__,
+                    "fallback_visible": True,
+                }
+        else:
+            report, synthesis_meta = self.synthesizer.synthesize(
                 question=question,
                 evidence=evidence,
             )
-        )
+            synthesis_meta = {
+                **synthesis_meta,
+                "provider_requested": "claude",
+                "provider_effective": "anthropic",
+            }
         report = enforce_authoritative_decision(report, coverage.decision)
         if volume_requested:
             report = enforce_authoritative_decision(
