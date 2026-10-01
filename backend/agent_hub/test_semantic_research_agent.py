@@ -20,6 +20,7 @@ from backend.agent_hub.semantic_query_engine import (
     _postcondition,
 )
 from backend.agent_hub.semantic_similarity import cosine_rank
+from backend.agent_hub.decision_pipeline import _ili_discharge_dynamics_summary
 
 
 def test_catalog_is_machine_readable_and_read_only_by_construction():
@@ -123,3 +124,27 @@ def test_cosine_index_is_candidate_ranking_not_identity():
     hits = cosine_rank("Или", ["Иле", "Шилик", "Каратал"], threshold=0.0)
     assert hits[0].value == "Иле"
     assert 0.0 <= hits[0].cosine_score <= 1.0
+
+
+def test_natural_ili_discharge_change_question_has_deterministic_fallback(monkeypatch):
+    monkeypatch.setattr(
+        "backend.agent_hub.decision_pipeline.run_readonly_sql",
+        lambda *_args, **_kwargs: {
+            "row_count": 1,
+            "rows": [{
+                "month_start": "2024-01-01",
+                "unit": "m3/s",
+                "observation_count": 31,
+                "station_count": 1,
+                "average_discharge": 420.0,
+                "minimum_discharge": 390.0,
+                "maximum_discharge": 450.0,
+            }],
+        },
+    )
+    result = _ili_discharge_dynamics_summary(
+        "как менялся расход воды в Или за 3 года (2024-2026)"
+    )
+    assert result is not None
+    assert result["metadata"]["retrieval"] == "deterministic_ili_discharge_dynamics"
+    assert "420.0" in result["report"]
