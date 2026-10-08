@@ -283,13 +283,26 @@ def _specialized_fact_counts() -> dict[str, int]:
 def _eo_registry_metrics() -> dict[str, int]:
     payload = _read_json(EO_COVERAGE)
     summary = payload.get("summary") or {}
+    try:
+        from backend.eo.catalog import catalog as eo_catalog
+        scenes = eo_catalog.list("scenes", limit=500)
+        observations = eo_catalog.list("observations", limit=500)
+        artifacts = {row.get("derived_artifact_id") for row in observations if row.get("derived_artifact_id")}
+        ready_entities = {row.get("canonical_entity_id") for row in observations if row.get("canonical_entity_id")}
+        scene_count = len(scenes)
+        scene_asset_count = sum(len(scene.get("assets") or {}) for scene in scenes)
+    except Exception:
+        scene_count = int(summary.get("entities_with_scene") or 0)
+        scene_asset_count = scene_count
+        artifacts = set()
+        ready_entities = set()
     return {
         "raw_catalog_assets": 0,
         "basin_aoi_assets": 0,
-        "eo_ready_entities": int(summary.get("eo_ready_entities") or 0),
-        "scene_discoveries": int(summary.get("eo_ready_entities_with_bounded_discovery") or 0),
-        "scene_assets": int(summary.get("entities_with_scene") or 0),
-        "derived_artifacts": int(summary.get("derived_artifacts") or 0),
+        "eo_ready_entities": max(len(ready_entities), int(summary.get("eo_ready_entities") or 0)),
+        "scene_discoveries": max(scene_count, int(summary.get("eo_ready_entities_with_bounded_discovery") or 0)),
+        "scene_assets": max(scene_asset_count, int(summary.get("entities_with_scene") or 0)),
+        "derived_artifacts": max(len(artifacts), int(summary.get("derived_artifacts") or 0)),
         "validated_results": int(summary.get("reference_validated_entities") or 0),
     }
 

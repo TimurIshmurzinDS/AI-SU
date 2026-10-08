@@ -1,0 +1,36 @@
+AI-For-Energy / AI-Su — требования к API и ключам для спутникового импорта
+Дата: 2026-10-08
+
+1. Локальный импорт GeoTIFF/COG/JP2/STAC JSON
+Внешний API и ключи не требуются. Нужны только доступ к приложению и роль platform admin для загрузки и запуска обработки.
+
+2. Поиск сцен Copernicus Data Space
+Используется публичный STAC endpoint:
+https://stac.dataspace.copernicus.eu/v1
+API key для поиска metadata не требуется.
+
+3. Чтение каналов Sentinel-2 из CDSE S3
+Для реальной обработки удалённых B03/B08/SCL нужны S3 credentials учётной записи Copernicus Data Space Ecosystem. Их следует создать/получить в CDSE и записать только на сервере в ignored .env или secret store:
+
+EO_PROVIDER_ENABLED=true
+EO_PROVIDER=copernicus_stac
+CDSE_STAC_URL=https://stac.dataspace.copernicus.eu/v1
+CDSE_S3_ENDPOINT=eodata.dataspace.copernicus.eu
+CDSE_S3_ACCESS_KEY=<server-side access key>
+CDSE_S3_SECRET_KEY=<server-side secret key>
+
+Значения ключей нельзя передавать во frontend, localStorage, API response, командную строку, Git или отчёты. Текущая реализация читает их server-side и передаёт только в scoped rasterio.Env.
+
+4. Внутренние сервисы проекта
+- PostgreSQL DWH должен быть доступен по штатной DWH_DATABASE_URL для публикации аналитических строк.
+- GraphDB нужен для компактного provenance graph. Если GraphDB выключен, расчёт и DWH/CSV остаются рабочими, а графовая публикация получает честный PARTIAL и может быть повторена reconciliation.
+- QGIS API key не требуется: карта использует существующий авторизованный GeoJSON/Leaflet transport; статический QGIS project автоматически не изменяется.
+
+5. Что НЕ требуется
+- Sentinel Hub;
+- Google Earth Engine;
+- платный EO-провайдер;
+- LLM API для расчёта NDWI;
+- НИСВР / qazsu.gov.kz.
+
+Текущий локальный live smoke уже выполнился с настроенным CDSE доступом. Для переноса на другой сервер достаточно заново задать перечисленные server-side переменные; реальные значения из текущего окружения в этот файл намеренно не скопированы.

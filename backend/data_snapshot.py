@@ -19,11 +19,15 @@ def _manifest_count() -> int:
 
 
 def _eo_count() -> int:
-    path = PARSER_ROOT / "storage" / "bronze" / "eo_scenes" / "catalog.json"
     try:
-        return len(json.loads(path.read_text(encoding="utf-8")).get("scenes", {}))
-    except (OSError, ValueError, TypeError):
-        return 0
+        from backend.eo.catalog import catalog
+        return len(catalog.list("scenes", limit=500))
+    except (OSError, ValueError, TypeError, ImportError):
+        path = PARSER_ROOT / "storage" / "bronze" / "eo_scenes" / "catalog.json"
+        try:
+            return len(json.loads(path.read_text(encoding="utf-8")).get("scenes", {}))
+        except (OSError, ValueError, TypeError):
+            return 0
 
 
 def _normalized_count() -> int:

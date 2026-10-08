@@ -24,6 +24,9 @@ const kk = {
     error: "Қате",
     currentSession: "Ағымдағы сессия",
     close: "Жабу",
+    loadError: "Деректерді жүктеу мүмкін болмады.",
+    enabled: "Қосулы",
+    disabled: "Өшірулі",
   },
 
   nav: {
@@ -31,6 +34,7 @@ const kk = {
     automationSection: "АВТОМАТТАНДЫРУ",
     dashboard: "Басқару панелі",
     dataLake: "Energy Data Lake",
+    map: "Карта",
     agents: "AI агенттері",
     analytics: "Аналитика",
     automation: "Автоматтандыру",
@@ -46,9 +50,20 @@ const kk = {
 
   userMenu: {
     profile: "Профиль",
+    openAccount: "Есептік жазбаны ашу",
     settings: "Баптаулар",
+    themeAndSettings: "Тақырып пен параметрлер",
     signOut: "Шығу",
+    endSession: "Сеансты аяқтау",
+    ariaLabel: "Пайдаланушы мәзірі",
     defaultUser: "AI-Su пайдаланушысы",
+  },
+
+  themeToggle: {
+    enableDark: "Қараңғы тақырыпты қосу",
+    enableLight: "Ашық тақырыпты қосу",
+    dark: "Қараңғы тақырып",
+    light: "Ашық тақырып",
   },
 
   auth: {
@@ -154,6 +169,8 @@ const kk = {
     phone: "Телефон",
     userId: "Пайдаланушы ID",
     fullName: "Толық аты-жөні",
+    loading: "Профиль жүктелуде...",
+    defaultUser: "AI-Su пайдаланушысы",
 
     saveSuccess: "Профиль сәтті сақталды.",
     loadError: "Профиль деректерін жүктеу мүмкін болмады.",
@@ -179,6 +196,23 @@ const kk = {
         "Провайдерді, атауды және API кілтті көрсету қажет.",
       saveError: "Credential сақтау мүмкін болмады.",
       deleteError: "Credential жою мүмкін болмады.",
+    },
+    security: {
+      title: "Қауіпсіздік",
+      description: "Есептік жазба құпиясөзін өзгерту.",
+      change: "Құпиясөзді өзгерту",
+      current: "Ағымдағы құпиясөз",
+      currentPlaceholder: "Ағымдағы құпиясөзді енгізіңіз",
+      next: "Жаңа құпиясөз",
+      nextPlaceholder: "Кемінде 12 таңба",
+      confirm: "Жаңа құпиясөзді растаңыз",
+      confirmPlaceholder: "Жаңа құпиясөзді қайталаңыз",
+      save: "Құпиясөзді сақтау",
+      tooShort: "Жаңа құпиясөз кемінде 12 таңбадан тұруы керек.",
+      mismatch: "Жаңа құпиясөз бен растау сәйкес келмейді.",
+      same: "Жаңа құпиясөз ағымдағы құпиясөзден өзгеше болуы керек.",
+      changed: "Құпиясөз сәтті өзгертілді.",
+      changeError: "Құпиясөзді өзгерту мүмкін болмады.",
     },
   },
 
@@ -221,6 +255,10 @@ const kk = {
       sessions: "Белсенді сессиялар",
       sessionsDescription:
         "JWT сессияларын басқару",
+      currentPlaceholder: "Ағымдағы құпиясөз",
+      newPlaceholder: "Жаңа құпиясөз (кемінде 12 таңба)",
+      changed: "Құпиясөз өзгертілді",
+      changeError: "Құпиясөзді өзгерту мүмкін болмады",
     },
 
     integrations: {
@@ -230,6 +268,18 @@ const kk = {
       aiProvidersDescription:
         "Anthropic Claude",
       credentialsProfile: "Профильдегі credentials",
+      agentModelTitle: "AI агенттерінің моделі",
+      agentModelDescription: "Провайдер, жоба немесе жеке кілт және қолжетімді модель",
+      projectCredential: "Жоба кілті (.env)",
+      getModels: "Модельдерді алу",
+      modelId: "Модель ID",
+      llmReady: "LLM қосылған",
+      llmAuthError: "LLM провайдерінде авторизация қатесі. Баптаулардағы API кілтін тексеріңіз.",
+      modelUnavailable: "Кілт қабылданды, бірақ таңдалған модель қолжетімсіз. Модельдер тізімін алып, қолжетімді модельді таңдаңыз.",
+      credentialSource: "кілт көзі",
+      personal: "жеке",
+      project: "жоба .env",
+      modelsError: "Модельдерді алу мүмкін болмады",
     },
 
     platform: {

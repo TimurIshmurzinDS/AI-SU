@@ -109,6 +109,14 @@ const AGENT_WORKSPACE_I18N = {
     sufficiency: "Достаточность",
     retrievalTrace: "Маршрут получения данных",
     evidenceItems: "элементов evidence",
+    evidence: "Доказательства",
+    conflict: "Конфликт",
+    scientificTrace: "Утверждения → доказательства → вычисления → источники",
+    supportNotice: "PARTIALLY_SUPPORTED подтверждает корректность ссылок на доказательства, но не проверяет смысл утверждения автоматически.",
+    computation: "Вычисление",
+    source: "источник",
+    notSpecified: "не указан",
+    records: "записей",
   },
   kk: {
     eyebrowAgents: "AI Agents",
@@ -174,6 +182,14 @@ const AGENT_WORKSPACE_I18N = {
     sufficiency: "Жеткіліктілік",
     retrievalTrace: "Деректерді алу бағыты",
     evidenceItems: "evidence элементі",
+    evidence: "Дәлелдер",
+    conflict: "Қайшылық",
+    scientificTrace: "Тұжырымдар → дәлелдер → есептеулер → дереккөздер",
+    supportNotice: "PARTIALLY_SUPPORTED дәлелдерге сілтемелердің дұрыстығын растайды, бірақ тұжырым мағынасын автоматты түрде тексермейді.",
+    computation: "Есептеу",
+    source: "дереккөз",
+    notSpecified: "көрсетілмеген",
+    records: "жазба",
   },
   en: {
     eyebrowAgents: "AI Agents",
@@ -239,6 +255,14 @@ const AGENT_WORKSPACE_I18N = {
     sufficiency: "Sufficiency",
     retrievalTrace: "Retrieval route",
     evidenceItems: "evidence items",
+    evidence: "Evidence",
+    conflict: "Conflict",
+    scientificTrace: "Claims → evidence → computations → sources",
+    supportNotice: "PARTIALLY_SUPPORTED validates evidence references but does not automatically verify the meaning of a claim.",
+    computation: "Computation",
+    source: "source",
+    notSpecified: "not specified",
+    records: "records",
   },
 } as const;
 
@@ -1010,7 +1034,7 @@ function EvidenceTrace({
           <strong>{String(coverage?.["decision"] || "—")}</strong>
         </div>
         <div>
-          <span>Evidence</span>
+          <span>{tr("evidence")}</span>
           <strong>{evidenceItems.length} {tr("evidenceItems")}</strong>
         </div>
       </div>
@@ -1028,25 +1052,25 @@ function EvidenceTrace({
 
       {!!conflicts.length && <div className="aw-coverage-grid">
         {conflicts.map((item) => <div key={String(item["conflict_id"])}>
-          <strong>Конфликт: {String(item["conflict_type"] || "")}</strong>
+          <strong>{tr("conflict")}: {String(item["conflict_type"] || "")}</strong>
           <span>{String(item["requirement_id"])} · {String(item["resolution_status"] || "UNRESOLVED")}</span>
         </div>)}
       </div>}
 
       {!!claims.length && <details className="aw-scientific-trace">
-        <summary>Утверждения → доказательства → вычисления → источники</summary>
-        <small>PARTIALLY_SUPPORTED подтверждает корректность ссылок на evidence, но не является автоматической проверкой смысла утверждения.</small>
+        <summary>{tr("scientificTrace")}</summary>
+        <small>{tr("supportNotice")}</small>
         {claims.map((claim) => {
           const ids = Array.isArray(claim["evidence_ids"]) ? claim["evidence_ids"] as string[] : [];
           const computation = computations.find((item) => item["computation_id"] === claim["computation_id"]);
           return <div className="aw-claim-trace" key={String(claim["claim_id"])}>
             <strong>{String(claim["text"] || "")}</strong>
             <small>{String(claim["epistemic_type"] || "INTERPRETED")} · {String(claim["support_status"] || "UNSUPPORTED")}</small>
-            {computation && <p>Вычисление: {String(computation["operation"])} = {String(computation["output_value"])} {String(computation["unit"] || "")} · {String(computation["computation_id"])}</p>}
+            {computation && <p>{tr("computation")}: {String(computation["operation"])} = {String(computation["output_value"])} {String(computation["unit"] || "")} · {String(computation["computation_id"])}</p>}
             {ids.map((id) => {
               const item = evidenceById.get(id);
               const range = item?.["time_range"] as Record<string, unknown> | undefined;
-              return <p key={id}>{id} · {String(item?.["store"] || "")} · источник: {String(item?.["source_id"] || "не указан")}{range?.["start"] ? ` · ${String(range["start"])} — ${String(range["end"] || "?")}` : ""}</p>;
+              return <p key={id}>{id} · {String(item?.["store"] || "")} · {tr("source")}: {String(item?.["source_id"] || tr("notSpecified"))}{range?.["start"] ? ` · ${String(range["start"])} — ${String(range["end"] || "?")}` : ""}</p>;
             })}
           </div>;
         })}
@@ -1062,7 +1086,7 @@ function EvidenceTrace({
             </div>
             <p>{String(step["goal"] || "")}</p>
             <small>
-              {Number(step["records_retrieved"] || 0)} records · {Number(step["evidence_count"] || 0)} evidence
+              {Number(step["records_retrieved"] || 0)} {tr("records")} · {Number(step["evidence_count"] || 0)} {tr("evidence")}
             </small>
           </li>
         ))}

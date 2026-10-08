@@ -14,6 +14,7 @@ import {
   type AutomationRun,
   type AutomationSchedule,
 } from "../api/agentHub";
+import { satelliteApi } from "../api/satellite";
 
 
 const AUTOMATION_I18N = {
@@ -57,6 +58,10 @@ const AUTOMATION_I18N = {
     runStatus: "Статус",
     returnCode: "Код возврата",
     report: "Отчет",
+    satelliteRuns: "Обработка спутниковых данных",
+    retrySatellite: "Повторить публикацию",
+    source: "Источник",
+    stage: "Этап / прогресс",
   },
   kk: {
     title: "Автоматтандыру",
@@ -98,6 +103,10 @@ const AUTOMATION_I18N = {
     runStatus: "Күй",
     returnCode: "Қайтару коды",
     report: "Есеп",
+    satelliteRuns: "Спутниктік деректерді өңдеу",
+    retrySatellite: "Жариялауды қайталау",
+    source: "Дереккөз",
+    stage: "Кезең / орындалу",
   },
   en: {
     title: "Automation",
@@ -139,6 +148,10 @@ const AUTOMATION_I18N = {
     runStatus: "Status",
     returnCode: "Return code",
     report: "Report",
+    satelliteRuns: "Satellite processing",
+    retrySatellite: "Retry publication",
+    source: "Source",
+    stage: "Stage / progress",
   },
 } as const;
 
@@ -147,8 +160,8 @@ const box:
   CSSProperties = {
     border:
       "1px solid var(--app-border, rgba(127,127,127,.22))",
-    borderRadius: 14,
-    padding: 16,
+    borderRadius: 5,
+    padding: 18,
     background:
       "var(--app-surface, var(--card, rgba(127,127,127,.04)))",
     color:
@@ -158,7 +171,7 @@ const box:
 const inputStyle:
   CSSProperties = {
     width: "100%",
-    borderRadius: 9,
+    borderRadius: 3,
     border:
       "1px solid var(--app-border, rgba(127,127,127,.28))",
     background:
@@ -232,6 +245,7 @@ export default function Automation() {
     useState<
       AutomationRun[]
     >([]);
+  const [satelliteJobs, setSatelliteJobs] = useState<any[]>([]);
 
   const [
     message,
@@ -274,10 +288,12 @@ export default function Automation() {
       const [
         nextSchedule,
         nextRuns,
+        nextJobs,
       ] =
         await Promise.all([
           agentHubApi.schedule(),
           agentHubApi.runs(),
+          satelliteApi.jobs(),
         ]);
 
       setSchedule(
@@ -286,6 +302,7 @@ export default function Automation() {
       setRuns(
         nextRuns,
       );
+      setSatelliteJobs(nextJobs.filter((job) => job.source_type === "satellite"));
 
     } catch (cause) {
       setError(
@@ -293,6 +310,23 @@ export default function Automation() {
           ? cause.message
           : String(cause),
       );
+    }
+  }
+
+  async function retrySatellite(jobId: string) {
+    try {
+      setError("");
+      const pending = await satelliteApi.retry(jobId);
+      setSatelliteJobs((items) => items.map((item) => item.id === jobId ? pending : item));
+      for (let attempt = 0; attempt < 50; attempt += 1) {
+        const current = await satelliteApi.job(jobId);
+        setSatelliteJobs((items) => items.map((item) => item.id === jobId ? current : item));
+        if (["ready", "failed"].includes(current.status)) return;
+        await new Promise((resolve) => window.setTimeout(resolve, 1200));
+      }
+      throw new Error("SATELLITE_JOB_POLL_TIMEOUT");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
     }
   }
 
@@ -437,15 +471,14 @@ export default function Automation() {
 
   return (
     <div
+      className="automation-page-v2"
       style={{
-        padding: 24,
-        maxWidth: 1050,
-        margin: "0 auto",
         color:
           "var(--app-text, inherit)",
       }}
     >
       <h1
+        className="automation-title-v2"
         style={{
           marginBottom: 4,
         }}
@@ -456,6 +489,7 @@ export default function Automation() {
       </h1>
 
       <p
+        className="automation-description-v2"
         style={{
           opacity: 0.65,
           marginTop: 0,
@@ -491,6 +525,7 @@ export default function Automation() {
       )}
 
       <div
+        className="automation-grid-v2"
         style={{
           display: "grid",
           gridTemplateColumns:
@@ -905,6 +940,7 @@ export default function Automation() {
       </div>
 
       <section
+        className="automation-runs-v2"
         style={{
           ...box,
           marginTop: 16,
@@ -921,11 +957,13 @@ export default function Automation() {
         </h3>
 
         <div
+          className="automation-runs-scroll-v2"
           style={{
             overflowX: "auto",
           }}
         >
           <table
+            className="automation-runs-table-v2"
             style={{
               width: "100%",
               borderCollapse:
@@ -1007,6 +1045,25 @@ export default function Automation() {
                 ),
               )}
             </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="automation-runs-v2" style={{ ...box, marginTop: 16 }}>
+        <h3 style={{ marginTop: 0 }}>{tr("satelliteRuns")}</h3>
+        <div className="automation-runs-scroll-v2" style={{ overflowX: "auto" }}>
+          <table className="automation-runs-table-v2" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+            <colgroup><col style={{ width: "16%" }} /><col style={{ width: "30%" }} /><col style={{ width: "12%" }} /><col style={{ width: "27%" }} /><col style={{ width: "15%" }} /></colgroup>
+            <thead><tr><th align="left">{tr("start")}</th><th align="left">{tr("source")}</th><th align="left">{tr("runStatus")}</th><th align="left">{tr("stage")}</th><th /></tr></thead>
+            <tbody>{satelliteJobs.map((job) => <tr key={job.id}>
+              <td style={{ padding: "8px 0" }}>{formatDate(job.created_at)}</td>
+              <td><div>{job.source_id ?? "—"}</div><small><code>{job.id}</code></small></td>
+              <td>{job.status}</td>
+              <td>{job.metadata?.stage ?? "—"} · {job.metadata?.progress_percent ?? 0}%
+                {job.result && <small style={{ display: "block" }}>cache {job.result.cache ?? "—"} · graph {job.result.graph?.state ?? "—"} · run {job.result.run?.processing_run_id ?? "—"}</small>}
+              </td>
+              <td>{["ready", "failed"].includes(job.status) && <button type="button" onClick={() => void retrySatellite(job.id)}>{tr("retrySatellite")}</button>}</td>
+            </tr>)}</tbody>
           </table>
         </div>
       </section>

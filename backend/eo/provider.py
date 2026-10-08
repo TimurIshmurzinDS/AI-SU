@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+import re
 from typing import Any, Protocol
 from urllib.parse import urlparse
 
@@ -22,7 +23,44 @@ SAFE_RASTER_DOMAIN_ERRORS = {
     "RASTERIO_NOT_INSTALLED", "RASTER_CRS_OR_BAND_MISSING",
     "AOI_OUTSIDE_SCENE", "AOI_RASTER_WINDOW_LIMIT",
     "GREEN_BAND_REQUIRED_FIRST", "MISSING_REQUIRED_BANDS",
+    "RADIOMETRY_METADATA_REQUIRED", "UNSUPPORTED_PROCESSING_BASELINE",
 }
+
+_SENTINEL_2_L2A_ID = re.compile(
+    r"^S2[AB]_MSIL2A_\d{8}T\d{6}_N(?P<baseline>\d{4})_R\d{3}_T[A-Z0-9]{5}_\d{8}T\d{6}$"
+)
+
+
+def sentinel_l2a_radiometry(scene_id: str, metadata: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Return an explicit Sentinel-2 L2A reflectance profile or block processing.
+
+    The preferred source is a STAC processing-baseline property.  CDSE does not
+    expose it on every item, so the official Sentinel product identifier is the
+    deterministic fallback.  This is deliberately limited to Sentinel-2 L2A;
+    arbitrary uploads never receive inferred band or radiometry metadata.
+    """
+    raw = (metadata or {}).get("processing_baseline")
+    source = (metadata or {}).get("processing_baseline_source")
+    if raw is None:
+        match = _SENTINEL_2_L2A_ID.fullmatch(scene_id)
+        if match:
+            raw = int(match.group("baseline")) / 100
+            source = "sentinel_product_identifier"
+    if raw is None:
+        raise RuntimeError("RADIOMETRY_METADATA_REQUIRED")
+    try:
+        baseline = float(str(raw).lstrip("Nn"))
+    except ValueError:
+        raise RuntimeError("UNSUPPORTED_PROCESSING_BASELINE") from None
+    if not 0 < baseline < 100:
+        raise RuntimeError("UNSUPPORTED_PROCESSING_BASELINE")
+    return {
+        "processing_baseline": baseline,
+        "processing_baseline_source": source or "stac_property",
+        "scale": 0.0001,
+        "offset": -0.1 if baseline >= 4.0 else 0.0,
+        "profile": "sentinel-2-l2a-boa-baseline-v1",
+    }
 
 
 class EOProviderAdapter(Protocol):
@@ -48,13 +86,24 @@ def normalize_item(item: dict[str, Any]) -> EOScene:
         raise ValueError("Incomplete STAC item")
     self_link = next((link.get("href") for link in item.get("links") or []
                       if link.get("rel") == "self" and isinstance(link.get("href"), str)), None)
+    metadata = {"platform": properties.get("platform"),
+                "processing_level": properties.get("processing:level"),
+                "processing_baseline": (properties.get("s2:processing_baseline")
+                                        or properties.get("processing:baseline")),
+                "processing_baseline_source": "stac_property"}
+    try:
+        metadata.update(sentinel_l2a_radiometry(str(item["id"]), metadata))
+    except RuntimeError:
+        # Discovery/preview remains useful, but processing will be blocked until
+        # an explicit radiometry profile can be established.
+        metadata["processing_baseline_source"] = None
     return EOScene(
         provider="copernicus_dataspace", collection=item.get("collection", COLLECTION),
         scene_id=item["id"], acquisition_datetime=properties["datetime"],
         bbox=tuple(float(v) for v in bbox), geometry=item["geometry"],
         cloud_cover=properties.get("eo:cloud_cover"), assets=assets,
         source_url=self_link or f"{STAC_URL}/collections/{COLLECTION}/items/{item['id']}",
-        metadata={"platform": properties.get("platform"), "processing_level": properties.get("processing:level")},
+        metadata=metadata,
     )
 
 
@@ -124,7 +173,14 @@ class CopernicusDataSpaceAdapter:
     def get_scene_metadata(self, scene: EOScene) -> dict[str, Any]:
         return {"provider": scene.provider, "collection": scene.collection,
                 "scene_id": scene.scene_id, "datetime": scene.acquisition_datetime,
-                "cloud_cover_scene_percent": scene.cloud_cover, "source_url": scene.source_url}
+                "cloud_cover_scene_percent": scene.cloud_cover, "source_url": scene.source_url,
+                "processing_baseline": scene.metadata.get("processing_baseline"),
+                "processing_baseline_source": scene.metadata.get("processing_baseline_source")}
+
+    def radiometry_profile(self, scene: EOScene) -> dict[str, Any]:
+        if scene.collection != COLLECTION:
+            raise RuntimeError("RADIOMETRY_METADATA_REQUIRED")
+        return sentinel_l2a_radiometry(scene.scene_id, scene.metadata)
 
     def resolve_assets(self, scene: EOScene) -> dict[str, EOAsset]:
         selected = {key: scene.assets[key] for key in ("B03_10m", "B08_10m", "SCL_20m") if key in scene.assets}
@@ -150,7 +206,15 @@ class CopernicusDataSpaceAdapter:
             stage = value
 
         try:
-            return read_aoi_window({key: asset.href for key, asset in assets.items()}, aoi,
+            radiometry = self.radiometry_profile(scene)
+            mapped_assets = {
+                key: ({"href": asset.href, "band": 1, "scale": radiometry["scale"],
+                       "offset": radiometry["offset"]}
+                      if key != "SCL_20m" else {"href": asset.href, "band": 1,
+                                                "scale": 1.0, "offset": 0.0})
+                for key, asset in assets.items()
+            }
+            return read_aoi_window(mapped_assets, aoi,
                                    env_options=options, stage_callback=record_stage)
         except Exception as exc:
             if isinstance(exc, (ValueError, RuntimeError)) and str(exc) in SAFE_RASTER_DOMAIN_ERRORS:

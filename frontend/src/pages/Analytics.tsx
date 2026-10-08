@@ -1,6 +1,8 @@
 
 import * as echarts from "echarts";
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import {
   analyticsApi,
@@ -22,31 +24,49 @@ interface VisualState {
   groupField: string;
   aggregation: Aggregation;
   limit: number;
+  filters?: Array<{ field: string; operator: "eq"; value: string }>;
   result?: any;
   loading?: boolean;
   error?: string;
 }
 
-const CHARTS: Array<{ id: ChartType; label: string; icon: string }> = [
-  { id: "bar", label: "Столбцы", icon: "▥" },
-  { id: "line", label: "Линия", icon: "⌁" },
-  { id: "area", label: "Область", icon: "▰" },
-  { id: "scatter", label: "Точки", icon: "⁙" },
-  { id: "pie", label: "Круг", icon: "◔" },
-  { id: "donut", label: "Кольцо", icon: "◉" },
-  { id: "table", label: "Таблица", icon: "▦" },
-  { id: "kpi", label: "Показатель", icon: "123" },
+const CHARTS: Array<{ id: ChartType; icon: string }> = [
+  { id: "bar", icon: "▥" }, { id: "line", icon: "⌁" },
+  { id: "area", icon: "▰" }, { id: "scatter", icon: "⁙" },
+  { id: "pie", icon: "◔" }, { id: "donut", icon: "◉" },
+  { id: "table", icon: "▦" }, { id: "kpi", icon: "123" },
 ];
 
-const AGGS: Array<{ id: Aggregation; label: string }> = [
-  { id: "sum", label: "Сумма" },
-  { id: "avg", label: "Среднее" },
-  { id: "min", label: "Минимум" },
-  { id: "max", label: "Максимум" },
-  { id: "count", label: "Количество" },
-  { id: "count_distinct", label: "Уникальные" },
-  { id: "none", label: "Без агрегации" },
-];
+const AGGS: Aggregation[] = ["sum", "avg", "min", "max", "count", "count_distinct", "none"];
+
+const EDA_COPY = {
+  ru: {
+    description: "Создавайте собственные графики, показатели и таблицы на основе Energy DWH.", tables: "Таблицы", views: "Представления", rows: "Строки", triples: "Триплеты", unavailable: "Недоступно", loading: "Загрузка…",
+    sheet: "Мой аналитический лист", visuals: "визуализаций", add: "Добавить визуализацию", configure: "Настроить", refresh: "Обновить", querying: "Выполняется запрос…", ready: "Готово к построению", build: "Построить", chartTableKpi: "График, таблица или показатель",
+    builder: "КОНСТРУКТОР ВИЗУАЛИЗАЦИИ", builderTitle: "Настройка визуализации", title: "Название", dataset: "Набор данных", chartType: "Тип визуализации", xAxis: "Ось X / категория", yAxis: "Ось Y / показатель", notSelected: "Не выбрано", aggregation: "Агрегация", group: "Группировка / легенда", noGroup: "Без группировки", rowLimit: "Максимум строк", fields: "Поля набора данных", close: "Закрыть",
+    newVisual: "Новая визуализация", noValue: "Нет значения", other: "Прочие", eoWarning: "Вычисленный EO-результат не прошёл независимую научную валидацию (COMPUTED_UNVALIDATED).", loadError: "Не удалось загрузить EDA", saveError: "Не удалось сохранить аналитический лист", queryError: "Ошибка запроса", selectMeasure: "Выберите показатель", selectAxes: "Выберите оси X и Y", scatterMeasure: "Для оси X точечной диаграммы выберите числовую меру", categoryField: "Для категории выберите категориальное поле, а не числовой показатель или поле происхождения данных", numericMeasure: "Для показателя выберите числовую аналитическую меру",
+    charts: { bar: "Столбцы", line: "Линия", area: "Область", scatter: "Точки", pie: "Круг", donut: "Кольцо", table: "Таблица", kpi: "Показатель" },
+    aggs: { sum: "Сумма", avg: "Среднее", min: "Минимум", max: "Максимум", count: "Количество", count_distinct: "Уникальные", none: "Без агрегации" },
+  },
+  kk: {
+    description: "Energy DWH деректері негізінде өз графиктеріңізді, көрсеткіштеріңізді және кестелеріңізді құрыңыз.", tables: "Кестелер", views: "Көріністер", rows: "Жолдар", triples: "Триплеттер", unavailable: "Қолжетімсіз", loading: "Жүктелуде…",
+    sheet: "Менің аналитикалық парағым", visuals: "визуализация", add: "Визуализация қосу", configure: "Баптау", refresh: "Жаңарту", querying: "Сұрау орындалуда…", ready: "Құруға дайын", build: "Құру", chartTableKpi: "График, кесте немесе көрсеткіш",
+    builder: "ВИЗУАЛИЗАЦИЯ КОНСТРУКТОРЫ", builderTitle: "Визуализацияны баптау", title: "Атауы", dataset: "Деректер жиынтығы", chartType: "Визуализация түрі", xAxis: "X осі / санат", yAxis: "Y осі / көрсеткіш", notSelected: "Таңдалмаған", aggregation: "Агрегация", group: "Топтау / шартты белгілер", noGroup: "Топтаусыз", rowLimit: "Жолдар санының шегі", fields: "Деректер жиынтығының өрістері", close: "Жабу",
+    newVisual: "Жаңа визуализация", noValue: "Мәні жоқ", other: "Басқалары", eoWarning: "Есептелген EO нәтижесі тәуелсіз ғылыми валидациядан өтпеген (COMPUTED_UNVALIDATED).", loadError: "EDA деректерін жүктеу мүмкін болмады", saveError: "Аналитикалық парақты сақтау мүмкін болмады", queryError: "Сұрау қатесі", selectMeasure: "Көрсеткішті таңдаңыз", selectAxes: "X және Y осьтерін таңдаңыз", scatterMeasure: "Нүктелік диаграмманың X осі үшін сандық өлшемді таңдаңыз", categoryField: "Санат үшін сандық көрсеткішті немесе дерек тегін емес, санаттық өрісті таңдаңыз", numericMeasure: "Көрсеткіш үшін сандық аналитикалық өлшемді таңдаңыз",
+    charts: { bar: "Бағандар", line: "Сызық", area: "Аймақ", scatter: "Нүктелер", pie: "Дөңгелек", donut: "Сақина", table: "Кесте", kpi: "Көрсеткіш" },
+    aggs: { sum: "Қосынды", avg: "Орташа", min: "Минимум", max: "Максимум", count: "Саны", count_distinct: "Бірегей мәндер", none: "Агрегациясыз" },
+  },
+  en: {
+    description: "Build custom charts, metrics, and tables from Energy DWH data.", tables: "Tables", views: "Views", rows: "Rows", triples: "Triples", unavailable: "Unavailable", loading: "Loading…",
+    sheet: "My analytics sheet", visuals: "visualizations", add: "Add visualization", configure: "Configure", refresh: "Refresh", querying: "Running query…", ready: "Ready to build", build: "Build", chartTableKpi: "Chart, table, or metric",
+    builder: "VISUALIZATION BUILDER", builderTitle: "Configure visualization", title: "Title", dataset: "Dataset", chartType: "Visualization type", xAxis: "X axis / category", yAxis: "Y axis / metric", notSelected: "Not selected", aggregation: "Aggregation", group: "Group / legend", noGroup: "No grouping", rowLimit: "Maximum rows", fields: "Dataset fields", close: "Close",
+    newVisual: "New visualization", noValue: "No value", other: "Other", eoWarning: "This computed EO result has not undergone independent scientific validation (COMPUTED_UNVALIDATED).", loadError: "Unable to load EDA", saveError: "Unable to save analytics sheet", queryError: "Query error", selectMeasure: "Select a metric", selectAxes: "Select X and Y axes", scatterMeasure: "Select a numeric measure for the scatter plot X axis", categoryField: "Select a categorical field rather than a numeric metric or provenance field", numericMeasure: "Select a numeric analytical measure",
+    charts: { bar: "Bars", line: "Line", area: "Area", scatter: "Scatter", pie: "Pie", donut: "Donut", table: "Table", kpi: "Metric" },
+    aggs: { sum: "Sum", avg: "Average", min: "Minimum", max: "Maximum", count: "Count", count_distinct: "Unique count", none: "No aggregation" },
+  },
+} as const;
+
+type EdaCopy = (typeof EDA_COPY)[keyof typeof EDA_COPY];
 
 const PROVENANCE_FIELD = /^(source(_|$)|metadata$|updated_at$|created_at$|ingested_at$)/i;
 const TEMPORAL_DIMENSION = /(^|_)(year|quarter|month|week|day|date|period)(_|$)/i;
@@ -97,10 +117,10 @@ function normalizeVisual(v: VisualState, datasets: AnalyticsDataset[]): VisualSt
   };
 }
 
-function pieData(rows: Array<Record<string, unknown>>, field: string) {
+function pieData(rows: Array<Record<string, unknown>>, field: string, copy: EdaCopy) {
   const totals = new Map<string, number>();
   rows.forEach((row) => {
-    const name = String(row[field] ?? "Нет значения");
+    const name = String(row[field] ?? copy.noValue);
     const value = Number(row.value);
     if (Number.isFinite(value)) totals.set(name, (totals.get(name) ?? 0) + value);
   });
@@ -109,7 +129,7 @@ function pieData(rows: Array<Record<string, unknown>>, field: string) {
   if (sorted.length <= MAX_PIE_SLICES) return sorted;
   const visible = sorted.slice(0, MAX_PIE_SLICES - 1);
   visible.push({
-    name: `Прочие (${sorted.length - visible.length})`,
+    name: `${copy.other} (${sorted.length - visible.length})`,
     value: sorted.slice(MAX_PIE_SLICES - 1).reduce((sum, item) => sum + item.value, 0),
   });
   return visible;
@@ -149,7 +169,7 @@ function EChart({ option }: { option: echarts.EChartsOption }) {
   return <div className="eda-viz-chart" ref={ref} />;
 }
 
-function makeVisual(datasets: AnalyticsDataset[]): VisualState {
+function makeVisual(datasets: AnalyticsDataset[], copy: EdaCopy): VisualState {
   const ds =
     datasets.find((x) => x.name.includes("generation_registry")) ??
     datasets.find((x) => x.name.includes("generation")) ??
@@ -162,7 +182,7 @@ function makeVisual(datasets: AnalyticsDataset[]): VisualState {
 
   return {
     id: crypto.randomUUID(),
-    title: ds?.label ?? "Новая визуализация",
+    title: ds?.label ?? copy.newVisual,
     dataset: ds?.name ?? "",
     chartType: "bar",
     xField: dimension?.name ?? "",
@@ -173,7 +193,7 @@ function makeVisual(datasets: AnalyticsDataset[]): VisualState {
   };
 }
 
-function optionFor(v: VisualState, ds?: AnalyticsDataset): echarts.EChartsOption {
+function optionFor(v: VisualState, copy: EdaCopy, ds?: AnalyticsDataset): echarts.EChartsOption {
   const rows: Array<Record<string, unknown>> = Array.isArray(v.result?.rows)
     ? v.result.rows
     : [];
@@ -187,7 +207,7 @@ function optionFor(v: VisualState, ds?: AnalyticsDataset): echarts.EChartsOption
       series: [{
         type: "pie",
         radius: v.chartType === "donut" ? ["42%", "70%"] : "70%",
-        data: pieData(rows, v.xField),
+        data: pieData(rows, v.xField, copy),
         label: { formatter: "{b}: {d}%" },
       }],
     };
@@ -208,29 +228,41 @@ function optionFor(v: VisualState, ds?: AnalyticsDataset): echarts.EChartsOption
   }
 
   const categories: string[] = Array.from(
-    new Set(rows.map((r) => String(r[v.xField] ?? "Нет значения"))),
+    new Set(rows.map((r) => String(r[v.xField] ?? copy.noValue))),
   );
   const groups: string[] = v.groupField
-    ? Array.from(new Set(rows.map((r) => String(r[v.groupField] ?? "Нет значения"))))
+    ? Array.from(new Set(rows.map((r) => String(r[v.groupField] ?? copy.noValue))))
     : ["__one__"];
 
   const useLineSeries = v.chartType === "line" || v.chartType === "area";
   const series: echarts.SeriesOption[] = groups.map((g) => {
     const data = categories.map((cat) => {
       const row = rows.find((candidate) =>
-        String(candidate[v.xField] ?? "Нет значения") === cat
+        String(candidate[v.xField] ?? copy.noValue) === cat
         && (!v.groupField
-          || String(candidate[v.groupField] ?? "Нет значения") === g),
+          || String(candidate[v.groupField] ?? copy.noValue) === g),
       );
       return Number(row?.value ?? 0);
     });
 
     if (useLineSeries) {
+      if (categories.length === 1) {
+        return {
+          name: g === "__one__" ? yLabel : g,
+          type: "scatter",
+          symbol: "circle",
+          symbolSize: 14,
+          data,
+        };
+      }
+
       return {
         name: g === "__one__" ? yLabel : g,
         type: "line",
         areaStyle: v.chartType === "area" ? {} : undefined,
         smooth: true,
+        showSymbol: true,
+        symbolSize: categories.length === 1 ? 12 : 7,
         data,
       };
     }
@@ -250,6 +282,7 @@ function optionFor(v: VisualState, ds?: AnalyticsDataset): echarts.EChartsOption
       type: "category",
       name: xLabel,
       data: categories,
+      boundaryGap: categories.length === 1,
       axisLabel: { rotate: categories.length > 10 ? 30 : 0, hideOverlap: true },
     },
     yAxis: { type: "value", name: yLabel },
@@ -261,6 +294,10 @@ function optionFor(v: VisualState, ds?: AnalyticsDataset): echarts.EChartsOption
 }
 
 export default function Analytics() {
+  const [searchParams] = useSearchParams();
+  const { i18n } = useTranslation();
+  const language = i18n.resolvedLanguage === "kk" ? "kk" : i18n.resolvedLanguage === "en" ? "en" : "ru";
+  const copy = EDA_COPY[language];
   const { user } = useAuth();
   const dashboardStorageKey = `eda_dashboard_visuals:${user?.id ?? "anonymous"}`;
   const [datasets, setDatasets] = useState<AnalyticsDataset[]>([]);
@@ -293,18 +330,49 @@ export default function Analytics() {
             const parsed = saved ? JSON.parse(saved) : null;
             if (Array.isArray(parsed)) configs = parsed;
           } catch {}
-          if (configs === null) configs = [makeVisual(items)];
+          if (configs === null) configs = [makeVisual(items, copy)];
           await analyticsApi.saveDashboard(cleanVisuals(configs));
           if (legacy) localStorage.removeItem("eda_dashboard_visuals");
         }
         if (cancelled) return;
-        setVisuals(configs.map((visual) => normalizeVisual(visual, items)));
+        const requestedDataset = searchParams.get("dataset");
+        const requestedMetric = searchParams.get("metric");
+        let nextConfigs = configs.map((visual) => normalizeVisual(visual, items));
+        const requested: AnalyticsDataset | undefined = (items as AnalyticsDataset[])
+          .find((item) => item.name === requestedDataset);
+        if (requested) {
+          const requestedVisual: VisualState = {
+            id: crypto.randomUUID(), title: requested.label, dataset: requested.name,
+            chartType: "line", xField: requested.columns.some((column) => column.name === "acquisition_datetime")
+              ? "acquisition_datetime" : compatibleFields(requested).dimensions[0]?.name ?? "",
+            yField: requested.columns.some((column) => column.name === "value")
+              ? "value" : compatibleFields(requested).measures[0]?.name ?? "",
+            groupField: "",
+            aggregation: "none", limit: 250,
+            filters: requestedMetric ? [{ field: "metric", operator: "eq", value: requestedMetric }] : [],
+          };
+          if (requestedMetric) requestedVisual.title = `${requested.label} · ${requestedMetric}`;
+          try {
+            requestedVisual.result = (await analyticsApi.query({
+              dataset: requested.name,
+              dimensions: [requestedVisual.xField],
+              measures: [{ field: requestedVisual.yField, aggregation: "none", alias: "value" }],
+              filters: requestedVisual.filters,
+              order_by: [{ field: requestedVisual.xField, direction: "asc" }],
+              limit: requestedVisual.limit,
+            })).data;
+          } catch (cause) {
+            requestedVisual.error = cause instanceof Error ? cause.message : copy.queryError;
+          }
+          nextConfigs = [requestedVisual, ...nextConfigs.filter((visual) => visual.dataset !== requested.name)];
+        }
+        setVisuals(nextConfigs);
         setHydratedUserId(user?.id ?? null);
         hydratedRef.current = true;
       })
-      .catch((e) => setError(e instanceof Error ? e.message : "Не удалось загрузить EDA"));
+      .catch((e) => setError(e instanceof Error ? e.message : copy.loadError));
     return () => { cancelled = true; };
-  }, [user?.id, dashboardStorageKey]);
+  }, [user?.id, dashboardStorageKey, copy, searchParams]);
 
   useEffect(() => {
     if (!user?.id || hydratedUserId !== user.id) return;
@@ -315,10 +383,10 @@ export default function Analytics() {
     saveTimerRef.current = window.setTimeout(() => {
       saveTimerRef.current = null;
       void analyticsApi.saveDashboard(clean).catch((e) => {
-        setError(e instanceof Error ? e.message : "Не удалось сохранить аналитический лист");
+        setError(e instanceof Error ? e.message : copy.saveError);
       });
     }, 250);
-  }, [visuals, hydratedUserId, user?.id, dashboardStorageKey]);
+  }, [visuals, hydratedUserId, user?.id, dashboardStorageKey, copy.saveError]);
 
   useEffect(() => () => {
     if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
@@ -365,7 +433,7 @@ export default function Analytics() {
       const measures: any[] = [];
 
       if (v.chartType === "kpi") {
-        if (!v.yField) throw new Error("Выберите показатель");
+        if (!v.yField) throw new Error(copy.selectMeasure);
         measures.push({
           field: v.yField,
           aggregation: v.aggregation === "none" ? "sum" : v.aggregation,
@@ -376,17 +444,17 @@ export default function Analytics() {
           if (!dimensions.includes(field)) dimensions.push(field);
         });
       } else {
-        if (!v.xField || !v.yField) throw new Error("Выберите оси X и Y");
+        if (!v.xField || !v.yField) throw new Error(copy.selectAxes);
         const ds = datasets.find((item) => item.name === v.dataset);
         const { dimensions: allowedDimensions, measures: allowedMeasures } = compatibleFields(ds);
         const allowedX = v.chartType === "scatter" ? allowedMeasures : allowedDimensions;
         if (!allowedX.some((column) => column.name === v.xField)) {
           throw new Error(v.chartType === "scatter"
-            ? "Для оси X точечной диаграммы выберите числовую меру"
-            : "Для категории выберите категориальное поле, а не числовой показатель или provenance");
+            ? copy.scatterMeasure
+            : copy.categoryField);
         }
         if (!allowedMeasures.some((column) => column.name === v.yField)) {
-          throw new Error("Для показателя выберите числовую аналитическую меру");
+          throw new Error(copy.numericMeasure);
         }
         dimensions.push(v.xField);
         if (v.chartType !== "pie" && v.chartType !== "donut"
@@ -398,7 +466,7 @@ export default function Analytics() {
         dataset: v.dataset,
         dimensions,
         measures,
-        filters: [],
+        filters: v.filters ?? [],
         order_by: [],
         limit: v.chartType === "pie" || v.chartType === "donut"
           ? Math.min(v.limit, 100)
@@ -408,7 +476,7 @@ export default function Analytics() {
     } catch (e) {
       update(v.id, {
         loading: false,
-        error: e instanceof Error ? e.message : "Ошибка запроса",
+        error: e instanceof Error ? e.message : copy.queryError,
       });
     }
   }
@@ -419,32 +487,35 @@ export default function Analytics() {
         <div>
           <span>EXPLORATORY DATA ANALYSIS</span>
           <h1>EDA Dashboard</h1>
-          <p>Собирайте собственные графики, KPI и таблицы из Energy DWH.</p>
+          <p>{copy.description}</p>
         </div>
         <div className="eda-summary">
-          <div><span>Таблицы</span><strong>{overview?.dwh?.tables ?? "—"}</strong></div>
-          <div><span>Views</span><strong>{overview?.dwh?.views ?? "—"}</strong></div>
-          <div><span>Строки</span><strong>{fmt(overview?.dwh?.total_rows)}</strong></div>
-          <div><span title="Semantic + Provenance">Триплеты</span><strong>{overview?.graph?.status === "UNAVAILABLE" ? "Недоступно" : overview ? fmt(overview?.graph?.total_triples) : "Загрузка…"}</strong></div>
+          <div><span>{copy.tables}</span><strong>{overview?.dwh?.tables ?? "—"}</strong></div>
+          <div><span>{copy.views}</span><strong>{overview?.dwh?.views ?? "—"}</strong></div>
+          <div><span>{copy.rows}</span><strong>{fmt(overview?.dwh?.total_rows)}</strong></div>
+          <div><span title="Semantic + Provenance">{copy.triples}</span><strong>{overview?.graph?.status === "UNAVAILABLE" ? copy.unavailable : overview ? fmt(overview?.graph?.total_triples) : copy.loading}</strong></div>
         </div>
       </header>
 
       {error && <div className="eda-error">{error}</div>}
+      {searchParams.get("dataset") === "vw_eo_water_observations" && (
+        <div className="eda-error" role="status">{copy.eoWarning}</div>
+      )}
 
       <div className="eda-dashboard-toolbar">
         <div>
-          <strong>Мой аналитический лист</strong>
-          <span>{visuals.length} визуализаций</span>
+          <strong>{copy.sheet}</strong>
+          <span>{visuals.length} {copy.visuals}</span>
         </div>
         <button
           className="eda-primary"
           onClick={() => {
-            const v = makeVisual(datasets);
+            const v = makeVisual(datasets, copy);
             setVisuals((current) => [...current, v]);
             setEditingId(v.id);
           }}
         >
-          + Добавить рисунок
+          + {copy.add}
         </button>
       </div>
 
@@ -459,8 +530,8 @@ export default function Analytics() {
                   <span>{ds?.label ?? v.dataset}</span>
                 </div>
                 <div>
-                  <button onClick={() => setEditingId(v.id)}>Настроить</button>
-                  <button onClick={() => run(v)}>Обновить</button>
+                  <button onClick={() => setEditingId(v.id)}>{copy.configure}</button>
+                  <button onClick={() => run(v)}>{copy.refresh}</button>
                   <button onClick={() => setVisuals((c) => c.filter((x) => x.id !== v.id))}>×</button>
                 </div>
               </div>
@@ -468,12 +539,12 @@ export default function Analytics() {
               {v.error && <div className="eda-visual-error">{v.error}</div>}
 
               {v.loading ? (
-                <div className="eda-empty">Выполняется запрос…</div>
+                <div className="eda-empty">{copy.querying}</div>
               ) : !v.result ? (
                 <div className="eda-empty">
                   <span>{CHARTS.find((x) => x.id === v.chartType)?.icon}</span>
-                  <strong>Готово к построению</strong>
-                  <button onClick={() => run(v)}>Построить</button>
+                  <strong>{copy.ready}</strong>
+                  <button onClick={() => run(v)}>{copy.build}</button>
                 </div>
               ) : v.chartType === "table" ? (
                 <div className="eda-table-wrap">
@@ -500,7 +571,7 @@ export default function Analytics() {
                   <strong>{fmt(v.result.rows?.[0]?.value)}</strong>
                 </div>
               ) : (
-                <EChart option={optionFor(v, ds)} />
+                <EChart option={optionFor(v, copy, ds)} />
               )}
             </article>
           );
@@ -509,14 +580,14 @@ export default function Analytics() {
         <button
           className="eda-add-tile"
           onClick={() => {
-            const v = makeVisual(datasets);
+            const v = makeVisual(datasets, copy);
             setVisuals((current) => [...current, v]);
             setEditingId(v.id);
           }}
         >
           <span>+</span>
-          <strong>Добавить рисунок</strong>
-          <small>График, таблица или KPI</small>
+          <strong>{copy.add}</strong>
+          <small>{copy.chartTableKpi}</small>
         </button>
       </div>
 
@@ -533,17 +604,17 @@ export default function Analytics() {
           }}>
             <section className="eda-builder">
               <div className="eda-builder-head">
-                <div><span>VISUAL BUILDER</span><h2>Настройка рисунка</h2></div>
+                <div><span>{copy.builder}</span><h2>{copy.builderTitle}</h2></div>
                 <button onClick={() => setEditingId(null)}>×</button>
               </div>
 
               <label>
-                <span>Название</span>
+                <span>{copy.title}</span>
                 <input value={v.title} onChange={(e) => update(v.id, { title: e.target.value })} />
               </label>
 
               <label>
-                <span>Набор данных</span>
+                <span>{copy.dataset}</span>
                 <select value={v.dataset} onChange={(e) => changeDataset(v, e.target.value)}>
                   {datasets.map((d) => <option key={d.name} value={d.name}>{d.label}</option>)}
                 </select>
@@ -551,7 +622,7 @@ export default function Analytics() {
               </label>
 
               <div className="eda-builder-block">
-                <span>Тип рисунка</span>
+                <span>{copy.chartType}</span>
                 <div className="eda-chart-choices">
                   {CHARTS.map((item) => (
                     <button
@@ -575,7 +646,7 @@ export default function Analytics() {
                         });
                       }}
                     >
-                      <b>{item.icon}</b><span>{item.label}</span>
+                      <b>{item.icon}</b><span>{copy.charts[item.id]}</span>
                     </button>
                   ))}
                 </div>
@@ -583,16 +654,16 @@ export default function Analytics() {
 
               <div className="eda-builder-row">
                 <label>
-                  <span>Ось X / категория</span>
+                  <span>{copy.xAxis}</span>
                   <select value={v.xField} onChange={(e) => update(v.id, { xField: e.target.value, result: undefined })}>
-                    <option value="">Не выбрано</option>
+                    <option value="">{copy.notSelected}</option>
                     {xFields.map((c) => <option key={c.name} value={c.name}>{c.label}</option>)}
                   </select>
                 </label>
                 <label>
-                  <span>Ось Y / показатель</span>
+                  <span>{copy.yAxis}</span>
                   <select value={v.yField} onChange={(e) => update(v.id, { yField: e.target.value, result: undefined })}>
-                    <option value="">Не выбрано</option>
+                    <option value="">{copy.notSelected}</option>
                     {measures.map((c) => <option key={c.name} value={c.name}>{c.label}</option>)}
                   </select>
                 </label>
@@ -600,16 +671,16 @@ export default function Analytics() {
 
               <div className="eda-builder-row">
                 <label>
-                  <span>Агрегация</span>
+                  <span>{copy.aggregation}</span>
                   <select value={v.aggregation} onChange={(e) => update(v.id, { aggregation: e.target.value as Aggregation, result: undefined })}>
-                    {AGGS.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+                    {AGGS.map((a) => <option key={a} value={a}>{copy.aggs[a]}</option>)}
                   </select>
                 </label>
                 {v.chartType !== "pie" && v.chartType !== "donut" ? (
                   <label>
-                    <span>Группировка / легенда</span>
+                    <span>{copy.group}</span>
                     <select value={v.groupField} onChange={(e) => update(v.id, { groupField: e.target.value, result: undefined })}>
-                      <option value="">Без группировки</option>
+                      <option value="">{copy.noGroup}</option>
                       {dimensions.filter((c) => c.name !== v.xField).map((c) => <option key={c.name} value={c.name}>{c.label}</option>)}
                     </select>
                   </label>
@@ -617,7 +688,7 @@ export default function Analytics() {
               </div>
 
               <label>
-                <span>Максимум строк</span>
+                <span>{copy.rowLimit}</span>
                 <input
                   type="number"
                   min={10}
@@ -628,7 +699,7 @@ export default function Analytics() {
               </label>
 
               <div className="eda-fields-preview">
-                <strong>Поля набора данных</strong>
+                <strong>{copy.fields}</strong>
                 <div>
                   {ds?.columns.map((c) => (
                     <span key={c.name}>
@@ -640,7 +711,7 @@ export default function Analytics() {
               </div>
 
               <div className="eda-builder-footer">
-                <button onClick={() => setEditingId(null)}>Закрыть</button>
+                <button onClick={() => setEditingId(null)}>{copy.close}</button>
                 <button
                   className="eda-primary"
                   onClick={async () => {
@@ -648,7 +719,7 @@ export default function Analytics() {
                     setEditingId(null);
                   }}
                 >
-                  Построить
+                  {copy.build}
                 </button>
               </div>
             </section>

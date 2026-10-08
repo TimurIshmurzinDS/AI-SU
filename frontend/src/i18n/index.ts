@@ -7,6 +7,20 @@ import ru from "./locales/ru";
 
 export type AppLanguage = "ru" | "kk" | "en";
 
+type WidenStrings<T> = T extends string
+  ? string
+  : T extends Record<string, unknown>
+    ? { [K in keyof T]: WidenStrings<T[K]> }
+    : T;
+
+type TranslationSchema = WidenStrings<typeof ru>;
+
+const resources: Record<AppLanguage, { translation: TranslationSchema }> = {
+  ru: { translation: ru },
+  kk: { translation: kk },
+  en: { translation: en },
+};
+
 export const supportedLanguages: {
   code: AppLanguage;
   label: string;
@@ -62,19 +76,7 @@ document.documentElement.lang = initialLanguage;
 void i18n
   .use(initReactI18next)
   .init({
-    resources: {
-      ru: {
-        translation: ru,
-      },
-
-      kk: {
-        translation: kk,
-      },
-
-      en: {
-        translation: en,
-      },
-    },
+    resources,
 
     lng: initialLanguage,
 

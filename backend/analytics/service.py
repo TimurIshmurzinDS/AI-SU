@@ -27,6 +27,13 @@ GRAPH_SEMANTIC = os.getenv("GRAPHDB_SEMANTIC_GRAPH", "https://aiforenergy.kz/gra
 GRAPH_PROVENANCE = os.getenv("GRAPHDB_PROVENANCE_GRAPH", "https://aiforenergy.kz/graph/provenance")
 
 TABLE_LABELS = {
+    "eo_scene": "Каталог спутниковых сцен",
+    "eo_processing_run": "Запуски обработки спутниковых данных",
+    "eo_source_asset": "Исходные растровые ресурсы спутниковых сцен",
+    "eo_derived_artifact": "Производные геопространственные артефакты",
+    "fact_eo_observation": "Спутниковые показатели воды",
+    "vw_eo_water_observations": "Спутниковые наблюдения воды",
+    "vw_eo_water_observations_audit": "Спутниковые наблюдения воды — история и аудит",
     "bridge_energy_relation": "Связи энергетических объектов",
     "bridge_hpp_hydrology_station": "Evidence-backed HPP to hydrological station links",
     "bridge_entity_alias": "Альтернативные названия сущностей",
@@ -318,11 +325,63 @@ def execute_query(payload: dict[str, Any]) -> dict[str, Any]:
         if not select_parts:
             raise ValueError("Выберите хотя бы одно поле")
         sql = f"SELECT {', '.join(select_parts)} FROM {q(eng, dataset)}"
+        parameters: dict[str, Any] = {"limit": limit}
+        where_parts = []
+        for index, item in enumerate(payload.get("filters") or []):
+            field = item.get("field")
+            operator = item.get("operator", "eq")
+            value = item.get("value")
+            if field not in valid:
+                raise ValueError(f"Unknown filter field: {field}")
+            column = q(eng, field)
+            parameter = f"filter_{index}"
+            if operator in {"eq", "neq", "gt", "gte", "lt", "lte"}:
+                symbols = {"eq": "=", "neq": "<>", "gt": ">", "gte": ">=", "lt": "<", "lte": "<="}
+                where_parts.append(f"{column} {symbols[operator]} :{parameter}")
+                parameters[parameter] = value
+            elif operator in {"contains", "starts_with"}:
+                where_parts.append(f"CAST({column} AS TEXT) ILIKE :{parameter}")
+                parameters[parameter] = f"%{value}%" if operator == "contains" else f"{value}%"
+            elif operator in {"in", "not_in"}:
+                values = value if isinstance(value, list) else [value]
+                if not values:
+                    where_parts.append("1 = 0" if operator == "in" else "1 = 1")
+                else:
+                    names = []
+                    for value_index, member in enumerate(values):
+                        name = f"{parameter}_{value_index}"
+                        names.append(f":{name}")
+                        parameters[name] = member
+                    where_parts.append(
+                        f"{column} {'NOT IN' if operator == 'not_in' else 'IN'} ({', '.join(names)})"
+                    )
+            elif operator == "between":
+                if not isinstance(value, list) or len(value) != 2:
+                    raise ValueError("Between filter requires two values")
+                where_parts.append(f"{column} BETWEEN :{parameter}_start AND :{parameter}_end")
+                parameters[f"{parameter}_start"], parameters[f"{parameter}_end"] = value
+            elif operator in {"is_null", "not_null"}:
+                where_parts.append(f"{column} IS {'NOT ' if operator == 'not_null' else ''}NULL")
+            else:
+                raise ValueError(f"Unsupported filter operator: {operator}")
+        if where_parts:
+            sql += " WHERE " + " AND ".join(where_parts)
         if has_agg and group_parts:
             sql += " GROUP BY " + ", ".join(group_parts)
+        order_parts = []
+        for item in payload.get("order_by") or []:
+            field = item.get("field")
+            direction = str(item.get("direction", "asc")).lower()
+            if field not in valid and field not in labels:
+                raise ValueError(f"Unknown order field: {field}")
+            if direction not in {"asc", "desc"}:
+                raise ValueError("Unsupported order direction")
+            order_parts.append(f"{q(eng, field)} {direction.upper()}")
+        if order_parts:
+            sql += " ORDER BY " + ", ".join(order_parts)
         sql += " LIMIT :limit"
         with eng.connect() as conn:
-            result = conn.execute(text(sql), {"limit": limit})
+            result = conn.execute(text(sql), parameters)
             rows = [dict(r._mapping) for r in result]
         columns = list(rows[0].keys()) if rows else [*dimensions, *[m.get("alias") or "value" for m in measures]]
         return {

@@ -164,6 +164,11 @@ export interface EOArtifact {
   crs: string;
   checksum_sha256: string;
   source_url?: string;
+  processing_run_id?: string;
+  method_version?: string;
+  quality_status?: string;
+  scientific_validation_status?: string;
+  measurement_scope?: string;
   scientific_details?: {
     scene_id: string;
     acquisition_datetime: string;

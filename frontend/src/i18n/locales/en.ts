@@ -24,6 +24,9 @@ const en = {
     error: "Error",
     currentSession: "Current session",
     close: "Close",
+    loadError: "Unable to load data.",
+    enabled: "Enabled",
+    disabled: "Disabled",
   },
 
   nav: {
@@ -31,6 +34,7 @@ const en = {
     automationSection: "AUTOMATION",
     dashboard: "Dashboard",
     dataLake: "Energy Data Lake",
+    map: "Map",
     agents: "AI Agents",
     analytics: "Analytics",
     automation: "Automation",
@@ -46,9 +50,20 @@ const en = {
 
   userMenu: {
     profile: "Profile",
+    openAccount: "Open account",
     settings: "Settings",
+    themeAndSettings: "Theme and preferences",
     signOut: "Sign out",
+    endSession: "End session",
+    ariaLabel: "User menu",
     defaultUser: "AI-Su User",
+  },
+
+  themeToggle: {
+    enableDark: "Enable dark theme",
+    enableLight: "Enable light theme",
+    dark: "Dark theme",
+    light: "Light theme",
   },
 
   auth: {
@@ -154,6 +169,8 @@ const en = {
     phone: "Phone",
     userId: "User ID",
     fullName: "Full name",
+    loading: "Loading profile...",
+    defaultUser: "AI-Su User",
 
     saveSuccess: "Profile saved successfully.",
     loadError: "Failed to load profile data.",
@@ -179,6 +196,23 @@ const en = {
         "Provider, credential name, and API key are required.",
       saveError: "Failed to save credential.",
       deleteError: "Failed to delete credential.",
+    },
+    security: {
+      title: "Security",
+      description: "Change your account password.",
+      change: "Change password",
+      current: "Current password",
+      currentPlaceholder: "Enter current password",
+      next: "New password",
+      nextPlaceholder: "At least 12 characters",
+      confirm: "Confirm new password",
+      confirmPlaceholder: "Enter the new password again",
+      save: "Save password",
+      tooShort: "The new password must contain at least 12 characters.",
+      mismatch: "The new password and confirmation do not match.",
+      same: "The new password must differ from the current password.",
+      changed: "Password changed successfully.",
+      changeError: "Unable to change the password.",
     },
   },
 
@@ -218,6 +252,10 @@ const en = {
       changePassword: "Change password",
       sessions: "Active sessions",
       sessionsDescription: "JWT session management",
+      currentPlaceholder: "Current password",
+      newPlaceholder: "New password (at least 12 characters)",
+      changed: "Password changed",
+      changeError: "Unable to change the password",
     },
 
     integrations: {
@@ -227,6 +265,18 @@ const en = {
       aiProvidersDescription:
         "Anthropic Claude",
       credentialsProfile: "Credentials in profile",
+      agentModelTitle: "AI agent model",
+      agentModelDescription: "Provider, project or personal credential, and an available model",
+      projectCredential: "Project credential (.env)",
+      getModels: "Get models",
+      modelId: "Model ID",
+      llmReady: "LLM: connected",
+      llmAuthError: "LLM provider authentication failed. Check the API key in settings.",
+      modelUnavailable: "The credential is valid, but the selected model is unavailable. Get the model list and select an available model.",
+      credentialSource: "credential source",
+      personal: "personal",
+      project: "project .env",
+      modelsError: "Unable to retrieve models",
     },
 
     platform: {

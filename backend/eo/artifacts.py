@@ -62,6 +62,14 @@ def save_water_artifact(scene: EOScene, entity_iri: str, result: WaterExtentResu
     vector_dir = root / "derived_vectors"
     vector_dir.mkdir(parents=True, exist_ok=True)
     path = vector_dir / f"{artifact_id}.geojson"
+    provenance_path = vector_dir / f"{artifact_id}.provenance.json"
+    if provenance_path.exists():
+        try:
+            existing = json.loads(provenance_path.read_text(encoding="utf-8"))
+            if raster is None or existing.get("raster") is not None:
+                return existing
+        except (OSError, ValueError):
+            pass
     if not path.exists():
         _check_quota(root, len(data))
         path.write_bytes(data)
@@ -82,7 +90,7 @@ def save_water_artifact(scene: EOScene, entity_iri: str, result: WaterExtentResu
                       "validation_metrics": result.validation_metrics,
                       "processing_backend": result.processing_backend,
                       "quantity": "SURFACE_AREA_NOT_VOLUME"}}
-    (vector_dir / f"{artifact_id}.provenance.json").write_text(
+    provenance_path.write_text(
         json.dumps(provenance, ensure_ascii=False, indent=2), encoding="utf-8")
     manifest_root.mkdir(parents=True, exist_ok=True)
     manifest = {"asset_id": artifact_id, "ingestion_id": artifact_id, "source_origin": "api",
@@ -106,11 +114,24 @@ def list_artifacts(*, root: Path = DERIVED_ROOT) -> list[dict]:
     for path in sorted(folder.glob("eo-*.provenance.json"))[:200]:
         try:
             item = json.loads(path.read_text(encoding="utf-8"))
-            result.append({key: item.get(key) for key in (
+            public = {key: item.get(key) for key in (
                 "artifact_id", "canonical_entity", "source_scene_ids", "operation",
                 "created_at", "crs", "checksum_sha256", "parameters",
                 "scientific_details", "source_url",
-            )})
+            )}
+            try:
+                from .catalog import catalog
+                rows, _ = catalog.observations(limit=500)
+                current = next((row for row in rows
+                                if row.get("derived_artifact_id") == item.get("artifact_id")), None)
+                if current:
+                    public.update({key: current.get(key) for key in (
+                        "processing_run_id", "method_version", "quality_status",
+                        "scientific_validation_status", "measurement_scope",
+                    )})
+            except (OSError, ValueError):
+                pass
+            result.append(public)
         except (OSError, ValueError):
             continue
     return result

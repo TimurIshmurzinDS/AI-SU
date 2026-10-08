@@ -1,1717 +1,497 @@
-
-/* V15 ENERGY CORPORATE DASHBOARD */
-.energy-home-v15 {
-  width: 100%;
-  box-sizing: border-box;
-  padding: clamp(18px, 2.7vw, 38px);
-  color: var(--energy-ink, #10272d);
-}
-
-.energy-hero-v15 {
-  min-height: 440px;
-  display: grid;
-  grid-template-columns: minmax(320px, .9fr) minmax(520px, 1.1fr);
-  overflow: hidden;
-  border-radius: 24px;
-  background:
-    linear-gradient(130deg, #0a3342 0%, #0e5362 55%, #14768a 100%);
-  color: #fff;
-  box-shadow: 0 18px 50px rgba(8, 46, 58, .18);
-}
-
-.energy-hero-copy-v15 {
-  position: relative;
-  z-index: 4;
-  padding: clamp(34px, 5vw, 68px);
+.dashboard-page-v2 {
+  --dash-ink: var(--app-text, #101820);
+  --dash-muted: var(--app-muted, #697077);
+  --dash-line: var(--app-border, #c8c8c2);
+  --dash-soft: var(--app-surface-soft, #efeee9);
+  --dash-accent: var(--accent, #1859d1);
+  --dash-photo-wash: rgba(244, 243, 239, .66);
+  width: min(100%, 1960px);
+  min-height: calc(100dvh - 90px);
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  color: var(--dash-ink);
 }
 
-.energy-eyebrow-v15 {
-  margin-bottom: 17px;
-  color: rgba(255,255,255,.72);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: .11em;
-  text-transform: uppercase;
-}
-
-.energy-hero-copy-v15 h1 {
-  margin: 0;
-  max-width: 650px;
-  color: #fff !important;
-  font-size: clamp(42px, 5.5vw, 76px);
-  line-height: .98;
-  font-weight: 650;
-  letter-spacing: -.055em;
-}
-
-.energy-hero-copy-v15 p {
-  max-width: 620px;
-  margin: 23px 0 0;
-  color: rgba(255,255,255,.82);
-  font-size: 15px;
-  line-height: 1.65;
-}
-
-.energy-hero-actions-v15 {
-  margin-top: 30px;
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.energy-btn-v15 {
-  min-height: 43px;
-  padding: 0 16px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border-radius: 8px;
-  text-decoration: none;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.energy-btn-primary-v15 {
-  background: #f2a900;
-  color: #152a2d;
-  border: 1px solid #f2a900;
-}
-
-.energy-btn-primary-v15:hover {
-  background: #ffba20;
-}
-
-.energy-btn-secondary-v15 {
-  border: 1px solid rgba(255,255,255,.36);
-  background: rgba(255,255,255,.07);
-  color: #fff;
-}
-
-.energy-btn-secondary-v15:hover {
-  background: rgba(255,255,255,.13);
-}
-
-.energy-hero-meta-v15 {
-  margin-top: 34px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px 20px;
-  color: rgba(255,255,255,.67);
-  font-size: 10px;
-  font-weight: 600;
-}
-
-.energy-hero-meta-v15 span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.energy-hero-visual-v15 {
+.dashboard-intro-v2 {
   position: relative;
-  min-height: 440px;
+  isolation: isolate;
   overflow: hidden;
-  background:
-    linear-gradient(180deg, rgba(255,255,255,.05), transparent 45%),
-    radial-gradient(circle at 76% 18%, rgba(255,221,119,.20), transparent 24%);
+  padding: 18px 20px 28px;
+  border-bottom: 1px solid var(--dash-line);
 }
 
-.energy-flow-title-v15 {
-  position: absolute;
-  right: 24px;
-  top: 22px;
-  z-index: 10;
-  padding: 7px 10px;
-  border-radius: 8px;
-  background: rgba(8,42,53,.35);
-  border: 1px solid rgba(255,255,255,.13);
-  color: rgba(255,255,255,.76);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  backdrop-filter: blur(8px);
-}
-
-.energy-sun-v15 {
-  position: absolute;
-  right: 80px;
-  top: 64px;
-  width: 96px;
-  height: 96px;
-  border-radius: 50%;
-  background: rgba(255,212,78,.12);
-  box-shadow: 0 0 80px rgba(255,212,78,.16);
-}
-
-.energy-mountain-v15 {
-  position: absolute;
-  bottom: 102px;
-  background: rgba(7,52,62,.52);
-  clip-path: polygon(0 100%, 44% 18%, 58% 47%, 72% 28%, 100% 100%);
-}
-
-.mountain-one {
-  left: -6%;
-  width: 78%;
-  height: 210px;
-}
-
-.mountain-two {
-  right: -12%;
-  width: 62%;
-  height: 170px;
-  opacity: .72;
-}
-
-.energy-river-v15 {
-  position: absolute;
-  left: -4%;
-  right: 42%;
-  bottom: -25px;
-  height: 190px;
-  overflow: hidden;
-  border-radius: 48% 58% 0 0 / 25% 36% 0 0;
-  transform: rotate(-3deg);
-  background: linear-gradient(180deg, #6bc7ed, #2e95cf 50%, #1977ae);
-  box-shadow: inset 0 16px 25px rgba(255,255,255,.18);
-}
-
-.energy-river-v15::after {
+.dashboard-intro-v2::before,
+.dashboard-intro-v2::after {
   content: "";
   position: absolute;
+  z-index: -2;
   inset: 0;
-  background:
-    repeating-linear-gradient(104deg, transparent 0 52px, rgba(255,255,255,.22) 53px 55px, transparent 56px 110px);
-  background-size: 180px 100%;
-  animation: energy-river-flow-v15 6s linear infinite;
-}
-
-.river-line-v15 {
-  position: absolute;
-  left: -15%;
-  width: 135%;
-  height: 15px;
-  border-top: 2px solid rgba(255,255,255,.50);
-  border-radius: 50%;
-  animation: energy-water-wave-v15 4.5s ease-in-out infinite alternate;
-}
-
-.river-line-one { top: 37px; }
-.river-line-two { top: 83px; animation-delay: -1.5s; }
-.river-line-three { top: 129px; animation-delay: -3s; }
-
-.energy-wheel-v15 {
-  position: absolute;
-  left: 42%;
-  bottom: 78px;
-  width: 150px;
-  height: 188px;
-  z-index: 5;
-}
-
-.energy-wheel-rim-v15 {
-  position: absolute;
-  left: 9px;
-  top: 0;
-  width: 122px;
-  height: 122px;
-  box-sizing: border-box;
-  border: 11px solid #9a6234;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 2px #684024, 0 3px 10px rgba(0,0,0,.18);
-  animation: energy-wheel-spin-v15 4.8s linear infinite;
-}
-
-.energy-wheel-rim-v15::before {
-  content: "";
-  position: absolute;
-  inset: 14px;
-  border: 3px solid #684024;
-  border-radius: 50%;
-}
-
-.energy-spoke-v15 {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 3px;
-  height: 46px;
-  transform-origin: 50% 0;
-  background: #684024;
-}
-
-.spoke-a { transform: rotate(0deg); }
-.spoke-b { transform: rotate(60deg); }
-.spoke-c { transform: rotate(120deg); }
-.spoke-d { transform: rotate(180deg); }
-.spoke-e { transform: rotate(240deg); }
-.spoke-f { transform: rotate(300deg); }
-
-.energy-wheel-hub-v15 {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 18px;
-  height: 18px;
-  transform: translate(-50%,-50%);
-  border-radius: 50%;
-  background: #684024;
-  box-shadow: 0 0 0 5px #9a6234;
-}
-
-.energy-wheel-support-v15 {
-  position: absolute;
-  left: 54px;
-  top: 116px;
-  width: 32px;
-  height: 65px;
-  border-left: 6px solid #684024;
-  border-right: 6px solid #684024;
-}
-
-.energy-generator-v15 {
-  position: absolute;
-  left: calc(42% + 121px);
-  bottom: 126px;
-  width: 40px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  z-index: 7;
-  border: 2px solid #684024;
-  border-radius: 7px;
-  background: #d9be9d;
-  color: #684024;
-}
-
-.energy-wire-v15 {
-  position: absolute;
-  left: calc(42% + 160px);
-  right: 106px;
-  bottom: 141px;
-  height: 3px;
-  z-index: 6;
-  transform: rotate(-8deg);
-  transform-origin: left center;
-  border-radius: 999px;
-  background: rgba(242,248,246,.66);
-}
-
-.energy-pulse-v15 {
-  position: absolute;
-  top: -3px;
-  left: 0;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #ffd54c;
-  box-shadow: 0 0 9px rgba(255,213,76,.92), 0 0 18px rgba(255,213,76,.35);
-  opacity: 0;
-  animation: energy-pulse-run-v15 2.7s linear infinite;
-}
-
-.pulse-b { animation-delay: -.9s; }
-.pulse-c { animation-delay: -1.8s; }
-
-.energy-lamp-v15 {
-  position: absolute;
-  right: 42px;
-  top: 104px;
-  z-index: 8;
-  width: 86px;
-  height: 125px;
-  display: grid;
-  place-items: start center;
-  color: #ffe78b;
-}
-
-.energy-lamp-glow-v15 {
-  position: absolute;
-  left: -25px;
-  top: -24px;
-  width: 134px;
-  height: 134px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255,215,80,.35), rgba(255,215,80,.10) 43%, transparent 72%);
-  animation: energy-lamp-glow-v15 2.7s ease-in-out infinite;
-}
-
-.scene-label-v15 {
-  position: absolute;
-  z-index: 11;
-  padding: 5px 8px;
-  border-radius: 7px;
-  background: rgba(5,45,56,.64);
-  border: 1px solid rgba(255,255,255,.16);
-  color: #fff;
-  font-size: 9px;
-  font-weight: 700;
-  white-space: nowrap;
-  backdrop-filter: blur(7px);
-}
-
-.label-water { left: 24px; top: 20px; }
-.label-wheel { left: 4px; bottom: 0; }
-.label-power { left: 36%; top: -29px; }
-.label-light { right: -3px; bottom: 0; }
-
-.energy-status-section-v15,
-.energy-modules-section-v15 {
-  margin-top: 34px;
-}
-
-.energy-section-heading-v15 {
-  margin-bottom: 16px;
-  display: grid;
-  grid-template-columns: minmax(260px,.7fr) minmax(300px,1.3fr);
-  align-items: end;
-  gap: 24px;
-}
-
-.energy-section-heading-v15 > div {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-
-.energy-section-heading-v15 > div > span {
-  color: #f0a500;
-  font-size: 10px;
-  font-weight: 800;
-}
-
-.energy-section-heading-v15 h2 {
-  margin: 0;
-  color: var(--energy-ink, #10272d);
-  font-size: 20px;
-  letter-spacing: -.025em;
-}
-
-.energy-section-heading-v15 p {
-  margin: 0;
-  color: var(--energy-muted, #6a7877);
-  font-size: 12px;
-  line-height: 1.55;
-}
-
-.energy-status-grid-v15 {
-  display: grid;
-  grid-template-columns: repeat(4,minmax(0,1fr));
-  overflow: hidden;
-  border: 1px solid var(--energy-border, rgba(16,39,45,.10));
-  border-radius: 14px;
-  background: var(--energy-surface, rgba(255,255,255,.88));
-  box-shadow: 0 10px 30px rgba(11,52,61,.05);
-}
-
-.energy-status-grid-v15 article {
-  min-height: 98px;
-  padding: 18px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  border-right: 1px solid var(--energy-border, rgba(16,39,45,.10));
-}
-
-.energy-status-grid-v15 article:last-child {
-  border-right: 0;
-}
-
-.energy-status-grid-v15 span {
-  color: var(--energy-muted, #6a7877);
-  font-size: 10px;
-  font-weight: 650;
-}
-
-.energy-status-grid-v15 strong {
-  color: var(--energy-ink, #10272d);
-  font-size: 26px;
-  font-weight: 650;
-  letter-spacing: -.04em;
-}
-
-.energy-online-v15 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px !important;
-  letter-spacing: 0 !important;
-}
-
-.energy-online-v15 i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #a76d61;
-}
-
-.energy-online-v15 i.online {
-  background: #36a265;
-  box-shadow: 0 0 0 4px rgba(54,162,101,.10);
-}
-
-.energy-modules-grid-v15 {
-  display: grid;
-  grid-template-columns: repeat(3,minmax(0,1fr));
-  gap: 12px;
-}
-
-.energy-module-card-v15 {
-  position: relative;
-  min-height: 150px;
-  padding: 20px;
-  display: grid;
-  grid-template-columns: 42px minmax(0,1fr) auto;
-  gap: 14px;
-  align-items: start;
-  overflow: hidden;
-  border: 1px solid var(--energy-border, rgba(16,39,45,.10));
-  border-radius: 14px;
-  background: var(--energy-surface, rgba(255,255,255,.90));
-  color: inherit;
-  text-decoration: none;
-  box-shadow: 0 10px 30px rgba(11,52,61,.045);
-  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
-}
-
-.energy-module-card-v15::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  right: 0;
-  height: 3px;
-  background: var(--module-tone,#2789bb);
-}
-
-.energy-module-card-v15:hover {
-  transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--module-tone,#2789bb) 42%, transparent);
-  box-shadow: 0 16px 36px rgba(11,52,61,.08);
-}
-
-.tone-blue { --module-tone: #2e86c1; }
-.tone-cyan { --module-tone: #2ba8ad; }
-.tone-amber { --module-tone: #ef9f19; }
-.tone-green { --module-tone: #4f9c69; }
-.tone-slate { --module-tone: #607782; }
-
-.energy-module-icon-v15 {
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--module-tone,#2789bb) 12%, transparent);
-  color: var(--module-tone,#2789bb);
-}
-
-.energy-module-copy-v15 {
-  display: grid;
-  gap: 8px;
-}
-
-.energy-module-copy-v15 strong {
-  color: var(--energy-ink, #10272d);
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.energy-module-copy-v15 span {
-  color: var(--energy-muted, #6a7877);
-  font-size: 11px;
-  line-height: 1.55;
-}
-
-.energy-module-arrow-v15 {
-  margin-top: 4px;
-  color: var(--energy-muted, #6a7877);
-  opacity: .55;
-}
-
-@keyframes energy-river-flow-v15 {
-  to { background-position: 180px 0; }
-}
-
-@keyframes energy-water-wave-v15 {
-  from { transform: translateX(-2%) scaleX(.98); }
-  to { transform: translateX(5%) scaleX(1.03); }
-}
-
-@keyframes energy-wheel-spin-v15 {
-  to { transform: rotate(360deg); }
-}
-
-@keyframes energy-pulse-run-v15 {
-  0% { left: 0; opacity: 0; }
-  12% { opacity: 1; }
-  88% { opacity: 1; }
-  100% { left: calc(100% - 9px); opacity: 0; }
-}
-
-@keyframes energy-lamp-glow-v15 {
-  0%,100% { opacity: .58; transform: scale(.96); }
-  50% { opacity: 1; transform: scale(1.05); }
-}
-
-@media (max-width: 1120px) {
-  .energy-hero-v15 {
-    grid-template-columns: 1fr;
-  }
-
-  .energy-hero-visual-v15 {
-    min-height: 360px;
-  }
-
-  .energy-modules-grid-v15 {
-    grid-template-columns: repeat(2,minmax(0,1fr));
-  }
-}
-
-@media (max-width: 760px) {
-  .energy-home-v15 {
-    padding: 12px;
-  }
-
-  .energy-hero-v15 {
-    border-radius: 16px;
-  }
-
-  .energy-hero-copy-v15 {
-    padding: 28px 24px;
-  }
-
-  .energy-hero-copy-v15 h1 {
-    font-size: 44px;
-  }
-
-  .energy-hero-visual-v15 {
-    min-height: 300px;
-  }
-
-  .energy-wheel-v15 {
-    left: 34%;
-    transform: scale(.78);
-    transform-origin: bottom left;
-  }
-
-  .energy-generator-v15 { display: none; }
-  .energy-wire-v15 { left: 58%; right: 72px; }
-  .energy-lamp-v15 { right: 10px; }
-
-  .energy-section-heading-v15 {
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
-
-  .energy-status-grid-v15 {
-    grid-template-columns: repeat(2,minmax(0,1fr));
-  }
-
-  .energy-status-grid-v15 article:nth-child(2) {
-    border-right: 0;
-  }
-
-  .energy-status-grid-v15 article:nth-child(-n+2) {
-    border-bottom: 1px solid var(--energy-border, rgba(16,39,45,.10));
-  }
-
-  .energy-modules-grid-v15 {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .energy-river-v15::after,
-  .river-line-v15,
-  .energy-wheel-rim-v15,
-  .energy-pulse-v15,
-  .energy-lamp-glow-v15 {
-    animation: none !important;
-  }
-}
-
-/* V16 TRANSMISSION GRID */
-.energy-wire-v15 {
-  right: 39% !important;
-}
-
-.energy-grid-v16 {
-  position: absolute;
-  inset: 0;
-  z-index: 6;
   pointer-events: none;
 }
 
-.energy-tower-v16 {
-  position: absolute;
-  bottom: 74px;
-  width: 54px;
-  height: 138px;
-  color: rgba(231, 240, 241, .78);
-  filter: drop-shadow(0 5px 8px rgba(0,0,0,.12));
-}
-
-.tower-v16-a {
-  left: 61%;
-  transform: scale(.92);
-  transform-origin: bottom center;
-}
-
-.tower-v16-b {
-  left: 75%;
-  transform: scale(.80);
-  transform-origin: bottom center;
-  opacity: .88;
-}
-
-.tower-v16-c {
-  left: 88%;
-  transform: scale(.68);
-  transform-origin: bottom center;
-  opacity: .76;
-}
-
-.tower-mast-v16 {
-  position: absolute;
-  left: 50%;
-  top: 19px;
-  bottom: 0;
-  width: 3px;
-  margin-left: -1.5px;
-  background: currentColor;
-}
-
-.tower-mast-v16::before,
-.tower-mast-v16::after {
-  content: "";
-  position: absolute;
-  top: 25px;
-  width: 2px;
-  height: 98px;
-  background: currentColor;
-  transform-origin: top center;
-}
-
-.tower-mast-v16::before {
-  left: -2px;
-  transform: rotate(14deg);
-}
-
-.tower-mast-v16::after {
-  right: -2px;
-  transform: rotate(-14deg);
-}
-
-.tower-arm-v16 {
-  position: absolute;
-  left: 50%;
-  height: 2px;
-  background: currentColor;
-  border-radius: 99px;
-}
-
-.tower-arm-top-v16 {
-  top: 24px;
-  width: 48px;
-  margin-left: -24px;
-}
-
-.tower-arm-mid-v16 {
-  top: 48px;
-  width: 58px;
-  margin-left: -29px;
-}
-
-.tower-arm-v16::before,
-.tower-arm-v16::after {
-  content: "";
-  position: absolute;
-  top: 1px;
-  width: 1px;
-  height: 9px;
-  background: currentColor;
-}
-
-.tower-arm-v16::before { left: 5px; }
-.tower-arm-v16::after { right: 5px; }
-
-.tower-leg-v16 {
-  position: absolute;
-  bottom: 0;
-  width: 2px;
-  height: 39px;
-  background: currentColor;
-  transform-origin: bottom center;
-}
-
-.tower-leg-left-v16 {
-  left: 17px;
-  transform: rotate(17deg);
-}
-
-.tower-leg-right-v16 {
-  right: 17px;
-  transform: rotate(-17deg);
-}
-
-.grid-cable-v16 {
-  position: absolute;
-  height: 42px;
-  border-top: 2px solid rgba(234,241,242,.62);
-  border-radius: 50% 50% 0 0;
-  transform-origin: left top;
-}
-
-.cable-v16-a {
-  left: calc(61% + 27px);
-  width: 14%;
-  bottom: 174px;
-  transform: rotate(-2deg);
-}
-
-.cable-v16-b {
-  left: calc(75% + 27px);
-  width: 13.5%;
-  bottom: 164px;
-  transform: rotate(-2deg);
-  opacity: .84;
-}
-
-.cable-v16-c {
-  left: calc(88% + 22px);
-  right: 34px;
-  bottom: 154px;
-  transform: rotate(-7deg);
-  opacity: .72;
-}
-
-.grid-electric-v16 {
-  position: absolute;
-  top: -5px;
-  left: 0;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #ffd34e;
-  box-shadow:
-    0 0 8px rgba(255,211,78,.92),
-    0 0 18px rgba(255,211,78,.38);
-  opacity: 0;
-  animation: energy-grid-pulse-v16 2.4s linear infinite;
-}
-
-.grid-electric-b-v16 { animation-delay: -.8s; }
-.grid-electric-c-v16 { animation-delay: -1.6s; }
-
-.energy-lamp-v15 {
-  right: 20px !important;
-  top: 78px !important;
-  transform: scale(.90);
-  transform-origin: top right;
-}
-
-@keyframes energy-grid-pulse-v16 {
-  0% { left: 0; opacity: 0; }
-  12% { opacity: 1; }
-  86% { opacity: 1; }
-  100% { left: calc(100% - 9px); opacity: 0; }
-}
-
-@media (max-width: 980px) {
-  .energy-grid-v16 { opacity: .88; }
-  .tower-v16-c,
-  .cable-v16-c { display: none; }
-  .tower-v16-a { left: 63%; }
-  .tower-v16-b { left: 82%; }
-  .cable-v16-a {
-    left: calc(63% + 27px);
-    width: 19%;
-  }
-  .energy-lamp-v15 { right: 9px !important; }
-}
-
-@media (max-width: 720px) {
-  .energy-grid-v16 { display: none; }
-  .energy-wire-v15 { right: 92px !important; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .grid-electric-v16 { animation: none !important; }
-}
-
-/* V17 WATER -> HPP -> TRANSMISSION GRID -> LIGHT */
-.energy-flow-v17 {
-  position: relative;
-  min-height: 500px;
-  overflow: hidden;
-  isolation: isolate;
-  background:
-    radial-gradient(circle at 78% 18%, rgba(255,207,91,.15), transparent 18%),
-    linear-gradient(180deg, rgba(9,63,82,.20), rgba(7,47,62,.02));
-}
-
-.v17-sky-glow {
-  position: absolute;
-  right: 4%;
-  top: 4%;
-  width: 150px;
-  height: 150px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255,214,104,.18), transparent 66%);
-}
-
-.v17-mountain {
-  position: absolute;
-  bottom: 126px;
-  opacity: .38;
-  clip-path: polygon(50% 0, 0 100%, 100% 100%);
-}
-
-.v17-mountain-a {
-  left: -3%;
-  width: 38%;
-  height: 205px;
-  background: #2c7180;
-}
-
-.v17-mountain-b {
-  left: 17%;
-  width: 34%;
-  height: 165px;
-  background: #235b69;
-}
-
-.v17-water {
-  position: absolute;
-  left: -5%;
-  width: 43%;
-  bottom: -10px;
-  height: 170px;
-  overflow: hidden;
-  border-radius: 54% 42% 0 0 / 24% 31% 0 0;
-  background: linear-gradient(180deg, #65c7ef 0%, #289ed5 48%, #127cb7 100%);
-  box-shadow: inset 0 18px 25px rgba(255,255,255,.13);
-}
-
-.v17-water::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(
-    103deg,
-    transparent 0 46px,
-    rgba(255,255,255,.22) 47px 49px,
-    transparent 50px 100px
-  );
-  background-size: 170px 100%;
-  animation: v17-water-flow 5.8s linear infinite;
-}
-
-.v17-wave {
-  position: absolute;
-  left: -16%;
-  width: 136%;
-  height: 16px;
-  z-index: 2;
-  border-top: 2px solid rgba(255,255,255,.58);
-  border-radius: 50%;
-  animation: v17-wave 4.2s ease-in-out infinite alternate;
-}
-
-.v17-wave-a { top: 32px; }
-.v17-wave-b { top: 79px; animation-delay: -1.4s; }
-.v17-wave-c { top: 125px; animation-delay: -2.8s; }
-
-.v17-hpp {
-  position: absolute;
-  left: 27%;
-  bottom: 75px;
-  width: 154px;
-  height: 190px;
-  z-index: 7;
-}
-
-.v17-hpp-house {
-  position: absolute;
-  left: 8px;
-  bottom: 7px;
-  width: 92px;
-  height: 84px;
-  border-radius: 10px 10px 5px 5px;
-  background: linear-gradient(180deg, #c79362, #8a5732);
-  box-shadow: 0 14px 26px rgba(1,31,43,.22);
-}
-
-.v17-hpp-house::before {
-  content: "";
-  position: absolute;
-  left: -7px;
-  right: -7px;
-  top: -25px;
-  height: 31px;
-  clip-path: polygon(50% 0, 0 100%, 100% 100%);
-  background: #694124;
-}
-
-.v17-hpp-window {
-  position: absolute;
-  left: 17px;
-  top: 22px;
-  width: 18px;
-  height: 19px;
-  border-radius: 3px;
-  background: rgba(213,238,242,.68);
-}
-
-.v17-hpp-window.second {
-  left: 51px;
-}
-
-.v17-wheel {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 104px;
-  height: 104px;
-  box-sizing: border-box;
-  border: 10px solid #85512e;
-  border-radius: 50%;
-  background: rgba(93,57,31,.16);
-  box-shadow: inset 0 0 0 2px #60391f, 0 9px 22px rgba(0,26,35,.18);
-  animation: v17-wheel-spin 5.2s linear infinite;
-}
-
-.v17-wheel::before {
-  content: "";
-  position: absolute;
-  inset: 13px;
-  border: 3px solid #60391f;
-  border-radius: 50%;
-}
-
-.v17-wheel-spoke {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 3px;
-  height: 38px;
-  transform-origin: 50% 0;
-  background: #60391f;
-}
-
-.v17-wheel-spoke.sp1 { transform: rotate(0deg); }
-.v17-wheel-spoke.sp2 { transform: rotate(60deg); }
-.v17-wheel-spoke.sp3 { transform: rotate(120deg); }
-.v17-wheel-spoke.sp4 { transform: rotate(180deg); }
-.v17-wheel-spoke.sp5 { transform: rotate(240deg); }
-.v17-wheel-spoke.sp6 { transform: rotate(300deg); }
-
-.v17-wheel-hub {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 16px;
-  height: 16px;
-  transform: translate(-50%,-50%);
-  border-radius: 50%;
-  background: #edcea2;
-  box-shadow: 0 0 0 5px #85512e;
-}
-
-.v17-generator-box {
-  position: absolute;
-  right: -7px;
-  bottom: 113px;
-  width: 39px;
-  height: 33px;
-  display: grid;
-  place-items: center;
-  border: 2px solid #6b4327;
-  border-radius: 7px;
-  background: #d7bd99;
-  color: #79502f;
-}
-
-.v17-bolt {
-  font-size: 20px;
-  line-height: 1;
-  font-weight: 800;
-}
-
-.v17-feeder {
-  position: absolute;
-  left: calc(27% + 151px);
-  right: 51%;
-  bottom: 200px;
-  height: 3px;
-  z-index: 6;
-  border-radius: 999px;
-  background: rgba(231,244,246,.88);
-  transform: rotate(-6deg);
-  transform-origin: left center;
-}
-
-.v17-current,
-.v17-grid-pulse {
-  position: absolute;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #ffd44e;
-  box-shadow: 0 0 8px rgba(255,212,78,.88), 0 0 16px rgba(255,212,78,.38);
-  opacity: 0;
-}
-
-.v17-feeder .v17-current {
-  top: -3px;
-  left: 0;
-  animation: v17-current-horizontal 2.4s linear infinite;
-}
-
-.feeder-current-2 { animation-delay: -1.2s !important; }
-
-.v17-grid {
-  position: absolute;
-  left: 49%;
-  right: 14%;
-  bottom: 93px;
-  height: 260px;
-  z-index: 5;
-}
-
-.v17-tower {
-  position: absolute;
-  bottom: 0;
-  width: 80px;
-  height: 210px;
-}
-
-.v17-tower-1 { left: 0; transform: scale(.84); transform-origin: bottom center; }
-.v17-tower-2 { left: 39%; }
-.v17-tower-3 { right: -5%; transform: scale(.82); transform-origin: bottom center; }
-
-.v17-tower-leg {
-  position: absolute;
-  bottom: 0;
-  width: 5px;
-  height: 172px;
-  border-radius: 3px;
-  background: #d7ecef;
-  transform-origin: bottom center;
-  box-shadow: 0 0 0 1px rgba(5,55,67,.18);
-}
-
-.v17-tower-leg.left { left: 26px; transform: rotate(7deg); }
-.v17-tower-leg.right { right: 26px; transform: rotate(-7deg); }
-
-.v17-tower-cross {
-  position: absolute;
-  left: 50%;
-  height: 5px;
-  transform: translateX(-50%);
-  border-radius: 4px;
-  background: #d7ecef;
-  box-shadow: 0 0 0 1px rgba(5,55,67,.18);
-}
-
-.v17-tower-cross.top { top: 25px; width: 68px; }
-.v17-tower-cross.middle { top: 69px; width: 80px; }
-.v17-tower-cross.lower { top: 116px; width: 65px; }
-
-.v17-tower::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 0;
-  width: 5px;
-  height: 52px;
-  transform: translateX(-50%) rotate(11deg);
-  transform-origin: bottom center;
-  background: #d7ecef;
-}
-
-.v17-tower::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 0;
-  width: 5px;
-  height: 52px;
-  transform: translateX(-50%) rotate(-11deg);
-  transform-origin: bottom center;
-  background: #d7ecef;
-}
-
-.v17-tower-brace {
-  position: absolute;
-  left: 18px;
-  width: 48px;
-  height: 4px;
-  background: rgba(215,236,239,.92);
-  transform-origin: center;
-}
-
-.v17-tower-brace.b1 { bottom: 51px; transform: rotate(36deg); }
-.v17-tower-brace.b2 { bottom: 51px; transform: rotate(-36deg); }
-
-.v17-span {
-  position: absolute;
-  height: 34px;
-  border-bottom: 2px solid rgba(218,239,242,.88);
-  border-radius: 0 0 50% 50%;
-}
-
-.v17-span-12 { left: 48px; width: 42%; }
-.v17-span-23 { left: 48%; width: 44%; }
-.v17-line-top { top: 43px; }
-.v17-line-mid { top: 86px; }
-.v17-line-low { top: 132px; }
-
-.v17-grid-pulse {
-  bottom: -5px;
-  left: 0;
-  animation: v17-grid-current 3s linear infinite;
-}
-
-.gp2 { animation-delay: -.5s; }
-.gp3 { animation-delay: -1s; }
-.gp4 { animation-delay: -1.5s; }
-.gp5 { animation-delay: -2s; }
-.gp6 { animation-delay: -2.5s; }
-
-.v17-service-wire {
-  position: absolute;
-  right: 57px;
-  bottom: 249px;
-  width: 13%;
-  height: 30px;
-  z-index: 4;
-  border-bottom: 2px solid rgba(218,239,242,.88);
-  border-radius: 0 0 52% 52%;
-}
-
-.v17-service-wire .v17-current {
-  bottom: -5px;
-  left: 0;
-  animation: v17-current-horizontal 2.2s linear infinite;
-}
-
-.v17-lamp {
-  position: absolute;
-  right: 25px;
-  top: 76px;
-  width: 82px;
-  height: 122px;
-  z-index: 8;
-}
-
-.v17-lamp-glow {
-  position: absolute;
-  left: -29px;
-  top: -28px;
-  width: 138px;
-  height: 138px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255,218,96,.42), rgba(255,218,96,.13) 42%, transparent 70%);
-  animation: v17-lamp-glow 2.5s ease-in-out infinite;
-}
-
-.v17-lamp-glass {
-  position: absolute;
-  left: 18px;
-  top: 5px;
-  width: 54px;
-  height: 64px;
-  border: 2px solid #e4c255;
-  border-radius: 48% 48% 42% 42%;
-  background: radial-gradient(circle at 50% 35%, #fffde8 0 13%, #ffe584 42%, #efba34 100%);
-  box-shadow: 0 0 20px rgba(255,209,68,.35);
-}
-
-.v17-filament {
-  position: absolute;
-  left: 50%;
-  bottom: 9px;
-  width: 18px;
-  height: 12px;
-  transform: translateX(-50%);
-  border-left: 2px solid #9b691b;
-  border-right: 2px solid #9b691b;
-  border-bottom: 2px solid #9b691b;
-  border-radius: 0 0 50% 50%;
-}
-
-.v17-lamp-neck {
-  position: absolute;
-  left: 31px;
-  top: 68px;
-  width: 28px;
-  height: 13px;
-  background: #c7cecc;
-}
-
-.v17-lamp-base {
-  position: absolute;
-  left: 33px;
-  top: 81px;
-  width: 24px;
-  height: 20px;
-  border-radius: 0 0 6px 6px;
-  background: repeating-linear-gradient(180deg,#7f8987 0 3px,#c7cecc 3px 6px);
-}
-
-.v17-flow-label,
-.v17-flow-caption {
-  position: absolute;
-  z-index: 12;
-  border: 1px solid rgba(235,246,248,.18);
-  border-radius: 999px;
-  background: rgba(5,47,61,.66);
-  color: rgba(244,250,250,.92);
-  backdrop-filter: blur(8px);
-  white-space: nowrap;
-}
-
-.v17-flow-label {
-  padding: 5px 8px;
-  font-size: 9px;
-  font-weight: 700;
-}
-
-.v17-label-water { left: 22px; top: 17px; }
-.v17-label-hpp { left: 4px; top: 0; }
-.v17-label-grid { left: 46%; top: -15px; }
-.v17-label-light { right: 0; bottom: 1px; }
-
-.v17-flow-caption {
-  left: 18px;
-  top: 17px;
-  padding: 7px 10px;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: .05em;
+.dashboard-intro-v2::before {
+  background: url("../assets/hydropower-dashboard-panorama-v1.png") center 54% / cover no-repeat;
+  filter: saturate(.72) contrast(.88);
+}
+
+.dashboard-intro-v2::after {
+  z-index: -1;
+  background: var(--dash-photo-wash);
+}
+
+.dashboard-intro-bar-v2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--dash-line);
+  color: var(--dash-muted);
+  font: 700 11px/1.2 "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  letter-spacing: .13em;
   text-transform: uppercase;
 }
 
-@keyframes v17-water-flow {
-  to { background-position: 170px 0; }
+.dashboard-intro-bar-v2 span:first-child {
+  color: var(--dash-accent);
 }
 
-@keyframes v17-wave {
-  from { transform: translateX(-3%) scaleX(.98); }
-  to { transform: translateX(6%) scaleX(1.04); }
+.dashboard-intro-grid-v2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+  gap: clamp(24px, 3vw, 44px);
+  align-items: end;
+  padding-top: 26px;
 }
 
-@keyframes v17-wheel-spin {
-  to { transform: rotate(360deg); }
+.dashboard-intro-copy-v2 {
+  min-width: 0;
 }
 
-@keyframes v17-current-horizontal {
-  0% { left: 0; opacity: 0; }
-  12% { opacity: 1; }
-  88% { opacity: 1; }
-  100% { left: calc(100% - 9px); opacity: 0; }
+.dashboard-eyebrow-v2 {
+  margin: 0 0 12px;
+  color: var(--dash-accent);
+  font: 700 12px/1.35 "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  letter-spacing: .1em;
+  text-transform: uppercase;
 }
 
-@keyframes v17-grid-current {
-  0% { left: 0; opacity: 0; }
-  10% { opacity: 1; }
-  88% { opacity: 1; }
-  100% { left: calc(100% - 9px); opacity: 0; }
+.dashboard-intro-copy-v2 h1 {
+  max-width: 900px;
+  margin: 0;
+  color: var(--dash-ink) !important;
+  font-family: "Arial Narrow", "Roboto Condensed", Arial, sans-serif;
+  font-size: clamp(44px, 4.4vw, 68px);
+  font-weight: 800;
+  line-height: .98;
+  letter-spacing: -.052em;
+  text-wrap: balance;
 }
 
-@keyframes v17-lamp-glow {
-  0%,100% { opacity: .62; transform: scale(.95); }
-  50% { opacity: 1; transform: scale(1.05); }
+.dashboard-lead-v2 {
+  max-width: 720px;
+  margin: 16px 0 0;
+  color: var(--dash-muted);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.dashboard-actions-v2 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.dashboard-button-v2 {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 0 14px;
+  border: 1px solid var(--dash-line);
+  border-radius: 3px;
+  color: var(--dash-ink);
+  background: transparent;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+
+.dashboard-button-primary-v2 {
+  border-color: var(--dash-accent);
+  color: #fff;
+  background: var(--dash-accent);
+}
+
+.dashboard-button-secondary-v2:hover {
+  border-color: var(--dash-ink);
+  background: var(--dash-soft);
+}
+
+.dashboard-button-primary-v2:hover {
+  border-color: var(--accent-hover, #1248ae);
+  background: var(--accent-hover, #1248ae);
+}
+
+.dashboard-context-v2 {
+  border-top: 1px solid var(--dash-line);
+}
+
+.dashboard-context-status-v2,
+.dashboard-context-row-v2 {
+  min-height: 64px;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  border-bottom: 1px solid var(--dash-line);
+}
+
+.dashboard-context-status-v2 > span {
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--dash-muted);
+  background: transparent;
+}
+
+.dashboard-context-status-v2 > span.is-online {
+  border-color: var(--dash-accent);
+  background: var(--dash-accent);
+}
+
+.dashboard-context-status-v2 div,
+.dashboard-context-row-v2 div {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.dashboard-context-status-v2 strong,
+.dashboard-context-row-v2 strong {
+  overflow: hidden;
+  color: var(--dash-ink);
+  font-size: 14px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-context-status-v2 small,
+.dashboard-context-row-v2 span {
+  overflow: hidden;
+  color: var(--dash-muted);
+  font-size: 12px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-context-code-v2 {
+  color: var(--dash-accent);
+  font: 700 10px/1 "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  letter-spacing: .08em;
+}
+
+.dashboard-section-v2 {
+  padding-top: 26px;
+}
+
+.dashboard-section-v2:last-child {
+  min-height: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.dashboard-section-heading-v2 {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.dashboard-section-index-v2 {
+  padding-top: 5px;
+  color: var(--dash-accent);
+  font: 700 11px/1.2 "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  letter-spacing: .1em;
+}
+
+.dashboard-section-heading-v2 h2 {
+  margin: 0;
+  color: var(--dash-ink);
+  font-family: "Arial Narrow", "Roboto Condensed", Arial, sans-serif;
+  font-size: clamp(25px, 2.2vw, 32px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -.038em;
+}
+
+.dashboard-section-heading-v2 p {
+  max-width: 640px;
+  margin: 6px 0 0;
+  color: var(--dash-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.dashboard-stats-v2 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  margin-top: 14px;
+  border-top: 1px solid var(--dash-line);
+  border-bottom: 1px solid var(--dash-line);
+}
+
+.dashboard-stat-v2 {
+  position: relative;
+  min-height: 104px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border: 0;
+  border-right: 1px solid var(--dash-line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.dashboard-stat-v2:last-child {
+  border-right: 0;
+}
+
+.dashboard-stat-v2 > span {
+  color: var(--dash-muted);
+  font: 700 11px/1.3 "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+
+.dashboard-stat-v2 > strong {
+  color: var(--dash-ink);
+  font-family: "Arial Narrow", "Roboto Condensed", Arial, sans-serif;
+  font-size: clamp(31px, 2.7vw, 40px);
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-connection-v2 > strong {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-family: inherit;
+  font-size: 17px;
+  letter-spacing: 0;
+}
+
+.dashboard-connection-v2 i {
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--dash-muted);
+  background: transparent;
+}
+
+.dashboard-connection-v2 i.is-online {
+  border-color: var(--dash-accent);
+  background: var(--dash-accent);
+}
+
+.dashboard-modules-v2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+  column-gap: clamp(24px, 4vw, 64px);
+  flex: 1;
+  grid-auto-rows: minmax(126px, 1fr);
+  margin-top: 14px;
+  border-top: 1px solid var(--dash-line);
+}
+
+.dashboard-module-v2 {
+  position: relative;
+  min-height: 126px;
+  display: flex;
+  flex-direction: column;
+  padding: 13px 38px 15px 0;
+  border: 0;
+  border-bottom: 1px solid var(--dash-line);
+  border-radius: 0;
+  color: var(--dash-ink);
+  background: transparent;
+  text-decoration: none;
+  transition: color 120ms ease;
+}
+
+.dashboard-module-meta-v2 {
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--dash-line);
+  color: var(--dash-muted);
+  font: 700 10px/1.2 "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  letter-spacing: .09em;
+}
+
+.dashboard-module-meta-v2 span:last-child {
+  color: var(--dash-accent);
+}
+
+.dashboard-module-main-v2 {
+  display: grid;
+  grid-template-columns: minmax(145px, .42fr) minmax(0, 1fr);
+  gap: clamp(16px, 2vw, 30px);
+  align-items: start;
+  margin-top: 14px;
+}
+
+.dashboard-module-v2 h3 {
+  margin: 0;
+  color: var(--dash-ink);
+  font-size: 19px;
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: -.02em;
+}
+
+.dashboard-module-v2 p {
+  max-width: 560px;
+  margin: 0;
+  color: var(--dash-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.dashboard-module-arrow-v2 {
+  position: absolute;
+  right: 2px;
+  bottom: 17px;
+  color: var(--dash-muted);
+  transition: color 120ms ease, transform 120ms ease;
+}
+
+.dashboard-module-v2:hover,
+.dashboard-module-v2:focus-visible {
+  color: var(--dash-accent);
+  outline: none;
+}
+
+.dashboard-module-v2:hover .dashboard-module-arrow-v2,
+.dashboard-module-v2:focus-visible .dashboard-module-arrow-v2 {
+  color: var(--dash-accent);
+  transform: translateX(3px);
 }
 
 @media (max-width: 1120px) {
-  .v17-grid { left: 50%; right: 10%; transform: scale(.90); transform-origin: bottom right; }
-  .v17-hpp { left: 25%; transform: scale(.92); transform-origin: bottom left; }
-  .v17-feeder { left: calc(25% + 140px); }
+  .dashboard-page-v2 {
+    min-height: 0;
+  }
+
+  .dashboard-intro-grid-v2 {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 300px);
+    gap: 28px;
+  }
+
+  .dashboard-modules-v2 {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+    grid-auto-rows: auto;
+  }
 }
 
-@media (max-width: 820px) {
-  .energy-flow-v17 { min-height: 430px; }
-  .v17-grid { left: 46%; right: 5%; transform: scale(.76); }
-  .v17-hpp { left: 24%; transform: scale(.82); }
-  .v17-feeder { left: 47%; right: 45%; }
-  .v17-lamp { right: 5px; transform: scale(.82); transform-origin: top right; }
+@media (max-width: 900px) {
+  .dashboard-intro-grid-v2 {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .dashboard-context-v2 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-left: 1px solid var(--dash-line);
+  }
+
+  .dashboard-context-status-v2,
+  .dashboard-context-row-v2 {
+    min-height: 64px;
+    padding: 0 14px;
+    border-right: 1px solid var(--dash-line);
+  }
+
+  .dashboard-stats-v2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-module-main-v2 {
+    display: block;
+  }
+
+  .dashboard-module-v2 p {
+    margin-top: 6px;
+  }
+
+  .dashboard-stat-v2:nth-child(2) {
+    border-right: 0;
+  }
+
+  .dashboard-stat-v2:nth-child(-n + 2) {
+    border-bottom: 1px solid var(--dash-line);
+  }
+}
+
+@media (max-width: 620px) {
+  .dashboard-intro-copy-v2 h1 {
+    font-size: 42px;
+  }
+
+  .dashboard-actions-v2 {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .dashboard-context-v2,
+  .dashboard-stats-v2,
+  .dashboard-modules-v2 {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-context-v2 {
+    border-left: 0;
+  }
+
+  .dashboard-context-status-v2,
+  .dashboard-context-row-v2 {
+    min-height: 68px;
+    padding: 0;
+    border-right: 0;
+  }
+
+  .dashboard-stat-v2 {
+    min-height: 92px;
+    border-right: 0;
+    border-bottom: 1px solid var(--dash-line);
+  }
+
+  .dashboard-stat-v2:last-child {
+    border-bottom: 0;
+  }
+
+  .dashboard-module-v2 {
+    min-height: 132px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .v17-water::after,
-  .v17-wave,
-  .v17-wheel,
-  .v17-current,
-  .v17-grid-pulse,
-  .v17-lamp-glow {
-    animation: none !important;
+  .dashboard-button-v2,
+  .dashboard-module-v2,
+  .dashboard-module-arrow-v2 {
+    transition: none;
   }
 }
 
-/* V20 CLEAN POWER GRID */
-
-/*
- * No captions / labels in the illustration.
- */
-.energy-flow-v17 .v17-flow-label,
-.energy-flow-v17 .v17-flow-caption {
-  display: none !important;
-}
-
-
-/*
- * Remove the bulb and its dedicated service line.
- */
-.energy-flow-v17 .v17-lamp,
-.energy-flow-v17 .v17-lamp-glow,
-.energy-flow-v17 .v17-lamp-glass,
-.energy-flow-v17 .v17-lamp-neck,
-.energy-flow-v17 .v17-lamp-base,
-.energy-flow-v17 .v17-filament,
-.energy-flow-v17 .v17-service-wire {
-  display: none !important;
-}
-
-
-/*
- * V17 used perspective scaling:
- * tower 1 = .84
- * tower 2 = 1
- * tower 3 = .82
- *
- * Remove that effect so every tower is exactly the same size.
- */
-.energy-flow-v17 .v17-grid .v17-tower,
-.energy-flow-v17 .v17-grid .v17-tower-1,
-.energy-flow-v17 .v17-grid .v17-tower-2,
-.energy-flow-v17 .v17-grid .v17-tower-3 {
-  width: 80px !important;
-  height: 210px !important;
-  bottom: 0 !important;
-
-  transform: none !important;
-  scale: 1 !important;
-
-  transform-origin: bottom center !important;
-}
-
-
-/*
- * Even distribution.
- */
-.energy-flow-v17 .v17-grid .v17-tower-1 {
-  left: 0 !important;
-  right: auto !important;
-}
-
-.energy-flow-v17 .v17-grid .v17-tower-2 {
-  left: 39% !important;
-  right: auto !important;
-}
-
-.energy-flow-v17 .v17-grid .v17-tower-3 {
-  left: auto !important;
-  right: 0 !important;
-}
-
-
-/*
- * Same internal geometry for all towers.
- */
-.energy-flow-v17 .v17-tower-1 .v17-tower-leg,
-.energy-flow-v17 .v17-tower-2 .v17-tower-leg,
-.energy-flow-v17 .v17-tower-3 .v17-tower-leg {
-  height: 172px !important;
-}
-
-.energy-flow-v17 .v17-tower-1 .v17-tower-cross,
-.energy-flow-v17 .v17-tower-2 .v17-tower-cross,
-.energy-flow-v17 .v17-tower-3 .v17-tower-cross {
-  transform: translateX(-50%) !important;
-}
-
-
-/*
- * Keep HPP -> transmission grid flow.
- */
-.energy-flow-v17 .v17-feeder {
-  display: block !important;
-}
-
-
-/*
- * Use the free upper-right space left by the bulb.
- */
-.energy-flow-v17 .v17-grid {
-  right: 4.5% !important;
-}
-
-
-/*
- * Fallback for any older label selector.
- */
-.energy-flow-v17 [class*="label-light"],
-.energy-flow-v17 [class*="label-grid"],
-.energy-flow-v17 [class*="label-hpp"],
-.energy-flow-v17 [class*="label-water"] {
-  display: none !important;
-}
-
-
-@media (max-width: 1100px) {
-  .energy-flow-v17 .v17-grid .v17-tower,
-  .energy-flow-v17 .v17-grid .v17-tower-1,
-  .energy-flow-v17 .v17-grid .v17-tower-2,
-  .energy-flow-v17 .v17-grid .v17-tower-3 {
-    transform: none !important;
-    scale: 1 !important;
-  }
-}
-
-/* V21 WOODEN PIER HPP */
-
-/*
- * Replace the old "house" silhouette with a wooden pier.
- * We intentionally reuse the existing .v17-hpp-house markup,
- * so Dashboard.tsx does not need another fragile JSX rewrite.
- */
-
-.energy-flow-v17 .v17-hpp {
-  left: 18% !important;
-  bottom: 75px !important;
-
-  width: 154px !important;
-  height: 190px !important;
-
-  z-index: 7 !important;
-}
-
-
-/*
- * Wooden deck.
- */
-.energy-flow-v17 .v17-hpp-house {
-  position: absolute !important;
-
-  left: -28px !important;
-  bottom: 16px !important;
-
-  width: 132px !important;
-  height: 21px !important;
-
-  overflow: visible !important;
-
-  border: 0 !important;
-  border-radius: 4px !important;
-
-  background:
-    linear-gradient(
-      180deg,
-      #a66a35 0%,
-      #8a542a 48%,
-      #71431f 100%
-    ) !important;
-
-  box-shadow:
-    0 7px 12px
-    rgba(1, 31, 43, .17) !important;
-}
-
-
-/*
- * Pier railing:
- * one horizontal timber + repeated vertical posts.
- */
-.energy-flow-v17 .v17-hpp-house::before {
-  content: "" !important;
-
-  position: absolute !important;
-
-  left: 5px !important;
-  right: 18px !important;
-  top: -35px !important;
-
-  height: 35px !important;
-
-  clip-path: none !important;
-
-  background:
-    linear-gradient(
-      #8b562d,
-      #8b562d
-    )
-    0 2px / 100% 5px
-    no-repeat,
-
-    repeating-linear-gradient(
-      90deg,
-      transparent 0 20px,
-      #77451f 20px 25px,
-      transparent 25px 43px
-    ) !important;
-
-  border: 0 !important;
-
-  filter:
-    drop-shadow(
-      0 2px 1px
-      rgba(23, 17, 9, .10)
-    );
-}
-
-
-/*
- * Wooden legs + cross-bracing.
- * No concrete/stone block at all.
- */
-.energy-flow-v17 .v17-hpp-house::after {
-  content: "" !important;
-
-  position: absolute !important;
-
-  left: 11px !important;
-  top: 18px !important;
-
-  width: 96px !important;
-  height: 62px !important;
-
-  background:
-    linear-gradient(
-      90deg,
-      #75451f 0 8px,
-      transparent 8px 43px,
-      #75451f 43px 51px,
-      transparent 51px 88px,
-      #75451f 88px 96px
-    ),
-
-    linear-gradient(
-      33deg,
-      transparent 0 43%,
-      #6d3f1d 44% 51%,
-      transparent 52% 100%
-    ),
-
-    linear-gradient(
-      -33deg,
-      transparent 0 43%,
-      #6d3f1d 44% 51%,
-      transparent 52% 100%
-    ) !important;
-
-  opacity: .96 !important;
-}
-
-
-/*
- * Old "windows" belonged to the house.
- * Pier does not need them.
- */
-.energy-flow-v17 .v17-hpp-window,
-.energy-flow-v17 .v17-hpp-window.second {
-  display: none !important;
-}
-
-
-/*
- * Keep the water wheel next to the pier.
- * Slightly enlarge it and keep it visually over the water.
- */
-.energy-flow-v17 .v17-wheel {
-  right: -8px !important;
-  bottom: 0 !important;
-
-  width: 108px !important;
-  height: 108px !important;
-
-  border-width: 10px !important;
-
-  z-index: 9 !important;
-}
-
-
-/*
- * Generator stays above the wheel but follows
- * the HPP/pier when it is shifted left.
- */
-.energy-flow-v17 .v17-generator-box {
-  right: -10px !important;
-  bottom: 118px !important;
-
-  z-index: 10 !important;
-}
-
-
-/*
- * Shift the electrical feeder together with the HPP.
- */
-.energy-flow-v17 .v17-feeder {
-  left:
-    calc(
-      18% + 151px
-    ) !important;
-}
-
-
-/*
- * Make the water occupy enough horizontal space
- * for the pier and wheel to sit clearly over it.
- */
-.energy-flow-v17 .v17-water {
-  left: -5% !important;
-  width: 48% !important;
-}
-
-
-/*
- * Small responsive adjustments.
- */
-@media (max-width: 1120px) {
-  .energy-flow-v17 .v17-hpp {
-    left: 16% !important;
-
-    transform:
-      scale(.92) !important;
-
-    transform-origin:
-      bottom left !important;
-  }
-
-  .energy-flow-v17 .v17-feeder {
-    left:
-      calc(
-        16% + 140px
-      ) !important;
-  }
-
-  .energy-flow-v17 .v17-water {
-    width: 51% !important;
-  }
-}
-
-
-@media (max-width: 820px) {
-  .energy-flow-v17 .v17-hpp {
-    left: 14% !important;
-
-    transform:
-      scale(.82) !important;
-  }
-
-  .energy-flow-v17 .v17-feeder {
-    left: 42% !important;
-    right: 45% !important;
-  }
-
-  .energy-flow-v17 .v17-water {
-    width: 54% !important;
-  }
+:root[data-theme="dark"] .dashboard-page-v2 {
+  --dash-photo-wash: rgba(14, 20, 19, .72);
 }

@@ -79,8 +79,8 @@ class RasterWindow:
 
 @dataclass(frozen=True)
 class WaterExtentResult:
-    area_m2: float
-    area_km2: float
+    area_m2: float | None
+    area_km2: float | None
     valid_pixels: int
     excluded_pixels: int
     aoi_pixels: int
@@ -98,6 +98,11 @@ class WaterExtentResult:
     reference_validation_status: str = "NOT_VALIDATED"
     validation_metrics: dict[str, float | int | None] | None = None
     processing_backend: str = "TEST_FALLBACK"
+    ndwi_mean: float | None = None
+    water_fraction_valid: float | None = None
+    scene_coverage_fraction: float = 0.0
+    quality_status: str = "UNKNOWN"
+    blocker_code: str | None = None
 
 
 @dataclass(frozen=True)

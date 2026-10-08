@@ -18,7 +18,8 @@ def config(enabled=False, access=None, secret=None):
 
 
 def scene(href="s3://eodata/Sentinel-2/MSI/L2A/2025/05/09/B03.jp2"):
-    return EOScene("copernicus_dataspace", "sentinel-2-l2a", "scene-test",
+    return EOScene("copernicus_dataspace", "sentinel-2-l2a",
+                   "S2B_MSIL2A_20250509T053639_N0511_R005_T44TLN_20250509T074822",
                    "2025-05-09T10:00:00Z", (14, 50, 15, 51),
                    {"type": "Polygon", "coordinates": [[[14, 50], [15, 50],
                        [15, 51], [14, 51], [14, 50]]]}, 10,
@@ -64,6 +65,8 @@ def test_s3_credentials_pass_only_into_scoped_reader(monkeypatch):
     assert adapter.fetch_aoi_window(scene(), scene().geometry) == "window"
     assert captured["options"]["AWS_S3_ENDPOINT"] == "eodata.dataspace.copernicus.eu"
     assert captured["options"]["AWS_ACCESS_KEY_ID"] == "access-test"
+    assert captured["assets"]["B03_10m"]["scale"] == pytest.approx(0.0001)
+    assert captured["assets"]["B03_10m"]["offset"] == pytest.approx(-0.1)
 
 
 def test_provider_reports_safe_remote_error_code_without_secret(monkeypatch):

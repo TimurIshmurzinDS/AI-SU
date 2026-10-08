@@ -24,6 +24,9 @@ const ru = {
     error: "Ошибка",
     currentSession: "Текущая сессия",
     close: "Закрыть",
+    loadError: "Не удалось загрузить данные.",
+    enabled: "Включено",
+    disabled: "Выключено",
   },
 
   nav: {
@@ -31,6 +34,7 @@ const ru = {
     automationSection: "АВТОМАТИЗАЦИЯ",
     dashboard: "Панель управления",
     dataLake: "Energy Data Lake",
+    map: "Карта",
     agents: "ИИ-агенты",
     analytics: "Аналитика",
     automation: "Автоматизация",
@@ -46,9 +50,20 @@ const ru = {
 
   userMenu: {
     profile: "Профиль",
+    openAccount: "Открыть аккаунт",
     settings: "Настройки",
+    themeAndSettings: "Тема и параметры",
     signOut: "Выйти",
+    endSession: "Завершить сеанс",
+    ariaLabel: "Меню пользователя",
     defaultUser: "Пользователь AI-Su",
+  },
+
+  themeToggle: {
+    enableDark: "Включить тёмную тему",
+    enableLight: "Включить светлую тему",
+    dark: "Тёмная тема",
+    light: "Светлая тема",
   },
 
   auth: {
@@ -154,6 +169,8 @@ const ru = {
     phone: "Телефон",
     userId: "ID пользователя",
     fullName: "Полное имя",
+    loading: "Загрузка профиля...",
+    defaultUser: "Пользователь AI-Su",
 
     saveSuccess: "Профиль успешно сохранён.",
     loadError: "Не удалось загрузить данные профиля.",
@@ -179,6 +196,23 @@ const ru = {
         "Необходимо указать провайдера, название и API-ключ.",
       saveError: "Не удалось сохранить credential.",
       deleteError: "Не удалось удалить credential.",
+    },
+    security: {
+      title: "Безопасность",
+      description: "Изменение пароля вашей учётной записи.",
+      change: "Сменить пароль",
+      current: "Текущий пароль",
+      currentPlaceholder: "Введите текущий пароль",
+      next: "Новый пароль",
+      nextPlaceholder: "Минимум 12 символов",
+      confirm: "Подтвердите новый пароль",
+      confirmPlaceholder: "Повторите новый пароль",
+      save: "Сохранить пароль",
+      tooShort: "Новый пароль должен содержать не менее 12 символов.",
+      mismatch: "Новый пароль и подтверждение не совпадают.",
+      same: "Новый пароль должен отличаться от текущего.",
+      changed: "Пароль успешно изменён.",
+      changeError: "Не удалось изменить пароль.",
     },
   },
 
@@ -221,6 +255,10 @@ const ru = {
       sessions: "Активные сессии",
       sessionsDescription:
         "Управление JWT-сессиями",
+      currentPlaceholder: "Текущий пароль",
+      newPlaceholder: "Новый пароль (минимум 12 символов)",
+      changed: "Пароль изменён",
+      changeError: "Не удалось изменить пароль",
     },
 
     integrations: {
@@ -230,6 +268,18 @@ const ru = {
       aiProvidersDescription:
         "Anthropic Claude",
       credentialsProfile: "Credentials в профиле",
+      agentModelTitle: "Модель ИИ-агентов",
+      agentModelDescription: "Провайдер, проектный или персональный ключ и доступная модель",
+      projectCredential: "Ключ проекта (.env)",
+      getModels: "Получить модели",
+      modelId: "ID модели",
+      llmReady: "LLM подключена",
+      llmAuthError: "Ошибка авторизации LLM-провайдера. Проверьте API-ключ в настройках.",
+      modelUnavailable: "Ключ принят, но выбранная модель недоступна. Получите список моделей и выберите доступную.",
+      credentialSource: "источник ключа",
+      personal: "персональный",
+      project: "проект .env",
+      modelsError: "Не удалось получить модели",
     },
 
     platform: {

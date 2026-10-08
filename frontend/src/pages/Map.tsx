@@ -8,6 +8,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 
 import {
   QGIS_WMS_PROXY_URL,
@@ -76,6 +78,52 @@ const CATEGORY_META: Record<
   other: { label: "Другие объекты", color: "#64748b" },
 };
 
+const MAP_COPY = {
+  ru: {
+    title: "Карта энергетических и гидрологических объектов", description: "ГЭС, гидропосты, водохранилища, реки, озёра и другие объекты с подтверждёнными координатами из DWH или GraphDB.", objects: "Объекты", gauges: "Гидропосты", evidenceRelations: "Подтверждённые связи", graphWarning: "Карта DWH доступна, но слой GraphDB вернул предупреждение:", objectType: "Тип объекта", allTypes: "Все типы", search: "Найти ГЭС, гидропост, реку, регион или ID объекта…", aoiAvailable: "доступна проверка AOI", noIri: "нет канонического IRI",
+    interactive: "Интерактивные объекты", selectedCount: "Выбрано {{selected}} из {{total}}", all: "Все", clearAll: "Снять все", semanticNote: "Семантические слои подтверждены данными. Привязка определяет только точность отрисовки и не устанавливает идентичность. Линии не являются физической инфраструктурой.", hiddenRelations: "Не отображено: {{count}} · показать причины", basinBorder: "Граница Иле–Балхашского бассейна", showBasin: "Показать бассейн целиком",
+    viewControls: "Управление видом карты", allObjects: "Все объекты", allObjectsTitle: "Показать все видимые объекты", basin: "Бассейн", basinTitle: "Показать Иле–Балхашский бассейн", exitFullscreen: "Выйти из полноэкранного режима", enterFullscreen: "Развернуть карту на весь экран", collapse: "Свернуть", fullscreen: "Во весь экран", basemap: "Картографическая основа", street: "Схема", satellite: "Спутник", hybrid: "Гибрид", imageryLabels: "Снимки + подписи",
+    qgisChecking: "Проверка сервера…", qgisAvailable: "QGIS Server доступен", qgisUnavailable: "QGIS Server недоступен", selectGisLayer: "Выберите хотя бы один опубликованный GIS-слой", toggleOverlay: "Включить или выключить слой QGIS WMS", layers: "слоёв", qgisLayers: "Слои QGIS", configure: "настроить", noPublishedLayers: "Опубликованные слои не найдены.",
+    eoUnavailable: "Статус EO недоступен", eoRasterUnverified: "STAC доступен · растр не подтверждён", eoReady: "STAC и растр проверены", eoMetadataOnly: "STAC доступен · только метаданные", eoConfigured: "Настроен · проверка не выполнена", providerDisabled: "Провайдер выключен", stacError: "STAC недоступен по последней проверке", eoChecking: "Проверяем статус EO…", rasterFailure: "Последний тест подтвердил STAC, но чтение растра завершилось неудачей.", oldStageMissing: "Стадия предыдущего запуска не сохранена.", s3Keys: "Ключи S3", set: "заданы", notSet: "не заданы", execution: "Исполнение", noObject: "Объект не выбран", markerGeometry: "Тип геометрии маркера", riverCorridor: "Речной коридор — зона поиска воды, а не физическая береговая линия или полная площадь реки.", mapType: "Тип на карте", graphType: "тип GraphDB", basinGeometry: "Бирюзовая геометрия · не AOI водохранилища", observationDate: "Дата наблюдения", selectFirst: "Сначала выберите объект", eoWaterOnly: "EO-план доступен для водохранилища, озера или реки", noCanonicalIri: "У объекта нет канонического IRI", validateWaterAoi: "Проверить канонический водный объект и его AOI", aoiValidated: "AOI проверена; для запуска требуется отдельный предварительный просмотр оператором.", checkingAoi: "Проверяем AOI…", eoPlan: "План EO для выбранного объекта", noEoLayers: "Нет проверенных EO-слоёв.", correlationCaution: "Статистическая связь не доказывает причинность.", areaCaution: "Площадь поверхности не равна объёму воды. Облака и порог NDWI влияют на результат.", loadingObjects: "Загрузка объектов…",
+    relationCard: "ПОДТВЕРЖДЁННАЯ СВЯЗЬ", relationType: "Тип связи", predicate: "Предикат", evidence: "Основание", sharedRiver: "Общая река", stationRole: "Роль гидропоста", parameters: "Параметры", temporalValidity: "Период действия", rendering: "Отрисовка", provenance: "Происхождение", nonPhysical: "Это семантическая аналитическая связь, а не физическая инфраструктура.", selectObject: "Выберите объект", selectObjectHint: "Нажмите на маркер или найдите объект через поиск. Карта приблизится к нему и откроет карточку.", source: "Источник", dataset: "Набор данных", coordinates: "Координаты", objectInfo: "Информация об объекте", graphLinks: "Связи графа знаний", commonRiver: "Общая река", notPhysicalShort: "не физическая инфраструктура",
+    mapLoadError: "Не удалось загрузить карту.", noWmsLayers: "GetCapabilities не содержит опубликованных WMS-слоёв.", qgisCheckError: "Не удалось проверить QGIS Server.", basinError: "Граница бассейна недоступна.", missingEntityId: "У объекта нет канонического ID для пространственного поиска.", representativeOnly: "Подтверждённая исходными данными геометрия недоступна; выделена только репрезентативная точка.",
+    categories: { hpp: "ГЭС", station: "Гидропосты / станции", reservoir: "Водохранилища", river: "Реки", river_point: "Реки — репрезентативные точки", lake: "Озёра", other: "Другие объекты" },
+    relations: { HPP_STATION: "ГЭС ↔ гидрология", HPP_RIVER: "ГЭС → река", HPP_RESERVOIR: "ГЭС → водохранилище", STATION_RIVER: "Пост → река", RIVER_TRIBUTARY: "Приток → река", RIVER_FLOWS_INTO: "Река → водный объект" },
+  },
+  kk: {
+    title: "Энергетикалық және гидрологиялық нысандар картасы", description: "DWH немесе GraphDB жүйесінде расталған координаттары бар СЭС, гидробекеттер, су қоймалары, өзендер, көлдер және басқа нысандар.", objects: "Нысандар", gauges: "Гидробекеттер", evidenceRelations: "Расталған байланыстар", graphWarning: "DWH картасы қолжетімді, бірақ GraphDB қабаты ескерту қайтарды:", objectType: "Нысан түрі", allTypes: "Барлық түрлер", search: "СЭС, гидробекет, өзен, өңір немесе нысан ID іздеу…", aoiAvailable: "AOI тексеруге болады", noIri: "канондық IRI жоқ",
+    interactive: "Интерактивті нысандар", selectedCount: "{{total}} нысанның {{selected}}-і таңдалды", all: "Барлығы", clearAll: "Барлығын алып тастау", semanticNote: "Семантикалық қабаттар деректермен расталған. Байлау тек сызу дәлдігін анықтайды және сәйкестікті белгілемейді. Сызықтар физикалық инфрақұрылым емес.", hiddenRelations: "Көрсетілмеді: {{count}} · себептерін ашу", basinBorder: "Іле–Балқаш алабының шекарасы", showBasin: "Алапты толық көрсету",
+    viewControls: "Карта көрінісін басқару", allObjects: "Барлық нысандар", allObjectsTitle: "Көрінетін барлық нысанды көрсету", basin: "Алап", basinTitle: "Іле–Балқаш алабын көрсету", exitFullscreen: "Толық экраннан шығу", enterFullscreen: "Картаны толық экранға ашу", collapse: "Жию", fullscreen: "Толық экран", basemap: "Картографиялық негіз", street: "Сұлба", satellite: "Спутник", hybrid: "Аралас", imageryLabels: "Суреттер + жазулар",
+    qgisChecking: "Сервер тексерілуде…", qgisAvailable: "QGIS Server қолжетімді", qgisUnavailable: "QGIS Server қолжетімсіз", selectGisLayer: "Кемінде бір жарияланған GIS қабатын таңдаңыз", toggleOverlay: "QGIS WMS қабатын қосу немесе өшіру", layers: "қабат", qgisLayers: "QGIS қабаттары", configure: "баптау", noPublishedLayers: "Жарияланған қабаттар табылмады.",
+    eoUnavailable: "EO күйі қолжетімсіз", eoRasterUnverified: "STAC қолжетімді · растр расталмаған", eoReady: "STAC пен растр тексерілді", eoMetadataOnly: "STAC қолжетімді · тек метадеректер", eoConfigured: "Бапталған · тексерілмеген", providerDisabled: "Провайдер өшірулі", stacError: "Соңғы тексеруде STAC қолжетімсіз", eoChecking: "EO күйі тексерілуде…", rasterFailure: "Соңғы тексеру STAC қолжетімді екенін растады, бірақ растрды оқу сәтсіз аяқталды.", oldStageMissing: "Алдыңғы іске қосу кезеңі сақталмаған.", s3Keys: "S3 кілттері", set: "берілген", notSet: "берілмеген", execution: "Орындалу", noObject: "Нысан таңдалмаған", markerGeometry: "Маркер геометриясының түрі", riverCorridor: "Өзен дәлізі — суды іздеу аймағы; ол физикалық жағалау сызығы немесе өзеннің толық ауданы емес.", mapType: "Картадағы түрі", graphType: "GraphDB түрі", basinGeometry: "Көгілдір геометрия · су қоймасының AOI емес", observationDate: "Бақылау күні", selectFirst: "Алдымен нысанды таңдаңыз", eoWaterOnly: "EO жоспары су қоймасы, көл немесе өзен үшін қолжетімді", noCanonicalIri: "Нысанның канондық IRI-і жоқ", validateWaterAoi: "Канондық су нысаны мен оның AOI-ін тексеру", aoiValidated: "AOI тексерілді; іске қосу үшін оператордың бөлек алдын ала қарауы қажет.", checkingAoi: "AOI тексерілуде…", eoPlan: "Таңдалған нысанға арналған EO жоспары", noEoLayers: "Тексерілген EO қабаттары жоқ.", correlationCaution: "Статистикалық байланыс себептілікті дәлелдемейді.", areaCaution: "Су бетінің ауданы су көлеміне тең емес. Бұлттар мен NDWI шегі нәтижеге әсер етеді.", loadingObjects: "Нысандар жүктелуде…",
+    relationCard: "РАСТАЛҒАН БАЙЛАНЫС", relationType: "Байланыс түрі", predicate: "Предикат", evidence: "Негіздеме", sharedRiver: "Ортақ өзен", stationRole: "Гидробекет рөлі", parameters: "Параметрлер", temporalValidity: "Жарамдылық кезеңі", rendering: "Көрсету", provenance: "Шығу тегі", nonPhysical: "Бұл — физикалық инфрақұрылым емес, семантикалық аналитикалық байланыс.", selectObject: "Нысанды таңдаңыз", selectObjectHint: "Маркерді басыңыз немесе нысанды іздеу арқылы табыңыз. Карта оны жақындатып, карточкасын ашады.", source: "Дереккөз", dataset: "Деректер жиынтығы", coordinates: "Координаттар", objectInfo: "Нысан туралы ақпарат", graphLinks: "Білім графының байланыстары", commonRiver: "Ортақ өзен", notPhysicalShort: "физикалық инфрақұрылым емес",
+    mapLoadError: "Картаны жүктеу мүмкін болмады.", noWmsLayers: "GetCapabilities жарияланған WMS қабаттарын қамтымайды.", qgisCheckError: "QGIS Server тексеру мүмкін болмады.", basinError: "Алап шекарасы қолжетімсіз.", missingEntityId: "Нысанның кеңістіктік іздеуге арналған канондық ID-і жоқ.", representativeOnly: "Бастапқы деректермен расталған геометрия қолжетімсіз; тек репрезентативті нүкте белгіленді.",
+    categories: { hpp: "СЭС", station: "Гидробекеттер / станциялар", reservoir: "Су қоймалары", river: "Өзендер", river_point: "Өзендер — репрезентативті нүктелер", lake: "Көлдер", other: "Басқа нысандар" },
+    relations: { HPP_STATION: "СЭС ↔ гидрология", HPP_RIVER: "СЭС → өзен", HPP_RESERVOIR: "СЭС → су қоймасы", STATION_RIVER: "Бекет → өзен", RIVER_TRIBUTARY: "Сала → өзен", RIVER_FLOWS_INTO: "Өзен → су нысаны" },
+  },
+  en: {
+    title: "Energy and Hydrology Map", description: "Hydropower plants, gauges, reservoirs, rivers, lakes, and other objects with validated coordinates in DWH or GraphDB.", objects: "Objects", gauges: "Gauges", evidenceRelations: "Validated relations", graphWarning: "The DWH map is available, but the GraphDB layer returned a warning:", objectType: "Object type", allTypes: "All types", search: "Find a plant, gauge, river, region, or object ID…", aoiAvailable: "AOI check available", noIri: "no canonical IRI",
+    interactive: "Interactive objects", selectedCount: "{{selected}} of {{total}} selected", all: "All", clearAll: "Clear all", semanticNote: "Semantic overlays are evidence-backed. Snapping controls rendering precision only and does not establish identity. Lines do not represent physical infrastructure.", hiddenRelations: "Not shown: {{count}} · show reasons", basinBorder: "Ile–Balkhash basin boundary", showBasin: "Show entire basin",
+    viewControls: "Map view controls", allObjects: "All objects", allObjectsTitle: "Show all visible objects", basin: "Basin", basinTitle: "Show the Ile–Balkhash basin", exitFullscreen: "Exit fullscreen", enterFullscreen: "Open map fullscreen", collapse: "Collapse", fullscreen: "Fullscreen", basemap: "Basemap", street: "Street", satellite: "Satellite", hybrid: "Hybrid", imageryLabels: "Imagery + labels",
+    qgisChecking: "Checking server…", qgisAvailable: "QGIS Server is available", qgisUnavailable: "QGIS Server is unavailable", selectGisLayer: "Select at least one published GIS layer", toggleOverlay: "Enable or disable the QGIS WMS overlay", layers: "layers", qgisLayers: "QGIS layers", configure: "configure", noPublishedLayers: "No published layers found.",
+    eoUnavailable: "EO status unavailable", eoRasterUnverified: "STAC available · raster not verified", eoReady: "STAC and raster verified", eoMetadataOnly: "STAC available · metadata only", eoConfigured: "Configured · not checked", providerDisabled: "Provider disabled", stacError: "STAC unavailable in the latest check", eoChecking: "Checking EO status…", rasterFailure: "The latest test reached STAC, but raster access failed.", oldStageMissing: "The previous run stage was not recorded.", s3Keys: "S3 keys", set: "configured", notSet: "not configured", execution: "Execution", noObject: "No object selected", markerGeometry: "Marker geometry type", riverCorridor: "The river corridor is a water-search zone, not a physical shoreline or the full river area.", mapType: "Map type", graphType: "GraphDB type", basinGeometry: "Cyan geometry · not a reservoir AOI", observationDate: "Observation date", selectFirst: "Select an object first", eoWaterOnly: "An EO plan is available for a reservoir, lake, or river", noCanonicalIri: "The object has no canonical IRI", validateWaterAoi: "Validate the canonical water object and its AOI", aoiValidated: "AOI validated; a separate operator preview is required before execution.", checkingAoi: "Checking AOI…", eoPlan: "EO plan for selected object", noEoLayers: "No validated EO layers.", correlationCaution: "Statistical association does not prove causation.", areaCaution: "Surface area is not water volume. Clouds and the NDWI threshold affect the result.", loadingObjects: "Loading objects…",
+    relationCard: "EVIDENCE RELATION", relationType: "Relation type", predicate: "Predicate", evidence: "Evidence", sharedRiver: "Shared river", stationRole: "Station role", parameters: "Parameters", temporalValidity: "Temporal validity", rendering: "Rendering", provenance: "Provenance", nonPhysical: "This is a semantic analytical relation, not physical infrastructure.", selectObject: "Select an object", selectObjectHint: "Click a marker or find an object through search. The map will zoom to it and open its details.", source: "Source", dataset: "Dataset", coordinates: "Coordinates", objectInfo: "Object information", graphLinks: "Knowledge Graph relations", commonRiver: "Shared river", notPhysicalShort: "not physical infrastructure",
+    mapLoadError: "Unable to load the map.", noWmsLayers: "GetCapabilities does not contain published WMS layers.", qgisCheckError: "Unable to check QGIS Server.", basinError: "The basin boundary is unavailable.", missingEntityId: "The object has no canonical entity ID for spatial lookup.", representativeOnly: "Validated source-backed geometry is unavailable; only the representative point is highlighted.",
+    categories: { hpp: "Hydropower plants", station: "Gauges / stations", reservoir: "Reservoirs", river: "Rivers", river_point: "Rivers — representative points", lake: "Lakes", other: "Other objects" },
+    relations: { HPP_STATION: "Plant ↔ hydrology", HPP_RIVER: "Plant → river", HPP_RESERVOIR: "Plant → reservoir", STATION_RIVER: "Gauge → river", RIVER_TRIBUTARY: "Tributary → river", RIVER_FLOWS_INTO: "River → water body" },
+  },
+} as const;
+
+type MapCopy = (typeof MAP_COPY)[keyof typeof MAP_COPY];
+
+function categoryLabel(category: string, copy: MapCopy) {
+  return copy.categories[category as keyof typeof copy.categories] ?? copy.categories.other;
+}
+
+function relationLabel(relationType: string, copy: MapCopy) {
+  return copy.relations[relationType as keyof typeof copy.relations] ?? relationType;
+}
+
 function categoryMeta(category: string) {
   return CATEGORY_META[category as MapCategory] ?? CATEGORY_META.other;
 }
@@ -96,32 +144,32 @@ function markerStyle(
   };
 }
 
-function featureTooltip(feature: MapFeature) {
+function featureTooltip(feature: MapFeature, copy: MapCopy) {
   const content = document.createElement("span");
   const label = document.createElement("strong");
 
   label.textContent = feature.label;
   content.append(label, document.createElement("br"));
-  content.append(document.createTextNode(feature.category_label));
+  content.append(document.createTextNode(categoryLabel(feature.category, copy)));
 
   return content;
 }
 
-function networkTooltip(link: MapNetworkLink) {
+function networkTooltip(link: MapNetworkLink, copy: MapCopy) {
   const content = document.createElement("span");
   const label = document.createElement("strong");
   label.textContent = `${link.source_label} → ${link.target_label}`;
   content.append(label, document.createElement("br"));
   content.append(document.createTextNode(
-    `${RELATION_META[link.relation_type]?.label ?? link.relation_type} · ${link.evidence_type}`
+    `${relationLabel(link.relation_type, copy)} · ${link.evidence_type}`
   ));
   if (link.shared_river) {
     content.append(document.createElement("br"));
-    content.append(document.createTextNode(`Общая река: ${link.shared_river}`));
+    content.append(document.createTextNode(`${copy.commonRiver}: ${link.shared_river}`));
   }
   content.append(document.createElement("br"));
   content.append(document.createTextNode(
-    `${link.rendering_mode ?? "SEMANTIC_RELATION"} · не физическая инфраструктура`
+    `${link.rendering_mode ?? "SEMANTIC_RELATION"} · ${copy.notPhysicalShort}`
   ));
   return content;
 }
@@ -176,6 +224,10 @@ function searchText(feature: MapFeature) {
 }
 
 export default function MapPage() {
+  const [searchParams] = useSearchParams();
+  const { i18n } = useTranslation();
+  const language = i18n.resolvedLanguage === "kk" ? "kk" : i18n.resolvedLanguage === "en" ? "en" : "ru";
+  const copy = MAP_COPY[language];
   const workspaceRef = useRef<HTMLDivElement>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -245,7 +297,9 @@ export default function MapPage() {
     useState("");
   const [eoArtifacts, setEoArtifacts] = useState<EOArtifact[]>([]);
   const [eoComparisons, setEoComparisons] = useState<EOComparison[]>([]);
-  const [selectedEoArtifact, setSelectedEoArtifact] = useState<string | null>(null);
+  const [selectedEoArtifact, setSelectedEoArtifact] = useState<string | null>(
+    searchParams.get("eo_artifact"),
+  );
   const [eoGeojson, setEoGeojson] = useState<any>(null);
   const [eoDate, setEoDate] = useState("2025-05-15");
   const [eoMessage, setEoMessage] = useState("");
@@ -288,11 +342,11 @@ export default function MapPage() {
         setError(
           cause instanceof Error
             ? cause.message
-            : "Не удалось загрузить карту"
+            : copy.mapLoadError
         );
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [copy.mapLoadError]);
 
   useEffect(() => {
     let active = true;
@@ -345,10 +399,10 @@ export default function MapPage() {
         setQgisError(
           diagnostic || (
             available && publishedLayers.length === 0
-              ? "GetCapabilities не содержит опубликованных WMS-слоёв."
+              ? copy.noWmsLayers
               : available
                 ? ""
-                : "QGIS Server недоступен."
+                : copy.qgisUnavailable
           )
         );
 
@@ -366,7 +420,7 @@ export default function MapPage() {
         setQgisError(
           cause instanceof Error
             ? cause.message
-            : "Не удалось проверить QGIS Server."
+            : copy.qgisCheckError
         );
       })
       .finally(() => {
@@ -376,7 +430,7 @@ export default function MapPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [copy.noWmsLayers, copy.qgisCheckError, copy.qgisUnavailable]);
 
   useEffect(() => {
     let active = true;
@@ -385,10 +439,10 @@ export default function MapPage() {
         if (active) setBasinBoundary(boundary);
       })
       .catch(() => {
-        if (active) setBasinBorderError("Граница бассейна недоступна.");
+        if (active) setBasinBorderError(copy.basinError);
       });
     return () => { active = false; };
-  }, []);
+  }, [copy.basinError]);
 
   const selected = useMemo(
     () => features.find((feature) => feature.id === selectedId) ?? null,
@@ -440,7 +494,7 @@ export default function MapPage() {
     }
     if (!selectedEntityIri) {
       setSelectedGeometryState("unavailable");
-      setSelectedGeometryMessage("У объекта нет canonical entity ID для spatial lookup.");
+      setSelectedGeometryMessage(copy.missingEntityId);
       return;
     }
     setSelectedGeometryState("loading");
@@ -473,7 +527,7 @@ export default function MapPage() {
       );
       setSelectedGeometryMessage(
         message.includes("MISSING_GEOMETRY")
-          ? "Validated source-backed geometry недоступна; выделен только representative point."
+          ? copy.representativeOnly
           : `Geometry lookup failed: ${message}`
       );
     });
@@ -732,6 +786,8 @@ export default function MapPage() {
       pane: "energy-eo-derived",
       style: { color: "#06b6d4", weight: 2, fillColor: "#22d3ee", fillOpacity: 0.45 },
     }).addTo(map);
+    const bounds = layer.getBounds();
+    if (bounds.isValid()) map.fitBounds(bounds.pad(0.12), { animate: false, maxZoom: 13 });
     return () => { layer.remove(); };
   }, [eoGeojson]);
 
@@ -759,7 +815,7 @@ export default function MapPage() {
           dashArray: meta?.dashArray,
         },
       })
-        .bindTooltip(networkTooltip(link), {
+        .bindTooltip(networkTooltip(link, copy), {
           direction: "top",
           pane: APP_TOOLTIPS_PANE,
         })
@@ -802,7 +858,7 @@ export default function MapPage() {
     return () => {
       layer.remove();
     };
-  }, [features, focusRelation, selected?.iri, selectedRelationId, visibleNetworkLinks]);
+  }, [features, focusRelation, selected?.iri, selectedRelationId, visibleNetworkLinks, copy]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -897,7 +953,7 @@ export default function MapPage() {
 
       marker
         .bindTooltip(
-          featureTooltip(feature),
+          featureTooltip(feature, copy),
           {
             direction: "top",
             pane: APP_TOOLTIPS_PANE,
@@ -916,7 +972,7 @@ export default function MapPage() {
         maxZoom: 9,
       });
     }
-  }, [focusFeature, visibleFeatures, selectedId]);
+  }, [focusFeature, visibleFeatures, selectedId, copy]);
 
   useEffect(() => {
     if (!selected?.iri) return;
@@ -1077,24 +1133,24 @@ export default function MapPage() {
     || selectedQgisLayerNames.length === 0;
 
   const qgisMasterTitle = qgisLoading
-    ? "Проверяем доступность QGIS Server"
+    ? copy.qgisChecking
     : !qgisAvailable
-      ? qgisError || "QGIS Server недоступен"
+      ? qgisError || copy.qgisUnavailable
       : selectedQgisLayerNames.length === 0
-        ? "Выберите хотя бы один опубликованный GIS-слой"
-        : "Включить или выключить QGIS WMS overlay";
+        ? copy.selectGisLayer
+        : copy.toggleOverlay;
 
   const eoProviderStatus = eoProvider?.state;
   const eoCredentialsConfigured = eoProvider?.credentials_configured ?? false;
   const eoAssetIssue = Boolean(eoProvider?.asset_access_issue);
-  const eoStatusLabel = eoStatusLoadError ? "Статус EO недоступен"
-    : eoAssetIssue ? "STAC доступен · растр не подтверждён"
-      : eoProviderStatus === "ASSET_ACCESS_READY" ? "STAC и растр проверены"
-        : eoProviderStatus === "STAC_REACHABLE" ? "STAC доступен · только метаданные"
-          : eoProviderStatus === "CONFIGURED" ? "Настроен · проверка не выполнена"
-            : eoProviderStatus === "DISABLED" ? "Провайдер выключен"
-              : eoProviderStatus === "ERROR" ? "STAC недоступен по последней проверке"
-                : "Проверяем статус EO…";
+  const eoStatusLabel = eoStatusLoadError ? copy.eoUnavailable
+    : eoAssetIssue ? copy.eoRasterUnverified
+      : eoProviderStatus === "ASSET_ACCESS_READY" ? copy.eoReady
+        : eoProviderStatus === "STAC_REACHABLE" ? copy.eoMetadataOnly
+          : eoProviderStatus === "CONFIGURED" ? copy.eoConfigured
+            : eoProviderStatus === "DISABLED" ? copy.providerDisabled
+              : eoProviderStatus === "ERROR" ? copy.stacError
+                : copy.eoChecking;
   const selectedGraphDetails = selected?.iri && graphDetails?.iri === selected.iri ? graphDetails : null;
   const selectedIsEoWaterEntity = isReservoirSelection(selected, selectedGraphDetails);
   const eoSelectionState = selectionState(selected, selectedGraphDetails, eoPlan);
@@ -1106,16 +1162,13 @@ export default function MapPage() {
       <header className="energy-map-header">
         <div>
           <span className="energy-map-kicker">ENERGY MAP</span>
-          <h1>Карта энергетических и гидрологических объектов</h1>
-          <p>
-            ГЭС, гидропосты, водохранилища, реки, озёра и другие
-            объекты, для которых в DWH или GraphDB есть реальные координаты.
-          </p>
+          <h1>{copy.title}</h1>
+          <p>{copy.description}</p>
         </div>
 
         <div className="energy-map-summary">
           <div>
-            <span>Объектов</span>
+            <span>{copy.objects}</span>
             <strong>{features.length}</strong>
           </div>
           <div>
@@ -1123,11 +1176,11 @@ export default function MapPage() {
             <strong>{categoryCounts.hpp ?? 0}</strong>
           </div>
           <div>
-            <span>Гидропосты</span>
+            <span>{copy.gauges}</span>
             <strong>{categoryCounts.station ?? 0}</strong>
           </div>
           <div>
-            <span>Доказанные связи</span>
+            <span>{copy.evidenceRelations}</span>
             <strong>{visibleNetworkLinks.length}</strong>
           </div>
         </div>
@@ -1139,16 +1192,16 @@ export default function MapPage() {
 
       {graphWarning && (
         <div className="energy-map-warning">
-          DWH-карта доступна, но GraphDB-слой вернул предупреждение:
+          {copy.graphWarning}
           {" "}
           {graphWarning}
         </div>
       )}
 
       <div className="energy-map-toolbar">
-        <label className="energy-map-type-filter">Object type
+        <label className="energy-map-type-filter">{copy.objectType}
           <select value={objectTypeFilter} onChange={(event) => setObjectTypeFilter(event.target.value)}>
-            <option value="">All types</option>
+            <option value="">{copy.allTypes}</option>
             {["HydropowerPlant", "HydrologicalStation", "Reservoir", "Lake", "River", "Dam", "Basin"].map((type) =>
               <option key={type} value={type}>{type}</option>)}
           </select>
@@ -1158,7 +1211,7 @@ export default function MapPage() {
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Найти ГЭС, гидропост, реку, регион, ID объекта…"
+            placeholder={copy.search}
           />
 
           {query && (
@@ -1179,11 +1232,11 @@ export default function MapPage() {
                   <div>
                     <strong>{feature.label}</strong>
                     <span>
-                      {feature.category_label}
+                      {categoryLabel(feature.category, copy)}
                       {" · "}
                       {feature.dataset_label}
                     </span>
-                    <small>{feature.source} · {feature.geometry_role ?? "REPRESENTATIVE_POINT"}/{feature.geometry_type ?? "Point"} · {feature.iri ? "AOI check available" : "No canonical IRI"}</small>
+                    <small>{feature.source} · {feature.geometry_role ?? "REPRESENTATIVE_POINT"}/{feature.geometry_type ?? "Point"} · {feature.iri ? copy.aoiAvailable : copy.noIri}</small>
                   </div>
                 </button>
               ))}
@@ -1191,28 +1244,28 @@ export default function MapPage() {
           )}
         </div>
 
-        <div className="energy-map-layer-selector">
-          <div className="energy-map-layer-head">
+        <details className="energy-map-layer-selector">
+          <summary className="energy-map-layer-head">
             <div>
               <small>APP DATA</small>
-              <strong>Интерактивные объекты</strong>
+              <strong>{copy.interactive}</strong>
               <span>
-                Выбрано {activeCategories.size} из{" "}
-                {Object.keys(CATEGORY_META).length}
+                {copy.selectedCount.replace("{{selected}}", String(activeCategories.size)).replace("{{total}}", String(Object.keys(CATEGORY_META).length))}
               </span>
             </div>
+          </summary>
 
+          <div className="energy-map-layer-body">
             <div className="energy-map-layer-actions">
               <button type="button" onClick={selectAllCategories}>
-                Все
+                {copy.all}
               </button>
               <button type="button" onClick={clearCategories}>
-                Снять все
+                {copy.clearAll}
               </button>
             </div>
-          </div>
 
-          <div className="energy-map-filters">
+            <div className="energy-map-filters">
             {Object.entries(CATEGORY_META).map(([key, meta]) => (
               <label
                 key={key}
@@ -1224,7 +1277,7 @@ export default function MapPage() {
                   onChange={() => toggleCategory(key)}
                 />
                 <i style={{ background: meta.color }} />
-                <span className="energy-map-filter-name">{meta.label}</span>
+                <span className="energy-map-filter-name">{categoryLabel(key, copy)}</span>
                 <b>{categoryCounts[key] ?? 0}</b>
               </label>
             ))}
@@ -1236,7 +1289,7 @@ export default function MapPage() {
                 onChange={(event) => setNetworkLinksEnabled(event.target.checked)}
               />
               <i style={{ background: "#f59e0b" }} />
-              <span className="energy-map-filter-name">Доказанные связи</span>
+              <span className="energy-map-filter-name">{copy.evidenceRelations}</span>
               <b>{visibleNetworkLinks.length}</b>
             </label>
             {Object.entries(RELATION_META).map(([key, meta]) => (
@@ -1245,20 +1298,20 @@ export default function MapPage() {
                   disabled={!networkLinksEnabled || !(relationCounts[key] ?? 0)}
                   onChange={() => toggleRelationType(key)} />
                 <i style={{ background: meta.color }} />
-                <span className="energy-map-filter-name">{meta.label}</span>
+                <span className="energy-map-filter-name">{relationLabel(key, copy)}</span>
                 <b>{relationCounts[key] ?? 0}</b>
               </label>
             ))}
             <small className="energy-map-semantic-note">
-              Evidence-backed semantic overlays. Snapping задаёт только точную отрисовку и не выводит identity. Линии не являются физической инфраструктурой.
+              {copy.semanticNote}
             </small>
             {!!blockedRelations.length && (
               <details className="energy-map-relation-blockers">
-                <summary>Не отображены: {blockedRelations.length} · показать blockers</summary>
+                <summary>{copy.hiddenRelations.replace("{{count}}", String(blockedRelations.length))}</summary>
                 <div>
                   {blockedRelations.map((link) => (
                     <span key={link.id}>
-                      <b>{RELATION_META[link.relation_type]?.label ?? link.relation_type}</b>
+                      <b>{relationLabel(link.relation_type, copy)}</b>
                       {link.source_label} → {link.target_label}
                       <code>{link.blocker ?? "RELATION_EXISTS_SPATIAL_RENDER_BLOCKED"}</code>
                     </span>
@@ -1274,7 +1327,7 @@ export default function MapPage() {
                 onChange={(event) => setBasinBorderEnabled(event.target.checked)}
               />
               <i style={{ background: "#67e8f9" }} />
-              <span className="energy-map-filter-name">Граница Иле–Балхашского бассейна</span>
+              <span className="energy-map-filter-name">{copy.basinBorder}</span>
               <b>SHP</b>
             </label>
             <button
@@ -1283,24 +1336,25 @@ export default function MapPage() {
               disabled={!basinBoundary || !basinBorderEnabled}
               onClick={focusBasinBoundary}
             >
-              Показать бассейн целиком
+              {copy.showBasin}
             </button>
+            </div>
           </div>
-        </div>
+        </details>
       </div>
 
       <div ref={workspaceRef} className="energy-map-workspace">
         <main className="energy-map-canvas">
-          <div className="energy-map-view-actions" aria-label="Управление видом карты">
-            <button type="button" onClick={focusVisibleFeatures} disabled={!visibleFeatures.length} title="Показать все видимые объекты">Все объекты</button>
-            <button type="button" onClick={focusBasinBoundary} disabled={!basinBoundary || !basinBorderEnabled} title="Показать Иле–Балхашский бассейн">Бассейн</button>
-            <button type="button" onClick={toggleMapFullscreen} title={mapFullscreen ? "Выйти из полноэкранного режима" : "Развернуть карту на весь экран"}>{mapFullscreen ? "Свернуть" : "Во весь экран"}</button>
+          <div className="energy-map-view-actions" aria-label={copy.viewControls}>
+            <button type="button" onClick={focusVisibleFeatures} disabled={!visibleFeatures.length} title={copy.allObjectsTitle}>{copy.allObjects}</button>
+            <button type="button" onClick={focusBasinBoundary} disabled={!basinBoundary || !basinBorderEnabled} title={copy.basinTitle}>{copy.basin}</button>
+            <button type="button" onClick={toggleMapFullscreen} title={mapFullscreen ? copy.exitFullscreen : copy.enterFullscreen}>{mapFullscreen ? copy.collapse : copy.fullscreen}</button>
           </div>
           <div className="energy-map-gis-controls">
             <div className="energy-map-gis-title">
               <div>
                 <span>GIS VIEW</span>
-                <strong>Картографическая основа</strong>
+                <strong>{copy.basemap}</strong>
               </div>
 
               <b>
@@ -1320,7 +1374,7 @@ export default function MapPage() {
               >
                 <span className="gis-icon street">▦</span>
                 <div>
-                  <strong>Схема</strong>
+                  <strong>{copy.street}</strong>
                   <small>OpenStreetMap</small>
                 </div>
               </button>
@@ -1332,7 +1386,7 @@ export default function MapPage() {
               >
                 <span className="gis-icon satellite">◉</span>
                 <div>
-                  <strong>Спутник</strong>
+                  <strong>{copy.satellite}</strong>
                   <small>World imagery</small>
                 </div>
               </button>
@@ -1344,8 +1398,8 @@ export default function MapPage() {
               >
                 <span className="gis-icon hybrid">⌗</span>
                 <div>
-                  <strong>Гибрид</strong>
-                  <small>Снимки + подписи</small>
+                  <strong>{copy.hybrid}</strong>
+                  <small>{copy.imageryLabels}</small>
                 </div>
               </button>
             </div>
@@ -1370,7 +1424,7 @@ export default function MapPage() {
                           : "offline"
                     }`
                   }
-                  title={qgisError || "QGIS Server доступен"}
+                  title={qgisError || copy.qgisAvailable}
                 >
                   {qgisLoading
                     ? "CHECKING"
@@ -1401,10 +1455,10 @@ export default function MapPage() {
                   <strong>QGIS overlay</strong>
                   <small>
                     {qgisLoading
-                      ? "Проверка сервера…"
+                      ? copy.qgisChecking
                       : qgisAvailable
-                        ? `${selectedQgisLayerNames.length} из ${qgisLayers.length} слоёв`
-                        : "Сервер недоступен"}
+                        ? `${selectedQgisLayerNames.length} / ${qgisLayers.length} ${copy.layers}`
+                        : copy.qgisUnavailable}
                   </small>
                 </div>
               </label>
@@ -1412,8 +1466,8 @@ export default function MapPage() {
               {qgisAvailable && (
                 <details className="energy-map-gis-layers">
                   <summary className="energy-map-gis-layers-head">
-                    <strong>Слои QGIS</strong>
-                    <span>{selectedQgisLayerNames.length} из {qgisLayers.length} · настроить</span>
+                    <strong>{copy.qgisLayers}</strong>
+                    <span>{selectedQgisLayerNames.length} / {qgisLayers.length} · {copy.configure}</span>
                   </summary>
 
                   {qgisLayers.length ? (
@@ -1440,7 +1494,7 @@ export default function MapPage() {
                     </div>
                   ) : (
                     <div className="energy-map-gis-layers-empty">
-                      Опубликованные слои не найдены.
+                      {copy.noPublishedLayers}
                     </div>
                   )}
                 </details>
@@ -1471,41 +1525,41 @@ export default function MapPage() {
               </div>
               {eoAssetIssue && (
                 <p className="energy-map-eo-note">
-                  Последний тест подтвердил STAC, но чтение растра завершилось неудачей.
+                  {copy.rasterFailure}
                   {eoProvider?.last_probe?.error_code === "UNCLASSIFIED_PREVIOUS_FAILURE"
-                    ? " Стадия старого запуска не сохранена."
+                    ? ` ${copy.oldStageMissing}`
                     : eoProvider?.last_probe?.error_code
                       ? ` ${eoProvider.last_probe.error_code}${eoProvider.last_probe.stage ? ` · ${eoProvider.last_probe.stage}` : ""}.`
                       : ""}
                 </p>
               )}
               <div className="energy-map-eo-facts">
-                <span>Ключи S3: <b>{eoCredentialsConfigured ? "заданы" : "не заданы"}</b></span>
+                <span>{copy.s3Keys}: <b>{eoCredentialsConfigured ? copy.set : copy.notSet}</b></span>
                 <span>AOI: <b>{eoSelectionState}</b></span>
-                <span>Исполнение: <b>{eoExecutionState ?? "BLOCKED"}</b></span>
+                <span>{copy.execution}: <b>{eoExecutionState ?? "BLOCKED"}</b></span>
               </div>
               <div className="energy-map-eo-selection">
-                <strong>{selected ? selected.label : "Объект не выбран"}</strong>
+                <strong>{selected ? selected.label : copy.noObject}</strong>
                 {selected && (
                   <>
                     <span>canonical_entity_id: <code>{selectedCanonicalId ?? "—"}</code></span>
                     <span>entity_type: <code>{selectedGraphDetails?.type ?? selected.type}</code></span>
                     <span>source: <code>{selected.source}</code></span>
-                    <span>geometry_type маркера: <code>Point</code></span>
+                    <span>{copy.markerGeometry}: <code>Point</code></span>
                     {eoPlan?.aoi?.geometry_type && <span>geometry_type validated AOI: <code>{eoPlan.aoi.geometry_type}</code></span>}
                     {eoPlan?.aoi?.aoi_role && <span>AOI role: <code>{eoPlan.aoi.aoi_role}</code></span>}
                     {eoPlan?.aoi?.aoi_role === "EO_ANALYSIS_ZONE" && (
-                      <span>Речной коридор — зона поиска воды, не физическая береговая линия и не полная площадь реки.</span>
+                      <span>{copy.riverCorridor}</span>
                     )}
                     {selectedGraphDetails?.type && selectedGraphDetails.type !== selected.type && (
-                      <span>Тип на карте: <code>{selected.type}</code> · тип GraphDB: <code>{selectedGraphDetails.type}</code></span>
+                      <span>{copy.mapType}: <code>{selected.type}</code> · {copy.graphType}: <code>{selectedGraphDetails.type}</code></span>
                     )}
                   </>
                 )}
               </div>
               {basinBoundary && basinBorderEnabled && (
                 <div className="energy-map-eo-selection energy-map-eo-geometry-source">
-                  <strong>Бирюзовая геометрия · не AOI водохранилища</strong>
+                  <strong>{copy.basinGeometry}</strong>
                   <span>layer: <code>energy-basin-border</code>{qgisEnabledV25 && selectedQgisLayers.has("ile_balkhash_basin") ? <> / <code>ile_balkhash_basin (WMS)</code></> : null}</span>
                   <span>feature_id: <code>{basinBoundary.features[0]?.id ?? "—"}</code></span>
                   <span>source: <code>mapshape/basin_data.shp</code></span>
@@ -1513,9 +1567,9 @@ export default function MapPage() {
                   <span>canonical_entity_id: <code>—</code></span>
                 </div>
               )}
-              <label>Дата наблюдения <input type="date" value={eoDate} onChange={(event) => setEoDate(event.target.value)} /></label>
+              <label>{copy.observationDate} <input type="date" value={eoDate} onChange={(event) => setEoDate(event.target.value)} /></label>
               <button type="button" disabled={!selected?.iri || !selectedCanonicalId || !selectedIsEoWaterEntity || eoPlanPending}
-                title={!selected ? "Сначала выберите объект" : !selectedIsEoWaterEntity ? "EO-план доступен для водохранилища, озера или реки" : !selectedCanonicalId ? "У объекта нет canonical IRI" : "Проверить canonical водный объект и его AOI"}
+                title={!selected ? copy.selectFirst : !selectedIsEoWaterEntity ? copy.eoWaterOnly : !selectedCanonicalId ? copy.noCanonicalIri : copy.validateWaterAoi}
                 onClick={() => {
                 if (!selected?.iri || !selectedCanonicalId || !selectedIsEoWaterEntity) return;
                 const requestId = ++eoPlanRequestRef.current;
@@ -1525,13 +1579,13 @@ export default function MapPage() {
                 mapApi.eoPlan(selected.iri, eoDate).then((plan: EOPlanSummary) => {
                   if (requestId !== eoPlanRequestRef.current) return;
                   setEoPlan(plan);
-                  setEoMessage(plan.reason ? `EO: ${plan.reason}` : "AOI проверена; для запуска требуется отдельный operator preview.");
+                  setEoMessage(plan.reason ? `EO: ${plan.reason}` : copy.aoiValidated);
                 }).catch((cause) => {
                   if (requestId === eoPlanRequestRef.current) setEoMessage(String(cause));
                 }).finally(() => {
                   if (requestId === eoPlanRequestRef.current) setEoPlanPending(false);
                 });
-              }}>{eoPlanPending ? "Проверяем AOI…" : "План EO для выбранного объекта"}</button>
+              }}>{eoPlanPending ? copy.checkingAoi : copy.eoPlan}</button>
               {eoMessage && <p role="status">{eoMessage}</p>}
               <span>Derived water extent · GeoJSON</span>
               {eoArtifacts.length ? eoArtifacts.map((artifact) => (
@@ -1540,16 +1594,23 @@ export default function MapPage() {
                     onChange={(event) => setSelectedEoArtifact(event.target.checked ? artifact.artifact_id : null)} />
                   {artifact.artifact_id}
                 </label>
-              )) : <small>Нет проверенных EO-слоёв.</small>}
+              )) : <small>{copy.noEoLayers}</small>}
+              {selectedEoArtifact && <span data-testid="eo-layer-state">
+                Layer: {eoGeojson?.features?.length ? `RENDERED · ${eoGeojson.features.length} feature(s)` : "LOADING"}
+              </span>}
               {selectedEoDetails?.scientific_details && (
                 <div className="energy-map-eo-science">
                   <b className="energy-map-eo-badge">SURFACE AREA · NOT VOLUME</b>
                   <span>Scene: {selectedEoDetails.scientific_details.scene_id}</span>
+                  <span>Canonical entity: {selectedEoDetails.canonical_entity}</span>
                   <span>Date: {selectedEoDetails.scientific_details.acquisition_datetime}</span>
                   <span>NDWI threshold: {fmt(selectedEoDetails.scientific_details.threshold)}</span>
                   <span>Valid AOI: {fmt(selectedEoDetails.scientific_details.valid_pixel_ratio * 100)}%</span>
                   <span>Surface area: {fmt(selectedEoDetails.scientific_details.surface_area_km2)} km²</span>
                   <span>Validation: {selectedEoDetails.scientific_details.reference_validation_status}</span>
+                  <span>Processing: {selectedEoDetails.quality_status ?? "—"} · {selectedEoDetails.method_version ?? "—"}</span>
+                  <span>Scientific status: {selectedEoDetails.scientific_validation_status ?? "COMPUTED_UNVALIDATED"}</span>
+                  <span>Scope: {selectedEoDetails.measurement_scope ?? "—"}</span>
                   {selectedEoDetails.scientific_details.validation_metrics &&
                     Object.entries(selectedEoDetails.scientific_details.validation_metrics).map(([key, value]) =>
                       <span key={key}>{key}: {fmt(value)}</span>)}
@@ -1571,12 +1632,12 @@ export default function MapPage() {
                       <span>Period: {station.association.time_range.join(" – ")}</span>
                       <span>Pearson: {fmt(station.association.metrics.pearson)} · Spearman: {fmt(station.association.metrics.spearman)}</span>
                       <span>Tolerance: {fmt(station.association.metrics.matching_tolerance_hours)} h</span>
-                      <small>Статистическая связь не доказывает причинность.</small>
+                      <small>{copy.correlationCaution}</small>
                     </div>
                   ))}
                 </div>
               ))}
-              <small>Площадь поверхности ≠ объём воды. Облака и порог NDWI влияют на результат.</small>
+              <small>{copy.areaCaution}</small>
             </section>
           </div>
 
@@ -1586,7 +1647,7 @@ export default function MapPage() {
           </div>
           {loading && (
             <div className="energy-map-loading">
-              Загрузка объектов…
+              {copy.loadingObjects}
             </div>
           )}
           <div ref={mapContainerRef} className="leaflet-map" />
@@ -1595,36 +1656,33 @@ export default function MapPage() {
         <aside className="energy-object-panel">
           {selectedRelation ? (
             <div className="energy-relation-card">
-              <span className="energy-relation-kicker">EVIDENCE RELATION</span>
-              <h2>{RELATION_META[selectedRelation.relation_type]?.label ?? selectedRelation.relation_type}</h2>
+              <span className="energy-relation-kicker">{copy.relationCard}</span>
+              <h2>{relationLabel(selectedRelation.relation_type, copy)}</h2>
               <div className="energy-relation-endpoints">
                 <strong>{selectedRelation.source_label}</strong>
                 <span>→</span>
                 <strong>{selectedRelation.target_label}</strong>
               </div>
               <dl>
-                <dt>Relation type</dt><dd>{selectedRelation.relation_type}</dd>
-                <dt>Predicate</dt><dd>{selectedRelation.predicate}</dd>
-                <dt>Evidence</dt><dd>{selectedRelation.evidence_type}</dd>
-                <dt>Shared river</dt><dd>{selectedRelation.shared_river ?? "—"}</dd>
-                <dt>Station role</dt><dd>{selectedRelation.station_role ?? "—"}</dd>
-                <dt>Parameters</dt><dd>{selectedRelation.available_parameters?.join(", ") || "—"}</dd>
-                <dt>Temporal validity</dt><dd>{selectedRelation.temporal_start || selectedRelation.temporal_end
+                <dt>{copy.relationType}</dt><dd>{selectedRelation.relation_type}</dd>
+                <dt>{copy.predicate}</dt><dd>{selectedRelation.predicate}</dd>
+                <dt>{copy.evidence}</dt><dd>{selectedRelation.evidence_type}</dd>
+                <dt>{copy.sharedRiver}</dt><dd>{selectedRelation.shared_river ?? "—"}</dd>
+                <dt>{copy.stationRole}</dt><dd>{selectedRelation.station_role ?? "—"}</dd>
+                <dt>{copy.parameters}</dt><dd>{selectedRelation.available_parameters?.join(", ") || "—"}</dd>
+                <dt>{copy.temporalValidity}</dt><dd>{selectedRelation.temporal_start || selectedRelation.temporal_end
                   ? `${selectedRelation.temporal_start ?? "—"} – ${selectedRelation.temporal_end ?? "—"}` : "—"}</dd>
-                <dt>Rendering</dt><dd>{selectedRelation.rendering_mode ?? "—"}</dd>
-                <dt>Provenance</dt><dd><code>{typeof selectedRelation.provenance === "string"
+                <dt>{copy.rendering}</dt><dd>{selectedRelation.rendering_mode ?? "—"}</dd>
+                <dt>{copy.provenance}</dt><dd><code>{typeof selectedRelation.provenance === "string"
                   ? selectedRelation.provenance : JSON.stringify(selectedRelation.provenance)}</code></dd>
               </dl>
-              <p>Это semantic analytical connection, не физическая инфраструктура.</p>
+              <p>{copy.nonPhysical}</p>
             </div>
           ) : !selected ? (
             <div className="energy-object-empty">
               <span>⌖</span>
-              <strong>Выберите объект</strong>
-              <p>
-                Нажмите на маркер или найдите объект через поиск.
-                Карта автоматически приблизится к нему и откроет карточку.
-              </p>
+              <strong>{copy.selectObject}</strong>
+              <p>{copy.selectObjectHint}</p>
             </div>
           ) : (
             <>
@@ -1636,7 +1694,7 @@ export default function MapPage() {
                   }}
                 />
                 <div>
-                  <span>{selected.category_label}</span>
+                  <span>{categoryLabel(selected.category, copy)}</span>
                   <h2>{selected.label}</h2>
                   <p>{selected.type}</p>
                 </div>
@@ -1644,15 +1702,15 @@ export default function MapPage() {
 
               <div className="energy-object-meta">
                 <div>
-                  <span>Источник</span>
+                  <span>{copy.source}</span>
                   <strong>{selected.source}</strong>
                 </div>
                 <div>
-                  <span>Dataset</span>
+                  <span>{copy.dataset}</span>
                   <strong>{selected.dataset_label}</strong>
                 </div>
                 <div>
-                  <span>Координаты</span>
+                  <span>{copy.coordinates}</span>
                   <strong>
                     {selected.lat.toFixed(5)}, {selected.lon.toFixed(5)}
                   </strong>
@@ -1685,7 +1743,7 @@ export default function MapPage() {
               </details>
 
               <div className="energy-object-section-title">
-                Информация об объекте
+                {copy.objectInfo}
               </div>
 
               <div className="energy-object-table-wrap">
@@ -1707,7 +1765,7 @@ export default function MapPage() {
               {!!graphDetails?.incoming?.length && (
                 <>
                   <div className="energy-object-section-title">
-                    Связи Knowledge Graph
+                    {copy.graphLinks}
                   </div>
 
                   <div className="energy-object-links">

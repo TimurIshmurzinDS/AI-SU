@@ -3,12 +3,14 @@ import { ChevronDown, LogOut, Settings, UserRound } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth/AuthContext";
 import "./UserMenu.v19.css";
 
 type MenuPosition = { top: number; left: number; width: number };
 
 export default function UserMenu() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
@@ -71,16 +73,16 @@ export default function UserMenu() {
       ref={menuRef}
       className="v19-user-dropdown"
       role="menu"
-      aria-label="Меню пользователя"
+      aria-label={t("userMenu.ariaLabel")}
       style={{ top: position.top, left: position.left, width: position.width }}
     >
       <button type="button" className="v19-user-action" role="menuitem" onClick={() => go("/profile")}>
         <span className="v19-user-action-icon"><UserRound size={17} /></span>
-        <span className="v19-user-action-text"><strong>Профиль</strong><small>Открыть аккаунт</small></span>
+        <span className="v19-user-action-text"><strong>{t("userMenu.profile")}</strong><small>{t("userMenu.openAccount")}</small></span>
       </button>
       <button type="button" className="v19-user-action" role="menuitem" onClick={() => go("/settings")}>
         <span className="v19-user-action-icon"><Settings size={17} /></span>
-        <span className="v19-user-action-text"><strong>Настройки</strong><small>Тема и параметры</small></span>
+        <span className="v19-user-action-text"><strong>{t("userMenu.settings")}</strong><small>{t("userMenu.themeAndSettings")}</small></span>
       </button>
       <div className="v19-user-divider" />
       <button
@@ -90,7 +92,7 @@ export default function UserMenu() {
         onClick={() => { setOpen(false); logout(); navigate("/login", { replace: true }); }}
       >
         <span className="v19-user-action-icon"><LogOut size={17} /></span>
-        <span className="v19-user-action-text"><strong>Выйти</strong><small>Завершить сессию</small></span>
+        <span className="v19-user-action-text"><strong>{t("userMenu.signOut")}</strong><small>{t("userMenu.endSession")}</small></span>
       </button>
     </div>,
     document.body,

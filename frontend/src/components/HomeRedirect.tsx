@@ -1,8 +1,10 @@
 import { Navigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 
 import { useAuth } from "../auth/AuthContext";
 
 export default function HomeRedirect() {
+  const { t } = useTranslation();
   const {
     loading,
     isAuthenticated,
@@ -11,7 +13,7 @@ export default function HomeRedirect() {
   if (loading) {
     return (
       <div className="auth-loading">
-        Загрузка...
+        {t("common.loading")}
       </div>
     );
   }

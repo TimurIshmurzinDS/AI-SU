@@ -60,7 +60,7 @@ if ($LASTEXITCODE -ne 0) { throw "Application database startup failed." }
 if ($LASTEXITCODE -ne 0) { throw "DWH startup failed." }
 $license = Join-Path $ProjectRoot "AI-For-Energy-parser\secrets\graphdb.license"
 if (Test-Path -LiteralPath $license -PathType Leaf) {
-    & docker compose --env-file $EnvPath -f (Join-Path $ProjectRoot "AI-For-Energy-parser\docker-compose.graphdb.yml") -p ai-energy-graphdb up -d
+    & docker compose --env-file $EnvPath -f (Join-Path $ProjectRoot "AI-For-Energy-parser\docker-compose.graphdb.yml") -p ai-for-energy-parser up -d
     if ($LASTEXITCODE -ne 0) { throw "GraphDB startup failed." }
 }
 if ($IncludeQgis) {

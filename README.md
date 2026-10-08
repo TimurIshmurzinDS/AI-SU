@@ -72,6 +72,12 @@ The internal semantic decisions are `SATISFIED`, `INSUFFICIENT`, `CONFLICTING`, 
 
 Current counts are intentionally not copied into this README. Use the current immutable snapshot manifest and the application Data Lake catalogue rather than stale documentation values.
 
+### Satellite import
+
+Data Lake now accepts local GeoTIFF/COG, explicitly mapped Sentinel-2 JP2 sets, STAC Item JSON, and selected Copernicus Data Space Sentinel-2 L2A scenes. Both inputs use the same persistent ingestion jobs and normalized scene/assets/run/observation model. The bounded `ndwi-b03-b08-v3` profile publishes five provenance-backed water metrics to `vw_eo_water_observations`, with CSV export, EDA deep-linking, and a linked GeoJSON/GeoTIFF map artifact. Upload, discovery, execution, and retry are admin-only; catalogue and published observation reads follow the existing authenticated access model.
+
+Required metadata, radiometry rules, limits, API routes, metric denominators, and reproducible tests are documented in [docs/earth_observation_qgis.md](docs/earth_observation_qgis.md). Local import needs no external API. Copernicus catalogue discovery is public, while reading CDSE S3 band assets requires server-side credentials configured only in the ignored `.env` or a secret store.
+
 ## Hydrology and hydropower capabilities
 
 The current data model and analytical routes cover hydrological stations, discharge, water level, water-level change, critical levels, inflow and release when source-backed, rivers, lakes, reservoirs, HPP capacity and generation, HPP–station topology, water-quality summaries, spatial relations, and bounded EO products.

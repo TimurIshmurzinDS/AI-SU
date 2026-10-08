@@ -128,7 +128,7 @@ export default function Settings() {
           await i18n.changeLanguage(data.language);
         }
       } catch {
-        setError("Не удалось загрузить настройки.");
+        setError(t("settings.loadError"));
       } finally {
         setLoading(false);
       }
@@ -190,10 +190,10 @@ export default function Settings() {
       const catalog = await getLlmCatalog(llm.provider, llm.credential_id);
       setModels(catalog.models.map((item) => item.id));
       if (catalog.error) setError(catalog.error === "LLM_AUTHENTICATION_FAILED"
-        ? "Ошибка авторизации LLM-провайдера. Проверьте API key в настройках."
+        ? t("settings.integrations.llmAuthError")
         : catalog.error);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Не удалось получить модели");
+      setError(reason instanceof Error ? reason.message : t("settings.integrations.modelsError"));
     } finally {
       setLoadingModels(false);
     }
@@ -206,9 +206,9 @@ export default function Settings() {
       await changePassword(passwords.current, passwords.next);
       setPasswords({ current: "", next: "" });
       setShowPasswordForm(false);
-      setSuccess("Пароль изменён");
+      setSuccess(t("settings.security.changed"));
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Не удалось изменить пароль");
+      setError(reason instanceof Error ? reason.message : t("settings.security.changeError"));
     }
   }
 
@@ -579,13 +579,13 @@ export default function Settings() {
             <div className="settings-form-row">
               <input
                 type="password"
-                placeholder="Текущий пароль"
+                placeholder={t("settings.security.currentPlaceholder")}
                 value={passwords.current}
                 onChange={(event) => setPasswords({ ...passwords, current: event.target.value })}
               />
               <input
                 type="password"
-                placeholder="Новый пароль (минимум 12 символов)"
+                placeholder={t("settings.security.newPlaceholder")}
                 value={passwords.next}
                 onChange={(event) => setPasswords({ ...passwords, next: event.target.value })}
               />
@@ -595,7 +595,7 @@ export default function Settings() {
                 disabled={!passwords.current || passwords.next.length < 12}
                 onClick={() => void submitPasswordChange()}
               >
-                Изменить пароль
+                {t("settings.security.changePassword")}
               </button>
             </div>
           )}
@@ -627,8 +627,8 @@ export default function Settings() {
           <div className="settings-card-header">
             <div className="settings-icon"><Bot size={20} /></div>
             <div>
-              <h2>Модель AI-агентов</h2>
-              <p>Провайдер, ключ проекта или персональный ключ и доступная модель</p>
+              <h2>{t("settings.integrations.agentModelTitle")}</h2>
+              <p>{t("settings.integrations.agentModelDescription")}</p>
             </div>
           </div>
           <div className="settings-form-row">
@@ -652,17 +652,17 @@ export default function Settings() {
                 model: "",
               })}
             >
-              <option value="">Ключ проекта (.env)</option>
+              <option value="">{t("settings.integrations.projectCredential")}</option>
               {credentials.filter((item) => item.provider.toLowerCase() === llm.provider).map((item) => (
                 <option key={item.id} value={item.id}>{item.name} · {item.masked_value}</option>
               ))}
             </select>
             <button type="button" className="secondary-button" onClick={() => void loadModels()}>
-              {loadingModels ? "Загрузка…" : "Получить модели"}
+              {loadingModels ? t("common.loading") : t("settings.integrations.getModels")}
             </button>
             <input
               list="llm-models"
-              placeholder="ID модели"
+              placeholder={t("settings.integrations.modelId")}
               value={llm.model}
               onChange={(event) => setLlm({ ...llm, model: event.target.value })}
             />
@@ -670,13 +670,13 @@ export default function Settings() {
               {models.map((model) => <option key={model} value={model} />)}
             </datalist>
             {llmHealth && <div role="status" className="settings-llm-health">
-              {llmHealth.status === "READY" ? "LLM: подключён" :
+              {llmHealth.status === "READY" ? t("settings.integrations.llmReady") :
                llmHealth.status === "LLM_AUTHENTICATION_FAILED" ?
-                 "Ошибка авторизации LLM-провайдера. Проверьте API key в настройках." :
+                 t("settings.integrations.llmAuthError") :
                llmHealth.status === "MODEL_UNAVAILABLE" ?
-                 "Ключ принят, но выбранная модель недоступна. Нажмите «Получить модели» и выберите доступную." :
+                 t("settings.integrations.modelUnavailable") :
                  `LLM: ${llmHealth.status}`}
-              {` · источник ключа: ${llmHealth.credential_source === "personal" ? "персональный" : "проект .env"}`}
+              {` · ${t("settings.integrations.credentialSource")}: ${llmHealth.credential_source === "personal" ? t("settings.integrations.personal") : t("settings.integrations.project")}`}
             </div>}
           </div>
         </section>

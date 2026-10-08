@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Navigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 
 import { useAuth } from "../auth/AuthContext";
 
@@ -8,6 +9,7 @@ export default function ProtectedRoute({
 }: {
   children: ReactNode;
 }) {
+  const { t } = useTranslation();
   const {
     loading,
     isAuthenticated,
@@ -16,7 +18,7 @@ export default function ProtectedRoute({
   if (loading) {
     return (
       <div className="auth-loading">
-        Проверка авторизации...
+        {t("auth.login.checking")}
       </div>
     );
   }

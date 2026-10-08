@@ -8,6 +8,7 @@ import {
   useEffect,
   useState,
 } from "react";
+import { useTranslation } from "react-i18next";
 
 
 type Theme =
@@ -84,6 +85,7 @@ document.documentElement.setAttribute(
 
 
 export default function ThemeToggle() {
+  const { t } = useTranslation();
   const [
     theme,
     setTheme,
@@ -149,13 +151,13 @@ export default function ThemeToggle() {
       className="theme-toggle"
       aria-label={
         nextTheme === "dark"
-          ? "Включить тёмную тему"
-          : "Включить светлую тему"
+          ? t("themeToggle.enableDark")
+          : t("themeToggle.enableLight")
       }
       title={
         nextTheme === "dark"
-          ? "Тёмная тема"
-          : "Светлая тема"
+          ? t("themeToggle.dark")
+          : t("themeToggle.light")
       }
       onClick={() => {
         applyTheme(

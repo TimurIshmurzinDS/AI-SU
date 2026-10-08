@@ -332,21 +332,21 @@ export default function Profile() {
 
     if (newPassword.length < 12) {
       setError(
-        "Новый пароль должен содержать не менее 12 символов."
+        t("profile.security.tooShort")
       );
       return;
     }
 
     if (newPassword !== confirmPassword) {
       setError(
-        "Новый пароль и подтверждение не совпадают."
+        t("profile.security.mismatch")
       );
       return;
     }
 
     if (currentPassword === newPassword) {
       setError(
-        "Новый пароль должен отличаться от текущего."
+        t("profile.security.same")
       );
       return;
     }
@@ -361,13 +361,13 @@ export default function Profile() {
 
       resetPasswordForm();
       setSuccess(
-        "Пароль успешно изменён."
+        t("profile.security.changed")
       );
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Не удалось изменить пароль."
+          : t("profile.security.changeError")
       );
     } finally {
       setPasswordSaving(false);
@@ -380,7 +380,7 @@ export default function Profile() {
   ) {
     const confirmed =
       window.confirm(
-        "Delete this credential?"
+        t("profile.credentials.deleteConfirm")
       );
 
     if (!confirmed) {
@@ -449,7 +449,7 @@ export default function Profile() {
           className="spin"
         />
 
-        Loading profile...
+        {t("profile.loading")}
       </div>
     );
   }
@@ -460,17 +460,15 @@ export default function Profile() {
       <div className="page-heading">
         <div>
           <div className="page-eyebrow">
-            ACCOUNT
+            {t("profile.eyebrow")}
           </div>
 
           <h1>
-            User Profile
+            {t("profile.title")}
           </h1>
 
           <p>
-            Управление персональной
-            информацией, интеграциями
-            и доступом к AI-Su.
+            {t("profile.description")}
           </p>
         </div>
       </div>
@@ -530,7 +528,7 @@ export default function Profile() {
               <div>
                 <h2>
                   {profile?.full_name ||
-                    "AI-Su User"}
+                    t("profile.defaultUser")}
                 </h2>
 
                 <p>
@@ -548,8 +546,8 @@ export default function Profile() {
                     className="profile-active"
                   >
                     {profile?.is_active
-                      ? "Active"
-                      : "Inactive"}
+                      ? t("common.active")
+                      : t("common.inactive")}
                   </span>
                 </div>
               </div>
@@ -564,7 +562,7 @@ export default function Profile() {
                 }
               >
                 <Pencil size={14} />
-                Edit profile
+                {t("profile.editProfile")}
               </button>
             )}
           </div>
@@ -583,10 +581,10 @@ export default function Profile() {
                 <Mail size={17} />
 
                 <div>
-                  <span>Email</span>
+                  <span>{t("profile.email")}</span>
 
                   <strong>
-                    {profile?.email || "вЂ”"}
+                    {profile?.email || "—"}
                   </strong>
                 </div>
               </div>
@@ -599,12 +597,12 @@ export default function Profile() {
 
                 <div>
                   <span>
-                    Organization
+                    {t("profile.organization")}
                   </span>
 
                   <strong>
                     {profile?.organization ||
-                      "Not specified"}
+                      t("common.notSpecified")}
                   </strong>
                 </div>
               </div>
@@ -616,7 +614,7 @@ export default function Profile() {
                 <ShieldCheck size={17} />
 
                 <div>
-                  <span>Role</span>
+                  <span>{t("profile.role")}</span>
 
                   <strong>
                     {profile?.role ||
@@ -633,12 +631,12 @@ export default function Profile() {
 
                 <div>
                   <span>
-                    Position
+                    {t("profile.position")}
                   </span>
 
                   <strong>
                     {profile?.position ||
-                      "Not specified"}
+                      t("common.notSpecified")}
                   </strong>
                 </div>
               </div>
@@ -650,11 +648,11 @@ export default function Profile() {
                 <Phone size={17} />
 
                 <div>
-                  <span>Phone</span>
+                  <span>{t("profile.phone")}</span>
 
                   <strong>
                     {profile?.phone ||
-                      "Not specified"}
+                      t("common.notSpecified")}
                   </strong>
                 </div>
               </div>
@@ -666,10 +664,10 @@ export default function Profile() {
                 <KeyRound size={17} />
 
                 <div>
-                  <span>User ID</span>
+                  <span>{t("profile.userId")}</span>
 
                   <strong>
-                    {profile?.id ?? "вЂ”"}
+                    {profile?.id ?? "—"}
                   </strong>
                 </div>
               </div>
@@ -684,7 +682,7 @@ export default function Profile() {
             >
               <label>
                 <span>
-                  Full name
+                  {t("profile.fullName")}
                 </span>
 
                 <div
@@ -699,7 +697,7 @@ export default function Profile() {
                         event.target.value
                       )
                     }
-                    placeholder="Full name"
+                    placeholder={t("profile.fullName")}
                   />
                 </div>
               </label>
@@ -707,7 +705,7 @@ export default function Profile() {
 
               <label>
                 <span>
-                  Organization
+                  {t("profile.organization")}
                 </span>
 
                 <div
@@ -722,7 +720,7 @@ export default function Profile() {
                         event.target.value
                       )
                     }
-                    placeholder="Organization"
+                    placeholder={t("profile.organization")}
                   />
                 </div>
               </label>
@@ -730,7 +728,7 @@ export default function Profile() {
 
               <label>
                 <span>
-                  Position
+                  {t("profile.position")}
                 </span>
 
                 <div
@@ -745,7 +743,7 @@ export default function Profile() {
                         event.target.value
                       )
                     }
-                    placeholder="Position"
+                    placeholder={t("profile.position")}
                   />
                 </div>
               </label>
@@ -753,7 +751,7 @@ export default function Profile() {
 
               <label>
                 <span>
-                  Phone
+                  {t("profile.phone")}
                 </span>
 
                 <div
@@ -789,8 +787,8 @@ export default function Profile() {
                   <Save size={15} />
 
                   {saving
-                    ? "Saving..."
-                    : "Save"}
+                    ? t("common.saving")
+                    : t("common.save")}
                 </button>
 
                 <button
@@ -800,7 +798,7 @@ export default function Profile() {
                   disabled={saving}
                 >
                   <X size={15} />
-                  Cancel
+                  {t("common.cancel")}
                 </button>
               </div>
             </form>
@@ -815,12 +813,11 @@ export default function Profile() {
           >
             <div>
               <h2>
-                Безопасность
+                {t("profile.security.title")}
               </h2>
 
               <p>
-                Изменение пароля вашей
-                учётной записи.
+                {t("profile.security.description")}
               </p>
             </div>
 
@@ -835,7 +832,7 @@ export default function Profile() {
                 }}
               >
                 <KeyRound size={14} />
-                Сменить пароль
+                {t("profile.security.change")}
               </button>
             ) : (
               <KeyRound size={20} />
@@ -850,7 +847,7 @@ export default function Profile() {
             >
               <label>
                 <span>
-                  Текущий пароль
+                  {t("profile.security.current")}
                 </span>
 
                 <div className="login-input">
@@ -867,7 +864,7 @@ export default function Profile() {
                     autoComplete="current-password"
                     required
                     maxLength={128}
-                    placeholder="Введите текущий пароль"
+                    placeholder={t("profile.security.currentPlaceholder")}
                   />
                 </div>
               </label>
@@ -875,7 +872,7 @@ export default function Profile() {
 
               <label>
                 <span>
-                  Новый пароль
+                  {t("profile.security.next")}
                 </span>
 
                 <div className="login-input">
@@ -893,7 +890,7 @@ export default function Profile() {
                     required
                     minLength={12}
                     maxLength={128}
-                    placeholder="Минимум 12 символов"
+                    placeholder={t("profile.security.nextPlaceholder")}
                   />
                 </div>
               </label>
@@ -901,7 +898,7 @@ export default function Profile() {
 
               <label>
                 <span>
-                  Подтвердите новый пароль
+                  {t("profile.security.confirm")}
                 </span>
 
                 <div className="login-input">
@@ -919,7 +916,7 @@ export default function Profile() {
                     required
                     minLength={12}
                     maxLength={128}
-                    placeholder="Повторите новый пароль"
+                    placeholder={t("profile.security.confirmPlaceholder")}
                   />
                 </div>
               </label>
@@ -943,8 +940,8 @@ export default function Profile() {
                   )}
 
                   {passwordSaving
-                    ? "Сохранение..."
-                    : "Сохранить пароль"}
+                    ? t("common.saving")
+                    : t("profile.security.save")}
                 </button>
 
                 <button
@@ -954,7 +951,7 @@ export default function Profile() {
                   disabled={passwordSaving}
                 >
                   <X size={15} />
-                  Отмена
+                  {t("common.cancel")}
                 </button>
               </div>
             </form>
@@ -1020,7 +1017,7 @@ export default function Profile() {
 
                   <span>
                     {credential.provider}
-                    {" В· "}
+                    {" · "}
                     {credential.masked_value}
                   </span>
                 </div>

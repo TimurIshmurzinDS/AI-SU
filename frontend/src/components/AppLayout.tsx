@@ -6,7 +6,6 @@ import {
   LayoutDashboard,
   Settings,
   Workflow,
-  Zap,
   MapPinned,
 } from "lucide-react";
 
@@ -23,8 +22,6 @@ import ThemeToggle from "./ThemeToggle";
 import UserMenu from "./UserMenu";
 import LanguageSwitcher from "./LanguageSwitcher";
 
-
-import HydroBackdrop from "./HydroBackdrop";
 
 import "./AppLayout.v19.css";
 export default function AppLayout() {
@@ -44,8 +41,8 @@ export default function AppLayout() {
       path: "/data-lake",
       icon: Database,
     },
-{
-      name: "Карта",
+    {
+      name: t("nav.map"),
       path: "/map",
       icon: MapPinned,
     },
@@ -77,10 +74,6 @@ export default function AppLayout() {
       <aside className="sidebar">
 
         <div className="brand">
-          <div className="brand-icon">
-            <Zap size={22} />
-          </div>
-
           <div>
             <div className="brand-title">
               AI-Su
@@ -227,6 +220,11 @@ export default function AppLayout() {
       <main className="main">
 
         <header className="topbar">
+          <div className="topbar-context">
+            <span>AI-SU / KZ</span>
+            <strong>{t("topbar.product")}</strong>
+          </div>
+
           <div className="topbar-actions">
 
             <div className="sync-status">
@@ -247,8 +245,7 @@ export default function AppLayout() {
 
 
         <div className="page-content">
-          <HydroBackdrop />
-<Outlet />
+          <Outlet />
         </div>
 
       </main>

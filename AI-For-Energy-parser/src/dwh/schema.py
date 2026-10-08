@@ -266,4 +266,108 @@ CREATE TABLE IF NOT EXISTS fact_water_quality_provenance (
 
 CREATE INDEX IF NOT EXISTS idx_wq_provenance_asset
     ON fact_water_quality_provenance(asset_id);
+
+-- EO V1: source catalog and derived measurements stay separate from ground
+-- observations.  This migration is additive and is executed by dwh init, not
+-- by request handlers.
+CREATE TABLE IF NOT EXISTS eo_scene (
+    scene_id TEXT PRIMARY KEY,
+    provider TEXT NOT NULL,
+    collection TEXT NOT NULL,
+    acquisition_datetime TIMESTAMPTZ NOT NULL,
+    spatial_extent JSONB NOT NULL,
+    cloud_cover_scene_percent DOUBLE PRECISION,
+    source_asset_id TEXT,
+    source_url TEXT,
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    registered_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS eo_processing_run (
+    processing_run_id TEXT PRIMARY KEY,
+    scene_id TEXT NOT NULL REFERENCES eo_scene(scene_id),
+    canonical_entity_id TEXT NOT NULL,
+    aoi_spatial_id TEXT NOT NULL,
+    aoi_checksum TEXT NOT NULL,
+    method_version TEXT NOT NULL,
+    parameters_hash TEXT NOT NULL,
+    quality_status TEXT NOT NULL,
+    blocker_code TEXT,
+    provenance JSONB NOT NULL DEFAULT '{}'::jsonb,
+    started_at TIMESTAMPTZ NOT NULL,
+    finished_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS eo_source_asset (
+    eo_asset_id TEXT PRIMARY KEY,
+    scene_id TEXT NOT NULL REFERENCES eo_scene(scene_id) ON DELETE CASCADE,
+    asset_key TEXT NOT NULL,
+    media_type TEXT,
+    band_names JSONB NOT NULL DEFAULT '[]'::jsonb,
+    storage_uri TEXT,
+    source_asset_id TEXT,
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    UNIQUE(scene_id, asset_key)
+);
+
+CREATE TABLE IF NOT EXISTS eo_derived_artifact (
+    derived_artifact_id TEXT PRIMARY KEY,
+    processing_run_id TEXT NOT NULL REFERENCES eo_processing_run(processing_run_id),
+    artifact_type TEXT NOT NULL,
+    storage_uri TEXT,
+    checksum_sha256 TEXT,
+    provenance JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS fact_eo_observation (
+    observation_id TEXT PRIMARY KEY,
+    canonical_entity_id TEXT NOT NULL,
+    scene_id TEXT NOT NULL REFERENCES eo_scene(scene_id),
+    acquisition_datetime TIMESTAMPTZ NOT NULL,
+    aoi_spatial_id TEXT NOT NULL,
+    aoi_checksum TEXT NOT NULL,
+    metric TEXT NOT NULL,
+    value DOUBLE PRECISION,
+    unit TEXT NOT NULL,
+    measurement_scope TEXT NOT NULL,
+    scene_coverage_fraction DOUBLE PRECISION,
+    valid_coverage_fraction DOUBLE PRECISION,
+    quality_status TEXT NOT NULL,
+    scientific_validation_status TEXT NOT NULL,
+    source_asset_id TEXT,
+    derived_artifact_id TEXT,
+    processing_run_id TEXT NOT NULL REFERENCES eo_processing_run(processing_run_id),
+    method_version TEXT NOT NULL,
+    parameters_hash TEXT NOT NULL,
+    definition TEXT NOT NULL,
+    denominator TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE(scene_id, canonical_entity_id, aoi_checksum, metric, method_version, parameters_hash)
+);
+
+CREATE INDEX IF NOT EXISTS idx_eo_observation_entity_time
+    ON fact_eo_observation(canonical_entity_id, acquisition_datetime);
+CREATE INDEX IF NOT EXISTS idx_eo_observation_metric_quality
+    ON fact_eo_observation(metric, quality_status);
+
+CREATE OR REPLACE VIEW vw_eo_water_observations AS
+SELECT observation_id, canonical_entity_id, scene_id, acquisition_datetime,
+       aoi_spatial_id, aoi_checksum, metric, value, unit,
+       measurement_scope, scene_coverage_fraction, valid_coverage_fraction,
+       quality_status, scientific_validation_status, source_asset_id,
+       derived_artifact_id, processing_run_id, method_version, parameters_hash,
+       definition, denominator, created_at
+FROM fact_eo_observation
+WHERE quality_status = 'USABLE'
+  AND scientific_validation_status <> 'INVALIDATED_PROCESSING_PROFILE';
+
+CREATE OR REPLACE VIEW vw_eo_water_observations_audit AS
+SELECT observation_id, canonical_entity_id, scene_id, acquisition_datetime,
+       aoi_spatial_id, aoi_checksum, metric, value, unit,
+       measurement_scope, scene_coverage_fraction, valid_coverage_fraction,
+       quality_status, scientific_validation_status, source_asset_id,
+       derived_artifact_id, processing_run_id, method_version, parameters_hash,
+       definition, denominator, created_at
+FROM fact_eo_observation;
 """

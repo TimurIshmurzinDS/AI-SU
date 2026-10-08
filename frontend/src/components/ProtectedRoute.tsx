@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 
 import { useAuth } from "../auth/AuthContext";
 
@@ -10,6 +11,7 @@ interface ProtectedRouteProps {
 export default function ProtectedRoute({
   children,
 }: ProtectedRouteProps) {
+  const { t } = useTranslation();
   const {
     loading,
     isAuthenticated,
@@ -20,7 +22,7 @@ export default function ProtectedRoute({
   if (loading) {
     return (
       <div className="auth-loading">
-        Загрузка...
+        {t("common.loading")}
       </div>
     );
   }

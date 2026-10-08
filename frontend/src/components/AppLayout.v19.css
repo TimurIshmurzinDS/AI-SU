@@ -1,39 +1,15 @@
-
-/* V19 sidebar active route: subtle, dark, readable. */
-.sidebar a[aria-current="page"],.app-sidebar a[aria-current="page"],.layout-sidebar a[aria-current="page"],.navigation-sidebar a[aria-current="page"],.sidebar a.active,.app-sidebar a.active,.layout-sidebar a.active,.navigation-sidebar a.active{background:rgba(36,177,154,.10)!important;color:#f2fffc!important;border-color:transparent!important;box-shadow:inset 3px 0 0 #44d4b3!important;opacity:1!important}
-.sidebar a[aria-current="page"] *,.app-sidebar a[aria-current="page"] *,.layout-sidebar a[aria-current="page"] *,.navigation-sidebar a[aria-current="page"] *,.sidebar a.active *,.app-sidebar a.active *,.layout-sidebar a.active *,.navigation-sidebar a.active *{color:inherit!important;opacity:1!important}
-.sidebar a[aria-current="page"] svg,.app-sidebar a[aria-current="page"] svg,.layout-sidebar a[aria-current="page"] svg,.navigation-sidebar a[aria-current="page"] svg{color:currentColor!important;stroke:currentColor!important}
-.sidebar nav a,.app-sidebar nav a,.layout-sidebar nav a,.navigation-sidebar nav a{border:1px solid transparent!important}.sidebar nav a:hover,.app-sidebar nav a:hover,.layout-sidebar nav a:hover,.navigation-sidebar nav a:hover{background:rgba(255,255,255,.065)!important;color:#fff!important}
-.topbar,.app-header,.header-bar,.main-header{overflow:visible!important}
-
-/* AI-Su water surface for the navigation rail. */
+/* Final editorial shell: flat, functional and deliberately non-decorative. */
 .sidebar {
   isolation: isolate;
   overflow: hidden;
-  background:
-    linear-gradient(180deg, rgba(2, 28, 49, .76), rgba(1, 31, 49, .84)),
-    url("../assets/ai-su-water-sidebar-v1.png") 46% center / cover no-repeat !important;
-  background-blend-mode: multiply, normal;
+  background: var(--app-surface-soft, #efeee9) !important;
+  border-right: 0 !important;
+  box-shadow: none !important;
 }
 
-.sidebar::before {
-  content: "";
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(90deg, rgba(1, 20, 34, .18), transparent 38%, rgba(0, 22, 38, .24)),
-    linear-gradient(180deg, rgba(1, 21, 37, .08), rgba(1, 22, 37, .26));
-}
-
+.sidebar::before,
 .sidebar::after {
-  z-index: 0;
-  height: 46% !important;
-  opacity: .82;
-  background:
-    linear-gradient(180deg, transparent, rgba(0, 23, 39, .42)),
-    radial-gradient(ellipse at 40% 118%, rgba(19, 177, 191, .18), transparent 58%) !important;
+  display: none !important;
 }
 
 .sidebar > * {
@@ -41,18 +17,141 @@
   z-index: 1;
 }
 
+.sidebar .brand {
+  margin: 0 -12px 18px;
+  padding: 0 18px 18px;
+  border-bottom: 0;
+  gap: 0;
+}
+
 .sidebar .brand-title {
-  color: #effffc !important;
-  text-shadow: 0 1px 14px rgba(74, 226, 207, .18);
+  color: var(--app-text, #101820) !important;
+  font-family: "Arial Narrow", "Roboto Condensed", Arial, sans-serif;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -.035em;
 }
 
 .sidebar .brand-subtitle,
 .sidebar .sidebar-label {
-  color: rgba(220, 246, 247, .58) !important;
+  color: var(--app-muted, #697077) !important;
+  font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  font-size: 9px;
+  letter-spacing: .13em;
 }
 
-.sidebar .brand-icon {
-  color: #067b70 !important;
-  background: linear-gradient(145deg, #c7fff0, #9eecd9) !important;
-  box-shadow: 0 8px 24px rgba(2, 23, 31, .2);
+.sidebar .navigation {
+  gap: 0;
+}
+
+.sidebar .nav-item {
+  min-height: 40px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0 !important;
+  border-bottom: 0 !important;
+  border-radius: 0 !important;
+  color: var(--app-muted, #697077) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 12px;
+}
+
+.sidebar .nav-item:hover {
+  color: var(--app-text, #101820) !important;
+  background: color-mix(in srgb, var(--accent) 5%, transparent) !important;
+}
+
+.sidebar .nav-item[aria-current="page"],
+.sidebar .nav-item-active {
+  color: var(--accent, #1859d1) !important;
+  background: var(--accent-soft, #e3eaff) !important;
+  box-shadow: none !important;
+}
+
+.sidebar .sidebar-section {
+  margin-top: 22px;
+}
+
+.sidebar .sidebar-footer {
+  border-top: 0;
+  padding-top: 8px;
+}
+
+.sidebar .sidebar-settings {
+  margin-bottom: 10px;
+}
+
+.sidebar .system-status {
+  border: 0;
+  border-radius: 0;
+  color: var(--app-text, #101820);
+  background: var(--app-surface, #f8f7f3);
+}
+
+.sidebar .system-status-title {
+  color: var(--app-text, #101820);
+}
+
+.sidebar .system-status-subtitle {
+  color: var(--app-muted, #697077);
+}
+
+.sidebar .status-icon {
+  color: var(--accent, #1859d1);
+}
+
+.topbar {
+  min-height: 72px;
+  justify-content: space-between !important;
+  overflow: visible !important;
+  border-bottom: 1px solid var(--app-border, #d1d1cb) !important;
+  background: var(--app-page-bg, #f4f3ef) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+.topbar-context {
+  display: grid;
+  gap: 4px;
+}
+
+.topbar-context span {
+  color: #1859d1;
+  font: 700 9px/1 "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  letter-spacing: .14em;
+}
+
+.topbar-context strong {
+  color: var(--app-text, #101820);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.topbar .sync-status {
+  padding-right: 18px;
+  border-right: 1px solid var(--app-border, #d1d1cb);
+  font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  font-size: 9px;
+  text-transform: uppercase;
+}
+
+.topbar .online-dot {
+  border-radius: 0;
+  background: #1859d1;
+  box-shadow: none;
+}
+
+@media (max-width: 800px) {
+  .sidebar .brand {
+    display: none;
+  }
+
+  .topbar-context {
+    display: none;
+  }
+
+  .topbar {
+    justify-content: flex-end !important;
+  }
 }

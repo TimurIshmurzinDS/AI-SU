@@ -95,12 +95,26 @@ def compute_water_extent(window: RasterWindow, aoi_geojson: dict, *, threshold: 
     width_m = geod.inv(lon0, lat0, lon_x, lat_x)[2]
     height_m = geod.inv(lon0, lat0, lon_y, lat_y)[2]
     resolution_m = float((width_m * height_m) ** .5)
-    valid_ratio = float(valid.sum() / aoi_count) if aoi_count else 0.0
-    return WaterExtentResult(area, area / 1_000_000, int(valid.sum()),
+    valid_count = int(valid.sum())
+    water_count = int(water.sum())
+    valid_ratio = float(valid_count / aoi_count) if aoi_count else 0.0
+    ndwi_mean = float(np.mean(ndwi[valid])) if valid_count else None
+    water_fraction = float(water_count / valid_count) if valid_count else None
+    # Coverage is kept separate from usability.  The current bounded reader
+    # clips the window to the scene, so this ratio describes the AOI pixels
+    # present in the returned scene window; validity is reported independently.
+    scene_coverage = 1.0 if aoi_count else 0.0
+    quality_status = "USABLE" if valid_count else "UNUSABLE"
+    blocker = None if valid_count else "NO_VALID_PIXELS_AFTER_QUALITY_MASK"
+    measured_area = area if valid_count else None
+    return WaterExtentResult(measured_area, measured_area / 1_000_000 if measured_area is not None else None, valid_count,
                              aoi_count - int(valid.sum()), aoi_count, threshold,
                              "WGS84 geodesic", ndwi, water, valid, mapping(water_ll),
                              valid_ratio, valid_ratio, 1 - valid_ratio if aoi_count else 0.0,
-                             cloud_ratio, resolution_m, processing_backend=window.backend)
+                             cloud_ratio, resolution_m, processing_backend=window.backend,
+                             ndwi_mean=ndwi_mean, water_fraction_valid=water_fraction,
+                             scene_coverage_fraction=scene_coverage,
+                             quality_status=quality_status, blocker_code=blocker)
 
 
 def area_record(result: WaterExtentResult, *, scene_id: str, aoi_id: str,

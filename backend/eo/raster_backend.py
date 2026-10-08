@@ -1,7 +1,7 @@
 """Rasterio-only AOI window reader. Local paths are for operator/test use, not API input."""
 from __future__ import annotations
 
-from typing import Callable
+from typing import Any, Callable
 
 import numpy as np
 from shapely.geometry import shape
@@ -12,7 +12,19 @@ from .raster_session import cdse_raster_env
 MAX_PIXELS = 4_000_000
 
 
-def read_aoi_window(assets: dict[str, str], aoi: dict, *,
+def _asset_spec(value: str | dict[str, Any]) -> tuple[str, int, float, float]:
+    if isinstance(value, str):
+        return value, 1, 1.0, 0.0
+    path = str(value.get("href") or value.get("path") or "")
+    band = int(value.get("band", 1))
+    scale = float(value.get("scale", 1.0))
+    offset = float(value.get("offset", 0.0))
+    if not path or band < 1 or not np.isfinite(scale) or not np.isfinite(offset) or scale == 0:
+        raise ValueError("INVALID_RASTER_ASSET_MAPPING")
+    return path, band, scale, offset
+
+
+def read_aoi_window(assets: dict[str, str | dict[str, Any]], aoi: dict, *,
                     env_options: dict[str, str] | None = None,
                     stage_callback: Callable[[str], None] | None = None) -> RasterWindow:
     try:
@@ -36,10 +48,11 @@ def read_aoi_window(assets: dict[str, str], aoi: dict, *,
             stage_callback(f"RASTERIO_OPEN_{band}")
         with (cdse_raster_env(env_options) if env_options else rasterio.Env(
               GDAL_HTTP_TIMEOUT="25", GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR")):
-            with rasterio.open(assets[key]) as src:
+            href, band_index, scale, offset = _asset_spec(assets[key])
+            with rasterio.open(href) as src:
                 if stage_callback:
                     stage_callback(f"WINDOW_READ_{band}")
-                if src.crs is None or src.count < 1:
+                if src.crs is None or src.count < band_index:
                     raise ValueError("RASTER_CRS_OR_BAND_MISSING")
                 local_aoi = shape(transform_geom("EPSG:4326", src.crs, aoi))
                 window = from_bounds(*local_aoi.bounds, transform=src.transform).round_offsets().round_lengths()
@@ -49,7 +62,9 @@ def read_aoi_window(assets: dict[str, str], aoi: dict, *,
                     raise ValueError("AOI_OUTSIDE_SCENE") from exc
                 if window.width < 1 or window.height < 1 or window.width * window.height > MAX_PIXELS:
                     raise ValueError("AOI_RASTER_WINDOW_LIMIT")
-                values = src.read(1, window=window)
+                values = src.read(band_index, window=window)
+                if key != "SCL_20m":
+                    values = values.astype("float64") * scale + offset
                 nodata[key] = src.nodata
                 if key == "B03_10m":
                     arrays[key] = values
@@ -63,7 +78,7 @@ def read_aoi_window(assets: dict[str, str], aoi: dict, *,
                               src_crs=src.crs, src_nodata=src.nodata,
                               dst_transform=green_transform, dst_crs=green_crs,
                               dst_nodata=src.nodata if src.nodata is not None else 0,
-                              resampling=Resampling.nearest)
+                              resampling=(Resampling.nearest if key == "SCL_20m" else Resampling.bilinear))
                     arrays[key] = aligned
     return RasterWindow(arrays["B03_10m"], arrays["B08_10m"],
                         tuple(green_transform)[:6], str(green_crs),
