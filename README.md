@@ -2,7 +2,7 @@
 
 AI-For-Energy (AI-Su) is an evidence-aware research and application platform for hydrology, water resources, and hydropower analysis in the Ile–Balkhash basin of Kazakhstan. It integrates heterogeneous source material into a PostgreSQL data warehouse, a semantic knowledge graph, a provenance-backed spatial registry, Earth-observation workflows, and an interactive analytical application.
 
-The language model is not an authoritative data source. Facts, identifiers, calculations, geometry, citations, and provenance come from deterministic platform layers. The LLM interprets a bounded evidence bundle, expresses uncertainty, and synthesizes a response that is validated by the backend.
+The language model is not an authoritative data source. Facts, identifiers, calculations, geometry, citations, and provenance come from read-only platform tools and deterministic layers. Claude can plan up to five bounded retrieval rounds across the approved DWH/KG catalogue; tool validation and provenance remain backend-enforced.
 
 - Project: [github.com/TimurIshmurzinDS/AI-For-Energy](https://github.com/TimurIshmurzinDS/AI-For-Energy)
 - Research model (not used by the application): [AI-Su-model-8b](https://huggingface.co/TimurIshmurzinDS/AI-Su-model-8b) — private v0.3.0 release
@@ -33,30 +33,30 @@ flowchart TD
     C --> K[(GraphDB knowledge graph)]
     C --> G[(Spatial registry / QGIS)]
     C --> O[Earth observation catalogue and derived evidence]
-    D --> E[Evidence pipeline]
-    K --> E
-    G --> E
-    O --> E
-    E --> A[Requirements, sufficiency, conflict analysis]
-    A --> L[Claude or optional AI-Su Local synthesis]
-    L --> V[Deterministic envelope and claim validation]
+    D --> T[Safe read-only semantic tools]
+    K --> T
+    G --> T
+    O --> T
+    T --> A[Claude bounded plan / observe loop]
+    T --> L[Optional AI-Su Local deterministic route]
+    A --> V[Evidence trace and claim validation]
+    L --> V
     V --> U[FastAPI + React application]
 ```
 
-The backend owns retrieval, canonical identity, numerical/statistical calculations, source provenance, citations, tool selection, and resolved entity IDs. The LLM receives short aliases such as `E1` and `E2` and is responsible for semantic decision and answer synthesis. The backend deterministically reconstructs authoritative identifiers and rejects unsupported output.
+The backend owns tool safety, dataset allowlists, read-only execution, canonical identity, numerical/statistical calculations, provenance and tenant boundaries. Claude chooses among the registered tools and can request follow-up retrieval, but cannot execute arbitrary mutations or access datasets outside the basin-facing allowlist. `DECISION_AGENT_MODE=legacy_pipeline` is an explicit rollback mode; `research_tool_loop` is the production default.
 
 ## Evidence pipeline
 
 The Decision Agent performs:
 
-1. query and intent classification;
-2. semantic evidence-requirement planning;
-3. canonical entity resolution;
-4. routing across DWH, KG, spatial, EO, and provenance layers;
-5. bounded evidence retrieval;
-6. sufficiency and conflict analysis;
-7. provider-based semantic synthesis;
-8. deterministic envelope reconstruction, citation checks, and final rendering.
+1. interpret and decompose the complete user question;
+2. inspect the approved data catalogue when the schema is unknown;
+3. call safe DWH/KG/platform tools and observe their results;
+4. perform up to five bounded follow-up retrieval rounds;
+5. synthesize every requested part from the returned facts;
+6. attach a machine-readable tool/evidence trace and user-facing technical details;
+7. apply deterministic safety, scope and provenance controls.
 
 The internal semantic decisions are `SATISFIED`, `INSUFFICIENT`, `CONFLICTING`, and `NOT_APPLICABLE`. The application maps them to user-facing answer, partial/insufficient, conflict, or abstention behavior. Generic numerical rows do not satisfy a causal or impact requirement unless the required analytical basis is present.
 
@@ -94,7 +94,7 @@ Important constraints:
 
 ## LLM provider
 
-Claude remains the default production model and the Data Digest provider. Decision Agent can optionally use the independently evaluated AI-Su v0.3.0 adapter with schema-pinned deterministic backend planning and bounded evidence synthesis, without any Anthropic call. An explicit `AI-Su Local` request never falls back to an external LLM: local failures produce a deterministic backend-safe response and diagnostic metadata. The backend owns retrieval, calculations, sufficiency, identifiers and the authoritative decision. The base installer does not download or load local model weights; pass `-IncludeLocalModel` on Windows or `--include-local-model` on Ubuntu to install and start the CUDA service explicitly.
+Claude remains the default production model and the Data Digest provider. For Decision Agent it operates a bounded five-round research loop over backend-owned read-only tools; factual output is followed by technical evidence details. Decision Agent can optionally use the independently evaluated AI-Su v0.3.0 adapter without any Anthropic call. An explicit `AI-Su Local` request never falls back to an external LLM: local failures produce a deterministic backend-safe response and diagnostic metadata. The base installer does not download or load local model weights; pass `-IncludeLocalModel` on Windows or `--include-local-model` on Ubuntu to install and start the CUDA service explicitly.
 
 ## Installation
 

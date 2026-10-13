@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 import logging
 from datetime import datetime
@@ -8,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 from .db import insert_report
 from .decision_pipeline import DecisionPipeline
+from .research_agent import run_claude_research
 
 
 logger = logging.getLogger(__name__)
@@ -201,6 +203,33 @@ def _source_refs(
             }
         )
 
+    for item in evidence.get("agentic_tools", []):
+        if not isinstance(item, dict):
+            continue
+        tool = str(item.get("tool") or "")
+        inputs = item.get("input") or {}
+        result = item.get("result") or {}
+        ref: dict[str, Any] = {
+            "type": "agent_tool",
+            "evidence_id": item.get("evidence_id"),
+            "tool": tool,
+            "status": item.get("status"),
+            "row_count": item.get("result_count"),
+        }
+        if tool == "run_readonly_sql":
+            ref.update(type="dwh_sql", sql=inputs.get("sql"))
+        elif tool == "describe_dataset":
+            ref.update(type="dwh_dataset", dataset=inputs.get("dataset"))
+        elif tool == "run_readonly_sparql":
+            ref.update(type="graph_sparql", sparql=inputs.get("query"))
+        elif tool == "search_graph":
+            ref.update(type="graph_search", term=inputs.get("query"))
+        elif tool == "get_graph_neighborhood":
+            ref.update(type="graph_entity", iri=inputs.get("iri"))
+        elif tool == "get_data_catalog":
+            ref["dataset_count"] = result.get("dataset_count")
+        refs.append(ref)
+
     return refs
 
 
@@ -227,9 +256,17 @@ def create_decision_report(
     )
 
     try:
-        result = pipeline.run(
-            question
-        )
+        agent_mode = os.getenv("DECISION_AGENT_MODE", "research_tool_loop").strip().lower()
+        if synthesis_provider == "claude" and agent_mode != "legacy_pipeline":
+            result = run_claude_research(
+                question,
+                user_id=user_id,
+                runtime=pipeline.runtime,
+            )
+        else:
+            result = pipeline.run(
+                question
+            )
 
         markdown = str(
             result["report"]
@@ -280,7 +317,7 @@ def create_decision_report(
             content_json={
                 "question": question,
                 "decision_state": result.get("decision_state") or adaptive_coverage.get("decision"),
-                "architecture": (
+                "architecture": metadata.get("architecture") or (
                     "DecisionPlanner -> HybridRetriever -> DecisionSynthesizer"
                 ),
                 "demand": result.get(
@@ -308,7 +345,7 @@ def create_decision_report(
                 "timezone": (
                     "Asia/Almaty"
                 ),
-                "architecture": (
+                "architecture": metadata.get("architecture") or (
                     "planner_retriever_synthesizer"
                 ),
                 "selected_datasets": len(
@@ -348,8 +385,10 @@ def create_decision_report(
                     )
                 ),
                 "decision_state": result.get("decision_state") or adaptive_coverage.get("decision"),
-                "retrieval_step_count": len(adaptive_plan.get("steps") or []),
-                "evidence_count": len(adaptive.get("evidence_items") or []),
+                "retrieval_step_count": len(adaptive_plan.get("steps") or [])
+                or int(metadata.get("tool_call_count") or 0),
+                "evidence_count": len(adaptive.get("evidence_items") or [])
+                or len(evidence.get("agentic_tools") or []),
                 "retrieval_latency_ms": int(
                     (evidence.get("retrieval_metrics") or {}).get(
                         "retrieval_latency_ms"

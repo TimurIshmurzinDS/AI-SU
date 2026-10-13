@@ -3,6 +3,7 @@ from backend.agent_hub import decision_pipeline as pipeline
 
 
 def test_authentication_failure_is_persisted_as_controlled_report(monkeypatch):
+    monkeypatch.setenv("DECISION_AGENT_MODE", "legacy_pipeline")
     class AuthenticationError(Exception):
         pass
 

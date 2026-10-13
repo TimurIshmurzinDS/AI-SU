@@ -220,10 +220,41 @@ def _usage_dict(value: Any) -> Any:
     return str(value)
 
 
+def _bounded_tool_result(value: Any, max_chars: int = 60000) -> str:
+    """Serialize tool evidence without allowing one result to exhaust context."""
+
+    rendered = json.dumps(value, ensure_ascii=False, default=str)
+    if len(rendered) <= max_chars:
+        return rendered
+    if isinstance(value, dict):
+        for key in ("rows", "datasets", "results", "reports", "bindings"):
+            items = value.get(key)
+            if not isinstance(items, list):
+                continue
+            compact = {name: item for name, item in value.items() if name != key}
+            compact[key] = []
+            compact[f"{key}_total"] = len(items)
+            compact[f"{key}_truncated"] = True
+            for item in items:
+                compact[key].append(item)
+                candidate = json.dumps(compact, ensure_ascii=False, default=str)
+                if len(candidate) > max_chars:
+                    compact[key].pop()
+                    break
+            return json.dumps(compact, ensure_ascii=False, default=str)
+    return json.dumps(
+        {
+            "payload_truncated": True,
+            "preview": rendered[: max(0, max_chars - 100)],
+        },
+        ensure_ascii=False,
+    )
+
+
 class AnthropicDecisionProvider:
-    def __init__(self) -> None:
-        api_key = os.getenv("ANTHROPIC_API_KEY", "").strip()
-        model = os.getenv("CLAUDE_MODEL", "").strip()
+    def __init__(self, *, model: str | None = None, api_key: str | None = None) -> None:
+        api_key = (api_key or os.getenv("ANTHROPIC_API_KEY", "")).strip()
+        model = (model or os.getenv("CLAUDE_MODEL", "")).strip()
 
         if not api_key:
             raise RuntimeError(
@@ -335,11 +366,7 @@ class AnthropicDecisionProvider:
                         "type": "tool_result",
                         "tool_use_id": call.get("id"),
                         "is_error": is_error,
-                        "content": json.dumps(
-                            result,
-                            ensure_ascii=False,
-                            default=str,
-                        ),
+                        "content": _bounded_tool_result(result),
                     }
                 )
 
