@@ -255,7 +255,9 @@ def build() -> dict[str, Any]:
             for category in FRONTEND_CATEGORIES | {"lake", "reservoir", "hpp", "station"}
         ),
         "semantic_overlay_not_physical": all(
-            link.get("geometry_semantics") == "SEMANTIC_RELATION"
+            link.get("geometry_semantics") in {
+                "SEMANTIC_RELATION", "ANALYTICAL_RELATION_PATH"
+            }
             and link.get("not_physical_infrastructure") is True
             for link in payload.get("network_links", [])
         ),

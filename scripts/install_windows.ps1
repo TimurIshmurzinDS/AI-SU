@@ -374,6 +374,7 @@ if (-not $SkipStart) {
         [System.IO.File]::WriteAllText((Join-Path $RuntimeDirectory "frontend.pid"), [string]$frontendProcess.Id)
     }
     Wait-Http "http://127.0.0.1:8000/api/ready"
+    Invoke-Checked $venvPython @((Join-Path $ProjectRoot "scripts\publish_application_snapshot.py"))
     if ($Production) {
         Wait-Http "http://127.0.0.1:8000/"
     } else {

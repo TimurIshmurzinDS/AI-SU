@@ -20,14 +20,16 @@ if str(ROOT) not in sys.path:
 from backend.data_snapshot import collect_counts, publish_snapshot, read_snapshot  # noqa: E402
 
 
-def publish_current(job_id: int | None = None) -> dict:
+def publish_current(job_id: str | int | None = None) -> dict:
     previous = read_snapshot()
     before = previous.get("stores") or {}
     measured = collect_counts()
+    if before == measured and previous.get("snapshot_id"):
+        return previous
     effective_job_id = (
-        int(job_id)
+        job_id
         if job_id is not None
-        else int(previous.get("latest_ingestion_job_id") or 0)
+        else previous.get("latest_ingestion_job_id") or "manual-projection"
     )
     return publish_snapshot(effective_job_id, before, measured)
 
@@ -38,7 +40,7 @@ def main() -> int:
     )
     parser.add_argument(
         "--job-id",
-        type=int,
+        type=str,
         help="Related ingestion/projection job ID; defaults to the previous job ID.",
     )
     args = parser.parse_args()

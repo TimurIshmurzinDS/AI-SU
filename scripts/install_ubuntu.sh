@@ -367,6 +367,7 @@ if (( skip_start == 0 )); then
     [[ $attempt -lt 60 ]] || { echo "Backend readiness check failed" >&2; exit 1; }
     sleep 2
   done
+  "$project_root/.venv/bin/python" "$project_root/scripts/publish_application_snapshot.py" >/dev/null
   if (( include_local_model == 1 )); then
     for attempt in $(seq 1 90); do
       if curl --silent --fail http://127.0.0.1:8010/health >/dev/null; then break; fi

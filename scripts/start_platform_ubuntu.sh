@@ -61,6 +61,7 @@ fi
 "$project_root/.venv/bin/python" -m backend.database.migrate --wait-seconds 60
 start_managed backend "$project_root" "$project_root/.venv/bin/python" -m uvicorn backend.api:app --host 127.0.0.1 --port 8000
 wait_ready http://127.0.0.1:8000/api/ready
+"$project_root/.venv/bin/python" "$project_root/scripts/publish_application_snapshot.py" >/dev/null
 if [[ "$(env_value APP_ENV)" == "production" ]]; then
   wait_ready http://127.0.0.1:8000/
   echo "AI-Su started: http://127.0.0.1:8000"

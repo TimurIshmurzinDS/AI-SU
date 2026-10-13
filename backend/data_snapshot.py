@@ -100,7 +100,7 @@ def _deltas(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
             for key, (left, right) in keys.items()}
 
 
-def publish_snapshot(job_id: int, before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
+def publish_snapshot(job_id: str | int, before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
     payload = {
         "snapshot_id": f"snapshot_{uuid.uuid4().hex}",
         "created_at": datetime.now(timezone.utc).isoformat(),
