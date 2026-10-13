@@ -1,6 +1,6 @@
 import os
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 
 from jwt import InvalidTokenError
@@ -13,12 +13,16 @@ from backend.database.db import get_db
 
 
 oauth2_scheme = OAuth2PasswordBearer(
-    tokenUrl="/api/auth/login"
+    tokenUrl="/api/auth/login",
+    auto_error=False,
 )
+
+SESSION_COOKIE_NAME = "ai_su_session"
 
 
 def get_current_user(
-    token: str = Depends(oauth2_scheme),
+    request: Request,
+    bearer_token: str | None = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
 ) -> User:
     credentials_exception = HTTPException(
@@ -28,6 +32,10 @@ def get_current_user(
             "WWW-Authenticate": "Bearer"
         },
     )
+
+    token = bearer_token or request.cookies.get(SESSION_COOKIE_NAME)
+    if not token:
+        raise credentials_exception
 
     try:
         payload = decode_access_token(token)

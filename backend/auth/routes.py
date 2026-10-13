@@ -1,10 +1,10 @@
 import os
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.auth.dependencies import get_current_user
+from backend.auth.dependencies import SESSION_COOKIE_NAME, get_current_user
 from backend.auth.models import User
 from backend.auth.schemas import (
     ChangePasswordRequest,
@@ -41,6 +41,13 @@ def _registration_enabled() -> bool:
     if configured is not None:
         return configured.strip().lower() in {"1", "true", "yes", "on"}
     return os.getenv("APP_ENV", "development").strip().lower() != "production"
+
+
+def _session_cookie_secure() -> bool:
+    configured = os.getenv("SESSION_COOKIE_SECURE")
+    if configured is not None:
+        return configured.strip().lower() in {"1", "true", "yes", "on"}
+    return os.getenv("APP_ENV", "development").strip().lower() == "production"
 
 
 @router.post(
@@ -93,6 +100,7 @@ def register(
 )
 def login(
     request: LoginRequest,
+    response: Response,
     db: Session = Depends(get_db),
 ):
     email = request.email.lower().strip()
@@ -128,10 +136,32 @@ def login(
         user.id
     )
 
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        httponly=True,
+        secure=_session_cookie_secure(),
+        samesite="lax",
+        max_age=int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60")) * 60,
+        path="/",
+    )
+
     return TokenResponse(
         access_token=token,
         user=user,
     )
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(response: Response):
+    response.delete_cookie(
+        key=SESSION_COOKIE_NAME,
+        path="/",
+        secure=_session_cookie_secure(),
+        httponly=True,
+        samesite="lax",
+    )
+    return None
 
 
 @router.get(

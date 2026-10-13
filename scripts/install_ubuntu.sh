@@ -189,6 +189,7 @@ fi
 if (( production == 1 )); then
   set_env_value "$env_path" APP_ENV production
   set_env_value "$env_path" REGISTRATION_ENABLED false
+  set_env_value "$env_path" SESSION_COOKIE_SECURE true
 fi
 
 parser_root="$project_root/AI-For-Energy-parser"
@@ -350,6 +351,7 @@ if (( skip_start == 0 )); then
     sleep 2
     kill -0 "$(cat "$runtime_directory/ai-su-local.pid")" 2>/dev/null || { echo "AI-Su Local failed to start" >&2; exit 1; }
   fi
+  "$project_root/.venv/bin/python" -m backend.database.migrate --wait-seconds 60
   nohup "$project_root/.venv/bin/python" -m uvicorn backend.api:app \
     --host 127.0.0.1 --port 8000 \
     >"$runtime_directory/backend.stdout.log" 2>"$runtime_directory/backend.stderr.log" &

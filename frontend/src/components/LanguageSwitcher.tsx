@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { updateSettings } from "../api/account";
+import { useAuth } from "../auth/AuthContext";
 import type { AppLanguage } from "../i18n";
 
 interface Props {
@@ -30,6 +31,7 @@ export default function LanguageSwitcher({
   compact = false,
 }: Props) {
   const { i18n } = useTranslation();
+  const { isAuthenticated } = useAuth();
 
   const [changing, setChanging] =
     useState(false);
@@ -74,12 +76,7 @@ export default function LanguageSwitcher({
        * 3. Если пользователь уже авторизован —
        *    сохраняем язык в PostgreSQL.
        */
-      const token =
-        localStorage.getItem(
-          "access_token"
-        );
-
-      if (token) {
+      if (isAuthenticated) {
         try {
           await updateSettings({
             language,

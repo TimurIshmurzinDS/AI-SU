@@ -139,8 +139,8 @@ def main() -> None:
         values["DWH_DB_PASSWORD"] = args.dwh_db_password
         set_value(lines, "DWH_DB_PASSWORD", values["DWH_DB_PASSWORD"])
 
-    app_template = values.get("DATABASE_URL") or "postgresql+psycopg://ai_energy@localhost:5434/ai_energy"
-    dwh_template = values.get("DWH_DATABASE_URL") or "postgresql+psycopg://hydro@localhost:5433/hydro_dwh"
+    app_template = values.get("DATABASE_URL") or "postgresql+psycopg://ai_energy@127.0.0.1:5434/ai_energy"
+    dwh_template = values.get("DWH_DATABASE_URL") or "postgresql+psycopg://hydro@127.0.0.1:5433/hydro_dwh"
     old_app_password = database_password(app_template)
     old_dwh_password = database_password(dwh_template)
 

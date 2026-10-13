@@ -9,8 +9,8 @@ def _user(user_id: int, email: str, role: str = "user") -> User:
     return User(id=user_id, email=email, full_name=None, password_hash="unused", role=role, is_active=True)
 
 
-def test_ingestion_jobs_are_visible_only_to_owner():
-    service = IngestionJobService()
+def test_ingestion_jobs_are_visible_only_to_owner(tmp_path):
+    service = IngestionJobService(storage_dir=tmp_path / "jobs")
     first = service.create(IngestionJobCreate(user_id=1, source_type="file"))
     second = service.create(IngestionJobCreate(user_id=2, source_type="event"))
     assert [item.id for item in service.list(user_id=1)] == [first.id]

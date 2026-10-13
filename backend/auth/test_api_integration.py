@@ -51,9 +51,18 @@ def test_auth_password_settings_credentials_and_tenant_isolation():
             json={"email": email, "password": "initial-password"},
         )
         assert logged_in.status_code == 200
+        session_header = logged_in.headers["set-cookie"].lower()
+        assert "ai_su_session=" in session_header
+        assert "httponly" in session_header
+        assert "samesite=lax" in session_header
         return logged_in.json()["access_token"]
 
     token_a = register_and_login("owner-a@example.com")
+    assert client.cookies.get("ai_su_session")
+    assert client.get("/api/auth/me").status_code == 200
+    logged_out = client.post("/api/auth/logout")
+    assert logged_out.status_code == 204
+    assert client.get("/api/auth/me").status_code == 401
     token_b = register_and_login("owner-b@example.com")
     auth_a = {"Authorization": f"Bearer {token_a}"}
     auth_b = {"Authorization": f"Bearer {token_b}"}

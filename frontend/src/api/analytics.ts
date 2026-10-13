@@ -38,26 +38,20 @@ export interface AnalyticsDashboardLayout {
   visuals: Array<Record<string, unknown>>;
 }
 
-function getToken() {
-  return localStorage.getItem("access_token");
-}
-
 async function request<T>(
   path: string,
   init: RequestInit = {}
 ): Promise<T> {
-  const token = getToken();
   const response = await fetch(`${API_URL}${path}`, {
     ...init,
+    credentials: "include",
     headers: {
       "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init.headers || {}),
     },
   });
 
   if (response.status === 401) {
-    localStorage.removeItem("access_token");
     window.location.href = "/login";
     throw new Error("Session expired");
   }

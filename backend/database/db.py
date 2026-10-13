@@ -10,13 +10,20 @@ load_dotenv()
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "postgresql+psycopg://ai_energy:ai_energy_dev_password@localhost:5432/ai_energy",
+    "postgresql+psycopg://ai_energy:ai_energy_dev_password@127.0.0.1:5432/ai_energy",
 )
+
+# Docker publishes the application database on IPv4 loopback only.  On some
+# Windows hosts ``localhost`` resolves to ::1 first and psycopg waits for the
+# IPv6 attempt to time out before trying 127.0.0.1, stalling application import.
+if "@localhost:" in DATABASE_URL:
+    DATABASE_URL = DATABASE_URL.replace("@localhost:", "@127.0.0.1:")
 
 
 engine = create_engine(
     DATABASE_URL,
     pool_pre_ping=True,
+    connect_args={"connect_timeout": 5},
 )
 
 

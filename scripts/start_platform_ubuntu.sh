@@ -58,6 +58,7 @@ if [[ "$(env_value AI_SU_LOCAL_ENABLED)" =~ ^(1|true|yes|on)$ ]]; then
 fi
 
 [[ -x "$project_root/.venv/bin/python" ]] || { echo "Missing .venv" >&2; exit 1; }
+"$project_root/.venv/bin/python" -m backend.database.migrate --wait-seconds 60
 start_managed backend "$project_root" "$project_root/.venv/bin/python" -m uvicorn backend.api:app --host 127.0.0.1 --port 8000
 wait_ready http://127.0.0.1:8000/api/ready
 if [[ "$(env_value APP_ENV)" == "production" ]]; then

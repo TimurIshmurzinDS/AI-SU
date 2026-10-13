@@ -96,6 +96,7 @@ export default function Register() {
           `${API_URL}/api/auth/register`,
           {
             method: "POST",
+            credentials: "include",
 
             headers: {
               "Content-Type":

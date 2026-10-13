@@ -78,6 +78,8 @@ if ($localEnabled) {
 
 $python = Join-Path $ProjectRoot ".venv\Scripts\python.exe"
 if (-not (Test-Path -LiteralPath $python -PathType Leaf)) { throw "Missing .venv." }
+& $python -m backend.database.migrate --wait-seconds 60
+if ($LASTEXITCODE -ne 0) { throw "Application database migration failed." }
 Start-Managed "backend" $python @("-m", "uvicorn", "backend.api:app", "--host", "127.0.0.1", "--port", "8000") $ProjectRoot
 Wait-Ready "http://127.0.0.1:8000/api/ready"
 

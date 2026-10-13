@@ -2,16 +2,21 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import httpx
 from dotenv import dotenv_values
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 from backend.llm.service import list_provider_models
 
 
 def main() -> None:
-    secret = str(dotenv_values(Path(__file__).resolve().parents[1] / ".env").get("ANTHROPIC_API_KEY") or "").strip()
+    secret = str(dotenv_values(ROOT / ".env").get("ANTHROPIC_API_KEY") or "").strip()
     if not secret:
         result = {"provider": "anthropic", "status": "CREDENTIAL_MISSING"}
     else:

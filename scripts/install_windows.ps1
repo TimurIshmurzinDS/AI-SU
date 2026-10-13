@@ -186,6 +186,7 @@ if ($IncludeLocalModel) {
 if ($Production) {
     Set-EnvValue $envPath "APP_ENV" "production"
     Set-EnvValue $envPath "REGISTRATION_ENABLED" "false"
+    Set-EnvValue $envPath "SESSION_COOKIE_SECURE" "true"
 }
 
 $parserRoot = Join-Path $ProjectRoot "AI-For-Energy-parser"
@@ -359,6 +360,7 @@ if (-not $SkipStart) {
         Invoke-Checked $venvPython @((Join-Path $ProjectRoot "scripts\smoke_ai_su_local.py"))
     }
 
+    Invoke-Checked $venvPython @("-m", "backend.database.migrate", "--wait-seconds", "60")
     $backendProcess = Start-Process -FilePath $venvPython -ArgumentList @(
         "-m", "uvicorn", "backend.api:app", "--host", "127.0.0.1", "--port", "8000"
     ) -WorkingDirectory $ProjectRoot -WindowStyle Hidden -RedirectStandardOutput $backendOut -RedirectStandardError $backendErr -PassThru

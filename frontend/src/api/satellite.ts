@@ -3,21 +3,19 @@ const API_URL = (
   || (import.meta.env.PROD ? "" : "http://localhost:8000")
 ).replace(/\/+$/, "");
 
-function tokenHeaders(json = true): HeadersInit {
-  const token = localStorage.getItem("access_token");
+function requestHeaders(json = true): HeadersInit {
   return {
     ...(json ? { "Content-Type": "application/json" } : {}),
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, {
     ...init,
-    headers: { ...tokenHeaders(!(init.body instanceof FormData)), ...(init.headers || {}) },
+    credentials: "include",
+    headers: { ...requestHeaders(!(init.body instanceof FormData)), ...(init.headers || {}) },
   });
   if (response.status === 401) {
-    localStorage.removeItem("access_token");
     window.location.href = "/login";
   }
   if (!response.ok) {
@@ -93,7 +91,8 @@ export const satelliteApi = {
   ),
   downloadCsv: async (filters = "") => {
     const response = await fetch(`${API_URL}/api/eo/observations.csv${filters ? `?${filters}` : ""}`, {
-      headers: tokenHeaders(false),
+      credentials: "include",
+      headers: requestHeaders(false),
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const blob = await response.blob();

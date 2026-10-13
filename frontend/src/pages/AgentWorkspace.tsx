@@ -1632,6 +1632,15 @@ export default function AgentWorkspace() {
       setStatus(
         statusValue,
       );
+      const selectedModel = statusValue.decision_models.options.find(
+        (option) => option.id === decisionModel,
+      );
+      if (!selectedModel?.configured || !selectedModel.available) {
+        const fallbackModel = statusValue.decision_models.options.find(
+          (option) => option.configured && option.available,
+        );
+        if (fallbackModel) setDecisionModel(fallbackModel.id);
+      }
       setAllReports(
         reportValues,
       );
@@ -2791,15 +2800,16 @@ export default function AgentWorkspace() {
                         disabled={loading}
                         onChange={(event) => setDecisionModel(event.target.value as DecisionModel)}
                       >
-                        {(status?.decision_models?.options || [
+                        {(status?.decision_models?.options.filter(
+                          (option) => option.configured && option.available,
+                        ) || [
                           { id: "claude", label: "Claude", configured: true, available: true, model: null },
                         ]).map((option) => (
                           <option
                             key={option.id}
                             value={option.id}
-                            disabled={!option.configured || !option.available}
                           >
-                            {option.label}{!option.available ? " (offline)" : ""}
+                            {option.label}
                           </option>
                         ))}
                       </select>

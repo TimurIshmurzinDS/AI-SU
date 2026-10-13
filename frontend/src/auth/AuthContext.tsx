@@ -45,23 +45,13 @@ export function AuthProvider({
   const [loading, setLoading] = useState(true);
 
   async function refreshUser() {
-    const token = localStorage.getItem("access_token");
-
-    if (!token) {
-      setUser(null);
-      setLoading(false);
-      return;
-    }
-
     setLoading(true);
 
     try {
       const response = await fetch(
         `${API_URL}/api/auth/me`,
         {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          credentials: "include",
         }
       );
 
@@ -72,7 +62,6 @@ export function AuthProvider({
       const data = await response.json();
       setUser(data);
     } catch {
-      localStorage.removeItem("access_token");
       setUser(null);
     } finally {
       setLoading(false);
@@ -90,6 +79,7 @@ export function AuthProvider({
         headers: {
           "Content-Type": "application/json",
         },
+        credentials: "include",
         body: JSON.stringify({
           email,
           password,
@@ -115,18 +105,16 @@ export function AuthProvider({
 
     const data = await response.json();
 
-    localStorage.setItem(
-      "access_token",
-      data.access_token
-    );
-
     setUser(data.user);
     setLoading(false);
   }
 
   function logout() {
     window.dispatchEvent(new Event("ai-energy:before-logout"));
-    localStorage.removeItem("access_token");
+    void fetch(`${API_URL}/api/auth/logout`, {
+      method: "POST",
+      credentials: "include",
+    });
     setUser(null);
   }
 

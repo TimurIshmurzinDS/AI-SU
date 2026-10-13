@@ -15,7 +15,7 @@ load_dotenv(ROOT / ".env")
 
 DEFAULT_DATABASE_URL = (
     "postgresql+psycopg://ai_energy:ai_energy_dev_password"
-    "@localhost:5434/ai_energy"
+    "@127.0.0.1:5434/ai_energy"
 )
 
 _ENGINE: Engine | None = None
@@ -24,10 +24,14 @@ _ENGINE: Engine | None = None
 def get_engine() -> Engine:
     global _ENGINE
     if _ENGINE is None:
+        database_url = os.getenv("DATABASE_URL", DEFAULT_DATABASE_URL)
+        if "@localhost:" in database_url:
+            database_url = database_url.replace("@localhost:", "@127.0.0.1:")
         _ENGINE = create_engine(
-            os.getenv("DATABASE_URL", DEFAULT_DATABASE_URL),
+            database_url,
             pool_pre_ping=True,
             future=True,
+            connect_args={"connect_timeout": 5},
         )
     return _ENGINE
 

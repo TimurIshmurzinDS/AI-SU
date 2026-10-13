@@ -240,6 +240,7 @@ docker compose --env-file .env -f docker-compose.qgis.yml up -d
 Start the backend:
 
 ```powershell
+.\.venv\Scripts\python.exe -m backend.database.migrate --wait-seconds 60
 .\.venv\Scripts\python.exe -m uvicorn backend.api:app --reload --host 127.0.0.1 --port 8000
 ```
 
@@ -320,6 +321,7 @@ Minimum production values:
 ```dotenv
 APP_ENV=production
 REGISTRATION_ENABLED=false
+SESSION_COOKIE_SECURE=true
 ALLOWED_HOSTS=energy.example.kz
 CORS_ORIGINS=https://energy.example.kz
 FRONTEND_URL=https://energy.example.kz

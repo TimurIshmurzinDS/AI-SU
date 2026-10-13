@@ -100,18 +100,11 @@ export interface QgisStatus {
 }
 
 async function request<T>(path: string): Promise<T> {
-  const token = localStorage.getItem("access_token");
-
   const response = await fetch(`${API_URL}${path}`, {
-    headers: {
-      ...(token
-        ? { Authorization: `Bearer ${token}` }
-        : {}),
-    },
+    credentials: "include",
   });
 
   if (response.status === 401) {
-    localStorage.removeItem("access_token");
     window.location.href = "/login";
     throw new Error("Session expired");
   }
@@ -133,14 +126,13 @@ async function request<T>(path: string): Promise<T> {
 }
 
 async function post<T>(path: string, body: unknown): Promise<T> {
-  const token = localStorage.getItem("access_token");
   const response = await fetch(`${API_URL}${path}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
   if (response.status === 401) {
-    localStorage.removeItem("access_token");
     window.location.href = "/login";
     throw new Error("Session expired");
   }

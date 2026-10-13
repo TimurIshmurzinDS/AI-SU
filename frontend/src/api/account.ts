@@ -64,35 +64,21 @@ export interface LlmCatalog {
   error: string | null;
 }
 
-function getToken(): string {
-  const token = localStorage.getItem("access_token");
-
-  if (!token) {
-    throw new Error("Authentication token not found");
-  }
-
-  return token;
-}
-
 async function apiRequest<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const token = getToken();
-
   const response = await fetch(`${RESOLVED_API_URL}${path}`, {
     ...options,
+    credentials: "include",
 
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
       ...(options.headers || {}),
     },
   });
 
   if (response.status === 401) {
-    localStorage.removeItem("access_token");
-
     window.location.href = "/login";
 
     throw new Error("Session expired");

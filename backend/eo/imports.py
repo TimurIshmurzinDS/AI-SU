@@ -8,7 +8,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from rasterio.warp import transform_bounds
 from pyproj import Geod
 from shapely.geometry import shape
 
@@ -89,7 +88,11 @@ def _sha256(path: Path) -> str:
 
 
 def inspect_raster(path: Path) -> dict[str, Any]:
-    import rasterio
+    try:
+        import rasterio
+        from rasterio.warp import transform_bounds
+    except ModuleNotFoundError as exc:
+        raise RuntimeError("EO_RASTER_RUNTIME_UNAVAILABLE") from exc
     with rasterio.open(path) as src:
         if src.crs is None:
             extent = None
