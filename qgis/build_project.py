@@ -1,4 +1,4 @@
-"""Build the generated, read-only AI Energy QGIS project with PyQGIS."""
+"""Build the generated, read-only AI-Su QGIS project with PyQGIS."""
 
 import os
 from pathlib import Path
@@ -27,6 +27,11 @@ LAYERS = (
     ("lake.geojson", "lakes", "#6366f1", "diamond", 3.6),
     ("other.geojson", "other_objects", "#64748b", "square", 3.2),
 )
+REFERENCE_LAYERS = (
+    ("reference_rivers.geojson", "reference_rivers", "#38bdf8", "line"),
+    ("reference_lakes.geojson", "reference_lakes", "#0284c7", "polygon"),
+    ("reference_reservoirs.geojson", "reference_reservoirs", "#0891b2", "polygon"),
+)
 
 
 def build_project(*, terminate_process: bool = False):
@@ -39,10 +44,10 @@ def build_project(*, terminate_process: bool = False):
         project = QgsProject()
         project_crs = QgsCoordinateReferenceSystem(PROJECT_CRS_AUTHID)
         project.setCrs(project_crs)
-        project.setTitle("AI Energy Kazakhstan")
+        project.setTitle("AI-Su Kazakhstan")
         project.writeEntry("WMSServiceCapabilities", "/", True)
-        project.writeEntry("WMSServiceTitle", "/", "AI Energy Kazakhstan")
-        project.writeEntry("WMSContactOrganization", "/", "AI-For-Energy")
+        project.writeEntry("WMSServiceTitle", "/", "AI-Su Kazakhstan")
+        project.writeEntry("WMSContactOrganization", "/", "AI-Su")
         project.writeEntry("WMSCrsList", "/", ["EPSG:4326", "EPSG:3857"])
 
         basin_source = DATA_ROOT / "basin_boundary.geojson"
@@ -76,6 +81,29 @@ def build_project(*, terminate_process: bool = False):
             network_layer.setRenderer(QgsSingleSymbolRenderer(network_symbol))
             project.addMapLayer(network_layer)
             published.append("semantic_relation_links")
+
+        for filename, name, color, geometry_kind in REFERENCE_LAYERS:
+            source = DATA_ROOT / filename
+            if not source.is_file():
+                continue
+            layer = QgsVectorLayer(str(source), name, "ogr")
+            if not layer.isValid():
+                raise RuntimeError(f"Invalid reference hydrography layer: {source}")
+            layer.setCrs(project_crs)
+            if geometry_kind == "line":
+                symbol = QgsLineSymbol.createSimple({
+                    "color": color, "width": "0.45", "line_style": "solid",
+                })
+            else:
+                symbol = QgsFillSymbol.createSimple({
+                    "color": color, "outline_color": "#22d3ee", "outline_width": "0.25",
+                })
+            layer.setRenderer(QgsSingleSymbolRenderer(symbol))
+            layer.setAbstract(
+                "Exact-basin source reference hydrography; not canonical application entities."
+            )
+            project.addMapLayer(layer)
+            published.append(name)
 
         energy_relation_source = DATA_ROOT / "energy_network_links.geojson"
         if energy_relation_source.is_file():

@@ -2,7 +2,7 @@ const configuredApiUrl =
   (import.meta.env.VITE_API_URL as string | undefined)?.trim();
 
 export const API_URL =
-  (configuredApiUrl || (import.meta.env.PROD ? "" : "http://localhost:8000")).replace(/\/+$/, "");
+  (configuredApiUrl || "").replace(/\/+$/, "");
 
 export const QGIS_WMS_PROXY_URL =
   `${API_URL}/api/gis/qgis/wms`;
@@ -177,6 +177,22 @@ export interface EOArtifact {
   };
 }
 
+export interface EOEntityBundle {
+  canonical_entity_id: string;
+  canonical_entity_iri: string;
+  entity: { entity_id: string; canonical_name: string; entity_type: string; status: string };
+  coverage: {
+    scene_count: number;
+    processing_run_count: number;
+    observation_count: number;
+    artifact_count: number;
+    latest_acquisition_datetime: string | null;
+    metrics: string[];
+  };
+  artifacts: EOArtifact[];
+  blockers: string[];
+}
+
 export interface EOComparison {
   comparison_id: string;
   observations: { scene: { datetime: string; scene_id: string }; area_m2: number; valid_pixel_ratio: number }[];
@@ -208,6 +224,9 @@ export const mapApi = {
     `/api/eo/geometry?entity_iri=${encodeURIComponent(entity_iri)}`),
   eoStatus: () => request<{ provider: EOProviderStatus; dynamic_qgis_publication: boolean }>("/api/eo/status"),
   eoArtifacts: () => request<{ artifacts: EOArtifact[] }>("/api/eo/artifacts"),
+  eoEntity: (entityId: string) => request<EOEntityBundle>(
+    `/api/eo/entities/${encodeURIComponent(entityId)}`
+  ),
   eoComparisons: () => request<{ comparisons: EOComparison[] }>("/api/eo/comparisons"),
   eoArtifact: (id: string) => request<any>(`/api/eo/artifacts/${encodeURIComponent(id)}`),
   eoPlan: (entity_iri: string, period: string) =>
@@ -216,6 +235,8 @@ export const mapApi = {
     request<any>(
       `/api/analytics/map/features?limit=${limit}`
     ),
+  referenceHydrography: () =>
+    request<any>("/api/analytics/map/reference-hydrography"),
 
   graphEntity: (iri: string) =>
     request<any>(

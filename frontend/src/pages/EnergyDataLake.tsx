@@ -695,9 +695,9 @@ export default function EnergyDataLake() {
           <div><span>Semantic</span><strong>{graphCounter(graphStats?.semantic_triples, graphStatsStatus)}</strong></div>
           <div><span>Provenance</span><strong>{graphCounter(graphStats?.provenance_triples, graphStatsStatus)}</strong></div>
           <div>
-            <span title="Semantic + Provenance">{copy.triples}</span>
+            <span title="All named GraphDB graphs; Semantic and Provenance are shown separately">{copy.triples}</span>
             <strong>
-              {graphCounter(graphStats?.knowledge_triples, graphStatsStatus)}
+              {graphCounter(graphStats?.total_triples, graphStatsStatus)}
             </strong>
           </div>
         </div>

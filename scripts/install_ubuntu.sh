@@ -228,6 +228,9 @@ if [[ -d "$snapshot_directory/gis/mapshape" ]]; then
   mkdir -p "$project_root/mapshape"
   cp -a "$snapshot_directory/gis/mapshape/." "$project_root/mapshape/"
 fi
+if [[ -d "$snapshot_directory/runtime" ]]; then
+  cp -a "$snapshot_directory/runtime/." "$project_root/"
+fi
 
 frontend_env="$project_root/frontend/.env.local"
 if (( production == 1 )); then

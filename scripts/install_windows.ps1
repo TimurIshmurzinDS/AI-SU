@@ -295,6 +295,10 @@ if ($snapshotManifest) {
         New-Item -ItemType Directory -Force -Path $mapshapeTarget | Out-Null
         Get-ChildItem -LiteralPath $snapshotMapshape -File | Copy-Item -Destination $mapshapeTarget -Force
     }
+    $snapshotRuntime = Join-Path $snapshotDirectory "runtime"
+    if (Test-Path -LiteralPath $snapshotRuntime -PathType Container) {
+        Get-ChildItem -LiteralPath $snapshotRuntime -Force | Copy-Item -Destination $ProjectRoot -Recurse -Force
+    }
     Write-Host "Waiting for data services before snapshot restore..." -ForegroundColor Cyan
     for ($attempt = 1; $attempt -le 60; $attempt++) {
         & docker exec hydro-data-platform-dwh pg_isready -U hydro -d hydro_dwh *> $null

@@ -31,7 +31,8 @@ def publish_provenance(scene: dict[str, Any], run: dict[str, Any], rows: list[di
     aoi_iri = f"https://aiforenergy.kz/id/geometry/{run['aoi_spatial_id']}"
     triples = [
         f"<{scene_iri}> a <https://aiforenergy.kz/ontology/EarthObservationScene> ; "
-        f"<https://aiforenergy.kz/ontology/acquisitionTime> {_literal(scene['acquisition_datetime'])} .",
+        f"<https://aiforenergy.kz/ontology/acquisitionTime> {_literal(scene['acquisition_datetime'])} ; "
+        f"<https://aiforenergy.kz/ontology/coversEntity> <{entity}> .",
         f"<{run_iri}> a <https://aiforenergy.kz/ontology/EOProcessingRun> ; "
         f"<http://www.w3.org/ns/prov#used> <{scene_iri}> ; "
         f"<https://aiforenergy.kz/ontology/aboutEntity> <{entity}> ; "
@@ -53,18 +54,24 @@ def publish_provenance(scene: dict[str, Any], run: dict[str, Any], rows: list[di
         triples.append(
             f"<{observation_iri}> a <https://aiforenergy.kz/ontology/DerivedEOObservation> ; "
             f"<http://www.w3.org/ns/prov#wasGeneratedBy> <{run_iri}> ; "
+            f"<https://aiforenergy.kz/ontology/aboutEntity> <{entity}> ; "
             f"<https://aiforenergy.kz/ontology/metric> {_literal(row['metric'])} ; "
             f"<https://aiforenergy.kz/ontology/qualityStatus> {_literal(row['quality_status'])} ; "
             f"<https://aiforenergy.kz/ontology/scientificValidationStatus> "
             f"{_literal(row['scientific_validation_status'])}"
             f"{artifact_triple} ."
         )
+        triples.append(
+            f"<{entity}> <https://aiforenergy.kz/ontology/HAS_EO> <{observation_iri}> ."
+        )
     for artifact_iri in sorted(artifacts):
         subjects.append(artifact_iri)
         triples.append(
             f"<{run_iri}> <http://www.w3.org/ns/prov#generated> <{artifact_iri}> . "
             f"<{artifact_iri}> a <https://aiforenergy.kz/ontology/EODerivedArtifact> ; "
-            f"<http://www.w3.org/ns/prov#wasGeneratedBy> <{run_iri}> ."
+            f"<http://www.w3.org/ns/prov#wasGeneratedBy> <{run_iri}> ; "
+            f"<https://aiforenergy.kz/ontology/aboutEntity> <{entity}> ; "
+            f"<https://aiforenergy.kz/ontology/derivedFromScene> <{scene_iri}> ."
         )
     values = " ".join(f"<{subject}>" for subject in subjects)
     update = f"""

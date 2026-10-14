@@ -17,7 +17,7 @@ from .artifacts import read_artifact, save_water_artifact
 from .geometry import validate_aoi
 from .models import ActionType, RasterWindow
 from .processing import area_record, compare_water_extent, compute_water_extent, volume_from_area
-from .provider import CopernicusDataSpaceAdapter, normalize_item
+from .provider import CopernicusDataSpaceAdapter, normalize_item, sentinel_l2a_radiometry
 from .agent_bridge import collect_eo_for_agent
 
 ENTITY = "https://aiforenergy.kz/id/entity/ent_test"
@@ -60,6 +60,17 @@ def test_stac_normalization_ranking_and_bounded_search():
         }))
     with pytest.raises(ValueError):
         adapter.search_scenes(AOI, "2025-05-01", "2025-05-31", limit=100)
+
+
+def test_sentinel_2c_and_2d_product_ids_supply_explicit_radiometry():
+    for platform in ("C", "D"):
+        profile = sentinel_l2a_radiometry(
+            f"S2{platform}_MSIL2A_20250715T055251_N0511_R048_T43TGJ_20250715T091409"
+        )
+        assert profile["processing_baseline"] == 5.11
+        assert profile["processing_baseline_source"] == "sentinel_product_identifier"
+        assert profile["scale"] == 0.0001
+        assert profile["offset"] == -0.1
 
 
 def test_disabled_adapter_no_network():

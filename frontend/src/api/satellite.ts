@@ -1,6 +1,6 @@
 const API_URL = (
   (import.meta.env.VITE_API_URL as string | undefined)?.trim()
-  || (import.meta.env.PROD ? "" : "http://localhost:8000")
+  || ""
 ).replace(/\/+$/, "");
 
 function requestHeaders(json = true): HeadersInit {

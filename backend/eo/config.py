@@ -32,6 +32,10 @@ class EOConfig:
             "AWS_HTTPS": "YES",
             "AWS_VIRTUAL_HOSTING": "FALSE",
             "AWS_REGION": "default",
+            "GDAL_HTTP_CONNECTTIMEOUT": "10",
+            "GDAL_HTTP_TIMEOUT": "60",
+            "GDAL_HTTP_MAX_RETRY": "2",
+            "GDAL_HTTP_RETRY_DELAY": "1",
         }
 
 

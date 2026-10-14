@@ -18,11 +18,16 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from backend.analytics.map_service import map_features  # noqa: E402
+from backend.analytics.map_service import map_features, reference_hydrography  # noqa: E402
 
 
 CATEGORIES = ("hpp", "station", "reservoir", "river", "river_point", "lake", "other")
 NETWORK_LAYER = "semantic_relation_links"
+REFERENCE_LAYERS = {
+    "river_reach": "reference_rivers",
+    "lake_polygon": "reference_lakes",
+    "reservoir_polygon": "reference_reservoirs",
+}
 DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "qgis" / "data" / "generated"
 MAX_PROPERTY_STRING_LENGTH = 4096
 
@@ -274,6 +279,7 @@ def export_layers(
     output_dir: str | Path = DEFAULT_OUTPUT_DIR,
     limit: int = 7000,
     feature_provider: Callable[..., Mapping[str, Any]] | None = None,
+    reference_provider: Callable[[], Mapping[str, Any]] | None = None,
 ) -> dict[str, int]:
     """Fetch map features and atomically publish one file per category."""
 
@@ -292,6 +298,28 @@ def export_layers(
     network = build_network_collection(payload)
     _atomic_json_write(destination / f"{NETWORK_LAYER}.geojson", network)
     counts[NETWORK_LAYER] = len(network["features"])
+    # A custom application feature provider is a unit-test/embedding seam; it
+    # must not unexpectedly connect to the production DWH. Production calls
+    # use both built-in providers, while callers can inject both explicitly.
+    reference = (
+        reference_provider()
+        if reference_provider is not None
+        else reference_hydrography() if feature_provider is None
+        else None
+    )
+    if reference is None:
+        return counts
+    reference_features = reference.get("features") or []
+    reference_counts = (reference.get("metadata") or {}).get("counts") or {}
+    for feature_type, layer_name in REFERENCE_LAYERS.items():
+        selected = [
+            feature for feature in reference_features
+            if (feature.get("properties") or {}).get("feature_type") == feature_type
+        ]
+        _atomic_json_write(destination / f"{layer_name}.geojson", {
+            "type": "FeatureCollection", "features": selected,
+        })
+        counts[layer_name] = int(reference_counts.get(feature_type) or 0)
     return counts
 
 

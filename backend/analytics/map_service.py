@@ -3,13 +3,14 @@ from __future__ import annotations
 import json
 import math
 import re
+from functools import lru_cache
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 from sqlalchemy import text
-from shapely.geometry import shape
+from shapely.geometry import mapping, shape
 
 from .evidence_map import project_evidence_relations
 
@@ -76,6 +77,108 @@ DWH_MAP_DATASETS = {
 ROOT = Path(__file__).resolve().parents[2]
 SPATIAL_STORE = ROOT / "AI-For-Energy-parser" / "storage" / "bronze" / "spatial_representations"
 ENTITY_REGISTRY = ROOT / "AI-For-Energy-parser" / "storage" / "canonical" / "entities.jsonl"
+
+
+@lru_cache(maxsize=8)
+def reference_hydrography(
+    limit: int = 20_000,
+    tolerance: float = 0.0015,
+) -> dict[str, Any]:
+    """Return a display-only exact-basin hydrographic reference layer.
+
+    These source features remain explicitly separate from canonical entities.
+    Simplification is display-only and never changes the DWH source geometry.
+    """
+    if not 1 <= limit <= 20_000:
+        raise ValueError("reference hydrography limit is outside 1..20000")
+    if not 0 <= tolerance <= 0.01:
+        raise ValueError("reference hydrography tolerance is outside 0..0.01")
+    database = service_engine()
+    try:
+        with database.connect() as connection:
+            rows = connection.execute(text("""
+              SELECT reference_feature_id,source_name,source_feature_id,
+                     feature_type,feature_name,geometry,source_asset_id,
+                     source_checksum,scope_name,scope_method
+              FROM vw_basin_reference_hydrography
+              WHERE feature_type IN ('river_reach','lake_polygon','reservoir_polygon')
+              ORDER BY feature_type,reference_feature_id
+              LIMIT :limit
+            """), {"limit": limit}).mappings().all()
+    finally:
+        database.dispose()
+
+    grouped_geometries: dict[str, list[dict[str, Any]]] = {}
+    counts: dict[str, int] = {}
+    sources: dict[tuple[str, str, str], dict[str, str]] = {}
+    for row in rows:
+        geometry = row["geometry"]
+        if isinstance(geometry, str):
+            geometry = json.loads(geometry)
+        parsed = shape(geometry)
+        if parsed.is_empty or not parsed.is_valid:
+            continue
+        if tolerance:
+            parsed = parsed.simplify(tolerance, preserve_topology=True)
+        if parsed.is_empty:
+            continue
+        feature_type = str(row["feature_type"])
+        counts[feature_type] = counts.get(feature_type, 0) + 1
+        grouped_geometries.setdefault(feature_type, []).append(mapping(parsed))
+        source_key = (
+            str(row["source_name"]),
+            str(row["source_asset_id"]),
+            str(row["source_checksum"]),
+        )
+        sources[source_key] = {
+            "source_name": source_key[0],
+            "source_asset_id": source_key[1],
+            "source_checksum": source_key[2],
+        }
+
+    # The browser layer is non-interactive and therefore groups source
+    # geometries by kind. Individual stable feature IDs remain queryable in
+    # DWH/KG; avoiding 15k repeated property objects keeps map transfer bounded.
+    def grouped_geometry(feature_type: str, geometries: list[dict[str, Any]]) -> dict[str, Any]:
+        if feature_type == "river_reach":
+            coordinates: list[Any] = []
+            for geometry in geometries:
+                if geometry["type"] == "LineString":
+                    coordinates.append(geometry["coordinates"])
+                elif geometry["type"] == "MultiLineString":
+                    coordinates.extend(geometry["coordinates"])
+            return {"type": "MultiLineString", "coordinates": coordinates}
+        coordinates = []
+        for geometry in geometries:
+            if geometry["type"] == "Polygon":
+                coordinates.append(geometry["coordinates"])
+            elif geometry["type"] == "MultiPolygon":
+                coordinates.extend(geometry["coordinates"])
+        return {"type": "MultiPolygon", "coordinates": coordinates}
+
+    features = [{
+            "type": "Feature",
+            "id": f"reference-hydrography-{feature_type}",
+            "geometry": grouped_geometry(feature_type, geometries),
+            "properties": {
+                "feature_type": feature_type,
+                "source_feature_count": counts[feature_type],
+                "layer_semantics": "REFERENCE_HYDROGRAPHY_NOT_CANONICAL",
+            },
+        } for feature_type, geometries in sorted(grouped_geometries.items())]
+    return {
+        "type": "FeatureCollection",
+        "features": features,
+        "metadata": {
+            "display_feature_count": len(features),
+            "source_feature_count": sum(counts.values()),
+            "counts": counts,
+            "sources": sorted(sources.values(), key=lambda item: item["source_name"]),
+            "display_simplification_tolerance_degrees": tolerance,
+            "source_geometry_unchanged": True,
+            "layer_semantics": "REFERENCE_HYDROGRAPHY_NOT_CANONICAL",
+        },
+    }
 
 
 def _canonical_entities() -> dict[str, dict[str, Any]]:

@@ -121,7 +121,7 @@ def list_artifacts(*, root: Path = DERIVED_ROOT) -> list[dict]:
             )}
             try:
                 from .catalog import catalog
-                rows, _ = catalog.observations(limit=500)
+                rows, _ = catalog.observations(include_history=True, limit=500)
                 current = next((row for row in rows
                                 if row.get("derived_artifact_id") == item.get("artifact_id")), None)
                 if current:

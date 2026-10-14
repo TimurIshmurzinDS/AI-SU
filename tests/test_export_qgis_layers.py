@@ -129,3 +129,37 @@ def test_unknown_category_is_published_as_other(tmp_path):
     assert counts["other"] == 1
     document = json.loads((tmp_path / "other.geojson").read_text(encoding="utf-8"))
     assert document["features"][0]["properties"]["category"] == "other"
+
+
+def test_reference_hydrography_is_exported_as_distinct_qgis_layers(tmp_path):
+    reference = {
+        "type": "FeatureCollection",
+        "features": [{
+            "type": "Feature",
+            "id": "reference-hydrography-river_reach",
+            "geometry": {
+                "type": "MultiLineString",
+                "coordinates": [[[76.0, 44.0], [77.0, 44.2]]],
+            },
+            "properties": {
+                "feature_type": "river_reach",
+                "layer_semantics": "REFERENCE_HYDROGRAPHY_NOT_CANONICAL",
+            },
+        }],
+        "metadata": {"counts": {"river_reach": 14954}},
+    }
+
+    counts = export_qgis_layers.export_layers(
+        output_dir=tmp_path,
+        feature_provider=lambda **_: {"features": [], "network_links": []},
+        reference_provider=lambda: reference,
+    )
+
+    assert counts["reference_rivers"] == 14954
+    rivers = json.loads(
+        (tmp_path / "reference_rivers.geojson").read_text(encoding="utf-8")
+    )
+    assert rivers["features"][0]["geometry"]["type"] == "MultiLineString"
+    assert json.loads(
+        (tmp_path / "reference_lakes.geojson").read_text(encoding="utf-8")
+    )["features"] == []

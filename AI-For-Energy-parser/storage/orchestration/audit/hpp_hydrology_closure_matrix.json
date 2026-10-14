@@ -15,11 +15,11 @@
   },
   "summary": {
     "hpp_total": 36,
-    "hpp_with_confirmed_river": 4,
+    "hpp_with_confirmed_river": 7,
     "hpp_with_confirmed_reservoir": 2,
-    "hpp_with_relevant_stations": 3,
+    "hpp_with_relevant_stations": 6,
     "hpp_with_2024_plus_generation": 34,
-    "derived_hpp_station_links": 15,
+    "derived_hpp_station_links": 20,
     "canonical_station_river_relations_projected": 0,
     "bridge_load_delta": {
       "inserted": 0,
@@ -27,15 +27,15 @@
       "deleted": 0
     },
     "station_role_counts": {
-      "RELATED_SAME_RIVER": 15
+      "RELATED_SAME_RIVER": 20
     },
     "view_counts": {
       "vw_hpp_hydrology_closure": 36,
-      "vw_hpp_hydrology_daily": 10354,
-      "vw_hpp_hydrology_monthly": 562,
-      "vw_hpp_hydrology_quarterly": 310,
-      "vw_hpp_hydrology_quarterly_features": 310,
-      "vw_hpp_hydrology_quarterly_association": 50
+      "vw_hpp_hydrology_daily": 11004,
+      "vw_hpp_hydrology_monthly": 609,
+      "vw_hpp_hydrology_quarterly": 340,
+      "vw_hpp_hydrology_quarterly_features": 340,
+      "vw_hpp_hydrology_quarterly_association": 59
     },
     "invariants": {
       "duplicate_links": 0,
@@ -858,9 +858,145 @@
       "hpp_entity_id": "ent_dfb9dff4d5105727804f36084ce2fe19",
       "hpp_name": "Аксу ГЭС",
       "capacity_mw": 2.0,
-      "river_relations": [],
+      "river_relations": [
+        {
+          "entity_id": "ent_799af1161b6455369bd5e5c666e896c0",
+          "name": "Aksu River",
+          "relation_id": "rel_871262450d617157f1004e03964cc900",
+          "metadata": {
+            "confidence": 0.98,
+            "limitations": "LOCATED_ON identity only; no upstream/downstream role inferred",
+            "source_backed": true,
+            "source_locator": {
+              "source_row": 2,
+              "source_name": "kz-renewable-registry-hydro",
+              "source_sheet": "ВИЭ+",
+              "source_hpp_name": "Аксу ГЭС",
+              "source_river_field": null
+            },
+            "evidence_aliases": [
+              "Аксу"
+            ],
+            "derivation_method": "UNIQUE_EXACT_RIVER_ALIAS_IN_SOURCE_HPP_NAME"
+          }
+        }
+      ],
       "reservoir_relations": [],
-      "relevant_stations": [],
+      "relevant_stations": [
+        {
+          "station_entity_id": "ent_5c8c6494bb3d51f8aac8eb51f7e61ae8",
+          "station_name": "Аксу - с.Аксу",
+          "post_code": 14676,
+          "river_entity_id": "ent_799af1161b6455369bd5e5c666e896c0",
+          "river_name": "Aksu River",
+          "role": "RELATED_SAME_RIVER",
+          "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+          "observation_count_2024_plus": 460,
+          "parameters": [
+            "critical_level",
+            "discharge",
+            "water_level",
+            "water_level_change"
+          ],
+          "period_start": "2025-03-01",
+          "period_end": "2026-08-26",
+          "link_evidence": {
+            "derivation_rule": "same canonical river entity on two ACTIVE LOCATED_ON relations",
+            "hpp_river_relation": {
+              "relation_id": "rel_871262450d617157f1004e03964cc900",
+              "metadata": {
+                "confidence": 0.98,
+                "limitations": "LOCATED_ON identity only; no upstream/downstream role inferred",
+                "source_backed": true,
+                "source_locator": {
+                  "source_row": 2,
+                  "source_name": "kz-renewable-registry-hydro",
+                  "source_sheet": "ВИЭ+",
+                  "source_hpp_name": "Аксу ГЭС",
+                  "source_river_field": null
+                },
+                "evidence_aliases": [
+                  "Аксу"
+                ],
+                "derivation_method": "UNIQUE_EXACT_RIVER_ALIAS_IN_SOURCE_HPP_NAME"
+              }
+            },
+            "station_river_relation": {
+              "relation_id": "rel_dea5fbd302195561a58829f5211dd99c",
+              "metadata": {
+                "source_name": "hydroposts-ibb",
+                "source_backed": true,
+                "semantic_origin": "hydropost_registry_explicit",
+                "canonical_redirect_from": "ent_4f86518791b75230a0ea37dcd66bc074",
+                "canonical_equivalence_basis": "SHARED_GEONAMES_ID_1526270_AND_REVIEWED_HYDROPOST_CODE_113201894"
+              }
+            },
+            "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+            "prohibited_derivations_not_used": [
+              "nearest_station",
+              "nearest_river",
+              "fuzzy_name_identity"
+            ]
+          }
+        },
+        {
+          "station_entity_id": "ent_f8523edceeed50248dbfd1f78977360c",
+          "station_name": "Аксу - ж. - д. ст. Матай",
+          "post_code": 14397,
+          "river_entity_id": "ent_799af1161b6455369bd5e5c666e896c0",
+          "river_name": "Aksu River",
+          "role": "RELATED_SAME_RIVER",
+          "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+          "observation_count_2024_plus": 190,
+          "parameters": [
+            "critical_level",
+            "discharge",
+            "water_level",
+            "water_level_change",
+            "water_state"
+          ],
+          "period_start": "2025-03-06",
+          "period_end": "2025-05-27",
+          "link_evidence": {
+            "derivation_rule": "same canonical river entity on two ACTIVE LOCATED_ON relations",
+            "hpp_river_relation": {
+              "relation_id": "rel_871262450d617157f1004e03964cc900",
+              "metadata": {
+                "confidence": 0.98,
+                "limitations": "LOCATED_ON identity only; no upstream/downstream role inferred",
+                "source_backed": true,
+                "source_locator": {
+                  "source_row": 2,
+                  "source_name": "kz-renewable-registry-hydro",
+                  "source_sheet": "ВИЭ+",
+                  "source_hpp_name": "Аксу ГЭС",
+                  "source_river_field": null
+                },
+                "evidence_aliases": [
+                  "Аксу"
+                ],
+                "derivation_method": "UNIQUE_EXACT_RIVER_ALIAS_IN_SOURCE_HPP_NAME"
+              }
+            },
+            "station_river_relation": {
+              "relation_id": "rel_61bdfa235d3d5723a3f126abc0ad88f7",
+              "metadata": {
+                "source_name": "hydroposts-ibb",
+                "source_backed": true,
+                "semantic_origin": "hydropost_registry_explicit",
+                "canonical_redirect_from": "ent_4f86518791b75230a0ea37dcd66bc074",
+                "canonical_equivalence_basis": "SHARED_GEONAMES_ID_1526270_AND_REVIEWED_HYDROPOST_CODE_113201894"
+              }
+            },
+            "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+            "prohibited_derivations_not_used": [
+              "nearest_station",
+              "nearest_river",
+              "fuzzy_name_identity"
+            ]
+          }
+        }
+      ],
       "generation_2024_plus": {
         "hpp_entity_id": "ent_dfb9dff4d5105727804f36084ce2fe19",
         "fact_count": 11,
@@ -882,10 +1018,9 @@
         ]
       },
       "blockers": [
-        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
         "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
       ],
-      "closure_status": "BLOCKED"
+      "closure_status": "EVIDENCE_LINKED"
     },
     {
       "hpp_entity_id": "ent_53d4f52478a15b6192b8f3e162ec8444",
@@ -1050,9 +1185,83 @@
       "hpp_entity_id": "ent_6cbb66df595c58888226b002b0408b73",
       "hpp_name": "ГЭС \"Қорғас\" филиала РГП на ПВХ",
       "capacity_mw": null,
-      "river_relations": [],
+      "river_relations": [
+        {
+          "entity_id": "ent_4a9b98e9e27f5e8aa8df7365dcff98b8",
+          "name": "Khorgos River",
+          "relation_id": "rel_7285d835dc5cecb8c9437c53fd8ade3e",
+          "metadata": {
+            "confidence": 0.98,
+            "limitations": "LOCATED_ON identity only; no upstream/downstream role inferred",
+            "source_backed": true,
+            "source_locator": {
+              "source_row": null,
+              "source_name": null,
+              "source_sheet": null,
+              "source_hpp_name": "ГЭС \"Қорғас\" филиала РГП на ПВХ",
+              "source_river_field": null
+            },
+            "evidence_aliases": [
+              "Қорғас"
+            ],
+            "derivation_method": "UNIQUE_EXACT_RIVER_ALIAS_IN_SOURCE_HPP_NAME"
+          }
+        }
+      ],
       "reservoir_relations": [],
-      "relevant_stations": [],
+      "relevant_stations": [
+        {
+          "station_entity_id": "ent_44e2754d1e3051edb90631d19cb614a9",
+          "station_name": "Коргас - в 11 км выше с. Баскуншы",
+          "post_code": 14043,
+          "river_entity_id": "ent_4a9b98e9e27f5e8aa8df7365dcff98b8",
+          "river_name": "Khorgos River",
+          "role": "RELATED_SAME_RIVER",
+          "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+          "observation_count_2024_plus": 0,
+          "parameters": [],
+          "period_start": null,
+          "period_end": null,
+          "link_evidence": {
+            "derivation_rule": "same canonical river entity on two ACTIVE LOCATED_ON relations",
+            "hpp_river_relation": {
+              "relation_id": "rel_7285d835dc5cecb8c9437c53fd8ade3e",
+              "metadata": {
+                "confidence": 0.98,
+                "limitations": "LOCATED_ON identity only; no upstream/downstream role inferred",
+                "source_backed": true,
+                "source_locator": {
+                  "source_row": null,
+                  "source_name": null,
+                  "source_sheet": null,
+                  "source_hpp_name": "ГЭС \"Қорғас\" филиала РГП на ПВХ",
+                  "source_river_field": null
+                },
+                "evidence_aliases": [
+                  "Қорғас"
+                ],
+                "derivation_method": "UNIQUE_EXACT_RIVER_ALIAS_IN_SOURCE_HPP_NAME"
+              }
+            },
+            "station_river_relation": {
+              "relation_id": "rel_8b324d0ead1655b88d29b2fc621aeb8b",
+              "metadata": {
+                "source_name": "hydroposts-ibb",
+                "source_backed": true,
+                "semantic_origin": "hydropost_registry_explicit",
+                "canonical_redirect_from": "ent_cb703fd05db055d8b942ac464c1898e7",
+                "canonical_equivalence_basis": "REVIEWED_HYDROPOST_CODE_113200060_AND_SOURCE_ALIAS_TRANSLITERATION"
+              }
+            },
+            "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+            "prohibited_derivations_not_used": [
+              "nearest_station",
+              "nearest_river",
+              "fuzzy_name_identity"
+            ]
+          }
+        }
+      ],
       "generation_2024_plus": {
         "hpp_entity_id": "ent_6cbb66df595c58888226b002b0408b73",
         "fact_count": 2,
@@ -1072,18 +1281,143 @@
         ]
       },
       "blockers": [
-        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
-        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION",
+        "NO_2024_PLUS_HYDROLOGY_ON_CONFIRMED_RIVER"
       ],
-      "closure_status": "BLOCKED"
+      "closure_status": "EVIDENCE_LINKED"
     },
     {
       "hpp_entity_id": "ent_4e49a6c7d43d53b2bcfd863d893c84f5",
       "hpp_name": "ГЭС Лепсы",
       "capacity_mw": 16.99,
-      "river_relations": [],
+      "river_relations": [
+        {
+          "entity_id": "ent_a7be38222b3a505688294ae52628145d",
+          "name": "Lepsy River",
+          "relation_id": "rel_7bcd3f0dd241774937546b7002cc42a1",
+          "metadata": {
+            "confidence": 0.98,
+            "limitations": "LOCATED_ON identity only; no upstream/downstream role inferred",
+            "source_backed": true,
+            "source_locator": {
+              "source_row": 15,
+              "source_name": "kz-renewable-registry-hydro",
+              "source_sheet": "ВИЭ+",
+              "source_hpp_name": "ГЭС Лепсы",
+              "source_river_field": null
+            },
+            "evidence_aliases": [
+              "Лепсы"
+            ],
+            "derivation_method": "UNIQUE_EXACT_RIVER_ALIAS_IN_SOURCE_HPP_NAME"
+          }
+        }
+      ],
       "reservoir_relations": [],
-      "relevant_stations": [],
+      "relevant_stations": [
+        {
+          "station_entity_id": "ent_a7b1391b0de55357a6cf332db7aeb75a",
+          "station_name": "Лепси - аул Толебаев",
+          "post_code": 14386,
+          "river_entity_id": "ent_a7be38222b3a505688294ae52628145d",
+          "river_name": "Lepsy River",
+          "role": "RELATED_SAME_RIVER",
+          "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+          "observation_count_2024_plus": 0,
+          "parameters": [],
+          "period_start": null,
+          "period_end": null,
+          "link_evidence": {
+            "derivation_rule": "same canonical river entity on two ACTIVE LOCATED_ON relations",
+            "hpp_river_relation": {
+              "relation_id": "rel_7bcd3f0dd241774937546b7002cc42a1",
+              "metadata": {
+                "confidence": 0.98,
+                "limitations": "LOCATED_ON identity only; no upstream/downstream role inferred",
+                "source_backed": true,
+                "source_locator": {
+                  "source_row": 15,
+                  "source_name": "kz-renewable-registry-hydro",
+                  "source_sheet": "ВИЭ+",
+                  "source_hpp_name": "ГЭС Лепсы",
+                  "source_river_field": null
+                },
+                "evidence_aliases": [
+                  "Лепсы"
+                ],
+                "derivation_method": "UNIQUE_EXACT_RIVER_ALIAS_IN_SOURCE_HPP_NAME"
+              }
+            },
+            "station_river_relation": {
+              "relation_id": "rel_8fc91931626959dea5e48721f8e2e4bd",
+              "metadata": {
+                "source_name": "hydroposts-ibb",
+                "source_backed": true,
+                "semantic_origin": "hydropost_registry_explicit",
+                "canonical_redirect_from": "ent_14b15aa30d2b5c488c763e483515fa6d",
+                "canonical_equivalence_basis": "REVIEWED_HYDROPOST_CODE_113201797_AND_SOURCE_ALIAS_TRANSLITERATION"
+              }
+            },
+            "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+            "prohibited_derivations_not_used": [
+              "nearest_station",
+              "nearest_river",
+              "fuzzy_name_identity"
+            ]
+          }
+        },
+        {
+          "station_entity_id": "ent_fb5bfab77fda5c8cb74ededde0fa41c3",
+          "station_name": "Лепси - аул Лепси",
+          "post_code": 14382,
+          "river_entity_id": "ent_a7be38222b3a505688294ae52628145d",
+          "river_name": "Lepsy River",
+          "role": "RELATED_SAME_RIVER",
+          "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+          "observation_count_2024_plus": 0,
+          "parameters": [],
+          "period_start": null,
+          "period_end": null,
+          "link_evidence": {
+            "derivation_rule": "same canonical river entity on two ACTIVE LOCATED_ON relations",
+            "hpp_river_relation": {
+              "relation_id": "rel_7bcd3f0dd241774937546b7002cc42a1",
+              "metadata": {
+                "confidence": 0.98,
+                "limitations": "LOCATED_ON identity only; no upstream/downstream role inferred",
+                "source_backed": true,
+                "source_locator": {
+                  "source_row": 15,
+                  "source_name": "kz-renewable-registry-hydro",
+                  "source_sheet": "ВИЭ+",
+                  "source_hpp_name": "ГЭС Лепсы",
+                  "source_river_field": null
+                },
+                "evidence_aliases": [
+                  "Лепсы"
+                ],
+                "derivation_method": "UNIQUE_EXACT_RIVER_ALIAS_IN_SOURCE_HPP_NAME"
+              }
+            },
+            "station_river_relation": {
+              "relation_id": "rel_3e516c63e6735065a9563c8ff402a611",
+              "metadata": {
+                "source_name": "hydroposts-ibb",
+                "source_backed": true,
+                "semantic_origin": "hydropost_registry_explicit",
+                "canonical_redirect_from": "ent_14b15aa30d2b5c488c763e483515fa6d",
+                "canonical_equivalence_basis": "REVIEWED_HYDROPOST_CODE_113201797_AND_SOURCE_ALIAS_TRANSLITERATION"
+              }
+            },
+            "role_evidence": "SHARED_SOURCE_BACKED_CANONICAL_RIVER",
+            "prohibited_derivations_not_used": [
+              "nearest_station",
+              "nearest_river",
+              "fuzzy_name_identity"
+            ]
+          }
+        }
+      ],
       "generation_2024_plus": {
         "hpp_entity_id": "ent_4e49a6c7d43d53b2bcfd863d893c84f5",
         "fact_count": 11,
@@ -1105,10 +1439,10 @@
         ]
       },
       "blockers": [
-        "NO_SOURCE_BACKED_HPP_RIVER_RELATION",
-        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION"
+        "NO_SOURCE_BACKED_HPP_RESERVOIR_RELATION",
+        "NO_2024_PLUS_HYDROLOGY_ON_CONFIRMED_RIVER"
       ],
-      "closure_status": "BLOCKED"
+      "closure_status": "EVIDENCE_LINKED"
     },
     {
       "hpp_entity_id": "ent_3a4bcdcce131590f92619a8d0e75693b",

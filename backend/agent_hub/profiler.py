@@ -214,6 +214,32 @@ def _graph_count(graph_iri: str) -> int | None:
         return None
 
 
+def _named_graph_counts() -> dict[str, int] | None:
+    """Return the complete named-graph inventory in one bounded query."""
+    base = os.getenv("GRAPHDB_URL", "http://localhost:7201").rstrip("/")
+    repo = os.getenv("GRAPHDB_REPOSITORY", "hydro-kg")
+    endpoint = f"{base}/repositories/{repo}"
+    query = (
+        "SELECT ?g (COUNT(*) AS ?count) WHERE { "
+        "GRAPH ?g { ?s ?p ?o } "
+        "} GROUP BY ?g ORDER BY ?g"
+    )
+    try:
+        response = httpx.get(
+            endpoint,
+            params={"query": query},
+            headers={"Accept": "application/sparql-results+json"},
+            timeout=30.0,
+        )
+        response.raise_for_status()
+        return {
+            str(binding["g"]["value"]): int(binding["count"]["value"])
+            for binding in response.json()["results"]["bindings"]
+        }
+    except Exception:
+        return None
+
+
 def graph_snapshot() -> dict[str, Any]:
     semantic_graph = os.getenv(
         "GRAPHDB_SEMANTIC_GRAPH",
@@ -223,20 +249,32 @@ def graph_snapshot() -> dict[str, Any]:
         "GRAPHDB_PROVENANCE_GRAPH",
         "https://aiforenergy.kz/graph/provenance",
     )
-    semantic = _graph_count(semantic_graph)
-    provenance = _graph_count(provenance_graph)
-    total = (
+    reference_graph = os.getenv(
+        "GRAPHDB_HYDRO_REFERENCE_GRAPH",
+        "https://aiforenergy.kz/graph/hydro-reference",
+    )
+    named_counts = _named_graph_counts()
+    semantic = named_counts.get(semantic_graph, 0) if named_counts is not None else None
+    provenance = named_counts.get(provenance_graph, 0) if named_counts is not None else None
+    reference = named_counts.get(reference_graph, 0) if named_counts is not None else None
+    application_total = (
         semantic + provenance
         if semantic is not None and provenance is not None
         else None
     )
+    named_total = sum(named_counts.values()) if named_counts is not None else None
     return {
         "semantic_graph": semantic_graph,
         "provenance_graph": provenance_graph,
+        "hydro_reference_graph": reference_graph,
         "semantic_triples": semantic,
         "provenance_triples": provenance,
-        "knowledge_triples_total": total,
-        "status": "ok" if total is not None else "error",
+        "application_knowledge_triples": application_total,
+        "knowledge_triples_total": application_total,
+        "hydro_reference_triples": reference,
+        "named_graph_counts": named_counts or {},
+        "total_named_graph_triples": named_total,
+        "status": "ok" if named_counts is not None else "error",
     }
 
 

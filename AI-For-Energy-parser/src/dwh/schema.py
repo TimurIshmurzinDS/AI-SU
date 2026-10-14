@@ -370,4 +370,52 @@ SELECT observation_id, canonical_entity_id, scene_id, acquisition_datetime,
        derived_artifact_id, processing_run_id, method_version, parameters_hash,
        definition, denominator, created_at
 FROM fact_eo_observation;
+
+CREATE OR REPLACE VIEW vw_eo_entity_coverage AS
+SELECT
+    e.entity_id AS canonical_entity_id,
+    e.canonical_name,
+    e.entity_type,
+    COUNT(DISTINCT o.scene_id) AS scene_count,
+    COUNT(DISTINCT o.processing_run_id) AS processing_run_count,
+    COUNT(o.observation_id) FILTER (
+        WHERE o.quality_status = 'USABLE'
+          AND o.scientific_validation_status <> 'INVALIDATED_PROCESSING_PROFILE'
+    ) AS current_observation_count,
+    COUNT(DISTINCT o.derived_artifact_id) FILTER (
+        WHERE o.quality_status = 'USABLE'
+          AND o.scientific_validation_status <> 'INVALIDATED_PROCESSING_PROFILE'
+    ) AS current_artifact_count,
+    MIN(o.acquisition_datetime) FILTER (WHERE o.quality_status = 'USABLE') AS first_acquisition_datetime,
+    MAX(o.acquisition_datetime) FILTER (WHERE o.quality_status = 'USABLE') AS latest_acquisition_datetime
+FROM dim_entity e
+LEFT JOIN fact_eo_observation o
+  ON o.canonical_entity_id = 'https://aiforenergy.kz/id/entity/' || e.entity_id
+GROUP BY e.entity_id, e.canonical_name, e.entity_type;
+
+CREATE OR REPLACE VIEW vw_eo_entity_timeline AS
+SELECT
+    regexp_replace(o.canonical_entity_id, '^.*/', '') AS canonical_entity_id,
+    e.canonical_name,
+    e.entity_type,
+    o.acquisition_datetime,
+    o.scene_id,
+    o.metric,
+    o.value,
+    o.unit,
+    o.quality_status,
+    o.scientific_validation_status,
+    o.aoi_spatial_id,
+    o.source_asset_id,
+    o.derived_artifact_id,
+    a.storage_uri AS artifact_storage_uri,
+    a.checksum_sha256 AS artifact_checksum_sha256,
+    o.processing_run_id,
+    o.method_version
+FROM fact_eo_observation o
+JOIN dim_entity e
+  ON e.entity_id = regexp_replace(o.canonical_entity_id, '^.*/', '')
+LEFT JOIN eo_derived_artifact a ON a.derived_artifact_id = o.derived_artifact_id
+WHERE o.quality_status = 'USABLE'
+  AND o.scientific_validation_status <> 'INVALIDATED_PROCESSING_PROFILE';
 """

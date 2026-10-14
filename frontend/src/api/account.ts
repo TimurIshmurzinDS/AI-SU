@@ -1,11 +1,9 @@
-﻿const API_URL = "http://localhost:8000";
-
 const CONFIGURED_API_URL =
   (import.meta.env.VITE_API_URL as string | undefined)?.trim();
 
-// Keep the local default while allowing deployments to configure the API.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const RESOLVED_API_URL = CONFIGURED_API_URL || (import.meta.env.PROD ? "" : API_URL);
+// Empty means same-origin; Vite proxies /api in development and production
+// serves the frontend and API behind the same public origin.
+const RESOLVED_API_URL = CONFIGURED_API_URL || "";
 
 export interface ProfileData {
   id: number;

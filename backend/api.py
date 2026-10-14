@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.responses import FileResponse
 from sqlalchemy import text
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from backend.auth import models as auth_models
 from backend.credentials import models as credential_models
@@ -73,6 +74,7 @@ app.add_middleware(
     allowed_hosts=_csv_setting("ALLOWED_HOSTS", "localhost,127.0.0.1"),
     www_redirect=False,
 )
+app.add_middleware(GZipMiddleware, minimum_size=1_000, compresslevel=6)
 
 
 @app.middleware("http")

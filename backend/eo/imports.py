@@ -60,7 +60,11 @@ def _supersede_uncalibrated_v2(scene: dict[str, Any], current_run: dict[str, Any
         catalog.save_run(previous)
         catalog.save_observations(previous_rows)
         try:
-            publish(scene, previous, previous_rows)
+            from .publication import publish_outputs
+            publish_outputs(
+                scene, previous, previous_rows,
+                runtime_catalog=catalog, dwh_publisher=publish,
+            )
         except Exception:
             # The file catalog remains the retry source when the DWH is offline.
             pass
@@ -333,20 +337,17 @@ def process_import(*, preview_id: str | None, scene_id: str | None, config: dict
         rows, _ = catalog.observations(entity_id=entity_iri, limit=500)
         cached_rows = [row for row in rows if row.get("processing_run_id") == run_id]
         superseded = _supersede_uncalibrated_v2(scene, existing)
-        try:
-            dwh_state = publish(scene, existing, cached_rows)
-        except Exception as exc:
-            dwh_state = {"state": "PARTIAL", "reason": "DWH_RECONCILIATION_FAILED",
-                         "safe_detail": type(exc).__name__}
-        try:
-            from .graph import publish_provenance
-            graph_state = publish_provenance(scene, existing, cached_rows)
-        except Exception as exc:
-            graph_state = {"state": "PARTIAL", "reason": "GRAPH_RECONCILIATION_FAILED",
-                           "safe_detail": type(exc).__name__}
-        return {"state": "COMPLETED", "cache": "HIT", "run": existing,
+        from .publication import publish_outputs
+        published = publish_outputs(
+            scene, existing, cached_rows,
+            runtime_catalog=catalog, dwh_publisher=publish,
+        )
+        publication = published["publication"]
+        return {"state": "COMPLETED" if publication["state"] == "PUBLISHED" else "PARTIAL",
+                "cache": "HIT", "run": published["run"],
                 "superseded_runs": superseded,
-                "observations": cached_rows, "dwh": dwh_state, "graph": graph_state}
+                "observations": cached_rows, "dwh": publication["dwh"],
+                "graph": publication["graph"], "publication": publication}
     progress("reading_aoi_window", 35, {"scene_id": scene["scene_id"]})
     if raster_assets is not None:
         window = read_aoi_window(raster_assets, aoi.geometry)
@@ -412,20 +413,16 @@ def process_import(*, preview_id: str | None, scene_id: str | None, config: dict
     catalog.save_observations(rows)
     superseded = _supersede_uncalibrated_v2(scene, run)
     progress("publishing_dwh", 88)
-    try:
-        publication = publish(scene, run, rows)
-    except Exception as exc:
-        publication = {"state": "PARTIAL", "reason": "DWH_PUBLICATION_FAILED",
-                       "safe_detail": type(exc).__name__}
-    try:
-        from .graph import publish_provenance
-        graph_publication = publish_provenance(scene, run, rows)
-    except Exception as exc:
-        graph_publication = {"state": "PARTIAL", "reason": "GRAPH_PUBLICATION_FAILED",
-                             "safe_detail": type(exc).__name__}
+    from .publication import publish_outputs
+    published = publish_outputs(
+        scene, run, rows,
+        runtime_catalog=catalog, dwh_publisher=publish,
+    )
+    publication = published["publication"]
     progress("completed", 100)
-    return {"state": "COMPLETED", "cache": "MISS", "run": run,
+    return {"state": "COMPLETED" if publication["state"] == "PUBLISHED" else "PARTIAL",
+            "cache": "MISS", "run": published["run"],
             "superseded_runs": superseded,
             "scene": {key: value for key, value in scene.items() if key != "assets"},
-            "artifact": artifact, "observations": rows, "dwh": publication,
-            "graph": graph_publication}
+            "artifact": artifact, "observations": rows, "dwh": publication["dwh"],
+            "graph": publication["graph"], "publication": publication}

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import text
@@ -66,14 +67,21 @@ def publish(scene: dict[str, Any], run: dict[str, Any], observations: list[dict[
             """), {**run, "provenance": json.dumps(run.get("provenance") or {})})
             artifact_id = (run.get("provenance") or {}).get("artifact_id")
             if artifact_id:
+                artifact = _artifact_metadata(artifact_id, run)
                 connection.execute(text("""
                     INSERT INTO eo_derived_artifact(derived_artifact_id, processing_run_id,
-                        artifact_type, provenance)
-                    VALUES (:artifact_id, :run_id, 'WATER_MASK_VECTOR', CAST(:provenance AS JSONB))
+                        artifact_type, storage_uri, checksum_sha256, provenance)
+                    VALUES (:artifact_id, :run_id, 'WATER_MASK_VECTOR', :storage_uri,
+                        :checksum_sha256, CAST(:provenance AS JSONB))
                     ON CONFLICT (derived_artifact_id) DO UPDATE SET
-                        processing_run_id=EXCLUDED.processing_run_id, provenance=EXCLUDED.provenance
+                        processing_run_id=EXCLUDED.processing_run_id,
+                        storage_uri=EXCLUDED.storage_uri,
+                        checksum_sha256=EXCLUDED.checksum_sha256,
+                        provenance=EXCLUDED.provenance
                 """), {"artifact_id": artifact_id, "run_id": run["processing_run_id"],
-                        "provenance": json.dumps(run.get("provenance") or {})})
+                        "storage_uri": artifact.get("path"),
+                        "checksum_sha256": artifact.get("checksum_sha256"),
+                        "provenance": json.dumps(artifact)})
             statement = text("""
                 INSERT INTO fact_eo_observation(observation_id, canonical_entity_id, scene_id,
                     acquisition_datetime, aoi_spatial_id, aoi_checksum, metric, value, unit,
@@ -97,3 +105,18 @@ def publish(scene: dict[str, Any], run: dict[str, Any], observations: list[dict[
         return {"state": "PUBLISHED", "rows": len(observations)}
     finally:
         eng.dispose()
+
+
+def _artifact_metadata(artifact_id: str, run: dict[str, Any]) -> dict[str, Any]:
+    """Read the content-addressed artifact record without trusting client data."""
+
+    root = Path(__file__).resolve().parents[2] / "data" / "derived_gis" / "derived_vectors"
+    path = root / f"{artifact_id}.provenance.json"
+    if path.is_file():
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            if payload.get("artifact_id") == artifact_id:
+                return payload
+        except (OSError, ValueError):
+            pass
+    return {"artifact_id": artifact_id, **(run.get("provenance") or {})}

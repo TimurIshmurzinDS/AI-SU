@@ -20,6 +20,7 @@ import {
   type MapNetworkLink,
   type QgisPublishedLayer,
   type EOArtifact,
+  type EOEntityBundle,
   type EOComparison,
   type EOProviderStatus,
 } from "../api/map";
@@ -42,7 +43,9 @@ type BasemapModeV25 =
   | "hybrid";
 
 const BASEMAP_PANE = "energy-basemap";
+const COUNTRY_MASK_PANE = "energy-country-mask";
 const QGIS_PANE = "energy-qgis";
+const REFERENCE_HYDRO_PANE = "energy-reference-hydro";
 const BASIN_BORDER_PANE = "energy-basin-border";
 const ENERGY_NETWORK_PANE = "energy-network";
 const APP_GEOMETRIES_PANE = "energy-app-geometries";
@@ -81,7 +84,7 @@ const CATEGORY_META: Record<
 const MAP_COPY = {
   ru: {
     title: "Карта энергетических и гидрологических объектов", description: "ГЭС, гидропосты, водохранилища, реки, озёра и другие объекты с подтверждёнными координатами из DWH или GraphDB.", objects: "Объекты", gauges: "Гидропосты", evidenceRelations: "Подтверждённые связи", graphWarning: "Карта DWH доступна, но слой GraphDB вернул предупреждение:", objectType: "Тип объекта", allTypes: "Все типы", search: "Найти ГЭС, гидропост, реку, регион или ID объекта…", aoiAvailable: "доступна проверка AOI", noIri: "нет канонического IRI",
-    interactive: "Интерактивные объекты", selectedCount: "Выбрано {{selected}} из {{total}}", all: "Все", clearAll: "Снять все", semanticNote: "Семантические слои подтверждены данными. Привязка определяет только точность отрисовки и не устанавливает идентичность. Линии не являются физической инфраструктурой.", hiddenRelations: "Не отображено: {{count}} · показать причины", basinBorder: "Граница Иле–Балхашского бассейна", showBasin: "Показать бассейн целиком",
+    interactive: "Интерактивные объекты", selectedCount: "Выбрано {{selected}} из {{total}}", all: "Все", clearAll: "Снять все", semanticNote: "Семантические слои подтверждены данными. Привязка определяет только точность отрисовки и не устанавливает идентичность. Линии не являются физической инфраструктурой.", hiddenRelations: "Не отображено: {{count}} · показать причины", basinBorder: "Граница Иле–Балхашского бассейна", referenceHydro: "Полная референсная гидрография", showBasin: "Показать бассейн целиком",
     viewControls: "Управление видом карты", allObjects: "Все объекты", allObjectsTitle: "Показать все видимые объекты", basin: "Бассейн", basinTitle: "Показать Иле–Балхашский бассейн", exitFullscreen: "Выйти из полноэкранного режима", enterFullscreen: "Развернуть карту на весь экран", collapse: "Свернуть", fullscreen: "Во весь экран", basemap: "Картографическая основа", street: "Схема", satellite: "Спутник", hybrid: "Гибрид", imageryLabels: "Снимки + подписи",
     qgisChecking: "Проверка сервера…", qgisAvailable: "QGIS Server доступен", qgisUnavailable: "QGIS Server недоступен", selectGisLayer: "Выберите хотя бы один опубликованный GIS-слой", toggleOverlay: "Включить или выключить слой QGIS WMS", layers: "слоёв", qgisLayers: "Слои QGIS", configure: "настроить", noPublishedLayers: "Опубликованные слои не найдены.",
     eoUnavailable: "Статус EO недоступен", eoRasterUnverified: "STAC доступен · растр не подтверждён", eoReady: "STAC и растр проверены", eoMetadataOnly: "STAC доступен · только метаданные", eoConfigured: "Настроен · проверка не выполнена", providerDisabled: "Провайдер выключен", stacError: "STAC недоступен по последней проверке", eoChecking: "Проверяем статус EO…", rasterFailure: "Последний тест подтвердил STAC, но чтение растра завершилось неудачей.", oldStageMissing: "Стадия предыдущего запуска не сохранена.", s3Keys: "Ключи S3", set: "заданы", notSet: "не заданы", execution: "Исполнение", noObject: "Объект не выбран", markerGeometry: "Тип геометрии маркера", riverCorridor: "Речной коридор — зона поиска воды, а не физическая береговая линия или полная площадь реки.", mapType: "Тип на карте", graphType: "тип GraphDB", basinGeometry: "Бирюзовая геометрия · не AOI водохранилища", observationDate: "Дата наблюдения", selectFirst: "Сначала выберите объект", eoWaterOnly: "EO-план доступен для водохранилища, озера или реки", noCanonicalIri: "У объекта нет канонического IRI", validateWaterAoi: "Проверить канонический водный объект и его AOI", aoiValidated: "AOI проверена; для запуска требуется отдельный предварительный просмотр оператором.", checkingAoi: "Проверяем AOI…", eoPlan: "План EO для выбранного объекта", noEoLayers: "Нет проверенных EO-слоёв.", correlationCaution: "Статистическая связь не доказывает причинность.", areaCaution: "Площадь поверхности не равна объёму воды. Облака и порог NDWI влияют на результат.", loadingObjects: "Загрузка объектов…",
@@ -92,7 +95,7 @@ const MAP_COPY = {
   },
   kk: {
     title: "Энергетикалық және гидрологиялық нысандар картасы", description: "DWH немесе GraphDB жүйесінде расталған координаттары бар СЭС, гидробекеттер, су қоймалары, өзендер, көлдер және басқа нысандар.", objects: "Нысандар", gauges: "Гидробекеттер", evidenceRelations: "Расталған байланыстар", graphWarning: "DWH картасы қолжетімді, бірақ GraphDB қабаты ескерту қайтарды:", objectType: "Нысан түрі", allTypes: "Барлық түрлер", search: "СЭС, гидробекет, өзен, өңір немесе нысан ID іздеу…", aoiAvailable: "AOI тексеруге болады", noIri: "канондық IRI жоқ",
-    interactive: "Интерактивті нысандар", selectedCount: "{{total}} нысанның {{selected}}-і таңдалды", all: "Барлығы", clearAll: "Барлығын алып тастау", semanticNote: "Семантикалық қабаттар деректермен расталған. Байлау тек сызу дәлдігін анықтайды және сәйкестікті белгілемейді. Сызықтар физикалық инфрақұрылым емес.", hiddenRelations: "Көрсетілмеді: {{count}} · себептерін ашу", basinBorder: "Іле–Балқаш алабының шекарасы", showBasin: "Алапты толық көрсету",
+    interactive: "Интерактивті нысандар", selectedCount: "{{total}} нысанның {{selected}}-і таңдалды", all: "Барлығы", clearAll: "Барлығын алып тастау", semanticNote: "Семантикалық қабаттар деректермен расталған. Байлау тек сызу дәлдігін анықтайды және сәйкестікті белгілемейді. Сызықтар физикалық инфрақұрылым емес.", hiddenRelations: "Көрсетілмеді: {{count}} · себептерін ашу", basinBorder: "Іле–Балқаш алабының шекарасы", referenceHydro: "Толық анықтамалық гидрография", showBasin: "Алапты толық көрсету",
     viewControls: "Карта көрінісін басқару", allObjects: "Барлық нысандар", allObjectsTitle: "Көрінетін барлық нысанды көрсету", basin: "Алап", basinTitle: "Іле–Балқаш алабын көрсету", exitFullscreen: "Толық экраннан шығу", enterFullscreen: "Картаны толық экранға ашу", collapse: "Жию", fullscreen: "Толық экран", basemap: "Картографиялық негіз", street: "Сұлба", satellite: "Спутник", hybrid: "Аралас", imageryLabels: "Суреттер + жазулар",
     qgisChecking: "Сервер тексерілуде…", qgisAvailable: "QGIS Server қолжетімді", qgisUnavailable: "QGIS Server қолжетімсіз", selectGisLayer: "Кемінде бір жарияланған GIS қабатын таңдаңыз", toggleOverlay: "QGIS WMS қабатын қосу немесе өшіру", layers: "қабат", qgisLayers: "QGIS қабаттары", configure: "баптау", noPublishedLayers: "Жарияланған қабаттар табылмады.",
     eoUnavailable: "EO күйі қолжетімсіз", eoRasterUnverified: "STAC қолжетімді · растр расталмаған", eoReady: "STAC пен растр тексерілді", eoMetadataOnly: "STAC қолжетімді · тек метадеректер", eoConfigured: "Бапталған · тексерілмеген", providerDisabled: "Провайдер өшірулі", stacError: "Соңғы тексеруде STAC қолжетімсіз", eoChecking: "EO күйі тексерілуде…", rasterFailure: "Соңғы тексеру STAC қолжетімді екенін растады, бірақ растрды оқу сәтсіз аяқталды.", oldStageMissing: "Алдыңғы іске қосу кезеңі сақталмаған.", s3Keys: "S3 кілттері", set: "берілген", notSet: "берілмеген", execution: "Орындалу", noObject: "Нысан таңдалмаған", markerGeometry: "Маркер геометриясының түрі", riverCorridor: "Өзен дәлізі — суды іздеу аймағы; ол физикалық жағалау сызығы немесе өзеннің толық ауданы емес.", mapType: "Картадағы түрі", graphType: "GraphDB түрі", basinGeometry: "Көгілдір геометрия · су қоймасының AOI емес", observationDate: "Бақылау күні", selectFirst: "Алдымен нысанды таңдаңыз", eoWaterOnly: "EO жоспары су қоймасы, көл немесе өзен үшін қолжетімді", noCanonicalIri: "Нысанның канондық IRI-і жоқ", validateWaterAoi: "Канондық су нысаны мен оның AOI-ін тексеру", aoiValidated: "AOI тексерілді; іске қосу үшін оператордың бөлек алдын ала қарауы қажет.", checkingAoi: "AOI тексерілуде…", eoPlan: "Таңдалған нысанға арналған EO жоспары", noEoLayers: "Тексерілген EO қабаттары жоқ.", correlationCaution: "Статистикалық байланыс себептілікті дәлелдемейді.", areaCaution: "Су бетінің ауданы су көлеміне тең емес. Бұлттар мен NDWI шегі нәтижеге әсер етеді.", loadingObjects: "Нысандар жүктелуде…",
@@ -103,7 +106,7 @@ const MAP_COPY = {
   },
   en: {
     title: "Energy and Hydrology Map", description: "Hydropower plants, gauges, reservoirs, rivers, lakes, and other objects with validated coordinates in DWH or GraphDB.", objects: "Objects", gauges: "Gauges", evidenceRelations: "Validated relations", graphWarning: "The DWH map is available, but the GraphDB layer returned a warning:", objectType: "Object type", allTypes: "All types", search: "Find a plant, gauge, river, region, or object ID…", aoiAvailable: "AOI check available", noIri: "no canonical IRI",
-    interactive: "Interactive objects", selectedCount: "{{selected}} of {{total}} selected", all: "All", clearAll: "Clear all", semanticNote: "Semantic overlays are evidence-backed. Snapping controls rendering precision only and does not establish identity. Lines do not represent physical infrastructure.", hiddenRelations: "Not shown: {{count}} · show reasons", basinBorder: "Ile–Balkhash basin boundary", showBasin: "Show entire basin",
+    interactive: "Interactive objects", selectedCount: "{{selected}} of {{total}} selected", all: "All", clearAll: "Clear all", semanticNote: "Semantic overlays are evidence-backed. Snapping controls rendering precision only and does not establish identity. Lines do not represent physical infrastructure.", hiddenRelations: "Not shown: {{count}} · show reasons", basinBorder: "Ile–Balkhash basin boundary", referenceHydro: "Complete reference hydrography", showBasin: "Show entire basin",
     viewControls: "Map view controls", allObjects: "All objects", allObjectsTitle: "Show all visible objects", basin: "Basin", basinTitle: "Show the Ile–Balkhash basin", exitFullscreen: "Exit fullscreen", enterFullscreen: "Open map fullscreen", collapse: "Collapse", fullscreen: "Fullscreen", basemap: "Basemap", street: "Street", satellite: "Satellite", hybrid: "Hybrid", imageryLabels: "Imagery + labels",
     qgisChecking: "Checking server…", qgisAvailable: "QGIS Server is available", qgisUnavailable: "QGIS Server is unavailable", selectGisLayer: "Select at least one published GIS layer", toggleOverlay: "Enable or disable the QGIS WMS overlay", layers: "layers", qgisLayers: "QGIS layers", configure: "configure", noPublishedLayers: "No published layers found.",
     eoUnavailable: "EO status unavailable", eoRasterUnverified: "STAC available · raster not verified", eoReady: "STAC and raster verified", eoMetadataOnly: "STAC available · metadata only", eoConfigured: "Configured · not checked", providerDisabled: "Provider disabled", stacError: "STAC unavailable in the latest check", eoChecking: "Checking EO status…", rasterFailure: "The latest test reached STAC, but raster access failed.", oldStageMissing: "The previous run stage was not recorded.", s3Keys: "S3 keys", set: "configured", notSet: "not configured", execution: "Execution", noObject: "No object selected", markerGeometry: "Marker geometry type", riverCorridor: "The river corridor is a water-search zone, not a physical shoreline or the full river area.", mapType: "Map type", graphType: "GraphDB type", basinGeometry: "Cyan geometry · not a reservoir AOI", observationDate: "Observation date", selectFirst: "Select an object first", eoWaterOnly: "An EO plan is available for a reservoir, lake, or river", noCanonicalIri: "The object has no canonical IRI", validateWaterAoi: "Validate the canonical water object and its AOI", aoiValidated: "AOI validated; a separate operator preview is required before execution.", checkingAoi: "Checking AOI…", eoPlan: "EO plan for selected object", noEoLayers: "No validated EO layers.", correlationCaution: "Statistical association does not prove causation.", areaCaution: "Surface area is not water volume. Clouds and the NDWI threshold affect the result.", loadingObjects: "Loading objects…",
@@ -288,6 +291,8 @@ export default function MapPage() {
     useState<GeoJSON.FeatureCollection | null>(null);
   const [basinBorderEnabled, setBasinBorderEnabled] = useState(true);
   const [basinBorderError, setBasinBorderError] = useState("");
+  const [referenceHydrography, setReferenceHydrography] = useState<GeoJSON.FeatureCollection | null>(null);
+  const [referenceHydroEnabled, setReferenceHydroEnabled] = useState(true);
   const [mapFullscreen, setMapFullscreen] = useState(false);
 
   const [selectedQgisLayers, setSelectedQgisLayers] =
@@ -296,6 +301,7 @@ export default function MapPage() {
   const [cursorPositionV25, setCursorPositionV25] =
     useState("");
   const [eoArtifacts, setEoArtifacts] = useState<EOArtifact[]>([]);
+  const [eoEntityBundle, setEoEntityBundle] = useState<EOEntityBundle | null>(null);
   const [eoComparisons, setEoComparisons] = useState<EOComparison[]>([]);
   const [selectedEoArtifact, setSelectedEoArtifact] = useState<string | null>(
     searchParams.get("eo_artifact"),
@@ -314,7 +320,6 @@ export default function MapPage() {
     mapApi.eoStatus().then((response) => {
       setEoProvider(response.provider);
     }).catch(() => setEoStatusLoadError(true));
-    mapApi.eoArtifacts().then((response) => setEoArtifacts(response.artifacts)).catch(() => {});
     mapApi.eoComparisons().then((response) => setEoComparisons(response.comparisons)).catch(() => {});
   }, []);
 
@@ -444,6 +449,18 @@ export default function MapPage() {
     return () => { active = false; };
   }, [copy.basinError]);
 
+  useEffect(() => {
+    let active = true;
+    mapApi.referenceHydrography()
+      .then((response) => {
+        if (active) setReferenceHydrography(response.data ?? null);
+      })
+      .catch(() => {
+        if (active) setReferenceHydroEnabled(false);
+      });
+    return () => { active = false; };
+  }, []);
+
   const selected = useMemo(
     () => features.find((feature) => feature.id === selectedId) ?? null,
     [features, selectedId]
@@ -462,6 +479,32 @@ export default function MapPage() {
     ?? (selectedCanonicalId
       ? `https://aiforenergy.kz/id/entity/${selectedCanonicalId}`
       : null);
+
+  useEffect(() => {
+    let active = true;
+    setEoEntityBundle(null);
+    setEoArtifacts([]);
+    if (!selectedCanonicalId) {
+      setSelectedEoArtifact(null);
+      return () => { active = false; };
+    }
+    mapApi.eoEntity(selectedCanonicalId).then((bundle) => {
+      if (!active) return;
+      setEoEntityBundle(bundle);
+      setEoArtifacts(bundle.artifacts);
+      setSelectedEoArtifact((current) => {
+        if (current && bundle.artifacts.some((item) => item.artifact_id === current)) {
+          return current;
+        }
+        return bundle.artifacts[0]?.artifact_id ?? null;
+      });
+    }).catch((cause) => {
+      if (!active) return;
+      setSelectedEoArtifact(null);
+      setEoMessage(`EO entity coverage: ${String(cause)}`);
+    });
+    return () => { active = false; };
+  }, [selectedCanonicalId]);
 
   useEffect(() => {
     selectedMarkerLayerRef.current?.remove();
@@ -610,11 +653,19 @@ export default function MapPage() {
     const map = L.map(mapContainerRef.current, {
       zoomControl: false,
       preferCanvas: true,
+      minZoom: 4,
+      maxBounds: L.latLngBounds([39.8, 45.0], [56.3, 88.5]),
+      maxBoundsViscosity: 1,
     }).setView([44.5, 77.5], 6);
 
     configurePane(map, BASEMAP_PANE, 200, "none");
     configurePane(map, QGIS_PANE, 300, "none");
+    // The inverse country mask must sit above every data/EO/QGIS pane so no
+    // geometry can leak outside Kazakhstan. It is non-interactive and has a
+    // transparent country-shaped hole, so in-country objects remain clickable.
+    configurePane(map, COUNTRY_MASK_PANE, 800, "none");
     configurePane(map, BASIN_BORDER_PANE, 390, "none");
+    configurePane(map, REFERENCE_HYDRO_PANE, 400, "none");
     configurePane(map, "energy-eo-derived", 370);
     configurePane(map, HYBRID_LABELS_PANE, 350, "none");
     // Relation hit targets sit above physical geometries but below point
@@ -654,6 +705,38 @@ export default function MapPage() {
 
     const layer = L.layerGroup().addTo(map);
     const geometryLayer = L.layerGroup().addTo(map);
+    let countryMaskLayer: L.GeoJSON | null = null;
+    let active = true;
+    fetch("/data/kazakhstan-map-mask.geojson")
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json() as Promise<GeoJSON.FeatureCollection>;
+      })
+      .then((boundary) => {
+        if (!active) return;
+        countryMaskLayer = L.geoJSON(boundary, {
+          pane: COUNTRY_MASK_PANE,
+          interactive: false,
+          style: (feature) => feature?.properties?.role === "OUTSIDE_KAZAKHSTAN_MASK"
+            ? {
+              stroke: false,
+              fill: true,
+              fillColor: "#071820",
+              fillOpacity: 1,
+              fillRule: "evenodd",
+            }
+            : {
+              color: "#67e8f9",
+              weight: 1.4,
+              opacity: 0.9,
+              fill: false,
+            },
+        }).addTo(map);
+      })
+      .catch(() => {
+        // maxBounds still prevents navigation outside Kazakhstan when the
+        // static mask asset is temporarily unavailable.
+      });
     const markerRegistry = markersRef.current;
 
     mapRef.current = map;
@@ -661,6 +744,8 @@ export default function MapPage() {
     applicationGeometryLayerRef.current = geometryLayer;
 
     return () => {
+      active = false;
+      countryMaskLayer?.remove();
       map.remove();
       mapRef.current = null;
       markerLayerRef.current = null;
@@ -778,6 +863,28 @@ export default function MapPage() {
       halo.remove();
     };
   }, [basinBoundary, basinBorderEnabled]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !referenceHydroEnabled || !referenceHydrography) return;
+    const renderer = L.canvas({ padding: 0.35, pane: REFERENCE_HYDRO_PANE });
+    const layer = L.geoJSON(referenceHydrography, {
+      pane: REFERENCE_HYDRO_PANE,
+      interactive: false,
+      style: (feature) => {
+        const kind = String(feature?.properties?.feature_type ?? "");
+        if (kind === "river_reach") {
+          return { color: "#38bdf8", weight: 1, opacity: 0.62, fill: false, renderer };
+        }
+        return {
+          color: "#22d3ee", weight: 0.8, opacity: 0.75,
+          fillColor: "#0284c7", fillOpacity: kind === "reservoir_polygon" ? 0.32 : 0.2,
+          renderer,
+        };
+      },
+    }).addTo(map);
+    return () => { layer.remove(); renderer.remove(); };
+  }, [referenceHydroEnabled, referenceHydrography]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1330,6 +1437,17 @@ export default function MapPage() {
               <span className="energy-map-filter-name">{copy.basinBorder}</span>
               <b>SHP</b>
             </label>
+            <label className={referenceHydroEnabled && referenceHydrography ? "active" : ""}>
+              <input
+                type="checkbox"
+                checked={referenceHydroEnabled && Boolean(referenceHydrography)}
+                disabled={!referenceHydrography}
+                onChange={(event) => setReferenceHydroEnabled(event.target.checked)}
+              />
+              <i style={{ background: "#38bdf8" }} />
+              <span className="energy-map-filter-name">{copy.referenceHydro}</span>
+              <b>{(referenceHydrography as any)?.metadata?.source_feature_count ?? 0}</b>
+            </label>
             <button
               type="button"
               className={basinBoundary && basinBorderEnabled ? "active" : ""}
@@ -1587,6 +1705,20 @@ export default function MapPage() {
                 });
               }}>{eoPlanPending ? copy.checkingAoi : copy.eoPlan}</button>
               {eoMessage && <p role="status">{eoMessage}</p>}
+              {eoEntityBundle && (
+                <div className="energy-map-eo-science" data-testid="eo-entity-coverage">
+                  <strong>EO coverage · {eoEntityBundle.entity.canonical_name}</strong>
+                  <span>Scenes: {eoEntityBundle.coverage.scene_count}</span>
+                  <span>Runs: {eoEntityBundle.coverage.processing_run_count}</span>
+                  <span>Current observations: {eoEntityBundle.coverage.observation_count}</span>
+                  <span>Derived layers: {eoEntityBundle.coverage.artifact_count}</span>
+                  <span>Latest acquisition: {eoEntityBundle.coverage.latest_acquisition_datetime ?? "—"}</span>
+                  <span>Metrics: {eoEntityBundle.coverage.metrics.join(", ") || "—"}</span>
+                  {eoEntityBundle.blockers.length > 0 && (
+                    <small>Blockers: {eoEntityBundle.blockers.join(", ")}</small>
+                  )}
+                </div>
+              )}
               <span>Derived water extent · GeoJSON</span>
               {eoArtifacts.length ? eoArtifacts.map((artifact) => (
                 <label key={artifact.artifact_id} title={`${artifact.operation} · ${artifact.source_scene_ids.join(", ")} · ${artifact.crs}`}>

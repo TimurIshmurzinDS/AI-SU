@@ -53,6 +53,7 @@ htmlcov/
 .cleanup-backups/
 .test-tmp/
 _pytest*_tmp*/
+/.pytest_tmp/
 node_modules/
 dist/
 build/
@@ -64,6 +65,9 @@ research/model-cache/
 /research/snapshots/**/sft/*.jsonl
 /research/runs/**/raw_predictions*.jsonl
 /data/derived_gis/network_audit/bounded_discovery/
+/data/derived_gis/derived_vectors/
+/data/derived_gis/processed_raster/
+/data/derived_gis/eo_entity_batch/
 /release/github/
 /release/hf-model/
 /release/hf-dataset/
@@ -91,6 +95,7 @@ research/model-cache/
 # Superseded local-only audit/report output
 /PAGES_I18N_AUDIT.txt
 /PROJECT_FULL_DESCRIPTION_AND_STATUS_*.txt
+/PROJECT_FULL_REPORT_*.txt
 
 # Local experiment output and release staging belong in Hugging Face, not Git.
 /research/runs/

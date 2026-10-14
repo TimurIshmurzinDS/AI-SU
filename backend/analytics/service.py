@@ -436,76 +436,56 @@ def graph_summary() -> dict[str, Any]:
             """
         )
 
-        def count_graph(graph_iri: str) -> int:
-            rows = sparql(
-                f"""
-                SELECT (COUNT(*) AS ?count)
-                WHERE {{
-                  GRAPH <{graph_iri}> {{
-                    ?s ?p ?o
-                  }}
-                }}
-                """
-            )
-            return int(rows[0]["count"]) if rows else 0
+        graph_counts = {
+            str(row.get("g")): int(row.get("count") or 0)
+            for row in graphs if row.get("g")
+        }
+        semantic = graph_counts.get(GRAPH_SEMANTIC, 0)
+        provenance = graph_counts.get(GRAPH_PROVENANCE, 0)
+        named_graph_triples = sum(graph_counts.values())
+        hydro_reference_graph = "https://aiforenergy.kz/graph/hydro-reference"
+        hydro_reference_triples = graph_counts.get(hydro_reference_graph, 0)
 
-        semantic = count_graph(GRAPH_SEMANTIC)
-        provenance = count_graph(GRAPH_PROVENANCE)
-
-        instance_rows = sparql(
-            f"""
-            PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-            PREFIX owl: <http://www.w3.org/2002/07/owl#>
-            SELECT (COUNT(DISTINCT ?entity) AS ?count)
-            WHERE {{
-              GRAPH <{GRAPH_SEMANTIC}> {{
-                ?entity rdf:type ?class .
-                ?class rdf:type owl:Class .
-                FILTER(?entity != ?class)
-              }}
-            }}
-            """
-        )
-        class_rows = sparql(f"""
-            PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-            PREFIX owl: <http://www.w3.org/2002/07/owl#>
-            SELECT (COUNT(DISTINCT ?class) AS ?count)
-            WHERE {{ GRAPH <{GRAPH_SEMANTIC}> {{ ?class rdf:type owl:Class }} }}
-        """)
-        domain_rows = sparql(f"""
+        structure_rows = sparql(f"""
             PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
             PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
             PREFIX owl: <http://www.w3.org/2002/07/owl#>
-            SELECT (COUNT(*) AS ?count)
+            SELECT ?instances ?classes ?domainRelations ?subclasses
             WHERE {{
-              SELECT DISTINCT ?s ?p ?o WHERE {{
+              {{ SELECT (COUNT(DISTINCT ?entity) AS ?instances) WHERE {{
                 GRAPH <{GRAPH_SEMANTIC}> {{
-                  ?s ?p ?o .
-                  ?s rdf:type ?sClass . ?sClass rdf:type owl:Class .
-                  ?o rdf:type ?oClass . ?oClass rdf:type owl:Class .
-                  FILTER(isIRI(?s) && isIRI(?o))
-                  FILTER(?p NOT IN (rdf:type, rdfs:subClassOf, rdfs:label,
-                                    rdfs:domain, rdfs:range))
+                  ?entity rdf:type ?class . ?class rdf:type owl:Class .
+                  FILTER(?entity != ?class)
                 }}
-              }}
-            }}
-        """)
-        subclass_rows = sparql(f"""
-            PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-            SELECT (COUNT(*) AS ?count) WHERE {{
-              SELECT DISTINCT ?s ?o WHERE {{
-                GRAPH <{GRAPH_SEMANTIC}> {{ ?s rdfs:subClassOf ?o }}
-              }}
+              }} }}
+              {{ SELECT (COUNT(DISTINCT ?class) AS ?classes) WHERE {{
+                GRAPH <{GRAPH_SEMANTIC}> {{ ?class rdf:type owl:Class }}
+              }} }}
+              {{ SELECT (COUNT(*) AS ?domainRelations) WHERE {{
+                {{ SELECT DISTINCT ?s ?p ?o WHERE {{
+                  GRAPH <{GRAPH_SEMANTIC}> {{
+                    ?s ?p ?o .
+                    ?s rdf:type ?sClass . ?sClass rdf:type owl:Class .
+                    ?o rdf:type ?oClass . ?oClass rdf:type owl:Class .
+                    FILTER(isIRI(?s) && isIRI(?o))
+                    FILTER(?p NOT IN (rdf:type, rdfs:subClassOf, rdfs:label,
+                                      rdfs:domain, rdfs:range))
+                  }}
+                }} }}
+              }} }}
+              {{ SELECT (COUNT(*) AS ?subclasses) WHERE {{
+                {{ SELECT DISTINCT ?s ?o WHERE {{
+                  GRAPH <{GRAPH_SEMANTIC}> {{ ?s rdfs:subClassOf ?o }}
+                }} }}
+              }} }}
             }}
         """)
 
-        def scalar_count(rows: list[dict[str, Any]]) -> int:
-            return int(rows[0]["count"]) if rows else 0
-
-        instance_count = scalar_count(instance_rows)
-        ontology_class_count = scalar_count(class_rows)
-        domain_relation_count = scalar_count(domain_rows)
-        subclass_of_count = scalar_count(subclass_rows)
+        structure = structure_rows[0] if structure_rows else {}
+        instance_count = int(structure.get("instances") or 0)
+        ontology_class_count = int(structure.get("classes") or 0)
+        domain_relation_count = int(structure.get("domainRelations") or 0)
+        subclass_of_count = int(structure.get("subclasses") or 0)
 
         return {
             "available": True,
@@ -517,7 +497,10 @@ def graph_summary() -> dict[str, Any]:
             "semantic_triples": semantic,
             "provenance_triples": provenance,
             "knowledge_triples": semantic + provenance,
-            "total_triples": semantic + provenance,
+            "application_knowledge_triples": semantic + provenance,
+            "hydro_reference_triples": hydro_reference_triples,
+            "named_graph_triples": named_graph_triples,
+            "total_triples": named_graph_triples,
             # Backward-compatible fields now describe the ABox rather than
             # counting predicates, ontology terms and literal triples as data
             # entities/relations.
@@ -544,6 +527,9 @@ def graph_summary() -> dict[str, Any]:
             "semantic_triples": 0,
             "provenance_triples": 0,
             "knowledge_triples": 0,
+            "application_knowledge_triples": 0,
+            "hydro_reference_triples": 0,
+            "named_graph_triples": None,
             "total_triples": None,
             "entity_count": 0,
             "relation_count": 0,

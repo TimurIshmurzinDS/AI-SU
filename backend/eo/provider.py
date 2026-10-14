@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+import json
 import re
 from typing import Any, Protocol
 from urllib.parse import urlparse
@@ -26,8 +27,29 @@ SAFE_RASTER_DOMAIN_ERRORS = {
     "RADIOMETRY_METADATA_REQUIRED", "UNSUPPORTED_PROCESSING_BASELINE",
 }
 
+
+def _stac_search_geometry(aoi: dict[str, Any]) -> dict[str, Any]:
+    """Bound transport geometry size without changing the scientific AOI.
+
+    CDSE's edge rejects otherwise valid, very detailed GeoJSON request bodies.
+    Processing still clips against the original validated AOI; this simplified
+    copy is used only to discover candidate scenes.
+    """
+    geometry = shape(aoi)
+    if len(json.dumps(aoi, separators=(",", ":"))) <= 12_000:
+        return aoi
+    for tolerance in (0.00005, 0.0001, 0.0002, 0.0003, 0.0005):
+        simplified = geometry.simplify(tolerance, preserve_topology=True)
+        if simplified.is_empty or simplified.geom_type not in {"Polygon", "MultiPolygon"}:
+            continue
+        candidate = simplified.__geo_interface__
+        area_drift = abs(simplified.area - geometry.area) / max(geometry.area, 1e-12)
+        if len(json.dumps(candidate, separators=(",", ":"))) <= 12_000 and area_drift <= 0.02:
+            return candidate
+    raise ValueError("STAC_SEARCH_GEOMETRY_AREA_DRIFT")
+
 _SENTINEL_2_L2A_ID = re.compile(
-    r"^S2[AB]_MSIL2A_\d{8}T\d{6}_N(?P<baseline>\d{4})_R\d{3}_T[A-Z0-9]{5}_\d{8}T\d{6}$"
+    r"^S2[ABCD]_MSIL2A_\d{8}T\d{6}_N(?P<baseline>\d{4})_R\d{3}_T[A-Z0-9]{5}_\d{8}T\d{6}$"
 )
 
 
@@ -159,12 +181,16 @@ class CopernicusDataSpaceAdapter:
         geometry = shape(aoi)
         if geometry.is_empty or geometry.geom_type not in {"Polygon", "MultiPolygon"}:
             raise ValueError("Polygon AOI required")
+        search_geometry = _stac_search_geometry(aoi)
         response = self.client.post(
             f"{self.config.stac_url}/search",
-            json={"collections": [COLLECTION], "intersects": aoi,
+            json={"collections": [COLLECTION], "intersects": search_geometry,
                   "datetime": f"{start}T00:00:00Z/{end}T23:59:59Z", "limit": limit},
         )
         response.raise_for_status()
+        content_type = str(response.headers.get("content-type") or "").casefold()
+        if "json" not in content_type:
+            raise RuntimeError("STAC_NON_JSON_RESPONSE")
         payload = response.json()
         if not isinstance(payload, dict) or not isinstance(payload.get("features"), list):
             raise ValueError("INVALID_STAC_RESPONSE")

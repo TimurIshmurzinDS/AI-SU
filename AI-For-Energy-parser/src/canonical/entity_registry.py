@@ -100,6 +100,11 @@ class EntityRegistry:
         adding the current keys is sufficient between full load/cleanup
         rebuilds.
         """
+        # Reviewed duplicate identities remain in the immutable registry for
+        # provenance, but must never win a future identity lookup.
+        if (entity.metadata or {}).get("canonical_redirect_to"):
+            return
+
         region_key = normalized_region(entity.region)
         for ref in entity.source_refs:
             self.source_asset_lookup.setdefault(ref.asset_id, set()).add(

@@ -22,6 +22,7 @@ from .provider_status import status_with_probe
 from .geometry_registry import load_validated_geometry
 from backend.gis.spatial_representations import preferred_physical_geometry
 from .catalog import catalog
+from .entity_bundle import entity_bundle
 from .imports import (
     MAX_FILE_BYTES, build_local_preview, create_source_manifest,
     discover_copernicus, process_import, public_preview,
@@ -160,6 +161,24 @@ def artifact(artifact_id: str):
         return read_artifact(artifact_id)
     except (ValueError, FileNotFoundError) as exc:
         raise HTTPException(404, "Artifact not found") from exc
+
+
+@router.get("/entities/{entity_id}")
+def canonical_entity_eo_bundle(entity_id: str):
+    """Return the joined DWH/GIS/EO view used by map and research clients."""
+    try:
+        return entity_bundle(entity_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@router.post("/imports/reconcile")
+def reconcile_publications(current_user: User = Depends(require_platform_admin)):
+    from .publication import reconcile_catalog
+
+    return reconcile_catalog()
 
 
 @router.post("/imports/upload")

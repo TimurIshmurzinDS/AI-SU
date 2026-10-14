@@ -29,6 +29,9 @@ from src.ingestion.checksum import calculate_sha256
 from src.ingestion.service import IngestionService
 from src.storage.catalog import AssetCatalog
 from src.semantics.ids import assertion_id, relation_id
+from src.canonical.reviewed_equivalence import (
+    HYDROPOST_WATER_OBJECT_CANONICAL_IDS,
+)
 from src.semantics.store import SemanticStore
 
 
@@ -751,6 +754,8 @@ class HydroPostsIBBImporter:
         for entity in self.registry.all():
             if entity.entity_type not in {"river", "lake", "reservoir"}:
                 continue
+            if (entity.metadata or {}).get("canonical_redirect_to"):
+                continue
             for name in [entity.canonical_name, *entity.aliases]:
                 key = _water_name_key(name)
                 if key:
@@ -805,7 +810,14 @@ class HydroPostsIBBImporter:
                 continue
             entity_type = _water_entity_type(water_name, row.get("station_kind"))
             key = _water_name_key(water_name)
-            water = water_index.get((entity_type, key))
+            reviewed_id = HYDROPOST_WATER_OBJECT_CANONICAL_IDS.get(
+                int(row["water_object_code"])
+                if row.get("water_object_code") is not None
+                else -1
+            )
+            water = self.registry.entities.get(reviewed_id) if reviewed_id else None
+            if water is None:
+                water = water_index.get((entity_type, key))
             if water is None:
                 water, created = self.registry.get_or_create(
                     raw_name=water_name,

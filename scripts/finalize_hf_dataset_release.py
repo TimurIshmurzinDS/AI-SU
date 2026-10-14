@@ -45,6 +45,22 @@ def main() -> None:
         ROOT / "qgis" / "data" / "generated": SNAPSHOT / "gis" / "qgis-data",
         ROOT / "mapshape": SNAPSHOT / "gis" / "mapshape",
         ROOT / "AI-For-Energy-parser" / "tessdata": SNAPSHOT / "ocr" / "tessdata",
+        ROOT / "data" / "derived_gis": SNAPSHOT / "runtime" / "data" / "derived_gis",
+        ROOT / "backend" / "data" / "processed" / "eo": (
+            SNAPSHOT / "runtime" / "backend" / "data" / "processed" / "eo"
+        ),
+        ROOT / "AI-For-Energy-parser" / "storage" / "canonical": (
+            SNAPSHOT / "runtime" / "AI-For-Energy-parser" / "storage" / "canonical"
+        ),
+        ROOT / "AI-For-Energy-parser" / "storage" / "bronze" / "spatial_representations": (
+            SNAPSHOT / "runtime" / "AI-For-Energy-parser" / "storage" / "bronze" / "spatial_representations"
+        ),
+        ROOT / "AI-For-Energy-parser" / "storage" / "bronze" / "manifests": (
+            SNAPSHOT / "runtime" / "AI-For-Energy-parser" / "storage" / "bronze" / "manifests"
+        ),
+        ROOT / "AI-For-Energy-parser" / "storage" / "bronze" / "derived" / "hydro_wave1": (
+            SNAPSHOT / "runtime" / "AI-For-Energy-parser" / "storage" / "bronze" / "derived" / "hydro_wave1"
+        ),
     }
     for source, target in runtime_sources.items():
         if not source.is_dir():
@@ -84,6 +100,7 @@ def main() -> None:
             "AI-For-Energy-source.zip" if source_bundle.is_file() else None
         ),
         "graphdb_license_in_private_bundle": graphdb_license_source.is_file(),
+        "runtime_data_tree": "runtime/",
     }
     snapshot["files"] = {
         relative: metadata
@@ -103,11 +120,11 @@ def main() -> None:
 
     card_path = OUT / "README.md"
     card = card_path.read_text(encoding="utf-8")
-    deployment = """
+    deployment = f"""
 
 ## Deployment snapshot
 
-`deployment_snapshot/` is a private, restore-verified hand-off of the current application data layer. Its immutable manifest records 404,501 rows across 24 physical DWH tables (plus 25 views) and 22,767 GraphDB triples across four named graphs. It also carries the generated GIS/QGIS layers, basin shapefile bundle, QGIS project, Tesseract `kaz`/`rus`/`eng` language data and Windows/Ubuntu restore launchers. It excludes the application user/authentication database and access tokens.
+`deployment_snapshot/` is a private, restore-verified hand-off of the current application data layer. Its immutable manifest records {snapshot['dwh']['table_rows_sum']:,} rows across {snapshot['dwh']['tables']} physical DWH tables (plus {snapshot['dwh']['views']} views) and {snapshot['graphdb']['total_triples']:,} GraphDB triples across {len(snapshot['graphdb']['named_graph_counts'])} named graphs. It also carries the generated GIS/QGIS layers, basin shapefile bundle, EO catalog/artifacts, canonical and spatial runtime registries, exact-basin HydroSHEDS subsets, QGIS project, Tesseract `kaz`/`rus`/`eng` language data and Windows/Ubuntu restore launchers. It excludes the application user/authentication database and access tokens.
 
 The private repository also carries `AI-For-Energy-source.zip`, generated from the matching immutable Git commit. Place the extracted dataset directory beside that source bundle and any optional offline Docker image bundles. The one-command installers discover `ai-energy-deployment-snapshot.json`, check SHA-256 hashes, create the GraphDB repository when needed, restore both stores, install the OCR runtime, publish QGIS assets and verify counts before starting the application.
 """

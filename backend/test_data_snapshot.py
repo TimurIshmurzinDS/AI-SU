@@ -37,6 +37,11 @@ def test_collect_counts_exposes_dwh_view_inventory_and_hpp_analytics(monkeypatch
     })
     monkeypatch.setattr(data_snapshot, "graph_snapshot", lambda: {
         "status": "ok", "semantic_triples": 1, "provenance_triples": 2,
+        "application_knowledge_triples": 3,
+        "knowledge_triples_total": 3,
+        "hydro_reference_triples": 5,
+        "named_graph_counts": {"semantic": 1, "provenance": 2, "reference": 5},
+        "total_named_graph_triples": 8,
     })
     monkeypatch.setattr(data_snapshot, "_manifest_count", lambda: 3)
     monkeypatch.setattr(data_snapshot, "_normalized_count", lambda: 4)
@@ -52,3 +57,6 @@ def test_collect_counts_exposes_dwh_view_inventory_and_hpp_analytics(monkeypatch
     assert stores["dwh"]["hpp_hydrology_analytical_views"] == {
         "vw_hpp_hydrology_daily": 10354
     }
+    assert stores["graphdb"]["application_knowledge_triples"] == 3
+    assert stores["graphdb"]["hydro_reference_triples"] == 5
+    assert stores["graphdb"]["total_named_graph_triples"] == 8

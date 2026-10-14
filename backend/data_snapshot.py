@@ -60,9 +60,19 @@ def collect_counts(*, include_map: bool = True) -> dict[str, Any]:
                 "counts": dwh.get("counts", {}),
                 "view_counts": view_counts,
                 "hpp_hydrology_analytical_views": hpp_hydrology_views},
-        "graphdb": {"status": graph.get("status"),
-                    "semantic_triples": graph.get("semantic_triples"),
-                    "provenance_triples": graph.get("provenance_triples")},
+        "graphdb": {
+            key: graph.get(key)
+            for key in (
+                "status",
+                "semantic_triples",
+                "provenance_triples",
+                "application_knowledge_triples",
+                "knowledge_triples_total",
+                "hydro_reference_triples",
+                "named_graph_counts",
+                "total_named_graph_triples",
+            )
+        },
         "raw_assets": _manifest_count(),
         "bronze": {"normalized_records": _normalized_count()},
         "eo_catalog": {"scenes": _eo_count()},

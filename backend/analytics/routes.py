@@ -164,3 +164,11 @@ def map_features(
         map_service.map_features,
         limit,
     )
+
+
+@router.get("/map/reference-hydrography")
+def reference_hydrography(
+    limit: int = Query(default=20_000, ge=1, le=20_000),
+    tolerance: float = Query(default=0.0015, ge=0, le=0.01),
+):
+    return run(map_service.reference_hydrography, limit, tolerance)
