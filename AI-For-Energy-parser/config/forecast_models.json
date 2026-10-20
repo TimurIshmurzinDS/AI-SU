@@ -45,10 +45,10 @@
       "cycles_utc": [0, 6, 12, 18],
       "spatial_resolution_degrees": 0.25,
       "lead_rules": {
-        "0": [{"start": 0, "end": 144, "step": 3}, {"start": 150, "end": 240, "step": 6}],
-        "6": [{"start": 0, "end": 90, "step": 3}],
-        "12": [{"start": 0, "end": 144, "step": 3}, {"start": 150, "end": 240, "step": 6}],
-        "18": [{"start": 0, "end": 90, "step": 3}]
+        "0": [{"start": 0, "end": 144, "step": 3}, {"start": 150, "end": 360, "step": 6}],
+        "6": [{"start": 0, "end": 144, "step": 3}],
+        "12": [{"start": 0, "end": 144, "step": 3}, {"start": 150, "end": 360, "step": 6}],
+        "18": [{"start": 0, "end": 144, "step": 3}]
       },
       "variables": ["wind_10m", "wind_pressure", "precipitation_rate", "precipitation_accumulation", "air_temperature_2m", "soil_temperature", "cloud_total", "cloud_low", "cloud_mid", "cloud_high", "mean_sea_level_pressure", "relative_humidity", "snow_depth", "cape", "cyclone_candidates"]
     },

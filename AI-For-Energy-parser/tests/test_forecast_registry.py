@@ -37,10 +37,10 @@ def test_gfs_cycles_reach_384_hours_with_mixed_steps(cycle_hour: int) -> None:
 
 
 def test_ifs_long_and_short_cycles_have_distinct_limits() -> None:
-    assert expected_lead_hours("ifs", 0)[-1] == 240
-    assert expected_lead_hours("ifs", 12)[-1] == 240
-    assert expected_lead_hours("ifs", 6)[-1] == 90
-    assert expected_lead_hours("ifs", 18)[-1] == 90
+    assert expected_lead_hours("ifs", 0)[-1] == 360
+    assert expected_lead_hours("ifs", 12)[-1] == 360
+    assert expected_lead_hours("ifs", 6)[-1] == 144
+    assert expected_lead_hours("ifs", 18)[-1] == 144
     assert 144 in expected_lead_hours("ifs", 0)
     assert 147 not in expected_lead_hours("ifs", 0)
     assert 150 in expected_lead_hours("ifs", 0)

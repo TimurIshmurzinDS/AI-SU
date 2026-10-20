@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 from datetime import UTC, datetime, timedelta
+from urllib.parse import urlencode
 
 from src.forecast.models import ForecastAsset, ForecastRunManifest
 from src.forecast.registry import expected_lead_hours, load_model_registry
@@ -17,19 +18,75 @@ _PATH_RE = re.compile(
 
 
 class EcmwfOpenDataAdapter(OfficialForecastAdapter):
-    index_url = "https://data.ecmwf.int/forecasts/index.json"
-    allowed_hosts = frozenset({"data.ecmwf.int"})
+    index_url = "https://data.ecmwf.int/forecasts/"
+    mirror_root = "https://storage.googleapis.com/ecmwf-open-data/"
+    mirror_api = "https://storage.googleapis.com/storage/v1/b/ecmwf-open-data/o"
+    allowed_hosts = frozenset({"data.ecmwf.int", "storage.googleapis.com"})
 
     def __init__(self, *, model_id: str = "ifs", **kwargs) -> None:
         if model_id not in {"ifs", "aifs"}:
             raise ValueError("ECMWF adapter supports ifs or aifs")
         self.model_id = model_id
+        self._asset_base_url = self.index_url
         super().__init__(**kwargs)
 
     def discover_runs(self, now: datetime) -> list[ForecastRunManifest]:
-        payload = json.loads(self._index_text())
-        paths = [str(item.get("path", "")) for item in payload.get("files", [])]
+        paths: list[str] = []
+        try:
+            payload = json.loads(self._index_text())
+            paths = [str(item.get("path", "")) for item in payload.get("files", [])]
+        except Exception:
+            pass
         wanted_slug = "ifs" if self.model_id == "ifs" else "aifs-single"
+        if not paths:
+            rounded = now.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
+            candidate_hours = (0, 6, 12, 18)
+            candidates: list[datetime] = []
+            for day_offset in range(0, 2):
+                day = rounded - timedelta(days=day_offset)
+                for hour in reversed(candidate_hours):
+                    candidate = day.replace(hour=hour)
+                    if candidate <= rounded:
+                        candidates.append(candidate)
+            for candidate in sorted(set(candidates), reverse=True)[:6]:
+                directory = (
+                    f"{candidate:%Y%m%d}/{candidate:%H}z/{wanted_slug}/0p25/oper/"
+                )
+                try:
+                    page = self._request(self.index_url + directory, conditional=True).text
+                except Exception:
+                    continue
+                filenames = re.findall(
+                    r'href=["\']([^"\']+?-(\d+)h-oper-fc\.grib2)["\']', page, re.I
+                )
+                if filenames:
+                    paths.extend(directory + filename for filename, _lead in filenames)
+                    break
+        if not paths:
+            for candidate in sorted(set(candidates), reverse=True)[:6]:
+                prefix = (
+                    f"{candidate:%Y%m%d}/{candidate:%H}z/{wanted_slug}/0p25/oper/"
+                )
+                query = urlencode(
+                    {
+                        "prefix": prefix,
+                        "maxResults": 1000,
+                        "fields": "items(name),nextPageToken",
+                    }
+                )
+                try:
+                    payload = json.loads(self._request(f"{self.mirror_api}?{query}").text)
+                except Exception:
+                    continue
+                names = [
+                    str(item.get("name", ""))
+                    for item in payload.get("items", [])
+                    if str(item.get("name", "")).endswith("-oper-fc.grib2")
+                ]
+                if names:
+                    paths.extend(names)
+                    self._asset_base_url = self.mirror_root
+                    break
         grouped: dict[datetime, dict[int, str]] = {}
         for path in paths:
             match = _PATH_RE.search(path)
@@ -78,7 +135,7 @@ class EcmwfOpenDataAdapter(OfficialForecastAdapter):
                 level=variable_map[variable_id].levels[0],
                 lead_hour=lead,
                 valid_time=run.run_time + timedelta(hours=lead),
-                source_url=f"https://data.ecmwf.int/forecasts/{path}",
+                source_url=f"{self._asset_base_url}{path}",
                 source_units=variable_map[variable_id].units,
                 metadata=(("clip_bbox", tuple(bbox)), ("requires_local_clip", True)),
             )

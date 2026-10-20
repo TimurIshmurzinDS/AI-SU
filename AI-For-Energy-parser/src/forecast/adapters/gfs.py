@@ -14,6 +14,8 @@ _PATH_RE = re.compile(
     r"(?P<path>gfs\.(?P<date>\d{8})/(?P<cycle>\d{2})/atmos/"
     r"gfs\.t\d{2}z\.pgrb2\.0p25\.f(?P<lead>\d{3}))"
 )
+_DATE_DIR_RE = re.compile(r'href=["\']gfs\.(?P<date>\d{8})/["\']', re.I)
+_FILE_RE = re.compile(r'gfs\.t(?P<cycle>\d{2})z\.pgrb2\.0p25\.f(?P<lead>\d{3})(?!\.)')
 _GFS_FIELDS = {
     "air_temperature_2m": ("TMP", "lev_2_m_above_ground", "K", "2_m_above_ground"),
     "wind_10m": ("UGRD,VGRD", "lev_10_m_above_ground", "m s-1", "10_m_above_ground"),
@@ -33,22 +35,48 @@ class GfsAdapter(OfficialForecastAdapter):
     filter_url = "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl"
     allowed_hosts = frozenset({"nomads.ncep.noaa.gov"})
 
-    def discover_runs(self, now: datetime) -> list[ForecastRunManifest]:
+    def _discover_paths(self) -> dict[datetime, dict[int, str]]:
+        index = self._index_text()
         matches: dict[datetime, dict[int, str]] = {}
-        for match in _PATH_RE.finditer(self._index_text()):
+        for match in _PATH_RE.finditer(index):
             run_time = datetime.strptime(
                 match.group("date") + match.group("cycle"), "%Y%m%d%H"
             ).replace(tzinfo=UTC)
-            if run_time > now.astimezone(UTC) + timedelta(hours=1):
-                continue
             matches.setdefault(run_time, {})[int(match.group("lead"))] = match.group("path")
+        if matches:
+            return matches
+
+        dates = sorted(set(_DATE_DIR_RE.findall(index)), reverse=True)[:2]
+        for date in dates:
+            for cycle in (18, 12, 6, 0):
+                directory = f"gfs.{date}/{cycle:02d}/atmos/"
+                try:
+                    page = self._request(self.index_url + directory, conditional=True).text
+                except RuntimeError:
+                    continue
+                leads = sorted({int(item.group("lead")) for item in _FILE_RE.finditer(page)})
+                if not leads:
+                    continue
+                run_time = datetime.strptime(f"{date}{cycle:02d}", "%Y%m%d%H").replace(tzinfo=UTC)
+                matches[run_time] = {
+                    lead: f"{directory}gfs.t{cycle:02d}z.pgrb2.0p25.f{lead:03d}"
+                    for lead in leads
+                }
+                if len(matches) >= 2:
+                    return matches
+        return matches
+
+    def discover_runs(self, now: datetime) -> list[ForecastRunManifest]:
+        matches = self._discover_paths()
         model = load_model_registry()[self.model_id]
         manifests: list[ForecastRunManifest] = []
         for run_time, paths in sorted(matches.items(), reverse=True):
+            if run_time > now.astimezone(UTC) + timedelta(hours=1):
+                continue
             leads = tuple(sorted(paths))
             expected = expected_lead_hours(self.model_id, run_time.hour)
             missing_within_discovery = tuple(
-                lead for lead in range(leads[0], leads[-1] + 1) if lead not in paths
+                lead for lead in expected if lead <= leads[-1] and lead not in paths
             )
             run_id = f"gfs-{run_time:%Y%m%dT%HZ}"
             self._paths_by_run[run_id] = paths

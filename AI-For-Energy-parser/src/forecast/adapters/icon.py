@@ -13,6 +13,12 @@ _PATH_RE = re.compile(
     r'(?P<path>\d{2}/[^"<>]*?icon_global_[^"<>]*?_(?P<datehour>\d{10})_'
     r'(?P<lead>\d{3})_[^"<>]*?\.grib2\.bz2)'
 )
+_CYCLE_RE = re.compile(r'href=["\'](?P<cycle>00|06|12|18)/["\']', re.I)
+_FILE_RE = re.compile(
+    r'href=["\'](?P<name>icon_global_[^"\']*?_(?P<datehour>\d{10})_'
+    r'(?P<lead>\d{3})_[^"\']*?\.grib2\.bz2)["\']',
+    re.I,
+)
 
 
 class IconAdapter(OfficialForecastAdapter):
@@ -20,12 +26,33 @@ class IconAdapter(OfficialForecastAdapter):
     index_url = "https://opendata.dwd.de/weather/nwp/icon/grib/"
     allowed_hosts = frozenset({"opendata.dwd.de"})
 
-    def discover_runs(self, now: datetime) -> list[ForecastRunManifest]:
+    def _discover_paths(self) -> dict[datetime, dict[int, str]]:
+        index = self._index_text()
         grouped: dict[datetime, dict[int, str]] = {}
-        for match in _PATH_RE.finditer(self._index_text()):
+        for match in _PATH_RE.finditer(index):
             run_time = datetime.strptime(match.group("datehour"), "%Y%m%d%H").replace(tzinfo=UTC)
-            lead = int(match.group("lead"))
-            grouped.setdefault(run_time, {}).setdefault(lead, match.group("path"))
+            grouped.setdefault(run_time, {}).setdefault(int(match.group("lead")), match.group("path"))
+        if grouped:
+            return grouped
+        cycles = sorted(set(_CYCLE_RE.findall(index)), reverse=True)
+        for cycle in cycles:
+            try:
+                page = self._request(
+                    f"{self.index_url}{cycle}/t_2m/", conditional=True
+                ).text
+            except RuntimeError:
+                continue
+            for match in _FILE_RE.finditer(page):
+                run_time = datetime.strptime(match.group("datehour"), "%Y%m%d%H").replace(tzinfo=UTC)
+                lead = int(match.group("lead"))
+                path = f"{cycle}/t_2m/{match.group('name')}"
+                grouped.setdefault(run_time, {}).setdefault(lead, path)
+            if grouped:
+                break
+        return grouped
+
+    def discover_runs(self, now: datetime) -> list[ForecastRunManifest]:
+        grouped = self._discover_paths()
         model = load_model_registry()[self.model_id]
         manifests: list[ForecastRunManifest] = []
         for run_time, paths in sorted(grouped.items(), reverse=True):

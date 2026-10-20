@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "checked_at": "2026-10-20T12:00:00Z",
+  "providers": [
+    {
+      "model_id": "gfs",
+      "source_url": "https://nomads.ncep.noaa.gov/path?token=private-token&x=1",
+      "latest_run": "gfs-20261020T00Z",
+      "lead_count": 3,
+      "first_valid_time": "2026-10-20T00:00:00Z",
+      "last_valid_time": "2026-10-20T03:00:00Z",
+      "variables": ["air_temperature_2m"]
+    }
+  ],
+  "errors": []
+}

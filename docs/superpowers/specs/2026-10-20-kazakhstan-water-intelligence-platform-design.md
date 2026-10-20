@@ -110,8 +110,8 @@ Baseline registry defaults, verified against official model documentation:
 | Model | Cycles | Baseline maximum lead | Time-step rule |
 |---|---|---:|---|
 | NOAA GFS 0.25° | 00/06/12/18 UTC | 384 h | 1 h through +120 h, then 3 h |
-| ECMWF IFS Open | 00/12 UTC | 240 h | 3 h through +144 h, then 6 h |
-| ECMWF IFS Open short cycles | 06/18 UTC | 90 h | 3 h |
+| ECMWF IFS Open | 00/12 UTC | 360 h | 3 h through +144 h, then 6 h (Cycle 50r1 current contract) |
+| ECMWF IFS Open short cycles | 06/18 UTC | 144 h | 3 h (Cycle 50r1 current contract) |
 | ECMWF AIFS Single | 00/06/12/18 UTC | 360 h | 6 h |
 | DWD ICON Global | 00/12 UTC: 180 h; 06/18 UTC: 120 h | adapter index is authoritative | source-published lead times |
 

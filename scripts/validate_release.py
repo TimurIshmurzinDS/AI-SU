@@ -24,6 +24,7 @@ REQUIRED_FILES = (
     "scripts/start_ai_su_local.ps1",
     "scripts/start_ai_su_local.sh",
     "scripts/smoke_ai_su_local.py",
+    "scripts/smoke_forecast_sources.py",
     "scripts/publish_hf_model.py",
     "scripts/start_platform_windows.ps1",
     "scripts/start_platform_ubuntu.sh",
@@ -31,6 +32,8 @@ REQUIRED_FILES = (
     "scripts/restore_deployment_snapshot.sh",
     "backend/api.py",
     "backend/ai_su_local_api.py",
+    "backend/weather/routes.py",
+    "docs/forecast_sources.md",
     "frontend/package.json",
 )
 REQUIRED_ENV_KEYS = (
