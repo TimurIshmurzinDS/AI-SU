@@ -96,6 +96,19 @@ npm run build
 node --experimental-strip-types --test src/pages/eoSelection.test.mjs
 ```
 
+### Национальный аудит покрытия
+
+Команда `satellite-coverage-audit` читает подготовленный JSON-снимок и ничего не загружает и не пересчитывает. Она всегда публикует отдельные показатели для всех восьми водохозяйственных бассейнов Казахстана: канонические объекты, готовые AOI, найденные сцены, обработанные, пригодные и научно валидированные продукты. Дубликаты артефактов, продукты без канонического объекта, объекты без AOI и недоступный провайдер являются явными blockers; при любом из них статус `READY` не выставляется.
+
+```powershell
+cd AI-For-Energy-parser
+.\.venv\Scripts\python.exe -m src.cli satellite-coverage-audit `
+  --snapshot storage/audit/satellite_coverage_input.json `
+  --output storage/audit/satellite_product_coverage.json
+```
+
+Входной снимок содержит массивы `basin_entities`, `canonical_entities`, `aois`, `scenes`, `products`, `blockers` и булево поле `provider_available`. Выход стабилен и пригоден для CI/production gate: `readiness.required_basin_count` всегда равен 8, а `zero_coverage_basins` не скрывает бассейны без данных.
+
 Offline suite создаёт маленький реальный GeoTIFF и проверяет rasterio path, metadata preview, explicit mapping, однократный scale/offset, NDWI, blocker неизвестной радиометрии и idempotency. Live‑пример и точные результаты описаны в `SATELLITE_IMPORT_IMPLEMENTATION_REPORT_2026-10-08.txt`. Он является техническим smoke test, не reference-mask validation.
 
 ## Научные ограничения

@@ -2616,5 +2616,11 @@ from src.cli_forecast import register_forecast_commands
 register_forecast_commands(app)
 
 
+# Read-only national coverage report for persisted satellite products.
+from src.cli_satellite import register_satellite_commands
+
+register_satellite_commands(app)
+
+
 if __name__ == "__main__":
     app()
