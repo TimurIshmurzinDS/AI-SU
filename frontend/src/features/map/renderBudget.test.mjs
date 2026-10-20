@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { performance } from "node:perf_hooks";
 
-import { selectRenderableFeatures } from "./renderBudget.ts";
+import { buildDisplayItems, selectRenderableFeatures, shouldRenderPointSymbol } from "./renderBudget.ts";
 
 const makeFeature = (index, category = "river_point") => ({
   id: `feature-${index}`,
@@ -50,4 +50,52 @@ test("category and viewport filters are applied before the render budget", () =>
   ];
   const result = selectRenderableFeatures(features, new Set(["river"]), [46.5, 40.5, 87.5, 55.8]);
   assert.deepEqual(result.map(({ id }) => id), ["feature-3"]);
+});
+
+test("physical geometry and national river fallbacks are not duplicated as point symbols", () => {
+  const physicalRiver = {
+    ...makeFeature(1, "river"),
+    geometry_role: "PHYSICAL_GEOMETRY",
+    geometry_type: "LineString",
+    geometry: { type: "LineString", coordinates: [[70, 45], [71, 46]] },
+  };
+  assert.equal(shouldRenderPointSymbol(physicalRiver, 10), false);
+  assert.equal(shouldRenderPointSymbol(makeFeature(2, "river_point"), 5), false);
+  assert.equal(shouldRenderPointSymbol(makeFeature(2, "river_point"), 9), true);
+});
+
+test("national zoom aggregates dense point assets by semantic category", () => {
+  const features = Array.from({ length: 100 }, (_, index) => ({
+    ...makeFeature(index, index % 2 ? "station" : "hpp"),
+    lat: 48 + (index % 3) * 0.01,
+    lon: 68 + (index % 3) * 0.01,
+  }));
+  const items = buildDisplayItems(
+    features,
+    new Set(["station", "hpp"]),
+    [46.5, 40.5, 87.5, 55.8],
+    5,
+  );
+
+  assert.ok(items.length < 10);
+  assert.ok(items.every(({ kind }) => kind === "cluster"));
+  assert.deepEqual(new Set(items.map(({ category }) => category)), new Set(["station", "hpp"]));
+  assert.equal(items.reduce((total, item) => total + item.count, 0), 100);
+});
+
+test("selected asset remains an individual semantic symbol at national zoom", () => {
+  const features = Array.from({ length: 30 }, (_, index) => ({
+    ...makeFeature(index, "station"), lat: 50, lon: 70,
+  }));
+  const items = buildDisplayItems(
+    features,
+    new Set(["station"]),
+    [46.5, 40.5, 87.5, 55.8],
+    5,
+    { selectedId: "feature-17" },
+  );
+
+  const selected = items.find((item) => item.kind === "feature" && item.feature.id === "feature-17");
+  assert.ok(selected);
+  assert.equal(items.reduce((total, item) => total + (item.kind === "cluster" ? item.count : 1), 0), 30);
 });
