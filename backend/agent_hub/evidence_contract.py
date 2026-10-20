@@ -39,6 +39,106 @@ PROTECTED_RELATIONS = {
     ),
 }
 SCHEMA_PREDICATES = frozenset(PROTECTED_RELATIONS)
+WATER_EVIDENCE_KINDS = frozenset({
+    "OBSERVATION", "FORECAST", "SATELLITE_DERIVED", "TOPOLOGY_DIRECT",
+    "TOPOLOGY_COMPUTED", "REFERENCE_ONLY",
+})
+
+
+def classify_water_evidence(envelope: dict[str, Any]) -> str:
+    """Return a validated epistemic class for one bounded water-tool result."""
+    kind = str(envelope.get("evidence_kind") or "").strip().upper()
+    if kind not in WATER_EVIDENCE_KINDS:
+        raise ValueError(f"Unsupported water evidence kind: {kind or 'EMPTY'}")
+    return kind
+
+
+def validate_water_evidence_bundle(envelopes: Iterable[dict[str, Any]]) -> dict[str, Any]:
+    """Validate facts before they are eligible for natural-language synthesis."""
+    blockers: list[str] = []
+    warnings: list[str] = []
+    rules = ["MISSING_VALUES_ARE_NOT_ZERO"]
+    classifications: list[dict[str, Any]] = []
+
+    for index, envelope in enumerate(envelopes):
+        try:
+            kind = classify_water_evidence(envelope)
+        except ValueError:
+            blockers.append("WATER_EVIDENCE_KIND_INVALID")
+            continue
+        data = envelope.get("data") if isinstance(envelope.get("data"), dict) else {}
+        provenance = envelope.get("provenance") if isinstance(envelope.get("provenance"), dict) else {}
+        item_blockers = [str(value) for value in envelope.get("blockers") or [] if value]
+        blockers.extend(item_blockers)
+        classifications.append({
+            "index": index,
+            "evidence_kind": kind,
+            "tool": provenance.get("tool"),
+            "blockers": item_blockers,
+        })
+        if not provenance.get("tool") or provenance.get("read_only") is not True:
+            blockers.append("EVIDENCE_PROVENANCE_MISSING")
+
+        if kind == "OBSERVATION":
+            rules.append("OBSERVATION_REQUIRES_STATION_SCOPE")
+            observations = data.get("observations") or []
+            if not observations and not item_blockers:
+                blockers.append("OBSERVATION_EVIDENCE_EMPTY")
+            for row in observations:
+                if not isinstance(row, dict):
+                    blockers.append("OBSERVATION_RECORD_INVALID")
+                    continue
+                value = row.get("value_numeric") if "value_numeric" in row else row.get("value")
+                if value is None:
+                    blockers.append("NUMERIC_VALUE_MISSING")
+                if not str(row.get("parameter_name") or row.get("parameter") or "").strip():
+                    blockers.append("NUMERIC_PARAMETER_MISSING")
+                if not str(row.get("unit") or "").strip():
+                    blockers.append("NUMERIC_UNIT_MISSING")
+                if not str(row.get("observation_date") or row.get("observed_at") or row.get("datetime") or "").strip():
+                    blockers.append("EVIDENCE_TIME_MISSING")
+                if not str(row.get("canonical_fact_id") or row.get("evidence_id") or "").strip():
+                    blockers.append("EVIDENCE_RECORD_PROVENANCE_MISSING")
+                if not str(row.get("station_entity_id") or row.get("station_name") or data.get("entity_id") or "").strip():
+                    blockers.append("EVIDENCE_OBJECT_MISSING")
+
+        if kind == "FORECAST":
+            rules.append("FORECAST_IS_NOT_OBSERVATION")
+            run = data.get("run") if isinstance(data.get("run"), dict) else {}
+            if not run.get("run_id"):
+                blockers.append("FORECAST_RUN_ID_MISSING")
+            if not run.get("run_time"):
+                blockers.append("FORECAST_RUN_TIME_MISSING")
+            if not run.get("valid_times"):
+                blockers.append("FORECAST_VALID_TIME_MISSING")
+            if (run.get("freshness") or {}).get("stale"):
+                warnings.append("FORECAST_RUN_STALE")
+
+        if kind == "SATELLITE_DERIVED":
+            rules.append("SATELLITE_DERIVED_IS_NOT_GAUGE_OBSERVATION")
+            roles = data.get("roles") if isinstance(data.get("roles"), dict) else {}
+            area = roles.get("surface_area_observation") if isinstance(roles.get("surface_area_observation"), dict) else {}
+            if area.get("quantity") == "SURFACE_AREA_NOT_VOLUME":
+                rules.append("SURFACE_AREA_IS_NOT_VOLUME")
+            if data.get("association") is not None or "correlation" in str(data.get("caveat") or "").casefold():
+                rules.append("CORRELATION_IS_NOT_CAUSATION")
+
+        risk = data.get("risk_indicator") if isinstance(data.get("risk_indicator"), dict) else None
+        if risk and str(risk.get("type") or "").upper() == "FLOOD":
+            warning = str(risk.get("warning") or "").casefold()
+            if "experimental" not in warning or "not a certified public warning" not in warning:
+                blockers.append("EXPERIMENTAL_FLOOD_WARNING_MISSING")
+            else:
+                rules.append("FLOOD_RISK_IS_EXPERIMENTAL_NOT_PUBLIC_WARNING")
+
+    unique_blockers = list(dict.fromkeys(blockers))
+    return {
+        "status": "ABSTAIN" if unique_blockers else "OK",
+        "classifications": classifications,
+        "blockers": unique_blockers,
+        "warnings": list(dict.fromkeys(warnings)),
+        "rules": list(dict.fromkeys(rules)),
+    }
 
 
 @dataclass(frozen=True)

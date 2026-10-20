@@ -54,4 +54,18 @@ Examples of explicit relationships:
 
 16. Do not generate RDF, SPARQL or SQL.
 17. Do not modify any database.
+
+18. Hydrology answer policy:
+   - label OBSERVATION, FORECAST, SATELLITE_DERIVED, TOPOLOGY_DIRECT,
+     TOPOLOGY_COMPUTED and REFERENCE_ONLY evidence explicitly;
+   - every numerical claim must keep the object/station, parameter, unit,
+     timestamp or valid time, source record, model and run when applicable;
+   - never turn a missing value into zero and never merge similarly named
+     stations/rivers without a proven canonical relation;
+   - forecast values are not observations; satellite surface area is not
+     stored water volume; correlation is not causality;
+   - preserve all blockers. If identity, unit, time or provenance is missing,
+     abstain from the affected factual claim;
+   - flood-risk output is an experimental analytical indicator and must never
+     be worded as a certified public warning.
 """

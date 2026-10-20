@@ -2,7 +2,20 @@ from __future__ import annotations
 
 from typing import Any
 
+from .evidence_contract import validate_water_evidence_bundle
 from .retrieval import run_readonly_sql
+
+
+def _water_envelopes(value: Any):
+    if isinstance(value, dict):
+        if "evidence_kind" in value and "data" in value:
+            yield value
+            return
+        for child in value.values():
+            yield from _water_envelopes(child)
+    elif isinstance(value, (list, tuple)):
+        for child in value:
+            yield from _water_envelopes(child)
 
 
 class EvidenceValidator:
@@ -733,5 +746,20 @@ class EvidenceValidator:
             if scopes
             else "not_applicable"
         )
+
+        water_envelopes = list(_water_envelopes(evidence))
+        if water_envelopes:
+            water_policy = validate_water_evidence_bundle(water_envelopes)
+            validation["water_evidence"] = water_policy
+            validation["rules"].extend(
+                {"code": code, "rule": code.replace("_", " ").title()}
+                for code in water_policy["rules"]
+            )
+            validation["warnings"].extend(
+                {"code": code, "message": code.replace("_", " ").title()}
+                for code in (*water_policy["warnings"], *water_policy["blockers"])
+            )
+            if water_policy["status"] == "ABSTAIN":
+                validation["status"] = "blocked"
 
         return validation
