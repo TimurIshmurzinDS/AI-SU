@@ -36,6 +36,9 @@ def ontology_triples() -> set[str]:
         (vocab.BASE + "River", WATER_BODY),
         (vocab.BASE + "Lake", WATER_BODY),
         (vocab.BASE + "Reservoir", WATER_BODY),
+        (vocab.RIVER_REACH, vocab.BASE + "River"),
+        (vocab.CATCHMENT, HYDROLOGICAL_FEATURE),
+        (vocab.WATER_MANAGEMENT_BASIN, HYDROLOGICAL_FEATURE),
         (WATER_BODY, HYDROLOGICAL_FEATURE),
         (vocab.BASE + "HydrologicalStation", vocab.BASE + "CanonicalEntity"),
         (vocab.BASE + "HydropowerPlant", ENERGY_ASSET),
@@ -76,6 +79,12 @@ def ontology_triples() -> set[str]:
         (vocab.BASE + "locatedOn", vocab.BASE + "CanonicalEntity", HYDROLOGICAL_FEATURE),
         (vocab.BASE + "registeredTo", vocab.BASE + "HydropowerPlant", vocab.BASE + "Organization"),
         (vocab.BASE + "observes", vocab.BASE + "HydrologicalStation", vocab.BASE + "Parameter"),
+        (vocab.WITHIN_BASIN, HYDROLOGICAL_FEATURE, vocab.WATER_MANAGEMENT_BASIN),
+        (vocab.UPSTREAM_OF, vocab.RIVER_REACH, vocab.RIVER_REACH),
+        (vocab.DOWNSTREAM_OF, vocab.RIVER_REACH, vocab.RIVER_REACH),
+        (vocab.MONITORS, vocab.BASE + "HydrologicalStation", HYDROLOGICAL_FEATURE),
+        (vocab.INFLOW_TO, HYDROLOGICAL_FEATURE, HYDROLOGICAL_FEATURE),
+        (vocab.OUTFLOW_FROM, HYDROLOGICAL_FEATURE, HYDROLOGICAL_FEATURE),
     )
     for property_iri, domain, range_ in domains_and_ranges:
         result.add(triple(property_iri, RDFS_DOMAIN, domain))
@@ -83,4 +92,6 @@ def ontology_triples() -> set[str]:
 
     result.add(triple(vocab.TRIBUTARY_OF, OWL_INVERSE_OF, HAS_TRIBUTARY))
     result.add(triple(vocab.BASE + "ownedBy", OWL_INVERSE_OF, HAS_ASSET))
+    result.add(triple(vocab.UPSTREAM_OF, OWL_INVERSE_OF, vocab.DOWNSTREAM_OF))
+    result.add(triple(vocab.INFLOW_TO, OWL_INVERSE_OF, vocab.OUTFLOW_FROM))
     return result

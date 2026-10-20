@@ -11,7 +11,19 @@ from src.semantics.predicates import (
     USES_RESERVOIR,
 )
 from src.semantics.store import SemanticStore
-from src.scope.hydro_scope import is_target_region_name
+
+
+def _is_kazakhstan_region(entity) -> bool:
+    """Accept legacy KZ regions unless their metadata explicitly says foreign."""
+
+    metadata = getattr(entity, "metadata", {}) or {}
+    country_code = str(metadata.get("country_code") or "").strip().upper()
+    country = str(metadata.get("country") or "").strip().casefold()
+    if country_code and country_code != "KZ":
+        return False
+    if country and country not in {"kazakhstan", "қазақстан", "казахстан"}:
+        return False
+    return True
 
 
 def _upsert(
@@ -81,9 +93,7 @@ def enrich_hydro_topology() -> dict:
                 r.predicate == LOCATED_IN
                 and entities.get(r.object_entity_id) is not None
                 and entities[r.object_entity_id].entity_type == "region"
-                and is_target_region_name(
-                    entities[r.object_entity_id].canonical_name
-                )
+                and _is_kazakhstan_region(entities[r.object_entity_id])
             )
         ]
 
@@ -108,6 +118,8 @@ def enrich_hydro_topology() -> dict:
                         "semantic_family": "hydrology_geographic_closure",
                         "semantic_origin": "plant_river_region_source_closure",
                         "source_backed": True,
+                        "evidence_type": "COMPUTED",
+                        "evidence_method": "CANONICAL_RELATION_CLOSURE",
                     },
                 )
 
@@ -121,6 +133,8 @@ def enrich_hydro_topology() -> dict:
                         "semantic_family": "hydrology_geographic_closure",
                         "semantic_origin": "plant_reservoir_region_source_closure",
                         "source_backed": True,
+                        "evidence_type": "COMPUTED",
+                        "evidence_method": "CANONICAL_RELATION_CLOSURE",
                     },
                 )
 
@@ -135,6 +149,8 @@ def enrich_hydro_topology() -> dict:
                         "semantic_family": "hydrology_topology_closure",
                         "semantic_origin": "plant_uses_reservoir_and_located_on_river",
                         "source_backed": True,
+                        "evidence_type": "COMPUTED",
+                        "evidence_method": "CANONICAL_RELATION_CLOSURE",
                     },
                 )
 

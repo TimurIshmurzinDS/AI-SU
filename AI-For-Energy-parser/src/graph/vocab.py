@@ -191,3 +191,37 @@ PREDICATE_BY_NAME.update({
     "TRIBUTARY_OF": TRIBUTARY_OF,
     "DRAINS_TO": DRAINS_TO,
 })
+
+# Kazakhstan national hydrography and water-management topology.
+WATER_MANAGEMENT_BASIN = BASE + "WaterManagementBasin"
+RIVER_REACH = BASE + "RiverReach"
+CATCHMENT = BASE + "Catchment"
+
+WITHIN_BASIN = BASE + "withinBasin"
+UPSTREAM_OF = BASE + "upstreamOf"
+DOWNSTREAM_OF = BASE + "downstreamOf"
+MONITORS = BASE + "monitors"
+INFLOW_TO = BASE + "inflowTo"
+OUTFLOW_FROM = BASE + "outflowFrom"
+
+EVIDENCE_TYPE = BASE + "evidenceType"
+EVIDENCE_METHOD = BASE + "evidenceMethod"
+SOURCE_CHECKSUM = BASE + "sourceChecksum"
+SOURCE_VERSION = BASE + "sourceVersion"
+VALID_FROM = BASE + "validFrom"
+VALID_TO = BASE + "validTo"
+
+ENTITY_CLASS_BY_TYPE.update({
+    "water_management_basin": WATER_MANAGEMENT_BASIN,
+    "river_reach": RIVER_REACH,
+    "catchment": CATCHMENT,
+})
+
+PREDICATE_BY_NAME.update({
+    "WITHIN_BASIN": WITHIN_BASIN,
+    "UPSTREAM_OF": UPSTREAM_OF,
+    "DOWNSTREAM_OF": DOWNSTREAM_OF,
+    "MONITORS": MONITORS,
+    "INFLOW_TO": INFLOW_TO,
+    "OUTFLOW_FROM": OUTFLOW_FROM,
+})
