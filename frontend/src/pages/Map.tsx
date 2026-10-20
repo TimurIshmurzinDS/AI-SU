@@ -40,6 +40,16 @@ import { ForecastLegend } from "../features/map/ForecastLegend";
 import { ForecastRasterLayer } from "../features/map/ForecastRasterLayer";
 import { WindParticleLayer, type WindVector } from "../features/map/WindParticleLayer";
 import { AskAiSu } from "../features/map/AskAiSu";
+import { OperationalLayerRail } from "../features/map/OperationalLayerRail";
+import {
+  buildOperationalLayerGroups,
+  type OperationalLayerId,
+} from "../features/map/operationalLayers";
+import { basinVisual } from "../features/map/basinVisuals";
+import {
+  semanticFeatureSymbol,
+  semanticSymbolHtml,
+} from "../features/map/semanticSymbols";
 import { buildWaterAgentContext } from "../features/map/agentContext";
 import {
   createMapWorkbenchState,
@@ -47,7 +57,11 @@ import {
   mapWorkbenchReducer,
   selectedRun,
 } from "../features/map/state";
-import { selectRenderableFeatures, type ViewportBounds } from "../features/map/renderBudget";
+import {
+  buildDisplayItems,
+  selectRenderableFeatures,
+  type ViewportBounds,
+} from "../features/map/renderBudget";
 
 import "./Map.css";
 
@@ -61,6 +75,8 @@ const COUNTRY_MASK_PANE = "energy-country-mask";
 const QGIS_PANE = "energy-qgis";
 const REFERENCE_HYDRO_PANE = "energy-reference-hydro";
 const BASIN_BORDER_PANE = "energy-basin-border";
+const REGION_BORDER_PANE = "energy-region-border";
+const BASIN_LABEL_PANE = "energy-basin-label";
 const ENERGY_NETWORK_PANE = "energy-network";
 const APP_GEOMETRIES_PANE = "energy-app-geometries";
 const APP_GEOMETRY_HIT_PANE = "energy-app-geometry-hit";
@@ -143,22 +159,6 @@ function relationLabel(relationType: string, copy: MapCopy) {
 
 function categoryMeta(category: string) {
   return CATEGORY_META[category as MapCategory] ?? CATEGORY_META.other;
-}
-
-function markerStyle(
-  feature: MapFeature,
-  selectedMarker = false
-): L.CircleMarkerOptions {
-  const meta = categoryMeta(feature.category);
-
-  return {
-    pane: APP_MARKERS_PANE,
-    radius: selectedMarker ? 12 : 7,
-    color: selectedMarker ? "#111827" : meta.color,
-    weight: selectedMarker ? 4 : 2,
-    fillColor: meta.color,
-    fillOpacity: selectedMarker ? 1 : 0.82,
-  };
 }
 
 function featureTooltip(feature: MapFeature, copy: MapCopy) {
@@ -251,9 +251,7 @@ export default function MapPage() {
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
   const applicationGeometryLayerRef = useRef<L.LayerGroup | null>(null);
   const physicalLayerRef = useRef<L.GeoJSON | null>(null);
-  const selectedMarkerLayerRef = useRef<L.CircleMarker | null>(null);
   const basinBoundsRef = useRef<L.LatLngBounds | null>(null);
-  const markersRef = useRef<Map<string, L.CircleMarker>>(new Map());
   const windLayerRef = useRef<WindParticleLayer | null>(null);
   const [forecastState, forecastDispatch] = useReducer(
     mapWorkbenchReducer,
@@ -263,6 +261,7 @@ export default function MapPage() {
 
   const [features, setFeatures] = useState<MapFeature[]>([]);
   const [viewportBounds, setViewportBounds] = useState<ViewportBounds>([46.5, 40.5, 87.5, 55.8]);
+  const [mapZoom, setMapZoom] = useState(5);
   const publishedSnapshot = useRef<string | null>(null);
   const [networkLinks, setNetworkLinks] = useState<MapNetworkLink[]>([]);
   const [relationInventory, setRelationInventory] = useState<MapEvidenceRelation[]>([]);
@@ -318,11 +317,11 @@ export default function MapPage() {
   const [qgisVersion, setQgisVersion] =
     useState("1.3.0");
 
-  const [basinBoundary, setBasinBoundary] =
-    useState<GeoJSON.FeatureCollection | null>(null);
   const [nationalBasins, setNationalBasins] = useState<GeoJSON.FeatureCollection | null>(null);
+  const [regionBoundaries, setRegionBoundaries] = useState<GeoJSON.FeatureCollection | null>(null);
   const [selectedBasinId, setSelectedBasinId] = useState<string | null>(null);
   const [basinBorderEnabled, setBasinBorderEnabled] = useState(true);
+  const [regionBoundariesEnabled, setRegionBoundariesEnabled] = useState(false);
   const [basinBorderError, setBasinBorderError] = useState("");
   const [referenceHydrography, setReferenceHydrography] = useState<GeoJSON.FeatureCollection | null>(null);
   const [referenceHydroEnabled, setReferenceHydroEnabled] = useState(true);
@@ -343,6 +342,9 @@ export default function MapPage() {
   const [satelliteDate, setSatelliteDate] = useState(new Date().toISOString().slice(0, 10));
   const [satelliteLoading, setSatelliteLoading] = useState(false);
   const [satelliteError, setSatelliteError] = useState("");
+  const [satelliteLayerEnabled, setSatelliteLayerEnabled] = useState(Boolean(
+    searchParams.get("satellite_product") ?? searchParams.get("eo_artifact"),
+  ));
 
   useEffect(() => {
     let active = true;
@@ -487,21 +489,21 @@ export default function MapPage() {
 
   useEffect(() => {
     let active = true;
-    mapApi.basinBoundary()
-      .then((boundary) => {
-        if (active) setBasinBoundary(boundary);
-      })
+    mapApi.basinBoundaries()
+      .then((collection) => { if (active) setNationalBasins(collection); })
       .catch(() => {
-        if (active) setBasinBorderError(copy.basinError);
+        if (!active) return;
+        setNationalBasins(null);
+        setBasinBorderError(copy.basinError);
       });
     return () => { active = false; };
   }, [copy.basinError]);
 
   useEffect(() => {
     let active = true;
-    mapApi.basinBoundaries()
-      .then((collection) => { if (active) setNationalBasins(collection); })
-      .catch(() => { if (active) setNationalBasins(null); });
+    mapApi.regionBoundaries()
+      .then((collection) => { if (active) setRegionBoundaries(collection); })
+      .catch(() => { if (active) setRegionBoundaries(null); });
     return () => { active = false; };
   }, []);
 
@@ -580,6 +582,7 @@ export default function MapPage() {
       if (!active) return;
       setSatelliteCatalogue(catalogue);
       setSelectedSatelliteProduct((current) => {
+        if (!satelliteLayerEnabled) return null;
         if (current && catalogue.items.some((item) => item.product_id === current)) {
           return current;
         }
@@ -593,27 +596,7 @@ export default function MapPage() {
       if (active) setSatelliteLoading(false);
     });
     return () => { active = false; };
-  }, [selectedCanonicalId, satelliteDate]);
-
-  useEffect(() => {
-    selectedMarkerLayerRef.current?.remove();
-    selectedMarkerLayerRef.current = null;
-    const map = mapRef.current;
-    if (!map || !selected) return;
-    selectedMarkerLayerRef.current = L.circleMarker(
-      [selected.lat, selected.lon],
-      {
-        ...markerStyle(selected, true),
-        pane: SELECTED_GEOMETRY_PANE,
-        radius: 13,
-        interactive: false,
-      }
-    ).addTo(map);
-    return () => {
-      selectedMarkerLayerRef.current?.remove();
-      selectedMarkerLayerRef.current = null;
-    };
-  }, [selected]);
+  }, [selectedCanonicalId, satelliteDate, satelliteLayerEnabled]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -637,10 +620,19 @@ export default function MapPage() {
       const layer = L.geoJSON(representation.geometry as GeoJSON.GeoJsonObject, {
         pane: SELECTED_GEOMETRY_PANE,
         interactive: false,
-        pointToLayer: (_feature, latlng) => L.circleMarker(latlng, {
-          pane: SELECTED_GEOMETRY_PANE, radius: 13, color: "#111827", weight: 4,
-          fillColor: categoryMeta(selected.category).color, fillOpacity: 1,
-        }),
+        pointToLayer: (_feature, latlng) => {
+          const symbol = semanticFeatureSymbol(selected, true);
+          return L.marker(latlng, {
+            pane: SELECTED_GEOMETRY_PANE,
+            interactive: false,
+            icon: L.divIcon({
+              className: "ai-su-semantic-icon",
+              html: semanticSymbolHtml(symbol),
+              iconSize: symbol.size,
+              iconAnchor: symbol.anchor,
+            }),
+          });
+        },
         style: { color: "#f97316", weight: 5, opacity: 1,
           fillColor: "#fb923c", fillOpacity: .3 },
       }).addTo(mapRef.current);
@@ -677,6 +669,13 @@ export default function MapPage() {
     }),
     [visibleFeatures, activeCategories, viewportBounds, selectedId]
   );
+  const displayItems = useMemo(
+    () => buildDisplayItems(visibleFeatures, activeCategories, viewportBounds, mapZoom, {
+      maxPoints: 1_200,
+      selectedId,
+    }),
+    [visibleFeatures, activeCategories, viewportBounds, mapZoom, selectedId],
+  );
 
   const searchResults = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -712,14 +711,7 @@ export default function MapPage() {
       );
     }
 
-    for (const candidate of features) {
-      const marker = markersRef.current.get(candidate.id);
-      if (!marker) continue;
-      marker.setStyle(
-        markerStyle(candidate, candidate.id === feature.id)
-      );
-    }
-  }, [features]);
+  }, []);
 
   const focusRelation = useCallback((link: MapNetworkLink) => {
     setRiverInspector(null);
@@ -754,8 +746,10 @@ export default function MapPage() {
     // geometry can leak outside Kazakhstan. It is non-interactive and has a
     // transparent country-shaped hole, so in-country objects remain clickable.
     configurePane(map, COUNTRY_MASK_PANE, 800, "none");
-    configurePane(map, BASIN_BORDER_PANE, 390, "none");
+    configurePane(map, REGION_BORDER_PANE, 380, "none");
+    configurePane(map, BASIN_BORDER_PANE, 390);
     configurePane(map, REFERENCE_HYDRO_PANE, 400, "none");
+    configurePane(map, BASIN_LABEL_PANE, 455, "none");
     configurePane(map, "energy-eo-derived", 370);
     configurePane(map, "energy-forecast", 365, "none");
     configurePane(map, HYBRID_LABELS_PANE, 350, "none");
@@ -802,8 +796,9 @@ export default function MapPage() {
         bounds.getEast(),
         bounds.getNorth(),
       ]);
+      setMapZoom(map.getZoom());
     };
-    map.on("moveend", publishViewport);
+    map.on("moveend zoomend", publishViewport);
     publishViewport();
 
     const layer = L.layerGroup().addTo(map);
@@ -840,21 +835,18 @@ export default function MapPage() {
         // maxBounds still prevents navigation outside Kazakhstan when the
         // static mask asset is temporarily unavailable.
       });
-    const markerRegistry = markersRef.current;
-
     mapRef.current = map;
     markerLayerRef.current = layer;
     applicationGeometryLayerRef.current = geometryLayer;
 
     return () => {
       active = false;
-      map.off("moveend", publishViewport);
+      map.off("moveend zoomend", publishViewport);
       countryMaskLayer?.remove();
       map.remove();
       mapRef.current = null;
       markerLayerRef.current = null;
       applicationGeometryLayerRef.current = null;
-      markerRegistry.clear();
     };
   }, []);
 
@@ -947,52 +939,79 @@ export default function MapPage() {
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !basinBorderEnabled || !basinBoundary) return;
-
-    const halo = L.geoJSON(basinBoundary, {
-      pane: BASIN_BORDER_PANE,
-      interactive: false,
-      style: { color: "#0f172a", weight: 6, opacity: 0.9, fill: false },
-    }).addTo(map);
-    const outline = L.geoJSON(basinBoundary, {
-      pane: BASIN_BORDER_PANE,
-      interactive: false,
-      style: { color: "#67e8f9", weight: 3, opacity: 1, fill: false },
-    }).addTo(map);
-    basinBoundsRef.current = outline.getBounds();
-
-    return () => {
-      basinBoundsRef.current = null;
-      outline.remove();
-      halo.remove();
-    };
-  }, [basinBoundary, basinBorderEnabled]);
-
-  useEffect(() => {
-    const map = mapRef.current;
     if (!map || !nationalBasins || !basinBorderEnabled) return;
+    const labels = L.layerGroup().addTo(map);
     const layer = L.geoJSON(nationalBasins, {
       pane: BASIN_BORDER_PANE,
-      style: (feature) => ({
-        color: feature?.properties?.basin_id === selectedBasinId ? "#f59e0b" : "#67e8f9",
-        weight: feature?.properties?.basin_id === selectedBasinId ? 4 : 1.8,
-        opacity: 1,
-        fillColor: "#0891b2",
-        fillOpacity: feature?.properties?.basin_id === selectedBasinId ? .2 : .06,
-      }),
+      interactive: true,
+      bubblingMouseEvents: false,
+      style: (feature) => {
+        const id = String(feature?.properties?.basin_id ?? "");
+        const visual = basinVisual(id, id === selectedBasinId);
+        return {
+          className: `ai-su-basin-boundary basin-${id.toLowerCase().replaceAll("_", "-")}`,
+          color: visual.color,
+          weight: visual.weight,
+          opacity: visual.opacity,
+          fillColor: visual.fillColor,
+          fillOpacity: visual.fillOpacity,
+        };
+      },
       onEachFeature: (feature, featureLayer) => {
         const properties = feature.properties ?? {};
-        featureLayer.bindTooltip(String(properties.name ?? properties.basin_id ?? "Бассейн"), { sticky: true });
+        const id = String(properties.basin_id ?? "");
+        const visual = basinVisual(id, id === selectedBasinId);
+        const bounds = (featureLayer as L.Polygon).getBounds();
+        featureLayer.bindTooltip(visual.label, { sticky: true, pane: APP_TOOLTIPS_PANE });
+        if (bounds.isValid()) {
+          L.marker(bounds.getCenter(), {
+            pane: BASIN_LABEL_PANE,
+            interactive: false,
+            icon: L.divIcon({
+              className: "ai-su-basin-label-wrap",
+              html: `<span class="ai-su-basin-label" style="--basin-color:${visual.color}">${visual.shortLabel}</span>`,
+              iconSize: [150, 32],
+              iconAnchor: [75, 16],
+            }),
+          }).addTo(labels);
+        }
         featureLayer.on("click", (event) => {
           L.DomEvent.stopPropagation(event);
-          setSelectedBasinId(String(properties.basin_id));
-          const bounds = (featureLayer as L.Polygon).getBounds();
+          setSelectedBasinId(id);
           if (bounds.isValid()) map.fitBounds(bounds.pad(.08), { maxZoom: 8 });
         });
       },
     }).addTo(map);
-    return () => { layer.remove(); };
+    basinBoundsRef.current = layer.getBounds();
+    return () => {
+      basinBoundsRef.current = null;
+      labels.remove();
+      layer.remove();
+    };
   }, [basinBorderEnabled, nationalBasins, selectedBasinId]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !regionBoundariesEnabled || !regionBoundaries) return;
+    const renderer = L.svg({ padding: 0.25, pane: REGION_BORDER_PANE }).addTo(map);
+    const layer = L.geoJSON(regionBoundaries, {
+      pane: REGION_BORDER_PANE,
+      interactive: false,
+      style: {
+        className: "ai-su-region-boundary",
+        color: "#64748b",
+        weight: 1.1,
+        opacity: 0.72,
+        fill: false,
+        dashArray: "5 5",
+        renderer,
+      },
+    }).addTo(map);
+    return () => {
+      layer.remove();
+      renderer.remove();
+    };
+  }, [regionBoundaries, regionBoundariesEnabled]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1246,46 +1265,68 @@ export default function MapPage() {
     if (!map || !layer) return;
 
     layer.clearLayers();
-    markersRef.current.clear();
 
-    for (const feature of renderableFeatures) {
-      const select = (event: L.LeafletMouseEvent) => {
-        L.DomEvent.stopPropagation(event);
-        focusFeature(feature);
-      };
-      L.circleMarker([feature.lat, feature.lon], {
-        pane: APP_MARKERS_PANE,
-        radius: 15,
-        stroke: false,
-        fill: true,
-        fillOpacity: .001,
-        interactive: true,
-        bubblingMouseEvents: false,
-      }).on("click", select).addTo(layer);
-
-      const marker = L.circleMarker(
-        [feature.lat, feature.lon],
-        {
-          ...markerStyle(feature, feature.id === selectedId),
-          interactive: true,
+    for (const item of displayItems) {
+      if (item.kind === "cluster") {
+        const symbol = semanticFeatureSymbol(
+          { category: item.category, geometry_type: "Point" },
+          false,
+        );
+        const clusterSymbol = { ...symbol, className: `${symbol.className} is-cluster` };
+        L.marker([item.lat, item.lon], {
+          pane: APP_MARKERS_PANE,
           bubblingMouseEvents: false,
-        }
-      );
-
-      marker
-        .bindTooltip(
-          featureTooltip(feature, copy),
-          {
+          icon: L.divIcon({
+            className: "ai-su-semantic-icon ai-su-cluster-icon",
+            html: semanticSymbolHtml(clusterSymbol, item.count),
+            iconSize: [44, 44],
+            iconAnchor: [22, 22],
+          }),
+        })
+          .bindTooltip(`${categoryLabel(item.category, copy)} · ${item.count}`, {
             direction: "top",
             pane: APP_TOOLTIPS_PANE,
-          }
-        )
-        .on("click", select)
-        .addTo(layer);
+          })
+          .on("click", (event) => {
+            L.DomEvent.stopPropagation(event);
+            const ids = new Set(item.featureIds);
+            const points = features
+              .filter((feature) => ids.has(feature.id))
+              .map((feature) => [feature.lat, feature.lon] as L.LatLngTuple);
+            const bounds = L.latLngBounds(points);
+            if (bounds.isValid()) map.fitBounds(bounds.pad(.35), { maxZoom: Math.max(8, map.getZoom() + 2) });
+          })
+          .addTo(layer);
+        continue;
+      }
 
-      markersRef.current.set(feature.id, marker);
+      const feature = item.feature;
+      const selectedFeature = feature.id === selectedId;
+      const symbol = semanticFeatureSymbol(feature, selectedFeature);
+      const marker = L.marker([feature.lat, feature.lon], {
+        pane: APP_MARKERS_PANE,
+        bubblingMouseEvents: false,
+        riseOnHover: true,
+        zIndexOffset: selectedFeature ? 1000 : 0,
+        icon: L.divIcon({
+          className: "ai-su-semantic-icon",
+          html: semanticSymbolHtml(symbol),
+          iconSize: symbol.size,
+          iconAnchor: symbol.anchor,
+        }),
+      });
+      marker
+        .bindTooltip(featureTooltip(feature, copy), {
+          direction: "top",
+          pane: APP_TOOLTIPS_PANE,
+        })
+        .on("click", (event) => {
+          L.DomEvent.stopPropagation(event);
+          focusFeature(feature);
+        })
+        .addTo(layer);
     }
-  }, [focusFeature, renderableFeatures, selectedId, copy]);
+  }, [copy, displayItems, features, focusFeature, selectedId]);
 
   useEffect(() => {
     if (!selected?.iri) return;
@@ -1318,6 +1359,44 @@ export default function MapPage() {
 
       return next;
     });
+  }
+
+  function setCategoryVisibility(categories: string[], enabled: boolean) {
+    setActiveCategories((current) => {
+      const next = new Set(current);
+      for (const category of categories) {
+        if (enabled) next.add(category);
+        else next.delete(category);
+      }
+      return next;
+    });
+  }
+
+  function toggleOperationalLayer(layerId: OperationalLayerId, enabled: boolean) {
+    if (layerId === "basins") setBasinBorderEnabled(enabled);
+    else if (layerId === "regions") setRegionBoundariesEnabled(enabled);
+    else if (layerId === "reference_hydrography") {
+      setReferenceHydroEnabled(enabled);
+      setCategoryVisibility(["river", "river_point"], enabled);
+    } else if (layerId === "reservoirs_lakes") {
+      setCategoryVisibility(["reservoir", "lake"], enabled);
+    } else if (layerId === "hpp") setCategoryVisibility(["hpp"], enabled);
+    else if (layerId === "gauges" || layerId === "observations") {
+      setCategoryVisibility(["station"], enabled);
+    } else if (layerId === "other_structures") setCategoryVisibility(["other"], enabled);
+    else if (layerId === "relations") setNetworkLinksEnabled(enabled);
+    else if (layerId === "satellite_products") {
+      setSatelliteLayerEnabled(enabled);
+      if (!enabled) setSelectedSatelliteProduct(null);
+      else if (satelliteCatalogue?.items.length) {
+        setSelectedSatelliteProduct(
+          selectSatelliteProductForTime(
+            satelliteCatalogue.items,
+            `${satelliteDate}T12:00:00Z`,
+          )?.product_id ?? satelliteCatalogue.items[0].product_id,
+        );
+      }
+    }
   }
 
   function selectAllCategories() {
@@ -1439,6 +1518,46 @@ export default function MapPage() {
     () => relationInventory.filter((link) => link.map_status === "RELATION_EXISTS_SPATIAL_RENDER_BLOCKED"),
     [relationInventory]
   );
+  const operationalLayerGroups = useMemo(() => {
+    const enabled = new Set<string>();
+    if (referenceHydroEnabled) enabled.add("reference_hydrography");
+    if (activeCategories.has("reservoir") || activeCategories.has("lake")) enabled.add("reservoirs_lakes");
+    if (activeCategories.has("hpp")) enabled.add("hpp");
+    if (activeCategories.has("station")) {
+      enabled.add("gauges");
+      enabled.add("observations");
+    }
+    if (activeCategories.has("other")) enabled.add("other_structures");
+    if (basinBorderEnabled) enabled.add("basins");
+    if (regionBoundariesEnabled) enabled.add("regions");
+    if (networkLinksEnabled) enabled.add("relations");
+    if (satelliteLayerEnabled) enabled.add("satellite_products");
+    return buildOperationalLayerGroups({
+      counts: categoryCounts,
+      enabled,
+      available: {
+        basins: (nationalBasins?.features?.length ?? 0) === 8,
+        regions: Boolean(regionBoundaries?.features?.length),
+        reference_hydrography: Boolean(referenceHydrography),
+        satellite_products: Boolean(satelliteCatalogue?.items.length),
+        relations: networkLinks.length > 0,
+        observations: (categoryCounts.station ?? 0) > 0,
+      },
+      blockers: {
+        basins: basinBorderError || "Границы бассейнов не загружены",
+        regions: "Границы областей не загружены",
+        reference_hydrography: "Референсная гидрография не загружена",
+        satellite_products: satelliteError || "Нет спутниковых продуктов для выбранной даты",
+        relations: "Нет подтверждённых связей для текущего набора данных",
+        observations: "Нет станций с доступными измерениями",
+      },
+      relationCount: visibleNetworkLinks.length,
+      satelliteCount: satelliteCatalogue?.items.length ?? 0,
+    });
+  }, [activeCategories, basinBorderEnabled, basinBorderError, categoryCounts, nationalBasins,
+    networkLinks.length, networkLinksEnabled, referenceHydroEnabled, referenceHydrography,
+    regionBoundaries, regionBoundariesEnabled, satelliteCatalogue, satelliteError,
+    satelliteLayerEnabled, visibleNetworkLinks.length]);
 
   const qgisMasterDisabled =
     qgisLoading
@@ -1594,11 +1713,11 @@ export default function MapPage() {
                 </div>
               </details>
             )}
-            <label className={basinBorderEnabled && basinBoundary ? "active" : ""}>
+            <label className={basinBorderEnabled && nationalBasins ? "active" : ""}>
               <input
                 type="checkbox"
-                checked={basinBorderEnabled && Boolean(basinBoundary)}
-                disabled={!basinBoundary}
+                checked={basinBorderEnabled && Boolean(nationalBasins)}
+                disabled={!nationalBasins}
                 onChange={(event) => setBasinBorderEnabled(event.target.checked)}
               />
               <i style={{ background: "#67e8f9" }} />
@@ -1618,8 +1737,8 @@ export default function MapPage() {
             </label>
             <button
               type="button"
-              className={basinBoundary && basinBorderEnabled ? "active" : ""}
-              disabled={!basinBoundary || !basinBorderEnabled}
+              className={nationalBasins && basinBorderEnabled ? "active" : ""}
+              disabled={!nationalBasins || !basinBorderEnabled}
               onClick={focusBasinBoundary}
             >
               {copy.showBasin}
@@ -1629,7 +1748,13 @@ export default function MapPage() {
         </details>
       </MapToolbar>
 
-      <div ref={workspaceRef} className="energy-map-workspace">
+      <div
+        ref={workspaceRef}
+        className={`energy-map-workspace ${
+          riverInspectorLoading || riverInspector || riverInspectorError || riverInspectorBlockers.length
+            || selectedRelation || selected ? "has-inspector" : ""
+        }`}
+      >
         <main className="energy-map-canvas">
           <button
             type="button"
@@ -1642,10 +1767,11 @@ export default function MapPage() {
           </button>
           <div className="energy-map-view-actions" aria-label={copy.viewControls}>
             <button type="button" onClick={focusVisibleFeatures} disabled={!visibleFeatures.length} title={copy.allObjectsTitle}>{copy.allObjects}</button>
-            <button type="button" onClick={focusBasinBoundary} disabled={!basinBoundary || !basinBorderEnabled} title={copy.basinTitle}>{copy.basin}</button>
+            <button type="button" onClick={focusBasinBoundary} disabled={!nationalBasins || !basinBorderEnabled} title={copy.basinTitle}>{copy.basin}</button>
             <button type="button" onClick={toggleMapFullscreen} title={mapFullscreen ? copy.exitFullscreen : copy.enterFullscreen}>{mapFullscreen ? copy.collapse : copy.fullscreen}</button>
           </div>
           <div id="map-layer-catalogue" className={`energy-map-gis-controls ${mobileLayersOpen ? "is-open" : ""}`}>
+            <OperationalLayerRail groups={operationalLayerGroups} onToggle={toggleOperationalLayer}>
             <div className="energy-map-gis-title">
               <div>
                 <span>GIS VIEW</span>
@@ -1723,6 +1849,11 @@ export default function MapPage() {
               </button>
             </div>
 
+            <details className="energy-map-advanced-sources">
+              <summary>
+                <span>Расширенные источники</span>
+                <small>WMS и служебные слои</small>
+              </summary>
             <section className="energy-map-qgis-panel">
               <div className="energy-map-qgis-status-row">
                 <div className="energy-map-qgis-identity">
@@ -1833,6 +1964,7 @@ export default function MapPage() {
                 </div>
               )}
             </section>
+            </details>
             <SatelliteProducts
               catalogue={satelliteCatalogue}
               activeProductId={selectedSatelliteProduct}
@@ -1844,6 +1976,7 @@ export default function MapPage() {
               onActivate={setSelectedSatelliteProduct}
             />
             <ForecastControls state={forecastState} dispatch={forecastDispatch} />
+            </OperationalLayerRail>
           </div>
 
           <div className="energy-map-coordinate-readout">

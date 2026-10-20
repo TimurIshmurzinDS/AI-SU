@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { buildOperationalLayerGroups } from "./operationalLayers.ts";
+
+const base = {
+  counts: { hpp: 12, station: 31, reservoir: 8, lake: 14, other: 4, river: 220, river_point: 500 },
+  enabled: new Set(["basins", "reference_hydrography", "hpp", "gauges"]),
+  available: {
+    basins: true,
+    regions: true,
+    reference_hydrography: true,
+    satellite_products: false,
+    relations: true,
+  },
+  blockers: { satellite_products: "Нет спутниковых продуктов для выбранной даты" },
+  relationCount: 19,
+  satelliteCount: 0,
+};
+
+test("operational catalogue is grouped by analyst task instead of provider", () => {
+  const groups = buildOperationalLayerGroups(base);
+
+  assert.deepEqual(groups.map(({ id }) => id), [
+    "water", "boundaries", "observations", "satellite", "relations",
+  ]);
+  assert.ok(groups.flatMap(({ layers }) => layers).some(({ id }) => id === "reference_hydrography"));
+  assert.ok(groups.flatMap(({ layers }) => layers).some(({ id }) => id === "basins"));
+  assert.ok(groups.flatMap(({ layers }) => layers).some(({ id }) => id === "regions"));
+  assert.ok(groups.every(({ title }) => !/QGIS|EO|STAC/i.test(title)));
+});
+
+test("layer counts and unavailable blockers are explicit", () => {
+  const layers = buildOperationalLayerGroups(base).flatMap(({ layers }) => layers);
+
+  assert.equal(layers.find(({ id }) => id === "hpp").count, 12);
+  assert.equal(layers.find(({ id }) => id === "gauges").count, 31);
+  assert.equal(layers.find(({ id }) => id === "reservoirs_lakes").count, 22);
+  const satellite = layers.find(({ id }) => id === "satellite_products");
+  assert.equal(satellite.available, false);
+  assert.match(satellite.blocker, /Нет спутниковых/);
+});
+
+test("availability disables a desired layer without erasing user intent", () => {
+  const groups = buildOperationalLayerGroups({
+    ...base,
+    enabled: new Set([...base.enabled, "satellite_products"]),
+  });
+  const satellite = groups.flatMap(({ layers }) => layers)
+    .find(({ id }) => id === "satellite_products");
+
+  assert.equal(satellite.enabled, false);
+  assert.equal(satellite.desiredEnabled, true);
+});
+

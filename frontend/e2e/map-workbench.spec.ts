@@ -14,6 +14,26 @@ const basinCollection = {
     geometry: { type: "Polygon", coordinates: [[[48 + index * 4, 43], [51 + index * 4, 43], [51 + index * 4, 48], [48 + index * 4, 48], [48 + index * 4, 43]]] },
   })),
 };
+const regionCollection = {
+  type: "FeatureCollection",
+  features: [{
+    type: "Feature", id: "KZ-ALA",
+    properties: { region_id: "KZ-ALA", name: "Алматинская область", boundary_level: "region" },
+    geometry: { type: "Polygon", coordinates: [[[74, 43], [80, 43], [80, 47], [74, 47], [74, 43]]] },
+  }],
+};
+const operationalFeatures = [
+  {
+    id: "hpp-1", label: "Капшагайская ГЭС", type: "HydropowerPlant", category: "hpp",
+    category_label: "ГЭС", lat: 43.88, lon: 77.08, source: "fixture", source_kind: "dwh",
+    dataset: "hpp", dataset_label: "ГЭС Казахстана", properties: [],
+  },
+  {
+    id: "station-1", label: "Гидропост Капшагай", type: "HydrologicalStation", category: "station",
+    category_label: "Гидропост", lat: 43.9, lon: 77.1, source: "fixture", source_kind: "dwh",
+    dataset: "gauges", dataset_label: "Гидропосты", properties: [],
+  },
+];
 
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/**", async (route) => {
@@ -26,7 +46,7 @@ test.beforeEach(async ({ page }) => {
       } });
     }
     if (path === "/api/analytics/map/features") {
-      return route.fulfill({ json: { data: { features: [], network_links: [], evidence_relation_inventory: [] } } });
+      return route.fulfill({ json: { data: { features: operationalFeatures, network_links: [], evidence_relation_inventory: [] } } });
     }
     if (path === "/api/analytics/map/reference-hydrography") {
       return route.fulfill({ json: { data: emptyCollection } });
@@ -36,6 +56,7 @@ test.beforeEach(async ({ page }) => {
     }
     if (path === "/api/gis/qgis/basin-boundary") return route.fulfill({ json: emptyCollection });
     if (path === "/api/gis/qgis/basins") return route.fulfill({ json: basinCollection });
+    if (path === "/api/gis/qgis/regions") return route.fulfill({ json: regionCollection });
     if (path === "/api/eo/products") {
       return route.fulfill({ json: { schema_version: 1, title: "Satellite products", items: [], total: 0, read_only: true } });
     }
@@ -97,8 +118,23 @@ test("balanced map shell keeps analyst terminology", async ({ page }) => {
   await expect(page.getByText("Debug / EO diagnostics", { exact: true })).toHaveCount(0);
   await expect(page.locator(".energy-map-canvas")).toBeVisible();
   await expect(page.locator(".energy-map-basin-grid button")).toHaveCount(8);
+  await expect(page.locator(".ai-su-basin-label")).toHaveCount(8);
+  await expect(page.locator(".ai-su-map-symbol.hpp")).toHaveCount(1);
+  await expect(page.locator(".ai-su-map-symbol.station")).toHaveCount(1);
+  await expect(page.locator(".operational-layer-rail")).toContainText("Водные ресурсы");
+  await expect(page.locator(".operational-layer-rail")).toContainText("Границы");
+  await expect(page.locator(".operational-layer-rail")).not.toContainText("EO");
   const columns = await page.locator(".energy-map-canvas").evaluate((node) => getComputedStyle(node).gridTemplateColumns);
   expect(columns).toMatch(/^330px /);
+});
+
+test("regional boundaries are an explicit operational layer", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/map");
+  const regions = page.getByRole("checkbox", { name: "Области Казахстана" });
+  await expect(regions).toBeVisible();
+  await regions.check();
+  await expect(page.locator(".ai-su-region-boundary")).toHaveCount(1);
 });
 
 
