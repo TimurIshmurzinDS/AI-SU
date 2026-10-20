@@ -1,6 +1,10 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+import os
+from pathlib import Path
+import subprocess
+import sys
 from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -12,6 +16,7 @@ from .runner import run_ingestion_cycle
 
 
 JOB_ID = "ai-energy-weekly-ingestion"
+FORECAST_JOB_ID = "ai-su-forecast-sync"
 _scheduler: BackgroundScheduler | None = None
 
 
@@ -110,6 +115,45 @@ def _persist_next() -> None:
     set_next_run(job.next_run_time if job else None)
 
 
+def _run_forecast_sync() -> None:
+    project_root = Path(__file__).resolve().parents[2]
+    parser_root = project_root / "AI-For-Energy-parser"
+    models = [
+        value.strip()
+        for value in os.getenv("FORECAST_SYNC_MODELS", "gfs,ifs,aifs,icon").split(",")
+        if value.strip()
+    ]
+    for model in models:
+        subprocess.run(
+            [sys.executable, "-m", "src.cli", "forecast-sync", "--model", model, "--apply"],
+            cwd=parser_root,
+            check=True,
+            timeout=int(os.getenv("FORECAST_SYNC_TIMEOUT_SECONDS", "3600")),
+        )
+
+
+def configure_forecast_scheduler(scheduler) -> bool:
+    existing = scheduler.get_job(FORECAST_JOB_ID)
+    if existing:
+        scheduler.remove_job(FORECAST_JOB_ID)
+    enabled = os.getenv("FORECAST_SYNC_ENABLED", "false").strip().lower() in {
+        "1", "true", "yes", "on"
+    }
+    if not enabled:
+        return False
+    interval_hours = max(1, min(int(os.getenv("FORECAST_SYNC_INTERVAL_HOURS", "6")), 24))
+    scheduler.add_job(
+        _run_forecast_sync,
+        trigger=IntervalTrigger(hours=interval_hours),
+        id=FORECAST_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=1800,
+    )
+    return True
+
+
 def reschedule_agent_scheduler() -> dict:
     global _scheduler
     ensure_schema()
@@ -141,6 +185,8 @@ def reschedule_agent_scheduler() -> dict:
             coalesce=True,
             misfire_grace_time=3600,
         )
+
+    configure_forecast_scheduler(_scheduler)
 
     _persist_next()
     return schedule_with_runtime()

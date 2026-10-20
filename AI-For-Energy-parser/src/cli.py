@@ -2610,5 +2610,11 @@ from src.cli_kazakhstan_water import register_kazakhstan_water_commands
 register_kazakhstan_water_commands(app)
 
 
+# Official weather-model discovery and bounded synchronization.
+from src.cli_forecast import register_forecast_commands
+
+register_forecast_commands(app)
+
+
 if __name__ == "__main__":
     app()
