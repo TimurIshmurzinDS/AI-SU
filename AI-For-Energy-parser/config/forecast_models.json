@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "variables": [
+    {"variable_id": "wind_10m", "label": "10 m wind", "kind": "vector", "units": "m s-1", "levels": ["10_m_above_ground"], "description": "Wind speed and direction derived from source U/V components."},
+    {"variable_id": "wind_pressure", "label": "Pressure-level wind", "kind": "vector", "units": "m s-1", "levels": ["pressure_500_hpa", "pressure_700_hpa", "pressure_850_hpa"]},
+    {"variable_id": "precipitation_rate", "label": "Precipitation rate", "kind": "scalar", "units": "kg m-2 s-1", "levels": ["surface"]},
+    {"variable_id": "precipitation_accumulation", "label": "Accumulated precipitation", "kind": "scalar", "units": "kg m-2", "levels": ["surface"], "accumulation": true},
+    {"variable_id": "air_temperature_2m", "label": "2 m air temperature", "kind": "scalar", "units": "K", "levels": ["2_m_above_ground"]},
+    {"variable_id": "soil_temperature", "label": "Soil temperature", "kind": "scalar", "units": "K", "levels": ["soil_0_10_cm", "soil_10_40_cm", "soil_40_100_cm", "soil_100_200_cm"]},
+    {"variable_id": "cloud_total", "label": "Total cloud cover", "kind": "scalar", "units": "%", "levels": ["entire_atmosphere"]},
+    {"variable_id": "cloud_low", "label": "Low cloud cover", "kind": "scalar", "units": "%", "levels": ["low_cloud_layer"]},
+    {"variable_id": "cloud_mid", "label": "Mid cloud cover", "kind": "scalar", "units": "%", "levels": ["middle_cloud_layer"]},
+    {"variable_id": "cloud_high", "label": "High cloud cover", "kind": "scalar", "units": "%", "levels": ["high_cloud_layer"]},
+    {"variable_id": "mean_sea_level_pressure", "label": "Mean sea-level pressure", "kind": "scalar", "units": "Pa", "levels": ["mean_sea_level"]},
+    {"variable_id": "relative_humidity", "label": "Relative humidity", "kind": "scalar", "units": "%", "levels": ["2_m_above_ground", "pressure_850_hpa"]},
+    {"variable_id": "snow_depth", "label": "Snow depth", "kind": "scalar", "units": "m", "levels": ["surface"]},
+    {"variable_id": "snow_accumulation", "label": "Snow accumulation", "kind": "scalar", "units": "kg m-2", "levels": ["surface"], "accumulation": true},
+    {"variable_id": "cape", "label": "Convective potential (CAPE)", "kind": "scalar", "units": "J kg-1", "levels": ["surface"], "description": "Convective potential; it is not evidence of observed lightning."},
+    {"variable_id": "lightning", "label": "Explicit lightning/thunder", "kind": "scalar", "units": "count m-2 s-1", "levels": ["surface"], "explicit_lightning": true},
+    {"variable_id": "cyclone_candidates", "label": "Cyclone candidates", "kind": "derived", "units": "1", "levels": ["mean_sea_level"], "description": "Derived model diagnostic, not an observed or officially named cyclone."}
+  ],
+  "models": [
+    {
+      "model_id": "gfs",
+      "label": "NOAA GFS 0.25°",
+      "provider": "NOAA",
+      "source_url": "https://www.nco.ncep.noaa.gov/pmb/products/gfs/",
+      "licence": "United States government public data; retain NOAA attribution.",
+      "cycles_utc": [0, 6, 12, 18],
+      "spatial_resolution_degrees": 0.25,
+      "lead_rules": {
+        "0": [{"start": 0, "end": 120, "step": 1}, {"start": 123, "end": 384, "step": 3}],
+        "6": [{"start": 0, "end": 120, "step": 1}, {"start": 123, "end": 384, "step": 3}],
+        "12": [{"start": 0, "end": 120, "step": 1}, {"start": 123, "end": 384, "step": 3}],
+        "18": [{"start": 0, "end": 120, "step": 1}, {"start": 123, "end": 384, "step": 3}]
+      },
+      "variables": ["wind_10m", "wind_pressure", "precipitation_rate", "precipitation_accumulation", "air_temperature_2m", "soil_temperature", "cloud_total", "cloud_low", "cloud_mid", "cloud_high", "mean_sea_level_pressure", "relative_humidity", "snow_depth", "snow_accumulation", "cape", "lightning", "cyclone_candidates"]
+    },
+    {
+      "model_id": "ifs",
+      "label": "ECMWF IFS Open",
+      "provider": "ECMWF",
+      "source_url": "https://data.ecmwf.int/forecasts/",
+      "licence": "ECMWF open-data licence and attribution requirements apply.",
+      "cycles_utc": [0, 6, 12, 18],
+      "spatial_resolution_degrees": 0.25,
+      "lead_rules": {
+        "0": [{"start": 0, "end": 144, "step": 3}, {"start": 150, "end": 240, "step": 6}],
+        "6": [{"start": 0, "end": 90, "step": 3}],
+        "12": [{"start": 0, "end": 144, "step": 3}, {"start": 150, "end": 240, "step": 6}],
+        "18": [{"start": 0, "end": 90, "step": 3}]
+      },
+      "variables": ["wind_10m", "wind_pressure", "precipitation_rate", "precipitation_accumulation", "air_temperature_2m", "soil_temperature", "cloud_total", "cloud_low", "cloud_mid", "cloud_high", "mean_sea_level_pressure", "relative_humidity", "snow_depth", "cape", "cyclone_candidates"]
+    },
+    {
+      "model_id": "aifs",
+      "label": "ECMWF AIFS Single",
+      "provider": "ECMWF",
+      "source_url": "https://data.ecmwf.int/forecasts/",
+      "licence": "ECMWF open-data licence and attribution requirements apply.",
+      "cycles_utc": [0, 6, 12, 18],
+      "spatial_resolution_degrees": 0.25,
+      "lead_rules": {
+        "0": [{"start": 0, "end": 360, "step": 6}],
+        "6": [{"start": 0, "end": 360, "step": 6}],
+        "12": [{"start": 0, "end": 360, "step": 6}],
+        "18": [{"start": 0, "end": 360, "step": 6}]
+      },
+      "variables": ["wind_10m", "wind_pressure", "precipitation_accumulation", "air_temperature_2m", "cloud_total", "mean_sea_level_pressure", "relative_humidity", "snow_depth", "cape", "cyclone_candidates"]
+    },
+    {
+      "model_id": "icon",
+      "label": "DWD ICON Global",
+      "provider": "DWD",
+      "source_url": "https://opendata.dwd.de/weather/nwp/icon/grib/",
+      "licence": "DWD Open Data terms and attribution requirements apply.",
+      "cycles_utc": [0, 6, 12, 18],
+      "spatial_resolution_degrees": 0.125,
+      "lead_rules": {
+        "0": [{"start": 0, "end": 78, "step": 1}, {"start": 81, "end": 180, "step": 3}],
+        "6": [{"start": 0, "end": 78, "step": 1}, {"start": 81, "end": 120, "step": 3}],
+        "12": [{"start": 0, "end": 78, "step": 1}, {"start": 81, "end": 180, "step": 3}],
+        "18": [{"start": 0, "end": 78, "step": 1}, {"start": 81, "end": 120, "step": 3}]
+      },
+      "variables": ["wind_10m", "wind_pressure", "precipitation_rate", "precipitation_accumulation", "air_temperature_2m", "soil_temperature", "cloud_total", "cloud_low", "cloud_mid", "cloud_high", "mean_sea_level_pressure", "relative_humidity", "snow_depth", "snow_accumulation", "cape", "lightning", "cyclone_candidates"]
+    }
+  ]
+}
