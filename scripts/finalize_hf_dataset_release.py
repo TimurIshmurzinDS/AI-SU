@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import shutil
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -25,6 +27,18 @@ def sha(path: Path) -> str:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--package", type=Path, default=ROOT / "release" / "staging" / "hf-dataset")
+    parser.add_argument(
+        "--asset-root", type=Path, default=ROOT,
+        help="Repository containing private/generated runtime assets (defaults to source root)",
+    )
+    args = parser.parse_args()
+    OUT = args.package.resolve()
+    SNAPSHOT = OUT / "deployment_snapshot"
+    SNAPSHOT_MANIFEST = SNAPSHOT / "ai-energy-deployment-snapshot.json"
+    MANIFEST = OUT / "manifest.json"
+    asset_root = args.asset_root.resolve()
     snapshot = json.loads(SNAPSHOT_MANIFEST.read_text(encoding="utf-8"))
     if snapshot.get("restore_verification") != "VERIFIED":
         raise SystemExit("Deployment snapshot restore is not VERIFIED.")
@@ -36,29 +50,35 @@ def main() -> None:
         "install_ubuntu.sh",
         "build_qgis_project.ps1",
         "build_qgis_project.sh",
+        "up.ps1",
+        "up.sh",
+        "down.ps1",
+        "down.sh",
+        "smoke_container_release.ps1",
+        "smoke_container_release.sh",
     )
     for name in script_names:
         target = SNAPSHOT / name
         shutil.copy2(ROOT / "scripts" / name, target)
 
     runtime_sources = {
-        ROOT / "qgis" / "data" / "generated": SNAPSHOT / "gis" / "qgis-data",
-        ROOT / "mapshape": SNAPSHOT / "gis" / "mapshape",
-        ROOT / "AI-For-Energy-parser" / "tessdata": SNAPSHOT / "ocr" / "tessdata",
-        ROOT / "data" / "derived_gis": SNAPSHOT / "runtime" / "data" / "derived_gis",
-        ROOT / "backend" / "data" / "processed" / "eo": (
+        asset_root / "qgis" / "data" / "generated": SNAPSHOT / "gis" / "qgis-data",
+        asset_root / "mapshape": SNAPSHOT / "gis" / "mapshape",
+        asset_root / "AI-For-Energy-parser" / "tessdata": SNAPSHOT / "ocr" / "tessdata",
+        asset_root / "data" / "derived_gis": SNAPSHOT / "runtime" / "data" / "derived_gis",
+        asset_root / "backend" / "data" / "processed" / "eo": (
             SNAPSHOT / "runtime" / "backend" / "data" / "processed" / "eo"
         ),
-        ROOT / "AI-For-Energy-parser" / "storage" / "canonical": (
+        asset_root / "AI-For-Energy-parser" / "storage" / "canonical": (
             SNAPSHOT / "runtime" / "AI-For-Energy-parser" / "storage" / "canonical"
         ),
-        ROOT / "AI-For-Energy-parser" / "storage" / "bronze" / "spatial_representations": (
+        asset_root / "AI-For-Energy-parser" / "storage" / "bronze" / "spatial_representations": (
             SNAPSHOT / "runtime" / "AI-For-Energy-parser" / "storage" / "bronze" / "spatial_representations"
         ),
-        ROOT / "AI-For-Energy-parser" / "storage" / "bronze" / "manifests": (
+        asset_root / "AI-For-Energy-parser" / "storage" / "bronze" / "manifests": (
             SNAPSHOT / "runtime" / "AI-For-Energy-parser" / "storage" / "bronze" / "manifests"
         ),
-        ROOT / "AI-For-Energy-parser" / "storage" / "bronze" / "derived" / "hydro_wave1": (
+        asset_root / "AI-For-Energy-parser" / "storage" / "bronze" / "derived" / "hydro_wave1": (
             SNAPSHOT / "runtime" / "AI-For-Energy-parser" / "storage" / "bronze" / "derived" / "hydro_wave1"
         ),
     }
@@ -69,24 +89,35 @@ def main() -> None:
             shutil.rmtree(target)
         shutil.copytree(source, target)
 
-    qgis_project_source = ROOT / "qgis" / "projects" / "energy_kz.qgz"
+    qgis_project_source = asset_root / "qgis" / "projects" / "energy_kz.qgz"
     if not qgis_project_source.is_file():
         raise SystemExit(f"Required QGIS project is missing: {qgis_project_source}")
     qgis_project_target = SNAPSHOT / "gis" / "energy_kz.qgz"
     qgis_project_target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(qgis_project_source, qgis_project_target)
 
-    graphdb_license_source = ROOT / "AI-For-Energy-parser" / "secrets" / "graphdb.license"
+    national_publication = (
+        asset_root / "AI-For-Energy-parser" / "storage" / "publications"
+        / "kazakhstan_water" / "basin_boundaries.geojson"
+    )
+    if not national_publication.is_file():
+        raise SystemExit(f"Eight-basin publication is missing: {national_publication}")
+    shutil.copy2(national_publication, SNAPSHOT / "gis" / "basin_boundaries.geojson")
+    admin_publication = national_publication.with_name("administrative_boundaries.geojson")
+    if admin_publication.is_file():
+        shutil.copy2(admin_publication, SNAPSHOT / "gis" / admin_publication.name)
+
+    graphdb_license_source = asset_root / "AI-For-Energy-parser" / "secrets" / "graphdb.license"
     if graphdb_license_source.is_file():
         graphdb_license_target = SNAPSHOT / "licenses" / "graphdb.license"
         graphdb_license_target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(graphdb_license_source, graphdb_license_target)
 
-    source_bundle = ROOT / "transfer" / "AI-For-Energy-source.zip"
+    source_bundle = asset_root / "transfer" / "AI-For-Energy-source.zip"
     if source_bundle.is_file():
         shutil.copy2(source_bundle, OUT / source_bundle.name)
 
-    snapshot["bundle_revision"] = "v2"
+    snapshot["bundle_revision"] = "v3-national-container"
     snapshot["bundle_finalized_at"] = datetime.now(timezone.utc).isoformat()
     snapshot["runtime_assets"] = {
         "qgis_generated_layers": len(list((SNAPSHOT / "gis" / "qgis-data").glob("*.geojson"))),
@@ -101,6 +132,8 @@ def main() -> None:
         ),
         "graphdb_license_in_private_bundle": graphdb_license_source.is_file(),
         "runtime_data_tree": "runtime/",
+        "national_basin_boundaries": "gis/basin_boundaries.geojson",
+        "container_launchers": ["up.ps1", "up.sh"],
     }
     snapshot["files"] = {
         relative: metadata
@@ -145,6 +178,18 @@ The private repository also carries `AI-For-Energy-source.zip`, generated from t
         "runtime_asset_verification": snapshot["runtime_asset_verification"],
         "qgis_generated_layers": snapshot["runtime_assets"]["qgis_generated_layers"],
         "ocr_languages": snapshot["runtime_assets"]["ocr_languages"],
+        "national_basin_coverage": "ALL_EIGHT_KAZAKHSTAN_WATER_BASINS",
+    }
+    manifest["portable_container"] = {
+        "source_revision": subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True,
+            capture_output=True, check=True,
+        ).stdout.strip(),
+        "application_image": "ai-su-app:local",
+        "profiles": ["core", "full"],
+        "dataset_repository": str(manifest.get("target") or ""),
+        "model_repository": "TimurIshmurzinDS/AI-Su-model-8b",
+        "private_env_in_dataset": False,
     }
     manifest["files"] = {}
     for path in sorted(OUT.rglob("*")):

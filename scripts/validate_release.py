@@ -14,6 +14,8 @@ from dotenv import dotenv_values
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED_FILES = (
     ".env.example",
+    ".env.container.example",
+    "Dockerfile",
     "README.md",
     "docker-compose.yml",
     "requirements-all.txt",
@@ -22,6 +24,11 @@ REQUIRED_FILES = (
     "scripts/bootstrap_ubuntu.sh",
     "scripts/install_windows.ps1",
     "scripts/install_ubuntu.sh",
+    "scripts/up.ps1",
+    "scripts/up.sh",
+    "scripts/down.ps1",
+    "scripts/down.sh",
+    "scripts/build_private_container_bundle.py",
     "scripts/start_ai_su_local.ps1",
     "scripts/start_ai_su_local.sh",
     "scripts/smoke_ai_su_local.py",
@@ -38,6 +45,8 @@ REQUIRED_FILES = (
     "backend/ai_su_local_api.py",
     "backend/weather/routes.py",
     "docs/forecast_sources.md",
+    "docs/container_deployment.md",
+    "docs/container_upgrade_and_recovery.md",
     "research/benchmarks/water_analyst_v1.jsonl",
     "frontend/package.json",
     "tests/smoke/test_container_release.py",
@@ -84,6 +93,14 @@ def main() -> None:
     template = dotenv_values(ROOT / ".env.example")
     missing_env = [key for key in REQUIRED_ENV_KEYS if key not in template]
     failures.extend(f"missing .env.example key: {key}" for key in missing_env)
+
+    container_template = dotenv_values(ROOT / ".env.container.example")
+    container_required = {
+        "APP_DB_PASSWORD", "DWH_DB_PASSWORD", "JWT_SECRET_KEY",
+        "CREDENTIAL_ENCRYPTION_KEY", "SNAPSHOT_ROOT",
+    }
+    for key in sorted(container_required - set(container_template)):
+        failures.append(f"missing .env.container.example key: {key}")
 
     tracked = git("ls-files").splitlines()
     forbidden: list[str] = []
@@ -139,6 +156,24 @@ def main() -> None:
     if container_smoke.returncode or container_smoke_report.get("status") != "DRY_RUN":
         failures.append("container smoke contract failed")
 
+    bundle_process = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "build_private_container_bundle.py"), "--dry-run"],
+        cwd=ROOT, text=True, capture_output=True,
+    )
+    try:
+        bundle_contract = json.loads(bundle_process.stdout)
+    except json.JSONDecodeError:
+        bundle_contract = {"visibility": "invalid"}
+    if bundle_process.returncode or bundle_contract.get("visibility") != "private":
+        failures.append("private container bundle contract failed")
+
+    deployment_doc = (ROOT / "docs" / "container_deployment.md").read_text(encoding="utf-8")
+    recovery_doc = (ROOT / "docs" / "container_upgrade_and_recovery.md").read_text(encoding="utf-8")
+    if "scripts/up.ps1" not in deployment_doc or "scripts/up.sh" not in deployment_doc:
+        failures.append("container documentation has no canonical one-command launchers")
+    if "--volumes" not in recovery_doc or "backup" not in recovery_doc.casefold():
+        failures.append("container recovery warnings are incomplete")
+
     report = {
         "status": "PASS" if not failures else "FAIL",
         "git_commit": git("rev-parse", "HEAD"),
@@ -150,6 +185,7 @@ def main() -> None:
         "clean_required": args.require_clean,
         "water_analyst_benchmark": water_benchmark,
         "container_smoke_contract": container_smoke_report,
+        "private_bundle_contract": bundle_contract,
         "failures": failures,
     }
     print(json.dumps(report, ensure_ascii=False, indent=2))

@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from dotenv import dotenv_values
-from huggingface_hub import HfApi
+from huggingface_hub import HfApi, get_token
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,6 +31,7 @@ def main() -> None:
         os.getenv("HF_TOKEN", "").strip()
         or str(env.get("HF_TOKEN") or "").strip()
         or str(env.get("Hugging_face_token") or "").strip()
+        or str(get_token() or "").strip()
     )
     if not token:
         raise SystemExit("HF token is not configured")

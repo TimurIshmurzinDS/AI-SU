@@ -1,12 +1,26 @@
-# AI-For-Energy
+# AI-SU
 
-AI-For-Energy (AI-Su) is an evidence-aware research and application platform for hydrology, water resources, and hydropower analysis in the Ile–Balkhash basin of Kazakhstan. It integrates heterogeneous source material into a PostgreSQL data warehouse, a semantic knowledge graph, a provenance-backed spatial registry, Earth-observation workflows, and an interactive analytical application.
+AI-SU is an evidence-aware operational platform for hydrology, water resources, and hydropower analysis across Kazakhstan and all eight water-management basins. It combines a national map, PostgreSQL data warehouse, semantic knowledge graph, source-backed river topology, forecast-model catalogue, Earth-observation workflows, and a bounded AI analyst.
 
 The language model is not an authoritative data source. Facts, identifiers, calculations, geometry, citations, and provenance come from read-only platform tools and deterministic layers. Claude can plan up to five bounded retrieval rounds across the approved DWH/KG catalogue; tool validation and provenance remain backend-enforced.
 
 - Project: [github.com/TimurIshmurzinDS/AI-For-Energy](https://github.com/TimurIshmurzinDS/AI-For-Energy)
 - Research model (not used by the application): [AI-Su-model-8b](https://huggingface.co/TimurIshmurzinDS/AI-Su-model-8b) — private v0.3.0 release
 - Dataset and deployment snapshot: [AI-Su-dataset](https://huggingface.co/datasets/TimurIshmurzinDS/AI-Su-dataset) — private release
+
+## Container quick start
+
+Supported hosts are Windows 10/11 with Docker Desktop and Ubuntu 22.04/24.04 with Docker Engine plus Compose v2. Copy `.env.container.example` to the ignored `.env`, replace every `CHANGE_ME` value, then run one command:
+
+```powershell
+.\scripts\up.ps1 -Profile core
+```
+
+```bash
+./scripts/up.sh --profile core
+```
+
+Use `full` to add GraphDB, QGIS and forecast synchronization; it requires an authorized GraphDB licence. The wrappers validate configuration and ports before mutation, build the application image, initialize or safely restore the stores, and wait for `http://127.0.0.1:8000/api/ready`. See [container deployment](docs/container_deployment.md) and [upgrade/recovery](docs/container_upgrade_and_recovery.md). Legacy host-level installers remain available for development and specialized GPU setups.
 
 ## Overview
 
@@ -21,7 +35,7 @@ The platform supports:
 - an evidence pipeline with Claude by default and an optional AI-Su Local evidence synthesizer;
 - dashboards, a Data Lake catalogue, a knowledge-graph viewer, an application map, analytics, and automation controls.
 
-The application scope is basin-first. National or global records may be retained as context or reference data, but they do not enter the application layer unless their basin membership or entity link is supported by evidence.
+The application scope is Kazakhstan-first and basin-aware. Global records may be retained as context or reference data, but they do not enter the application layer unless their country/basin membership or entity link is supported by evidence.
 
 ## Architecture
 

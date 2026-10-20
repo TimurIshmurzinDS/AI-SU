@@ -7,7 +7,7 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 
-from huggingface_hub import HfApi, hf_hub_download
+from huggingface_hub import HfApi, get_token, hf_hub_download
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -72,7 +72,12 @@ def main() -> int:
     repo_id = str(manifest["target"])
 
     env = read_local_env(PROJECT_ROOT / ".env")
-    token = os.getenv("HF_TOKEN") or env.get("HF_TOKEN") or env.get("Hugging_face_token")
+    token = (
+        os.getenv("HF_TOKEN")
+        or env.get("HF_TOKEN")
+        or env.get("Hugging_face_token")
+        or get_token()
+    )
     if not token:
         raise RuntimeError("Hugging Face token is not configured")
 

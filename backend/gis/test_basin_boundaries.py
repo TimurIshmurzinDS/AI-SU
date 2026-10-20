@@ -129,6 +129,26 @@ def test_basin_reader_rejects_unvalidated_publication(tmp_path, monkeypatch):
         basin_boundaries.basin_boundaries_feature_collection()
 
 
+def test_basin_reader_accepts_checksum_backed_source_published_geometry(tmp_path, monkeypatch):
+    source = tmp_path / "basins.geojson"
+    _write_basins(source)
+    payload = json.loads(source.read_text(encoding="utf-8"))
+    payload["metadata"].update({
+        "review_status": "SOURCE_PUBLISHED",
+        "derivation_method": "SOURCE_GEOJSON_NORMALIZATION",
+        "coverage": "ALL_EIGHT_KAZAKHSTAN_WATER_BASINS",
+        "publisher": "WaterBalance Kazakhstan",
+        "reviewers": [],
+    })
+    source.write_text(json.dumps(payload), encoding="utf-8")
+    monkeypatch.setenv("KZ_BASIN_BOUNDARIES_PATH", str(source))
+
+    result = basin_boundaries.basin_boundaries_feature_collection()
+
+    assert result["metadata"]["review_status"] == "SOURCE_PUBLISHED"
+    assert len(result["features"]) == 8
+
+
 def test_admin_publication_separates_country_and_current_region_ids(tmp_path, monkeypatch):
     source = tmp_path / "admin.geojson"
     _write_admin(source)

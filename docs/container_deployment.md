@@ -1,0 +1,73 @@
+# AI-SU container deployment
+
+The supported portable deployment is one application image plus persistent PostgreSQL, DWH, artifact, model-cache and optional GraphDB/QGIS services. It does not require host Python or Node dependencies.
+
+Canonical launchers: `scripts/up.ps1` on Windows and `scripts/up.sh` on Ubuntu.
+
+## Supported hosts
+
+- Windows 10/11 with current Docker Desktop using Linux containers and Compose v2.
+- Ubuntu 22.04/24.04 with Docker Engine and the Compose v2 plugin.
+- At least 16 GB RAM and 30 GB free space for source builds; private snapshots, forecast grids, EO artifacts and local model weights require additional capacity.
+
+## First start
+
+Copy `.env.container.example` to `.env`. Replace all four `CHANGE_ME` values. Keep `.env` private; it is ignored by Git and is never copied into an image layer.
+
+Windows:
+
+```powershell
+.\scripts\up.ps1 -Profile core
+```
+
+Ubuntu:
+
+```bash
+chmod +x scripts/*.sh
+./scripts/up.sh --profile core
+```
+
+`core` starts the application PostgreSQL database, hydrology DWH and AI-SU SPA/API. `full` additionally starts GraphDB, QGIS Server/gateway and forecast synchronization:
+
+```powershell
+.\scripts\up.ps1 -Profile full -SnapshotPath "D:\AI-SU data\deployment_snapshot"
+```
+
+```bash
+./scripts/up.sh --profile full --snapshot "/srv/AI-SU data/deployment_snapshot"
+```
+
+The full profile requires `GRAPHDB_LICENSE_PATH` to reference an authorized local licence. The snapshot directory must contain `ai-energy-deployment-snapshot.json`; every declared file is SHA-256 checked before a restore. Existing data is never replaced implicitly. An intentional replacement requires the explicit `bootstrap --restore` recovery flow after a backup.
+
+## Readiness and degraded states
+
+- `/api/health` proves the process is alive.
+- `/api/ready` requires application DB, DWH, current migrations and writable artifact directories.
+- `/api/ready/full` adds GraphDB and QGIS diagnostics. Optional failure returns `degraded` without falsifying core readiness.
+- A first start without a private snapshot initializes empty schemas and records the missing dataset as degraded; it does not crash-loop.
+
+The SPA is served at `http://127.0.0.1:8000`. Bind to a public interface only behind a TLS reverse proxy and after setting `ALLOWED_HOSTS`, `CORS_ORIGINS`, secure cookies, registration policy and firewall rules.
+
+## Ports and volumes
+
+Host ports are configurable in `.env`: `AI_SU_PORT`, `APP_DB_PORT`, `DWH_DB_PORT`, `GRAPHDB_PORT`, and `QGIS_PORT`. The launchers stop before startup when a required port is occupied by another project.
+
+Named volumes preserve application data, DWH, GraphDB, forecast/EO artifacts, tile cache and model cache. Normal shutdown is non-destructive:
+
+```powershell
+.\scripts\down.ps1
+```
+
+```bash
+./scripts/down.sh
+```
+
+## Private transfer bundle and Hugging Face
+
+The private bundle builder can include the owner-approved `.env`, source archive, separate dataset snapshot, separate model release and an optional already-built Docker image archive. It records only checksums and presence flags, never secret values:
+
+```powershell
+python scripts/build_private_container_bundle.py --env-file .env --dataset-package D:\private\AI-Su-dataset --model-release D:\private\AI-Su-model-8b-v0.3.0 --include-image
+```
+
+Model and data remain separate private Hugging Face repositories. Offline hosts can load `ai-su-app.docker.tar` with `docker load --input` and start with `-NoBuild`/`--no-build`.

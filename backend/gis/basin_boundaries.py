@@ -59,16 +59,29 @@ def _validated_metadata(payload: dict[str, Any]) -> dict[str, Any]:
         raise BoundaryPublicationError(
             f"Basin publication metadata is incomplete: {', '.join(missing)}"
         )
-    if metadata["review_status"] != "VALIDATED":
+    if (
+        metadata["derivation_method"] == "OFFICIAL_TEXT_DERIVED_GEOMETRY"
+        and metadata["review_status"] != "VALIDATED"
+    ):
         raise BoundaryPublicationError("Basin publication must be VALIDATED")
-    if metadata["derivation_method"] != "OFFICIAL_TEXT_DERIVED_GEOMETRY":
-        raise BoundaryPublicationError("Basin geometry derivation method is invalid")
+    official_text = (
+        metadata["review_status"] == "VALIDATED"
+        and metadata["derivation_method"] == "OFFICIAL_TEXT_DERIVED_GEOMETRY"
+    )
+    source_geometry = (
+        metadata["review_status"] == "SOURCE_PUBLISHED"
+        and metadata["derivation_method"] == "SOURCE_GEOJSON_NORMALIZATION"
+        and metadata.get("coverage") == "ALL_EIGHT_KAZAKHSTAN_WATER_BASINS"
+        and str(metadata.get("publisher") or "").strip()
+    )
+    if not official_text and not source_geometry:
+        raise BoundaryPublicationError("Basin publication validation status is unsupported")
     if metadata["crs"] != "EPSG:4326":
         raise BoundaryPublicationError("Basin publication must use EPSG:4326")
     reviewers = {
         str(value).strip() for value in metadata.get("reviewers", []) if str(value).strip()
     }
-    if len(reviewers) < 2:
+    if official_text and len(reviewers) < 2:
         raise BoundaryPublicationError("Basin publication requires two reviewers")
     return metadata
 

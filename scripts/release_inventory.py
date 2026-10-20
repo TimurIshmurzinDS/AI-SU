@@ -233,6 +233,28 @@ def main() -> None:
             "reason": "Untracked root-local auth/OpenAPI diagnostics removed before the detailed contract was received.",
             "estimated_bytes": 270669,
         },
+        "portable_container": {
+            "schema": "ai-su-portable-container-release/v1",
+            "source_revision": subprocess.run(
+                ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True,
+                capture_output=True, check=True,
+            ).stdout.strip(),
+            "source_dirty": bool(subprocess.run(
+                ["git", "status", "--porcelain"], cwd=ROOT, text=True,
+                capture_output=True, check=True,
+            ).stdout.strip()),
+            "application_image": "ai-su-app:local",
+            "base_images": ["node:22-bookworm-slim", "python:3.12-slim-bookworm"],
+            "service_images": [
+                "postgres:17-bookworm", "postgres:16-bookworm",
+                "ontotext/graphdb:11.4.3", "qgis/qgis-server:3.44.14-noble",
+                "nginx:1.27-alpine",
+            ],
+            "profiles": ["core", "full"],
+            "dataset_repository": "TimurIshmurzinDS/AI-Su-dataset",
+            "model_repository": "TimurIshmurzinDS/AI-Su-model-8b",
+            "private_env_in_public_release": False,
+        },
     }
     (OUT / "inventory.json").write_text(json.dumps(inventory, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
