@@ -5,12 +5,16 @@ bundle_root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 profile="core"
 dry_run=0
 live_data=0
+cloudflare=0
+public_domain="aisu.space"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --profile) profile="${2:-}"; shift 2 ;;
     --live-data) live_data=1; shift ;;
+    --cloudflare) cloudflare=1; shift ;;
+    --domain) public_domain="${2:-}"; shift 2 ;;
     --dry-run) dry_run=1; shift ;;
-    *) echo "Usage: ./start.sh [--profile core|full] [--live-data] [--dry-run]" >&2; exit 2 ;;
+    *) echo "Usage: ./start.sh [--profile core|full] [--live-data] [--cloudflare] [--domain HOST] [--dry-run]" >&2; exit 2 ;;
   esac
 done
 [[ "$profile" == "core" || "$profile" == "full" ]] || { echo "Profile must be core or full" >&2; exit 2; }
@@ -46,5 +50,6 @@ fi
 
 launch_args=(--profile "$profile" --env-file "$env_file" --snapshot "$snapshot_path" --no-build)
 (( live_data == 0 )) || launch_args+=(--live-data)
+(( cloudflare == 0 )) || launch_args+=(--cloudflare --domain "$public_domain")
 (( dry_run == 0 )) || launch_args+=(--dry-run)
 "$project_root/scripts/up.sh" "${launch_args[@]}"

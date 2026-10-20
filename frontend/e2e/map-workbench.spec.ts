@@ -202,6 +202,88 @@ test("national map owns the stage and keeps point assets out of the overview", a
   }
 });
 
+test("map annotations stay unboxed on a light operational surface", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/map");
+  await expect(page.locator(".ai-su-basin-label")).toHaveCount(8);
+  await expect(page.locator(".ai-su-country-mask")).toHaveCount(1);
+  await expect(page.locator(".ai-su-country-outline")).toHaveCount(1);
+
+  const appearance = await page.evaluate(() => {
+    const style = (selector: string) => getComputedStyle(document.querySelector(selector)!);
+    const pageStyle = style(".energy-map-page");
+    const label = style(".ai-su-basin-label");
+    const scale = style(".energy-map-scale-context");
+    const controls = style(".energy-map-gis-controls");
+    const canvas = style(".energy-map-canvas");
+    const outsideMask = style(".ai-su-country-mask");
+    const countryOutline = style(".ai-su-country-outline");
+    return {
+      outsideFill: pageStyle.getPropertyValue("--map-outside-fill").trim(),
+      canvasBackground: canvas.backgroundColor,
+      controlsBackground: controls.backgroundColor,
+      labelBackground: label.backgroundColor,
+      labelBorder: label.borderTopWidth,
+      labelShadow: label.boxShadow,
+      scaleBackground: scale.backgroundColor,
+      scaleBorder: scale.borderTopWidth,
+      scaleShadow: scale.boxShadow,
+      outsideMaskOpacity: outsideMask.fillOpacity,
+      countryOutlineWidth: countryOutline.strokeWidth,
+    };
+  });
+
+  expect(appearance.outsideFill).toBe("#eef3f2");
+  expect(appearance.canvasBackground).toBe("rgb(238, 243, 242)");
+  expect(appearance.controlsBackground).toBe("rgba(247, 250, 249, 0.96)");
+  expect(appearance.labelBackground).toBe("rgba(0, 0, 0, 0)");
+  expect(appearance.labelBorder).toBe("0px");
+  expect(appearance.labelShadow).toBe("none");
+  expect(appearance.scaleBackground).toBe("rgba(0, 0, 0, 0)");
+  expect(appearance.scaleBorder).toBe("0px");
+  expect(appearance.scaleShadow).toBe("none");
+  expect(appearance.outsideMaskOpacity).toBe("0.7");
+  expect(appearance.countryOutlineWidth).toBe("2.5px");
+  expect(
+    await page.locator(".energy-map-view-actions button").allTextContents(),
+  ).toEqual(["", "", ""]);
+});
+
+test("national summary reports complete hydrology coverage instead of the curated catalogue", async ({ page }) => {
+  await page.route("**/api/analytics/map/features/v2?*", (route) => route.fulfill({
+    json: { ok: true, data: {
+      ...emptyCollection,
+      count: 5_000,
+      matched_count: 74_721,
+      truncated: true,
+      metadata: {
+        query: {},
+        geometry_semantics: "INDIVIDUAL_REFERENCE_FEATURES",
+        source_geometry_unchanged: true,
+        selection_strategy: "HYDROLOGIC_IMPORTANCE",
+        renderable_candidate_count: 20_254,
+      },
+    } },
+  }));
+
+  await page.goto("/map");
+  const coverage = page.locator(".map-workbench__header dl > div")
+    .filter({ hasText: "Гидрография" });
+  await expect(coverage.locator("dd")).toHaveText("74721");
+});
+
+test("stale object endpoint does not print raw API errors over the map", async ({ page }) => {
+  await page.route("**/api/analytics/map/features?*", (route) => route.fulfill({
+    status: 404,
+    json: { detail: "Not Found" },
+  }));
+  await page.goto("/map");
+
+  await expect(page.locator(".ai-su-basin-label")).toHaveCount(8);
+  await expect(page.locator(".energy-map-error")).toHaveCount(0);
+  await expect(page.getByText("Not Found", { exact: true })).toHaveCount(0);
+});
+
 test("regional boundaries are an explicit operational layer", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/map");

@@ -66,3 +66,14 @@ def test_container_reads_national_gis_assets_from_the_verified_snapshot():
     assert environment["KZ_HYDROPOWER_PUBLICATION_PATH"].endswith(
         "/backend/resources/kazakhstan-national-hydropower.geojson"
     )
+
+
+def test_cloudflare_tunnel_is_outbound_only_and_waits_for_the_app():
+    service = compose()["services"]["cloudflared"]
+    assert service["profiles"] == ["cloudflare"]
+    assert service["image"] == "cloudflare/cloudflared:2026.10.0"
+    assert service["depends_on"]["app"]["condition"] == "service_healthy"
+    assert service["environment"]["TUNNEL_TOKEN"] == "${CLOUDFLARE_TUNNEL_TOKEN:-}"
+    assert service["command"] == ["tunnel", "--no-autoupdate", "run"]
+    assert "ports" not in service
+    assert service["networks"] == ["ai-su-internal"]

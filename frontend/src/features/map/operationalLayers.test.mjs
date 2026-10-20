@@ -14,6 +14,7 @@ const base = {
     relations: true,
   },
   blockers: { satellite_products: "Нет спутниковых продуктов для выбранной даты" },
+  referenceHydroCount: 74_721,
   relationCount: 19,
   satelliteCount: 0,
 };
@@ -36,6 +37,7 @@ test("layer counts and unavailable blockers are explicit", () => {
   assert.equal(layers.find(({ id }) => id === "hpp").count, 12);
   assert.equal(layers.find(({ id }) => id === "gauges").count, 31);
   assert.equal(layers.find(({ id }) => id === "reservoirs_lakes").count, 22);
+  assert.equal(layers.find(({ id }) => id === "reference_hydrography").count, 74_721);
   const satellite = layers.find(({ id }) => id === "satellite_products");
   assert.equal(satellite.available, false);
   assert.match(satellite.blocker, /Нет спутниковых/);

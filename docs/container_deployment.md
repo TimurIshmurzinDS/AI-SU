@@ -51,6 +51,36 @@ Forecast fields packaged in the snapshot remain readable offline. On a connected
 
 The `live-data` overlay applies the configured model-specific horizon and storage quota. It is deliberately not part of `core` or `full`, so an offline deployment does not repeatedly call external providers.
 
+## Publish `aisu.space` through Cloudflare Tunnel
+
+The Linux deployment can publish the loopback-only application through an outbound Cloudflare Tunnel. No application, database, GraphDB, or QGIS port needs to accept inbound Internet traffic.
+
+1. Add `aisu.space` to Cloudflare and delegate the domain nameservers to Cloudflare.
+2. In **Networking → Tunnels**, create a remotely managed tunnel.
+3. Add the public hostname `aisu.space` with service URL `http://app:8000`. Add `www.aisu.space` as a second hostname only if it should resolve separately.
+4. Copy only the tunnel token into the ignored private `.env`:
+
+   ```dotenv
+   AI_SU_PUBLIC_DOMAIN=aisu.space
+   CLOUDFLARE_TUNNEL_TOKEN=eyJ...
+   ```
+
+5. Start AI-SU and the tunnel together:
+
+   ```bash
+   ./scripts/up.sh --profile core --cloudflare
+   ```
+
+For the transferred private bundle, use the equivalent one-command launcher:
+
+```bash
+./start.sh --profile core --cloudflare
+```
+
+The launcher sets the production host, CORS, frontend URL, secure-cookie and registration settings for `aisu.space`. The token is supplied to the pinned `cloudflare/cloudflared` container through its documented `TUNNEL_TOKEN` environment variable and is not placed on its command line. Do not commit or print the token; anyone who has it can run the tunnel.
+
+Leave Cloudflare SSL/TLS mode on **Automatic** unless the zone has a separately validated reason to pin a mode. The tunnel route intentionally uses internal HTTP (`http://app:8000`) while visitors receive HTTPS at Cloudflare's edge. Enable **Always Use HTTPS** after the hostname is healthy. Do not expose host port 8000 publicly to make the tunnel work.
+
 ## Readiness and degraded states
 
 - `/api/health` proves the process is alive.
@@ -58,7 +88,7 @@ The `live-data` overlay applies the configured model-specific horizon and storag
 - `/api/ready/full` adds GraphDB and QGIS diagnostics. Optional failure returns `degraded` without falsifying core readiness.
 - A first start without a private snapshot initializes empty schemas and records the missing dataset as degraded; it does not crash-loop.
 
-The SPA is served at `http://127.0.0.1:8000`. Bind to a public interface only behind a TLS reverse proxy and after setting `ALLOWED_HOSTS`, `CORS_ORIGINS`, secure cookies, registration policy and firewall rules.
+The SPA is served at `http://127.0.0.1:8000`. Keep that loopback binding when using Cloudflare Tunnel. Bind to a public interface only behind a separately managed TLS reverse proxy and after setting `ALLOWED_HOSTS`, `CORS_ORIGINS`, secure cookies, registration policy and firewall rules.
 
 ## Ports and volumes
 

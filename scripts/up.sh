@@ -9,9 +9,11 @@ no_build=0
 pull_images=0
 dry_run=0
 live_data=0
+cloudflare=0
+public_domain="aisu.space"
 
 usage() {
-  echo "Usage: ./scripts/up.sh [--profile core|full] [--live-data] [--env-file FILE] [--snapshot DIR] [--no-build] [--pull] [--dry-run]"
+  echo "Usage: ./scripts/up.sh [--profile core|full] [--live-data] [--cloudflare] [--domain HOST] [--env-file FILE] [--snapshot DIR] [--no-build] [--pull] [--dry-run]"
 }
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -19,6 +21,8 @@ while [[ $# -gt 0 ]]; do
     --env-file) env_file="$2"; shift 2 ;;
     --snapshot) snapshot_path="$2"; shift 2 ;;
     --live-data) live_data=1; shift ;;
+    --cloudflare) cloudflare=1; shift ;;
+    --domain) public_domain="$2"; shift 2 ;;
     --no-build) no_build=1; shift ;;
     --pull) pull_images=1; shift ;;
     --dry-run) dry_run=1; shift ;;
@@ -37,6 +41,20 @@ for name in APP_DB_PASSWORD DWH_DB_PASSWORD JWT_SECRET_KEY CREDENTIAL_ENCRYPTION
   value="$(env_value "$name")"
   [[ -n "$value" && "$value" != *CHANGE_ME* ]] || { echo "$name is empty or still contains CHANGE_ME" >&2; exit 1; }
 done
+if (( cloudflare == 1 )); then
+  configured_domain="$(env_value AI_SU_PUBLIC_DOMAIN)"
+  [[ "$public_domain" != "aisu.space" || -z "$configured_domain" ]] || public_domain="$configured_domain"
+  [[ "$public_domain" =~ ^([A-Za-z0-9-]+\.)+[A-Za-z]{2,}$ ]] || { echo "Invalid public domain: $public_domain" >&2; exit 1; }
+  tunnel_token="$(env_value CLOUDFLARE_TUNNEL_TOKEN)"
+  [[ -n "$tunnel_token" && "$tunnel_token" != *CHANGE_ME* ]] || { echo "CLOUDFLARE_TUNNEL_TOKEN is required with --cloudflare" >&2; exit 1; }
+  export CLOUDFLARE_TUNNEL_TOKEN="$tunnel_token"
+  export ALLOWED_HOSTS="$public_domain,www.$public_domain,localhost,127.0.0.1"
+  export CORS_ORIGINS="https://$public_domain,https://www.$public_domain"
+  export FRONTEND_URL="https://$public_domain"
+  export SESSION_COOKIE_SECURE="true"
+  export REGISTRATION_ENABLED="false"
+  export PASSWORD_RESET_DEV_MODE="false"
+fi
 
 if [[ -n "$snapshot_path" ]]; then
   snapshot_path="$(cd "$snapshot_path" && pwd -P)"
@@ -55,6 +73,7 @@ command -v docker >/dev/null 2>&1 || { echo "Docker is required" >&2; exit 1; }
 (( dry_run == 1 )) || docker compose version >/dev/null
 compose_args=(docker compose --project-directory "$project_root" --env-file "$env_file" --profile "$profile")
 (( live_data == 0 )) || compose_args+=(--profile live-data)
+(( cloudflare == 0 )) || compose_args+=(--profile cloudflare)
 running_app=""
 if (( dry_run == 0 )); then
   running_app="$("${compose_args[@]}" ps --status running --quiet app 2>/dev/null | head -n 1)"
@@ -94,6 +113,7 @@ ready_url="http://127.0.0.1:$app_port/api/ready"
 for _attempt in $(seq 1 90); do
   if curl --fail --silent --show-error --max-time 3 "$ready_url" >/dev/null 2>&1; then
     echo "AI-SU is ready: http://127.0.0.1:$app_port"
+    (( cloudflare == 0 )) || echo "Cloudflare Tunnel target: https://$public_domain"
     exit 0
   fi
   sleep 2

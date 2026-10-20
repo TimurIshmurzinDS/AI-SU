@@ -33,6 +33,7 @@ export interface OperationalLayerGroup {
 
 export interface OperationalLayerInput {
   counts: Partial<Record<MapFeature["category"], number>>;
+  referenceHydroCount?: number;
   enabled: ReadonlySet<string>;
   available: Partial<Record<OperationalLayerId, boolean>>;
   blockers?: Partial<Record<OperationalLayerId, string>>;
@@ -74,7 +75,10 @@ const groupTitles: Record<OperationalLayerGroup["id"], string> = {
 };
 
 function countFor(id: OperationalLayerId, input: OperationalLayerInput) {
-  if (id === "reference_hydrography") return (input.counts.river ?? 0) + (input.counts.river_point ?? 0);
+  if (id === "reference_hydrography") {
+    return input.referenceHydroCount
+      ?? (input.counts.river ?? 0) + (input.counts.river_point ?? 0);
+  }
   if (id === "reservoirs_lakes") return (input.counts.reservoir ?? 0) + (input.counts.lake ?? 0);
   if (id === "hpp") return input.counts.hpp ?? 0;
   if (id === "gauges" || id === "observations") return input.counts.station ?? 0;

@@ -5,6 +5,11 @@ export const KAZAKHSTAN_BOUNDS: [[number, number], [number, number]] = [
   [56, 88],
 ];
 
+export const WORLD_MAP_BOUNDS: [[number, number], [number, number]] = [
+  [-85, -180],
+  [85, 180],
+];
+
 export function pointInKazakhstanBounds(lat: number, lon: number) {
   return lat >= KAZAKHSTAN_BOUNDS[0][0] && lat <= KAZAKHSTAN_BOUNDS[1][0]
     && lon >= KAZAKHSTAN_BOUNDS[0][1] && lon <= KAZAKHSTAN_BOUNDS[1][1];

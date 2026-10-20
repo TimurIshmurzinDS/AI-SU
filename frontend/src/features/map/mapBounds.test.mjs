@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { KAZAKHSTAN_BOUNDS, clampPointToKazakhstan, pointInKazakhstanBounds } from "./mapBounds.ts";
+import { KAZAKHSTAN_BOUNDS, WORLD_MAP_BOUNDS, clampPointToKazakhstan, pointInKazakhstanBounds } from "./mapBounds.ts";
 import { featureSymbol } from "./markers.ts";
 
 
 test("Kazakhstan bounds reject outside-country interaction and clamp the view", () => {
   assert.deepEqual(KAZAKHSTAN_BOUNDS, [[40, 46], [56, 88]]);
+  assert.deepEqual(WORLD_MAP_BOUNDS, [[-85, -180], [85, 180]]);
   assert.equal(pointInKazakhstanBounds(51.1, 71.4), true);
   assert.equal(pointInKazakhstanBounds(55.75, 37.61), false);
   assert.deepEqual(clampPointToKazakhstan(60, 100), [56, 88]);

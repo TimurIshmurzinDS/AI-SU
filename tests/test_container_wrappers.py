@@ -44,6 +44,18 @@ def test_live_data_is_an_explicit_overlay_on_core_or_full_profile():
     assert 'compose_args+=(--profile live-data)' in shell
 
 
+def test_linux_wrapper_can_publish_aisu_space_through_cloudflare_tunnel():
+    shell = _text("up.sh")
+    bundle = _text("bundle_start.sh")
+    for content in (shell, bundle):
+        assert "--cloudflare" in content
+    assert "CLOUDFLARE_TUNNEL_TOKEN" in shell
+    assert 'compose_args+=(--profile cloudflare)' in shell
+    assert 'public_domain="aisu.space"' in shell
+    assert 'CORS_ORIGINS="https://$public_domain,https://www.$public_domain"' in shell
+    assert 'ALLOWED_HOSTS="$public_domain,www.$public_domain,localhost,127.0.0.1"' in shell
+
+
 def test_down_is_nondestructive_by_default():
     for name in ("down.ps1", "down.sh"):
         content = _text(name)

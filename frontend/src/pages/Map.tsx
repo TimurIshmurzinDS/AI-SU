@@ -33,7 +33,11 @@ import {
 } from "../features/map/satelliteProducts";
 import { MapWorkbench } from "../features/map/MapWorkbench";
 import { MapToolbar } from "../features/map/MapToolbar";
-import { KAZAKHSTAN_BOUNDS } from "../features/map/mapBounds";
+import {
+  KAZAKHSTAN_BOUNDS,
+  WORLD_MAP_BOUNDS,
+  pointInKazakhstanBounds,
+} from "../features/map/mapBounds";
 import { ObjectInspector } from "../features/map/ObjectInspector";
 import type { InspectorBundle } from "../features/map/inspector";
 import { ForecastTimeline } from "../features/map/ForecastTimeline";
@@ -303,8 +307,8 @@ export default function MapPage() {
     new Set(["river", "river_point", "reservoir", "lake"])
   );
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [graphWarning, setGraphWarning] = useState("");
+  const [catalogUnavailable, setCatalogUnavailable] = useState(false);
 
   const [basemapV25, setBasemapV25] =
     useState<BasemapModeV25>("street");
@@ -422,6 +426,7 @@ export default function MapPage() {
     mapApi
       .features(7000, controller.signal)
       .then((response) => {
+        setCatalogUnavailable(false);
         setFeatures(response.data?.features ?? []);
         setNetworkLinks(response.data?.network_links ?? []);
         setRelationInventory(response.data?.evidence_relation_inventory ?? []);
@@ -429,13 +434,15 @@ export default function MapPage() {
           setGraphWarning(response.data.graph_error);
         }
       })
-      .catch((cause) => {
+      .catch(() => {
         if (controller.signal.aborted) return;
-        setError(
-          cause instanceof Error
-            ? cause.message
-            : copy.mapLoadError
-        );
+        // The basin and administrative publications remain useful when an
+        // optional object catalogue is unavailable. Raw transport errors do
+        // not belong above the operational map.
+        setFeatures([]);
+        setNetworkLinks([]);
+        setRelationInventory([]);
+        setCatalogUnavailable(true);
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
@@ -560,10 +567,9 @@ export default function MapPage() {
         .then((response) => {
           if (active) setReferenceHydrography(response.data);
         })
-        .catch((cause) => {
+        .catch(() => {
           if (!active || controller.signal.aborted) return;
           setReferenceHydrography(null);
-          setError(cause instanceof Error ? cause.message : copy.mapLoadError);
         });
     }, 160);
     return () => {
@@ -599,6 +605,7 @@ export default function MapPage() {
       : null);
 
   const resolveRiverAtPoint = useCallback(async (lat: number, lon: number) => {
+    if (!pointInKazakhstanBounds(lat, lon)) return;
     setRiverInspectorLoading(true);
     setRiverInspectorError("");
     setRiverInspectorBlockers([]);
@@ -847,16 +854,16 @@ export default function MapPage() {
     const map = L.map(mapContainerRef.current, {
       zoomControl: false,
       preferCanvas: true,
-      minZoom: 4,
-      maxBounds: L.latLngBounds(KAZAKHSTAN_BOUNDS),
-      maxBoundsViscosity: 1,
-    }).fitBounds(KAZAKHSTAN_BOUNDS, { animate: false });
+      minZoom: 2,
+      maxBounds: L.latLngBounds(WORLD_MAP_BOUNDS),
+      maxBoundsViscosity: .82,
+    }).fitBounds(L.latLngBounds(KAZAKHSTAN_BOUNDS).pad(.12), { animate: false });
 
     configurePane(map, BASEMAP_PANE, 200, "none");
     configurePane(map, QGIS_PANE, 300, "none");
-    // The inverse country mask must sit above every data/EO/QGIS pane so no
-    // geometry can leak outside Kazakhstan. It is non-interactive and has a
-    // transparent country-shaped hole, so in-country objects remain clickable.
+    // The translucent inverse mask leaves the surrounding world readable as
+    // geographic context while keeping Kazakhstan visually dominant. Its
+    // country-shaped hole preserves full-colour, clickable in-country data.
     configurePane(map, COUNTRY_MASK_PANE, 800, "none");
     configurePane(map, REGION_BORDER_PANE, 395);
     configurePane(map, WEATHER_OBSERVATION_PANE, 620);
@@ -916,6 +923,10 @@ export default function MapPage() {
 
     const layer = L.layerGroup().addTo(map);
     const geometryLayer = L.layerGroup().addTo(map);
+    const countryMaskRenderer = L.svg({
+      pane: COUNTRY_MASK_PANE,
+      padding: .5,
+    }).addTo(map);
     let countryMaskLayer: L.GeoJSON | null = null;
     let active = true;
     fetch("/data/kazakhstan-map-mask.geojson")
@@ -928,25 +939,32 @@ export default function MapPage() {
         countryMaskLayer = L.geoJSON(boundary, {
           pane: COUNTRY_MASK_PANE,
           interactive: false,
+          onEachFeature: (feature, featureLayer) => {
+            (featureLayer as L.Path).options.className =
+              feature?.properties?.role === "OUTSIDE_KAZAKHSTAN_MASK"
+                ? "ai-su-country-mask"
+                : "ai-su-country-outline";
+          },
           style: (feature) => feature?.properties?.role === "OUTSIDE_KAZAKHSTAN_MASK"
             ? {
               stroke: false,
               fill: true,
               fillColor: "var(--map-outside-fill)",
-              fillOpacity: 1,
+              fillOpacity: .7,
               fillRule: "evenodd",
+              renderer: countryMaskRenderer,
             }
             : {
               color: "var(--map-country-outline)",
-              weight: 1.4,
-              opacity: 0.9,
+              weight: 2.5,
+              opacity: .96,
               fill: false,
+              renderer: countryMaskRenderer,
             },
         }).addTo(map);
       })
       .catch(() => {
-        // maxBounds still prevents navigation outside Kazakhstan when the
-        // static mask asset is temporarily unavailable.
+        // The basemap remains usable if the static emphasis asset is missing.
       });
     mapRef.current = map;
     markerLayerRef.current = layer;
@@ -956,6 +974,7 @@ export default function MapPage() {
       active = false;
       map.off("moveend zoomend", publishViewport);
       countryMaskLayer?.remove();
+      countryMaskRenderer.remove();
       map.remove();
       mapRef.current = null;
       markerLayerRef.current = null;
@@ -1767,6 +1786,7 @@ export default function MapPage() {
     if (satelliteLayerEnabled) enabled.add("satellite_products");
     return buildOperationalLayerGroups({
       counts: categoryCounts,
+      referenceHydroCount: referenceHydrography?.matched_count,
       enabled,
       available: {
         basins: (nationalBasins?.features?.length ?? 0) === 8,
@@ -1808,15 +1828,26 @@ export default function MapPage() {
 
   return (
     <MapWorkbench counts={[
-      { label: copy.objects, value: features.length },
+      {
+        label: "Гидрография",
+        value: referenceHydrography?.matched_count ?? features.length,
+      },
       { label: "ГЭС", value: categoryCounts.hpp ?? 0 },
       { label: copy.gauges, value: categoryCounts.station ?? 0 },
       { label: copy.evidenceRelations, value: visibleNetworkLinks.length },
     ]}>
 
-      {error && <div className="energy-map-error">{error}</div>}
-
       {basinBorderError && <div className="energy-map-warning">{basinBorderError}</div>}
+
+      {catalogUnavailable && (
+        <div className="energy-map-warning" role="status">
+          {language === "ru"
+            ? "Каталог ГЭС и гидропостов временно недоступен. Национальная гидрография продолжает работать."
+            : language === "kk"
+              ? "СЭС және гидробекеттер каталогы уақытша қолжетімсіз. Ұлттық гидрография жұмысын жалғастырады."
+              : "The plant and gauge catalogue is temporarily unavailable. National hydrography remains available."}
+        </div>
+      )}
 
       {graphWarning && (
         <div className="energy-map-warning">
@@ -2003,9 +2034,19 @@ export default function MapPage() {
             {mobileLayersOpen ? "Закрыть слои" : "Слои"}
           </button>
           <div className="energy-map-view-actions" aria-label={copy.viewControls}>
-            <button type="button" onClick={focusVisibleFeatures} disabled={!visibleFeatures.length} title={copy.allObjectsTitle}>{copy.allObjects}</button>
-            <button type="button" onClick={focusBasinBoundary} disabled={!nationalBasins || !basinBorderEnabled} title={copy.basinTitle}>{copy.basin}</button>
-            <button type="button" onClick={toggleMapFullscreen} title={mapFullscreen ? copy.exitFullscreen : copy.enterFullscreen}>{mapFullscreen ? copy.collapse : copy.fullscreen}</button>
+            <button type="button" onClick={focusVisibleFeatures} disabled={!visibleFeatures.length} title={copy.allObjectsTitle} aria-label={copy.allObjectsTitle}>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M8 12h8" /></svg>
+            </button>
+            <button type="button" onClick={focusBasinBoundary} disabled={!nationalBasins || !basinBorderEnabled} title={copy.basinTitle} aria-label={copy.basinTitle}>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8c3-2 5 2 8 0s5-2 10 0M3 13c3-2 5 2 8 0s5-2 10 0M3 18c3-2 5 2 8 0s5-2 10 0" /></svg>
+            </button>
+            <button type="button" onClick={toggleMapFullscreen} title={mapFullscreen ? copy.exitFullscreen : copy.enterFullscreen} aria-label={mapFullscreen ? copy.exitFullscreen : copy.enterFullscreen}>
+              {mapFullscreen ? (
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /></svg>
+              ) : (
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></svg>
+              )}
+            </button>
           </div>
           <div className="energy-map-scale-context" data-testid="map-scale-context">
             <strong>{mapZoom < 7 ? "Национальный обзор" : "Региональный масштаб"}</strong>

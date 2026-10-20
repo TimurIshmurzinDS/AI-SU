@@ -133,7 +133,8 @@ test("degraded data keeps the workbench usable and explains the blocker", async 
   await page.waitForTimeout(500);
   expect(pageErrors).toEqual([]);
   await expect(page.locator(".leaflet-map")).toBeVisible();
-  await expect(page.locator(".energy-map-error")).toContainText("SOURCE_UNAVAILABLE");
+  await expect(page.locator(".energy-map-warning")).toContainText("Каталог ГЭС");
+  await expect(page.getByText("SOURCE_UNAVAILABLE", { exact: false })).toHaveCount(0);
 });
 
 test("reduced motion refuses timeline animation", async ({ page }) => {

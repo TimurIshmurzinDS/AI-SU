@@ -27,6 +27,19 @@ launcher loads `ai-su-app.docker.tar`, extracts the versioned source, attaches
 `AI-Su-dataset/deployment_snapshot`, and starts without rebuilding the app image.
 Open `http://127.0.0.1:8000` after readiness succeeds.
 
+To publish the Ubuntu host at `https://aisu.space`, first create a remotely
+managed Cloudflare Tunnel whose public hostname points to `http://app:8000`,
+place its token in this bundle's private `.env` as
+`CLOUDFLARE_TUNNEL_TOKEN`, then run:
+
+```bash
+./start.sh --profile core --cloudflare
+```
+
+The tunnel uses an outbound connection; do not expose port 8000 to the public
+Internet. This mode needs Internet access to Cloudflare and may pull the pinned
+`cloudflare/cloudflared` image on its first start.
+
 Before copying or first launch, an optional full integrity check is available on
 hosts with Python 3:
 

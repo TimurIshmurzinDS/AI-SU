@@ -1568,18 +1568,22 @@
 
 /* National map theme: the application theme also controls the map workbench. */
 .energy-map-page {
-  --map-outside-fill: #edf2f3;
+  --map-outside-fill: #eef3f2;
   --map-country-outline: #0f766e;
 }
 
 :root[data-theme="dark"] .energy-map-page {
-  --map-outside-fill: #071820;
-  --map-country-outline: #67e8f9;
+  --map-outside-fill: #eef3f2;
+  --map-country-outline: #0f766e;
 }
 
-:root[data-theme="light"] .energy-map-canvas,
-:root[data-theme="light"] .energy-map-workspace:fullscreen {
-  background: #e7eef0;
+.energy-map-page .energy-map-canvas,
+.energy-map-page .energy-map-workspace:fullscreen {
+  background: #eef3f2;
+}
+
+.energy-map-page .ai-su-country-outline {
+  filter: drop-shadow(0 1px 1px rgba(255, 255, 255, .95));
 }
 
 :root[data-theme="light"] .energy-map-gis-controls {
@@ -1652,18 +1656,21 @@
 }
 
 :root[data-theme="light"] .ai-su-basin-label {
-  padding: 4px 7px;
-  border: 1px solid color-mix(in srgb, var(--basin-color) 46%, #fff);
-  border-radius: 4px;
-  background: rgba(250, 252, 252, .82);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: #163743;
-  box-shadow: 0 3px 10px rgba(47, 67, 75, .12);
-  text-shadow: none;
+  box-shadow: none;
+  text-shadow: 0 1px 1px rgba(255,255,255,.98), 0 0 5px rgba(255,255,255,.92);
 }
 
 :root[data-theme="light"] .ai-su-basin-label.is-selected {
-  background: rgba(255, 255, 255, .96);
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: #0f2933;
+  box-shadow: none;
 }
 
 :root[data-theme="light"] .satellite-products,
@@ -1897,4 +1904,334 @@
   .energy-map-canvas > .forecast-timeline { right: 12px; bottom: 12px; left: 12px; grid-template-columns: auto 1fr; }
   .energy-map-canvas > .forecast-timeline time { grid-column: 1 / -1; text-align: right; }
   .energy-map-canvas > .forecast-legend { top: 106px; right: 12px; width: 180px; }
+}
+
+/* The operational map is intentionally light in both application themes.
+   Labels sit directly on the cartography; boxed annotations obscured too much
+   of the national overview and made the stage look like a table. */
+.energy-map-page .energy-map-gis-controls {
+  border-color: rgba(69, 96, 101, .18) !important;
+  background: rgba(247, 250, 249, .96) !important;
+  color: #203d43 !important;
+  box-shadow: 0 14px 34px rgba(54, 78, 82, .14) !important;
+}
+
+.energy-map-page .ai-su-basin-label,
+.energy-map-page .ai-su-basin-label.is-selected {
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: #173b43 !important;
+  box-shadow: none !important;
+  text-shadow: 0 1px 1px rgba(255,255,255,.98), 0 0 5px rgba(255,255,255,.94) !important;
+}
+
+.energy-map-page .energy-map-scale-context {
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: #173b43 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  text-shadow: 0 1px 1px rgba(255,255,255,.98), 0 0 6px rgba(255,255,255,.98);
+}
+
+.energy-map-page .energy-map-scale-context span {
+  color: #526b70 !important;
+}
+
+.energy-map-page .energy-map-view-actions {
+  width: 38px !important;
+  gap: 7px;
+}
+
+.energy-map-page .energy-map-view-actions button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0 !important;
+  border: 1px solid rgba(62, 91, 97, .16);
+  border-radius: 50% !important;
+  background: rgba(247, 250, 249, .82);
+  color: #31575f;
+  box-shadow: 0 4px 12px rgba(54, 78, 82, .12);
+}
+
+.energy-map-page .energy-map-view-actions button:hover:not(:disabled) {
+  border-color: rgba(15, 118, 110, .34);
+  background: rgba(235, 245, 242, .94);
+  color: #0f766e;
+}
+
+.energy-map-page .energy-map-view-actions svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* High-contrast control rail. The map remains light even when the surrounding
+   application uses its dark theme, so every control in this rail needs its own
+   light colour contract instead of inheriting the legacy night-map palette. */
+.energy-map-page .energy-map-gis-controls {
+  width: min(340px, calc(100% - 24px)) !important;
+  scrollbar-color: #9db2b0 transparent;
+}
+
+.energy-map-page .energy-map-gis-controls,
+.energy-map-page .energy-map-gis-controls button,
+.energy-map-page .energy-map-gis-controls summary,
+.energy-map-page .energy-map-gis-controls label,
+.energy-map-page .energy-map-gis-controls select,
+.energy-map-page .energy-map-gis-controls input {
+  color: #17383f;
+}
+
+.energy-map-page .energy-map-layer-panel-head,
+.energy-map-page .energy-map-presets,
+.energy-map-page .operational-layer-rail__header {
+  border-color: rgba(48, 78, 82, .16);
+}
+
+.energy-map-page .energy-map-layer-panel-head div > span,
+.energy-map-page .energy-map-presets > div:first-child small {
+  color: #0f766e;
+}
+
+.energy-map-page .energy-map-layer-panel-head strong,
+.energy-map-page .operational-layer-rail__header strong,
+.energy-map-page .energy-map-gis-title strong {
+  color: #15383f;
+}
+
+.energy-map-page .energy-map-layer-panel-head button {
+  border-color: rgba(48, 78, 82, .2);
+  background: rgba(232, 240, 238, .72);
+  color: #244a51;
+}
+
+.energy-map-page .energy-map-layer-panel-head button:hover {
+  border-color: rgba(15, 118, 110, .42);
+  background: #e3efec;
+  color: #0b655f;
+}
+
+.energy-map-page .energy-map-presets > div:first-child span,
+.energy-map-page .operational-layer-rail__header small,
+.energy-map-page .energy-map-gis-title span,
+.energy-map-page .energy-map-basin-catalogue > div:first-child span {
+  color: #536d72;
+  opacity: 1;
+}
+
+.energy-map-page .energy-map-presets button {
+  border-color: transparent;
+  background: rgba(225, 235, 233, .68);
+  color: #284a50;
+}
+
+.energy-map-page .energy-map-presets button:hover:not(:disabled) {
+  background: #dceae7;
+  color: #163c41;
+}
+
+.energy-map-page .energy-map-presets button i {
+  background: #8ba09f;
+}
+
+.energy-map-page .energy-map-presets button[aria-pressed="true"] {
+  border-color: rgba(15, 118, 110, .3);
+  background: rgba(15, 118, 110, .13);
+  color: #0e403e;
+}
+
+.energy-map-page .energy-map-presets button[aria-pressed="true"] i {
+  background: #0f766e;
+}
+
+.energy-map-page .operational-layer-rail__groups,
+.energy-map-page .operational-layer-rail__modules {
+  gap: 6px;
+}
+
+.energy-map-page .operational-layer-rail__groups details,
+.energy-map-page .operational-layer-rail__tools {
+  border: 0;
+  border-top: 1px solid rgba(48, 78, 82, .13);
+  border-radius: 0;
+  background: transparent;
+}
+
+.energy-map-page .operational-layer-rail__groups summary,
+.energy-map-page .operational-layer-rail__tools > summary {
+  color: #36565c;
+}
+
+.energy-map-page .operational-layer-rail__groups summary::before,
+.energy-map-page .operational-layer-rail__tools > summary::before,
+.energy-map-page .operational-layer-rail__groups summary small,
+.energy-map-page .operational-layer-rail__tools > summary small {
+  color: #587177;
+}
+
+.energy-map-page .operational-layer-rail__groups details[open] > summary,
+.energy-map-page .operational-layer-rail__groups details[open] > summary::before,
+.energy-map-page .operational-layer-rail__tools[open] > summary,
+.energy-map-page .operational-layer-rail__tools[open] > summary::before {
+  color: #0b625e;
+}
+
+.energy-map-page .operational-layer-rail__groups label {
+  color: #27474d;
+}
+
+.energy-map-page .operational-layer-rail__groups label:hover {
+  background: rgba(15, 118, 110, .055);
+}
+
+.energy-map-page .operational-layer-rail__groups label.is-active {
+  border-color: color-mix(in srgb, var(--layer-color, #0f766e) 30%, transparent);
+  background: rgba(15, 118, 110, .09);
+  color: #123a3e;
+}
+
+.energy-map-page .operational-layer-rail__groups label small,
+.energy-map-page .operational-layer-rail__groups label > b {
+  color: #536d72;
+}
+
+.energy-map-page .operational-layer-rail__groups input {
+  accent-color: #0f766e;
+}
+
+.energy-map-page .energy-map-gis-title > b {
+  border-color: rgba(48, 78, 82, .16);
+  background: rgba(225, 235, 233, .7);
+  color: #315158;
+}
+
+.energy-map-page .energy-map-basin-catalogue {
+  border-color: rgba(48, 78, 82, .14);
+  background: rgba(232, 240, 238, .56);
+  color: #17383f;
+}
+
+.energy-map-page .energy-map-basin-grid button {
+  border-color: transparent;
+  background: rgba(255, 255, 255, .54);
+  color: #315158;
+}
+
+.energy-map-page .energy-map-basin-grid button:hover,
+.energy-map-page .energy-map-basin-grid button.active {
+  border-color: rgba(15, 118, 110, .34);
+  background: rgba(15, 118, 110, .11);
+  color: #103c3b;
+}
+
+.energy-map-page .energy-map-basemap-buttons > button {
+  border-color: rgba(48, 78, 82, .14);
+  background: rgba(232, 240, 238, .62);
+  color: #284a50;
+}
+
+.energy-map-page .energy-map-basemap-buttons > button:hover {
+  border-color: rgba(15, 118, 110, .28);
+  background: #e3efec;
+}
+
+.energy-map-page .energy-map-basemap-buttons > button.active {
+  border-color: rgba(15, 118, 110, .4);
+  background: rgba(15, 118, 110, .13);
+  color: #103f3e;
+}
+
+.energy-map-page .energy-map-basemap-buttons small {
+  color: #587177;
+  opacity: 1;
+}
+
+.energy-map-page .energy-map-advanced-sources {
+  border-color: rgba(48, 78, 82, .14);
+  background: rgba(232, 240, 238, .48);
+}
+
+.energy-map-page .energy-map-advanced-sources > summary {
+  color: #27474d;
+}
+
+.energy-map-page .energy-map-advanced-sources > summary small,
+.energy-map-page .energy-map-advanced-sources > summary::after {
+  color: #587177;
+}
+
+.energy-map-page .map-weather-tools,
+.energy-map-page .satellite-products,
+.energy-map-page .energy-map-qgis-panel {
+  border-color: rgba(48, 78, 82, .15);
+  background: rgba(229, 238, 236, .66);
+  color: #17383f;
+}
+
+.energy-map-page .map-weather-tools__themes button,
+.energy-map-page .map-weather-tools__layers > button,
+.energy-map-page .satellite-products__list button,
+.energy-map-page .satellite-products__availability > div,
+.energy-map-page .satellite-products__details,
+.energy-map-page .satellite-products__comparison {
+  border-color: rgba(48, 78, 82, .14);
+  background: rgba(255, 255, 255, .5);
+  color: #284a50;
+}
+
+.energy-map-page .map-weather-tools__themes button.active,
+.energy-map-page .map-weather-tools__layers > button.active,
+.energy-map-page .satellite-products__list button.is-active {
+  border-color: rgba(15, 118, 110, .38);
+  background: rgba(15, 118, 110, .11);
+  color: #103f3e;
+}
+
+.energy-map-page .map-weather-tools__themes button small,
+.energy-map-page .map-weather-tools__layers small,
+.energy-map-page .map-weather-tools__layers > div,
+.energy-map-page .map-weather-tools .forecast-controls label,
+.energy-map-page .map-weather-tools .forecast-controls__facts,
+.energy-map-page .satellite-products__availability span,
+.energy-map-page .satellite-products__availability b,
+.energy-map-page .satellite-products__list small,
+.energy-map-page .satellite-products__details small,
+.energy-map-page .satellite-products__comparison small {
+  color: #536d72;
+}
+
+.energy-map-page .map-weather-tools .forecast-controls__head strong,
+.energy-map-page .map-weather-tools .forecast-controls__facts b,
+.energy-map-page .satellite-products__details > span,
+.energy-map-page .satellite-products__comparison strong {
+  color: #17383f;
+}
+
+.energy-map-page .map-weather-tools .forecast-controls select,
+.energy-map-page .satellite-products__date input {
+  border-color: rgba(48, 78, 82, .2);
+  background: #f8fbfa;
+  color: #17383f;
+  color-scheme: light;
+}
+
+.energy-map-page .satellite-products__notice {
+  background: rgba(255, 255, 255, .56);
+  color: #36565c;
+}
+
+.energy-map-page .satellite-products__notice.is-error {
+  background: #f8e9e7;
+  color: #8b3530;
 }

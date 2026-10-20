@@ -32,6 +32,14 @@ Use `full` to add GraphDB and QGIS; it requires an authorized GraphDB licence. T
 ./scripts/up.sh --profile core --live-data
 ```
 
+On Linux, publish the same container stack at `https://aisu.space` through an outbound-only Cloudflare Tunnel after placing its remotely managed tunnel token in the private `.env`:
+
+```bash
+./scripts/up.sh --profile core --cloudflare
+```
+
+In Cloudflare, route the public hostname `aisu.space` to the internal service `http://app:8000`. The application and database ports remain bound to loopback; see [container deployment](docs/container_deployment.md#publish-aisuspace-through-cloudflare-tunnel).
+
 ## Overview
 
 The platform supports:

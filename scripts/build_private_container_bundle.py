@@ -214,6 +214,7 @@ def main() -> None:
             "ubuntu": "./start.sh --profile core",
             "windows_live_data": r".\start.ps1 -Profile core -LiveData",
             "ubuntu_live_data": "./start.sh --profile core --live-data",
+            "ubuntu_cloudflare": "./start.sh --profile core --cloudflare",
         },
     }
     (output / "bundle-manifest.json").write_text(

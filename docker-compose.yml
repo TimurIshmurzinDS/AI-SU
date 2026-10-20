@@ -22,6 +22,10 @@ x-app-environment: &app-environment
   CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-sonnet-4-6}
   ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
   CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8000}
+  FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8000}
+  SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-true}
+  REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-false}
+  PASSWORD_RESET_DEV_MODE: ${PASSWORD_RESET_DEV_MODE:-false}
 
 x-app-base: &app-base
   image: ${AI_SU_IMAGE:-ai-su-app:local}
@@ -116,6 +120,18 @@ services:
       timeout: 5s
       retries: 12
       start_period: 30s
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.10.0
+    profiles: [cloudflare]
+    restart: unless-stopped
+    command: [tunnel, --no-autoupdate, run]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      app:
+        condition: service_healthy
+    networks: [ai-su-internal]
 
   graphdb:
     image: ontotext/graphdb:11.4.3
