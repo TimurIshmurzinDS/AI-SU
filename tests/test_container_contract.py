@@ -21,6 +21,7 @@ def test_dockerfile_is_pinned_multistage_and_non_root():
     assert "COPY AI-For-Energy-parser/requirements-forecast.txt AI-For-Energy-parser/requirements-forecast.txt" in content
     assert "--from=postgres-tools /usr/lib/postgresql/16/bin/pg_restore" in content
     assert "/var/lib/ai-su/forecast /var/lib/ai-su/parser /var/cache/ai-su" in content
+    assert "rmdir /app/AI-For-Energy-parser/storage" in content
     assert "ln -s /var/lib/ai-su/parser /app/AI-For-Energy-parser/storage" in content
 
 
