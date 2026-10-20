@@ -1,0 +1,6 @@
+xarray>=2025.1,<2027
+rasterio>=1.4,<2
+scipy>=1.14,<2
+h5netcdf>=1.5,<2
+h5py>=3.11,<4
+cfgrib>=0.9.15,<1
