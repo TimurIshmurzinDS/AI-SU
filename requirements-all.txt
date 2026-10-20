@@ -25,6 +25,7 @@ python-multipart
 
 # Claude / LLM
 anthropic
+huggingface-hub>=0.27
 
 # EDA / analytics
 pandas

@@ -56,3 +56,5 @@ def test_backend_runtime_dependencies_are_explicit():
     content = (ROOT / "backend" / "requirements.txt").read_text(encoding="utf-8")
     assert "pwdlib[argon2]" in content
     assert "email-validator" in content
+    unified = (ROOT / "requirements-all.txt").read_text(encoding="utf-8")
+    assert "huggingface-hub" in unified

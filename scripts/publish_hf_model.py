@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
@@ -26,6 +27,12 @@ def sha256(path: Path) -> str:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Publish or verify the private AI-SU model release")
+    parser.add_argument("--release", type=Path, default=RELEASE)
+    parser.add_argument("--report", type=Path, default=REPORT)
+    parser.add_argument("--verify-only", action="store_true")
+    args = parser.parse_args()
+    release = args.release.resolve()
     env = dotenv_values(ROOT / ".env")
     token = (
         os.getenv("HF_TOKEN", "").strip()
@@ -35,14 +42,14 @@ def main() -> None:
     )
     if not token:
         raise SystemExit("HF token is not configured")
-    manifest = json.loads((RELEASE / "release_manifest.json").read_text("utf-8"))
+    manifest = json.loads((release / "release_manifest.json").read_text("utf-8"))
     repo_id = str(manifest["repository"])
     if manifest.get("visibility") != "private":
         raise SystemExit("Model release must remain private")
 
     mismatches = []
     for relative, expected in manifest["files"].items():
-        path = RELEASE / relative
+        path = release / relative
         actual = sha256(path) if path.is_file() else None
         if actual != expected:
             mismatches.append({"path": relative, "expected": expected, "actual": actual})
@@ -51,12 +58,14 @@ def main() -> None:
 
     api = HfApi(token=token)
     api.create_repo(repo_id=repo_id, repo_type="model", private=True, exist_ok=True)
-    commit = api.upload_folder(
-        repo_id=repo_id,
-        repo_type="model",
-        folder_path=str(RELEASE),
-        commit_message="Publish AI-Su v0.3.0 production integration metadata",
-    )
+    commit = None
+    if not args.verify_only:
+        commit = api.upload_folder(
+            repo_id=repo_id,
+            repo_type="model",
+            folder_path=str(release),
+            commit_message="Publish AI-SU v0.3.0 production integration metadata",
+        )
     info = api.repo_info(repo_id=repo_id, repo_type="model", files_metadata=True)
     remote_files = {item.rfilename for item in info.siblings}
     missing_remote = sorted(set(manifest["files"]) - remote_files)
@@ -78,15 +87,15 @@ def main() -> None:
         "repository": repo_id,
         "private": bool(info.private),
         "revision": info.sha,
-        "commit_url": str(commit.commit_url),
+        "commit_url": str(commit.commit_url) if commit else None,
         "verified_files": len(manifest["files"]),
         "adapter_sha256": expected_adapter_sha,
         "remote_adapter_sha256_verified": True,
         "production_integration": manifest["production_integration"],
         "status": "PASS",
     }
-    REPORT.parent.mkdir(parents=True, exist_ok=True)
-    REPORT.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 
