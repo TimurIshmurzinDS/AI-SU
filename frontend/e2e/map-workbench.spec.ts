@@ -34,6 +34,26 @@ const operationalFeatures = [
     dataset: "gauges", dataset_label: "Гидропосты", properties: [],
   },
 ];
+const operationalLinks = [{
+  id: "hpp-to-river-1",
+  source_iri: "urn:hpp:kapshagay", target_iri: "urn:river:ili",
+  source_label: "Капшагайская ГЭС", target_label: "Река Или",
+  predicate: "feeds", relation_type: "HPP_RIVER", evidence_type: "DIRECT",
+  source_lat: 43.88, source_lon: 77.08, target_lat: 43.88, target_lon: 77.58,
+  geometry: { type: "LineString", coordinates: [[77.08, 43.88], [77.33, 43.88], [77.58, 43.88]] },
+  geometry_semantics: "SEMANTIC_RELATION", map_status: "RENDERED",
+}];
+const blockedSatelliteProduct = {
+  product_id: "blocked-water", product_type: "SATELLITE_WATER_MASK",
+  display_name: "Blocked water mask", acquisition_datetime: "2026-10-20T06:00:00Z",
+  enabled_by_default: true, blockers: ["PRODUCT_UNUSABLE"], warnings: [],
+  entity: { entity_id: "river-ili", canonical_name: "Или", status: "ACTIVE" },
+  quality: { processing: "USABLE", scientific_validation: "VALIDATED_REFERENCE",
+    scene_cloud_percent: 4, scene_coverage_fraction: .9, valid_pixel_fraction: .9 },
+  processing: { method: "NDWI", method_version: "2" },
+  roles: { water_mask: { role: "DERIVED_WATER_MASK", href: "/api/eo/artifacts/blocked" } },
+  artifact: { artifact_id: "blocked" }, provenance: { provider: "fixture", collection: "fixture" },
+};
 
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/**", async (route) => {
@@ -46,7 +66,7 @@ test.beforeEach(async ({ page }) => {
       } });
     }
     if (path === "/api/analytics/map/features") {
-      return route.fulfill({ json: { data: { features: operationalFeatures, network_links: [], evidence_relation_inventory: [] } } });
+      return route.fulfill({ json: { data: { features: operationalFeatures, network_links: operationalLinks, evidence_relation_inventory: operationalLinks } } });
     }
     if (path === "/api/analytics/map/reference-hydrography") {
       return route.fulfill({ json: { data: emptyCollection } });
@@ -58,7 +78,8 @@ test.beforeEach(async ({ page }) => {
     if (path === "/api/gis/qgis/basins") return route.fulfill({ json: basinCollection });
     if (path === "/api/gis/qgis/regions") return route.fulfill({ json: regionCollection });
     if (path === "/api/eo/products") {
-      return route.fulfill({ json: { schema_version: 1, title: "Satellite products", items: [], total: 0, read_only: true } });
+      return route.fulfill({ json: { schema_version: 1, title: "Satellite products",
+        items: [blockedSatelliteProduct], total: 1, read_only: true } });
     }
     if (path === "/api/data/snapshot") {
       return route.fulfill({ json: { snapshot_id: null, created_at: null, stores: {} } });
@@ -110,7 +131,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 
-test("balanced map shell keeps analyst terminology", async ({ page }) => {
+test("national map owns the stage and keeps point assets out of the overview", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/map");
   await expect(page.getByRole("heading", { name: "AI-SU", exact: true })).toBeVisible();
@@ -119,22 +140,69 @@ test("balanced map shell keeps analyst terminology", async ({ page }) => {
   await expect(page.locator(".energy-map-canvas")).toBeVisible();
   await expect(page.locator(".energy-map-basin-grid button")).toHaveCount(8);
   await expect(page.locator(".ai-su-basin-label")).toHaveCount(8);
-  await expect(page.locator(".ai-su-map-symbol.hpp")).toHaveCount(1);
-  await expect(page.locator(".ai-su-map-symbol.station")).toHaveCount(1);
+  await expect(page.locator(".ai-su-map-symbol")).toHaveCount(0);
+  await expect(page.locator(".ai-su-cluster-icon")).toHaveCount(0);
+  await expect(page.getByTestId("map-scale-context")).toContainText("Национальный обзор");
+  await expect(page.getByTestId("map-scale-context")).toContainText("приблизьте карту");
   await expect(page.locator(".operational-layer-rail")).toContainText("Водные ресурсы");
   await expect(page.locator(".operational-layer-rail")).toContainText("Границы");
   await expect(page.locator(".operational-layer-rail")).not.toContainText("EO");
-  const columns = await page.locator(".energy-map-canvas").evaluate((node) => getComputedStyle(node).gridTemplateColumns);
-  expect(columns).toMatch(/^330px /);
+  const geometry = await page.locator(".energy-map-workspace").evaluate((workspace) => {
+    const map = workspace.querySelector(".leaflet-map")!.getBoundingClientRect();
+    const railNode = workspace.querySelector(".energy-map-gis-controls")!;
+    const rail = railNode.getBoundingClientRect();
+    const stage = workspace.getBoundingClientRect();
+    return {
+      mapWidth: map.width,
+      stageWidth: stage.width,
+      railWidth: rail.width,
+      mapLeft: map.left,
+      railLeft: rail.left,
+    };
+  });
+  expect(geometry.mapWidth / geometry.stageWidth).toBeGreaterThan(.95);
+  expect(geometry.railWidth).toBeLessThanOrEqual(340);
+  expect(Math.abs(geometry.railLeft - geometry.mapLeft)).toBeLessThan(24);
+  const layerPanelToggle = page.getByTestId("map-layer-panel-toggle");
+  await expect(layerPanelToggle).toHaveAttribute("aria-expanded", "true");
+  expect((await layerPanelToggle.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await expect(page.locator('.operational-layer-rail__groups details[data-group="water"]')).toHaveAttribute("open", "");
+  await expect(page.locator('.operational-layer-rail__groups details[data-group="observations"]')).not.toHaveAttribute("open", "");
+  await expect(page.getByTestId("map-preset-water")).toBeVisible();
+  await expect(page.getByTestId("map-preset-hpp")).toBeVisible();
+  expect((await page.getByTestId("map-preset-water").boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await expect(page.getByTestId("map-preset-satellite")).toBeDisabled();
+  await expect(page.getByTestId("map-preset-water")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('[data-layer-id="hpp"] input')).not.toBeChecked();
+  await expect(page.locator('[data-layer-id="gauges"] input')).not.toBeChecked();
+  await expect(page.locator('[data-layer-id="relations"] input')).not.toBeChecked();
+  await page.getByTestId("map-preset-hpp").click();
+  await expect(page.getByTestId("map-preset-hpp")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('[data-layer-id="hpp"] input')).toBeChecked();
+  await expect(page.locator('[data-layer-id="gauges"] input')).not.toBeChecked();
+  await expect(page.locator('[data-layer-id="relations"] input')).toBeChecked();
+  await expect(page.locator(".ai-su-flow-arrow")).toHaveCount(1);
+  await expect(page.locator(".ai-su-flow-arrow")).toHaveCSS("--flow-angle", "0deg");
+  await layerPanelToggle.click();
+  await expect(layerPanelToggle).toHaveAttribute("aria-expanded", "false");
+  const collapsedRailWidth = await page.locator(".energy-map-gis-controls").evaluate((node) => node.getBoundingClientRect().width);
+  expect(collapsedRailWidth).toBeLessThan(180);
+  await layerPanelToggle.click();
+  await expect(layerPanelToggle).toHaveAttribute("aria-expanded", "true");
+  if (process.env.AI_SU_VISUAL_AUDIT_PATH) {
+    await page.screenshot({ path: process.env.AI_SU_VISUAL_AUDIT_PATH, fullPage: true });
+  }
 });
 
 test("regional boundaries are an explicit operational layer", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/map");
+  await page.locator('.operational-layer-rail__groups details[data-group="boundaries"] summary').click();
   const regions = page.getByRole("checkbox", { name: "Области Казахстана" });
   await expect(regions).toBeVisible();
   await regions.check();
   await expect(page.locator(".ai-su-region-boundary")).toHaveCount(1);
+  await expect(page.locator('.energy-map-presets button[aria-pressed="true"]')).toHaveCount(0);
 });
 
 
@@ -146,9 +214,33 @@ test("mobile layer catalogue opens as a drawer without shrinking the map", async
   expect((await map.boundingBox())?.width).toBeGreaterThan(350);
   const layers = page.locator(".energy-map-mobile-layers");
   await expect(layers).toBeVisible();
+  expect((await layers.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await expect(page.getByTestId("map-scale-context")).toBeHidden();
   await layers.click();
   await expect(page.locator("#map-layer-catalogue")).toBeVisible();
   await expect(layers).toHaveAttribute("aria-expanded", "true");
+  expect((await page.locator('.operational-layer-rail__groups details[data-group="water"] summary').boundingBox())?.height)
+    .toBeGreaterThanOrEqual(44);
+});
+
+
+test("search covers the full catalogue and reveals a hidden asset layer", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/map");
+  await expect(page.locator('[data-layer-id="hpp"] input')).not.toBeChecked();
+  await page.locator(".energy-map-search input").fill("Капшагайская ГЭС");
+  const result = page.locator(".energy-map-search-results button", { hasText: "Капшагайская ГЭС" });
+  await expect(result).toBeVisible();
+  await result.click();
+  await expect(page.locator('[data-layer-id="hpp"] input')).toBeChecked();
+  await expect(page.locator('.energy-map-presets button[aria-pressed="true"]')).toHaveCount(0);
+  await expect(page.locator(".ai-su-map-symbol.is-selected")).toHaveCount(1);
+
+  await page.reload();
+  await page.getByTestId("map-preset-hpp").click();
+  await page.locator(".energy-map-search input").fill("Капшагайская ГЭС");
+  await page.locator(".energy-map-search-results button", { hasText: "Капшагайская ГЭС" }).click();
+  await expect(page.getByTestId("map-preset-hpp")).toHaveAttribute("aria-pressed", "true");
 });
 
 
@@ -169,6 +261,7 @@ test("different points resolve to the same linked river and open operational evi
 test("forecast horizon and exact timeline change with the selected model", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/map");
+  await page.locator(".operational-layer-rail__tools > summary").click();
   const forecast = page.locator(".forecast-controls");
   await expect(forecast).toContainText("+384 ч");
   await forecast.getByLabel("Модель").selectOption("icon");

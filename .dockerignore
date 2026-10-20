@@ -1,5 +1,11 @@
 .git
 .github
+.cleanup-backups
+.pytest_cache
+.pytest_tmp
+.runtime
+.superpowers
+.tmp
 .env
 .env.*
 !.env.example
@@ -15,9 +21,17 @@ secrets
 research/checkpoints
 research/model-cache
 research/runs
+research
+release
 release/staging
-release/*.zip
+docs
+tests
+data
+graphdb
+mapshape
+qgis
 transfer
+~
 *.dump
 *.sql.gz
 *.safetensors
@@ -27,4 +41,5 @@ transfer
 *.license
 .test-tmp
 **/.test-tmp
+**/.tmp*
 .worktrees

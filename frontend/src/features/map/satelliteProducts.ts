@@ -108,6 +108,14 @@ export function buildSatelliteLayers(catalogue: SatelliteProductCatalog): Satell
   }));
 }
 
+export function isSatelliteLayerActivatable(layer: SatelliteLayerDefinition) {
+  return layer.enabled && Boolean(layer.dataUrl);
+}
+
+export function activatableSatelliteLayers(catalogue: SatelliteProductCatalog) {
+  return buildSatelliteLayers(catalogue).filter(isSatelliteLayerActivatable);
+}
+
 export function layerAvailability(
   catalogue: SatelliteProductCatalog | null,
   layerId: string,

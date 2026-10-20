@@ -28,6 +28,9 @@ def test_smoke_cleanup_is_bounded_and_failure_collects_logs():
     assert '"logs", "--tail"' in source
     assert "readiness timeout" in source
     assert "ai_su_smoke_sentinel" in source
+    assert '"AI_SU_PORT": str(port)' in source
+    assert '"APP_DB_PORT": str(port + 1)' in source
+    assert '"DWH_DB_PORT": str(port + 2)' in source
 
 
 def test_cross_platform_smoke_launchers_are_present():

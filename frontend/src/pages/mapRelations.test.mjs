@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { filterRenderedRelations, relationTouchesEntity } from "./mapRelations.ts";
+import {
+  filterRenderedRelations,
+  relationArrowRotationDegrees,
+  relationBearingDegrees,
+  relationTouchesEntity,
+} from "./mapRelations.ts";
 
 
 const link = {
@@ -28,4 +33,18 @@ test("entity selection recognizes both evidence relation endpoints", () => {
   assert.equal(relationTouchesEntity(link, "urn:station"), true);
   assert.equal(relationTouchesEntity(link, "urn:river"), false);
   assert.equal(relationTouchesEntity(link, null), false);
+});
+
+
+test("relation direction is converted to a stable map-arrow bearing", () => {
+  assert.equal(relationBearingDegrees(43, 77, 43, 78), 90);
+  assert.equal(relationBearingDegrees(43, 77, 44, 77), 0);
+  assert.ok(Math.abs(relationBearingDegrees(44, 78, 43, 77) - 216) < 2);
+});
+
+
+test("east-facing CSS arrow uses zero rotation for an eastbound relation", () => {
+  assert.equal(relationArrowRotationDegrees(43, 77, 43, 78), 0);
+  assert.equal(relationArrowRotationDegrees(43, 77, 44, 77), 270);
+  assert.equal(relationArrowRotationDegrees(43, 78, 43, 77), 180);
 });

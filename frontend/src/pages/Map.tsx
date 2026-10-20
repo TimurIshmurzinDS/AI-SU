@@ -23,9 +23,10 @@ import {
 } from "../api/map";
 import { canonicalEntityId } from "./eoSelection";
 import { agentHubApi } from "../api/agentHub";
-import { filterRenderedRelations, relationTouchesEntity } from "./mapRelations";
+import { filterRenderedRelations, relationArrowRotationDegrees, relationTouchesEntity } from "./mapRelations";
 import { SatelliteProducts } from "../features/map/SatellitePanel";
 import {
+  activatableSatelliteLayers,
   selectSatelliteProductForTime,
   type SatelliteProductCatalog,
 } from "../features/map/satelliteProducts";
@@ -69,6 +70,9 @@ type BasemapModeV25 =
   | "street"
   | "satellite"
   | "hybrid";
+
+type OperationalMapPresetId = "water" | "hpp" | "monitoring" | "satellite";
+type MapPresetId = OperationalMapPresetId | "custom";
 
 const BASEMAP_PANE = "energy-basemap";
 const COUNTRY_MASK_PANE = "energy-country-mask";
@@ -265,7 +269,7 @@ export default function MapPage() {
   const publishedSnapshot = useRef<string | null>(null);
   const [networkLinks, setNetworkLinks] = useState<MapNetworkLink[]>([]);
   const [relationInventory, setRelationInventory] = useState<MapEvidenceRelation[]>([]);
-  const [networkLinksEnabled, setNetworkLinksEnabled] = useState(true);
+  const [networkLinksEnabled, setNetworkLinksEnabled] = useState(false);
   const [activeRelationTypes, setActiveRelationTypes] = useState<Set<string>>(
     new Set(Object.keys(RELATION_META))
   );
@@ -290,7 +294,7 @@ export default function MapPage() {
   const [query, setQuery] = useState("");
   const [objectTypeFilter, setObjectTypeFilter] = useState("");
   const [activeCategories, setActiveCategories] = useState<Set<string>>(
-    new Set(Object.keys(CATEGORY_META))
+    new Set(["river", "river_point", "reservoir", "lake"])
   );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -327,6 +331,10 @@ export default function MapPage() {
   const [referenceHydroEnabled, setReferenceHydroEnabled] = useState(true);
   const [mapFullscreen, setMapFullscreen] = useState(false);
   const [mobileLayersOpen, setMobileLayersOpen] = useState(false);
+  const [layersPanelCollapsed, setLayersPanelCollapsed] = useState(false);
+  const [mapPreset, setMapPreset] = useState<MapPresetId>(() =>
+    searchParams.get("satellite_product") || searchParams.get("eo_artifact") ? "custom" : "water"
+  );
 
   const [selectedQgisLayers, setSelectedQgisLayers] =
     useState<Set<string>>(new Set());
@@ -345,6 +353,19 @@ export default function MapPage() {
   const [satelliteLayerEnabled, setSatelliteLayerEnabled] = useState(Boolean(
     searchParams.get("satellite_product") ?? searchParams.get("eo_artifact"),
   ));
+  const activatableSatelliteProducts = useMemo(
+    () => satelliteCatalogue
+      ? activatableSatelliteLayers(satelliteCatalogue).map((layer) => layer.product)
+      : [],
+    [satelliteCatalogue],
+  );
+  const satellitePresetProduct = useMemo(
+    () => selectSatelliteProductForTime(
+      activatableSatelliteProducts,
+      `${satelliteDate}T12:00:00Z`,
+    ),
+    [activatableSatelliteProducts, satelliteDate],
+  );
 
   useEffect(() => {
     let active = true;
@@ -581,12 +602,20 @@ export default function MapPage() {
     mapApi.satelliteProducts(entityId).then((catalogue) => {
       if (!active) return;
       setSatelliteCatalogue(catalogue);
+      const activatableProducts = activatableSatelliteLayers(catalogue).map((layer) => layer.product);
+      if (satelliteLayerEnabled && activatableProducts.length === 0) {
+        setSatelliteLayerEnabled(false);
+        setMapPreset((current) => current === "satellite" ? "custom" : current);
+      }
       setSelectedSatelliteProduct((current) => {
         if (!satelliteLayerEnabled) return null;
-        if (current && catalogue.items.some((item) => item.product_id === current)) {
+        if (current && activatableProducts.some((item) => item.product_id === current)) {
           return current;
         }
-        return selectSatelliteProductForTime(catalogue.items, `${satelliteDate}T12:00:00Z`)?.product_id ?? null;
+        return selectSatelliteProductForTime(
+          activatableProducts,
+          `${satelliteDate}T12:00:00Z`,
+        )?.product_id ?? null;
       });
     }).catch((cause) => {
       if (!active) return;
@@ -681,11 +710,11 @@ export default function MapPage() {
     const q = query.trim().toLowerCase();
     if (!q) return [];
 
-    return visibleFeatures
+    return features
       .filter((feature) => (!objectTypeFilter || feature.type.toLowerCase() === objectTypeFilter.toLowerCase())
         && searchText(feature).includes(q))
       .slice(0, 20);
-  }, [query, visibleFeatures, objectTypeFilter]);
+  }, [query, features, objectTypeFilter]);
 
   const selectedQgisLayerNames = useMemo(
     () => qgisLayers
@@ -701,6 +730,10 @@ export default function MapPage() {
     setSelectedRelationId(null);
     setGraphDetails(null);
     setSelectedId(feature.id);
+    if (!activeCategories.has(feature.category)) {
+      setMapPreset("custom");
+      setActiveCategories((current) => new Set(current).add(feature.category));
+    }
 
     const map = mapRef.current;
     if (map) {
@@ -711,7 +744,7 @@ export default function MapPage() {
       );
     }
 
-  }, []);
+  }, [activeCategories]);
 
   const focusRelation = useCallback((link: MapNetworkLink) => {
     setRiverInspector(null);
@@ -969,7 +1002,7 @@ export default function MapPage() {
             interactive: false,
             icon: L.divIcon({
               className: "ai-su-basin-label-wrap",
-              html: `<span class="ai-su-basin-label" style="--basin-color:${visual.color}">${visual.shortLabel}</span>`,
+              html: `<span class="ai-su-basin-label${id === selectedBasinId ? " is-selected" : ""}" style="--basin-color:${visual.color}">${visual.shortLabel}</span>`,
               iconSize: [150, 32],
               iconAnchor: [75, 16],
             }),
@@ -1169,16 +1202,31 @@ export default function MapPage() {
         bubblingMouseEvents: false,
         style: { color: meta?.color ?? "#f59e0b", weight: 15, opacity: .001 },
       }).on("click", select).addTo(layer);
+      const flowColor = meta?.color ?? "#f59e0b";
+      const flowBearing = relationArrowRotationDegrees(
+        link.source_lat, link.source_lon, link.target_lat, link.target_lon,
+      );
+      L.marker([link.target_lat, link.target_lon], {
+        pane: SELECTED_GEOMETRY_PANE,
+        interactive: false,
+        icon: L.divIcon({
+          className: "ai-su-flow-arrow-wrap",
+          html: `<span class="ai-su-flow-arrow${selectedLink ? " is-selected" : ""}" style="--flow-color:${flowColor};--flow-angle:${flowBearing}deg" aria-hidden="true"><i></i></span>`,
+          iconSize: [26, 26],
+          iconAnchor: [13, 13],
+        }),
+      }).addTo(layer);
       if (selectedLink || relatedToObject) {
-        for (const [lat, lon] of [
-          [link.source_lat, link.source_lon], [link.target_lat, link.target_lon],
-        ]) {
-          L.circleMarker([lat, lon], {
-            pane: SELECTED_GEOMETRY_PANE, radius: selectedLink ? 11 : 9,
-            color: meta?.color ?? "#f59e0b", weight: selectedLink ? 4 : 3,
-            fillColor: "#fff", fillOpacity: .92, interactive: false,
-          }).addTo(layer);
-        }
+        L.marker([link.source_lat, link.source_lon], {
+          pane: SELECTED_GEOMETRY_PANE,
+          interactive: false,
+          icon: L.divIcon({
+            className: "ai-su-flow-origin-wrap",
+            html: `<span class="ai-su-flow-origin" style="--flow-color:${flowColor}" aria-hidden="true"></span>`,
+            iconSize: [18, 18],
+            iconAnchor: [9, 9],
+          }),
+        }).addTo(layer);
       }
       if (selectedLink) {
         const contextIris = new Set([
@@ -1267,39 +1315,6 @@ export default function MapPage() {
     layer.clearLayers();
 
     for (const item of displayItems) {
-      if (item.kind === "cluster") {
-        const symbol = semanticFeatureSymbol(
-          { category: item.category, geometry_type: "Point" },
-          false,
-        );
-        const clusterSymbol = { ...symbol, className: `${symbol.className} is-cluster` };
-        L.marker([item.lat, item.lon], {
-          pane: APP_MARKERS_PANE,
-          bubblingMouseEvents: false,
-          icon: L.divIcon({
-            className: "ai-su-semantic-icon ai-su-cluster-icon",
-            html: semanticSymbolHtml(clusterSymbol, item.count),
-            iconSize: [44, 44],
-            iconAnchor: [22, 22],
-          }),
-        })
-          .bindTooltip(`${categoryLabel(item.category, copy)} · ${item.count}`, {
-            direction: "top",
-            pane: APP_TOOLTIPS_PANE,
-          })
-          .on("click", (event) => {
-            L.DomEvent.stopPropagation(event);
-            const ids = new Set(item.featureIds);
-            const points = features
-              .filter((feature) => ids.has(feature.id))
-              .map((feature) => [feature.lat, feature.lon] as L.LatLngTuple);
-            const bounds = L.latLngBounds(points);
-            if (bounds.isValid()) map.fitBounds(bounds.pad(.35), { maxZoom: Math.max(8, map.getZoom() + 2) });
-          })
-          .addTo(layer);
-        continue;
-      }
-
       const feature = item.feature;
       const selectedFeature = feature.id === selectedId;
       const symbol = semanticFeatureSymbol(feature, selectedFeature);
@@ -1326,7 +1341,7 @@ export default function MapPage() {
         })
         .addTo(layer);
     }
-  }, [copy, displayItems, features, focusFeature, selectedId]);
+  }, [copy, displayItems, focusFeature, selectedId]);
 
   useEffect(() => {
     if (!selected?.iri) return;
@@ -1348,6 +1363,7 @@ export default function MapPage() {
   }, [selected?.iri]);
 
   function toggleCategory(category: string) {
+    setMapPreset("custom");
     setActiveCategories((current) => {
       const next = new Set(current);
 
@@ -1373,6 +1389,7 @@ export default function MapPage() {
   }
 
   function toggleOperationalLayer(layerId: OperationalLayerId, enabled: boolean) {
+    setMapPreset("custom");
     if (layerId === "basins") setBasinBorderEnabled(enabled);
     else if (layerId === "regions") setRegionBoundariesEnabled(enabled);
     else if (layerId === "reference_hydrography") {
@@ -1386,30 +1403,66 @@ export default function MapPage() {
     } else if (layerId === "other_structures") setCategoryVisibility(["other"], enabled);
     else if (layerId === "relations") setNetworkLinksEnabled(enabled);
     else if (layerId === "satellite_products") {
+      if (enabled && !satellitePresetProduct) return;
       setSatelliteLayerEnabled(enabled);
       if (!enabled) setSelectedSatelliteProduct(null);
-      else if (satelliteCatalogue?.items.length) {
-        setSelectedSatelliteProduct(
-          selectSatelliteProductForTime(
-            satelliteCatalogue.items,
-            `${satelliteDate}T12:00:00Z`,
-          )?.product_id ?? satelliteCatalogue.items[0].product_id,
-        );
-      }
+      else setSelectedSatelliteProduct(satellitePresetProduct?.product_id ?? null);
     }
   }
 
+  function applyMapPreset(preset: OperationalMapPresetId) {
+    if (preset === "satellite" && !satellitePresetProduct) return;
+    setMapPreset(preset);
+    setBasinBorderEnabled(true);
+    setSelectedBasinId(null);
+    setRegionBoundariesEnabled(false);
+
+    if (preset === "water") {
+      setActiveCategories(new Set(["river", "river_point", "reservoir", "lake"]));
+      setReferenceHydroEnabled(true);
+      setNetworkLinksEnabled(false);
+      setSatelliteLayerEnabled(false);
+      setSelectedSatelliteProduct(null);
+      return;
+    }
+    if (preset === "hpp") {
+      setActiveCategories(new Set(["river", "river_point", "reservoir", "lake", "hpp", "other"]));
+      setReferenceHydroEnabled(true);
+      setNetworkLinksEnabled(true);
+      setSatelliteLayerEnabled(false);
+      setSelectedSatelliteProduct(null);
+      return;
+    }
+    if (preset === "monitoring") {
+      setActiveCategories(new Set(["river", "river_point", "station"]));
+      setReferenceHydroEnabled(true);
+      setNetworkLinksEnabled(false);
+      setSatelliteLayerEnabled(false);
+      setSelectedSatelliteProduct(null);
+      return;
+    }
+
+    setActiveCategories(new Set(["river", "river_point", "reservoir", "lake"]));
+    setReferenceHydroEnabled(true);
+    setNetworkLinksEnabled(false);
+    setSatelliteLayerEnabled(true);
+    setSelectedSatelliteProduct(satellitePresetProduct?.product_id ?? null);
+  }
+
   function selectAllCategories() {
+    setMapPreset("custom");
     setActiveCategories(
       new Set(Object.keys(CATEGORY_META))
     );
   }
 
   function clearCategories() {
+    setMapPreset("custom");
     setActiveCategories(new Set());
   }
 
   function toggleRelationType(relationType: string) {
+    setMapPreset("custom");
     setActiveRelationTypes((current) => {
       const next = new Set(current);
       if (next.has(relationType)) next.delete(relationType);
@@ -1419,6 +1472,7 @@ export default function MapPage() {
   }
 
   function toggleQgisLayer(layerName: string) {
+    setMapPreset("custom");
     const next = new Set(selectedQgisLayers);
 
     if (next.has(layerName)) {
@@ -1539,7 +1593,7 @@ export default function MapPage() {
         basins: (nationalBasins?.features?.length ?? 0) === 8,
         regions: Boolean(regionBoundaries?.features?.length),
         reference_hydrography: Boolean(referenceHydrography),
-        satellite_products: Boolean(satelliteCatalogue?.items.length),
+        satellite_products: Boolean(satellitePresetProduct),
         relations: networkLinks.length > 0,
         observations: (categoryCounts.station ?? 0) > 0,
       },
@@ -1552,11 +1606,12 @@ export default function MapPage() {
         observations: "Нет станций с доступными измерениями",
       },
       relationCount: visibleNetworkLinks.length,
-      satelliteCount: satelliteCatalogue?.items.length ?? 0,
+      satelliteCount: activatableSatelliteProducts.length,
     });
   }, [activeCategories, basinBorderEnabled, basinBorderError, categoryCounts, nationalBasins,
     networkLinks.length, networkLinksEnabled, referenceHydroEnabled, referenceHydrography,
-    regionBoundaries, regionBoundariesEnabled, satelliteCatalogue, satelliteError,
+    regionBoundaries, regionBoundariesEnabled, satelliteError, satellitePresetProduct,
+    activatableSatelliteProducts.length,
     satelliteLayerEnabled, visibleNetworkLinks.length]);
 
   const qgisMasterDisabled =
@@ -1680,7 +1735,10 @@ export default function MapPage() {
                 type="checkbox"
                 checked={networkLinksEnabled}
                 disabled={networkLinks.length === 0}
-                onChange={(event) => setNetworkLinksEnabled(event.target.checked)}
+                onChange={(event) => {
+                  setMapPreset("custom");
+                  setNetworkLinksEnabled(event.target.checked);
+                }}
               />
               <i style={{ background: "#f59e0b" }} />
               <span className="energy-map-filter-name">{copy.evidenceRelations}</span>
@@ -1770,7 +1828,52 @@ export default function MapPage() {
             <button type="button" onClick={focusBasinBoundary} disabled={!nationalBasins || !basinBorderEnabled} title={copy.basinTitle}>{copy.basin}</button>
             <button type="button" onClick={toggleMapFullscreen} title={mapFullscreen ? copy.exitFullscreen : copy.enterFullscreen}>{mapFullscreen ? copy.collapse : copy.fullscreen}</button>
           </div>
-          <div id="map-layer-catalogue" className={`energy-map-gis-controls ${mobileLayersOpen ? "is-open" : ""}`}>
+          <div className="energy-map-scale-context" data-testid="map-scale-context">
+            <strong>{mapZoom < 7 ? "Национальный обзор" : "Региональный масштаб"}</strong>
+            <span>{mapZoom < 7
+              ? "Контуры бассейнов и русла · для объектов приблизьте карту"
+              : `${renderableFeatures.length} объектов в текущем окне`}</span>
+          </div>
+          <div id="map-layer-catalogue" className={`energy-map-gis-controls ${mobileLayersOpen ? "is-open" : ""} ${layersPanelCollapsed ? "is-collapsed" : ""}`}>
+            <div className="energy-map-layer-panel-head">
+              <div><span>AI-SU / КАРТА</span><strong>{layersPanelCollapsed ? "Слои" : "Центр управления"}</strong></div>
+              <button
+                type="button"
+                data-testid="map-layer-panel-toggle"
+                aria-expanded={!layersPanelCollapsed}
+                aria-label={layersPanelCollapsed ? "Открыть панель слоёв" : "Свернуть панель слоёв"}
+                onClick={() => setLayersPanelCollapsed((value) => !value)}
+              >
+                <span aria-hidden="true">{layersPanelCollapsed ? "→" : "←"}</span>
+              </button>
+            </div>
+            <div className="energy-map-layer-panel-body">
+            <section className="energy-map-presets" aria-label="Рабочий режим карты">
+              <div><small>РАБОЧИЙ РЕЖИМ</small><span>Состав слоёв меняется одним действием</span></div>
+              <div>
+                {([
+                  ["water", "Водный баланс"],
+                  ["hpp", "ГЭС и каскады"],
+                  ["monitoring", "Мониторинг"],
+                  ["satellite", "Спутник"],
+                ] as const).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    data-testid={`map-preset-${id}`}
+                    aria-pressed={mapPreset === id}
+                    disabled={id === "satellite" && !satellitePresetProduct}
+                    title={id === "satellite" && !satellitePresetProduct
+                      ? "Спутниковые продукты пока недоступны"
+                      : undefined}
+                    onClick={() => applyMapPreset(id)}
+                  >
+                    <i aria-hidden="true" />
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </section>
             <OperationalLayerRail groups={operationalLayerGroups} onToggle={toggleOperationalLayer}>
             <div className="energy-map-gis-title">
               <div>
@@ -1896,9 +1999,10 @@ export default function MapPage() {
                   type="checkbox"
                   checked={qgisEnabledV25}
                   disabled={qgisMasterDisabled}
-                  onChange={(event) =>
-                    setQgisEnabledV25(event.target.checked)
-                  }
+                  onChange={(event) => {
+                    setMapPreset("custom");
+                    setQgisEnabledV25(event.target.checked);
+                  }}
                 />
 
                 <div>
@@ -1973,10 +2077,15 @@ export default function MapPage() {
               loading={satelliteLoading}
               error={satelliteError}
               onTimelineDateChange={setSatelliteDate}
-              onActivate={setSelectedSatelliteProduct}
+              onActivate={(productId) => {
+                setMapPreset("custom");
+                setSatelliteLayerEnabled(Boolean(productId));
+                setSelectedSatelliteProduct(productId);
+              }}
             />
             <ForecastControls state={forecastState} dispatch={forecastDispatch} />
             </OperationalLayerRail>
+            </div>
           </div>
 
           <div className="energy-map-coordinate-readout">

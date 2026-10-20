@@ -106,6 +106,13 @@ def smoke(project: str, env_file: Path, port: int, *, cleanup: bool) -> dict:
     base_url = f"http://127.0.0.1:{port}"
     token = uuid.uuid4().hex
     completed: list[str] = []
+    isolated_ports = {
+        "AI_SU_PORT": str(port),
+        "APP_DB_PORT": str(port + 1),
+        "DWH_DB_PORT": str(port + 2),
+    }
+    previous_ports = {key: os.environ.get(key) for key in isolated_ports}
+    os.environ.update(isolated_ports)
     try:
         _run(compose, "up", "--build", "-d")
         completed.extend(("image_build", "schema_bootstrap"))
@@ -143,6 +150,11 @@ def smoke(project: str, env_file: Path, port: int, *, cleanup: bool) -> dict:
                 [*compose, "down", "--volumes", "--remove-orphans"],
                 cwd=ROOT, check=False,
             )
+        for key, previous in previous_ports.items():
+            if previous is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = previous
 
 
 def main() -> None:

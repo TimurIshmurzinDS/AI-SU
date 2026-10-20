@@ -7,20 +7,26 @@ export function OperationalLayerRail({ groups, onToggle, children }: {
   onToggle: (layerId: OperationalLayerId, enabled: boolean) => void;
   children?: ReactNode;
 }) {
+  const enabledCount = groups.flatMap((group) => group.layers).filter((layer) => layer.enabled).length;
+
   return (
     <aside className="operational-layer-rail" aria-label="Операционные слои карты">
       <header className="operational-layer-rail__header">
-        <span>НАЦИОНАЛЬНЫЙ ОБЗОР</span>
-        <div><strong>Рабочие слои</strong><small>Только доступные данные</small></div>
+        <span aria-hidden="true" />
+        <div><strong>Слои карты</strong><small>{enabledCount} активно · подтверждённые данные</small></div>
       </header>
       <div className="operational-layer-rail__groups">
         {groups.map((group) => (
-          <section key={group.id} data-group={group.id}>
-            <h2>{group.title}</h2>
+          <details key={group.id} data-group={group.id} open={group.id === "water"}>
+            <summary>
+              <span>{group.title}</span>
+              <small>{group.layers.filter((layer) => layer.enabled).length} / {group.layers.length}</small>
+            </summary>
             <div>
               {group.layers.map((layer) => (
                 <label
                   key={layer.id}
+                  data-layer-id={layer.id}
                   className={`${layer.enabled ? "is-active" : ""} ${!layer.available ? "is-unavailable" : ""}`}
                   title={layer.available ? layer.description : layer.blocker}
                 >
@@ -40,10 +46,15 @@ export function OperationalLayerRail({ groups, onToggle, children }: {
                 </label>
               ))}
             </div>
-          </section>
+          </details>
         ))}
       </div>
-      {children && <div className="operational-layer-rail__modules">{children}</div>}
+      {children && (
+        <details className="operational-layer-rail__tools">
+          <summary><span>Источники и параметры</span><small>WMS · спутник · прогноз</small></summary>
+          <div className="operational-layer-rail__modules">{children}</div>
+        </details>
+      )}
     </aside>
   );
 }

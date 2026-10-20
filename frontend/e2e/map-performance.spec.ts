@@ -32,7 +32,11 @@ function feature(index: number, category: "river" | "station") {
 async function mockMap(page: Page, options: { degraded?: boolean; large?: boolean } = {}) {
   const features = options.large ? [
     ...Array.from({ length: 10_000 }, (_, index) => feature(index, "river")),
-    ...Array.from({ length: 2_000 }, (_, index) => feature(index + 10_000, "station")),
+    ...Array.from({ length: 2_000 }, (_, index) => ({
+      ...feature(index + 10_000, "station"),
+      lat: 48.2 + (index % 40) * .002,
+      lon: 66.9 + (index % 50) * .002,
+    })),
   ] : [];
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -74,6 +78,30 @@ test("12k-object fixture stays within the declared interaction budget", async ({
   await expect(page.locator(".leaflet-map canvas").first()).toBeVisible();
   expect(Date.now() - started).toBeLessThan(8_000);
 
+  const regionalStarted = Date.now();
+  await page.getByTestId("map-preset-monitoring").click();
+  const zoomIn = page.locator(".leaflet-control-zoom-in");
+  for (let step = 0; step < 4; step += 1) {
+    await zoomIn.click();
+    await page.waitForTimeout(250);
+  }
+  await expect(page.getByTestId("map-scale-context")).toContainText("Региональный масштаб");
+  await expect(page.locator(".ai-su-map-symbol").first()).toBeVisible();
+  const renderedSymbols = await page.locator(".ai-su-map-symbol").count();
+  expect(renderedSymbols).toBe(1_200);
+  expect(Date.now() - regionalStarted).toBeLessThan(4_000);
+
+  const mapBox = await page.locator(".leaflet-map").boundingBox();
+  expect(mapBox).toBeTruthy();
+  const panStarted = Date.now();
+  await page.mouse.move(mapBox!.x + mapBox!.width * .6, mapBox!.y + mapBox!.height * .5);
+  await page.mouse.down();
+  await page.mouse.move(mapBox!.x + mapBox!.width * .45, mapBox!.y + mapBox!.height * .5, { steps: 4 });
+  await page.mouse.up();
+  await page.waitForTimeout(350);
+  expect(Date.now() - panStarted).toBeLessThan(2_000);
+
+  await page.locator(".operational-layer-rail__tools > summary").click();
   const firstBasin = page.locator(".energy-map-basin-grid button").first();
   await firstBasin.focus();
   await page.keyboard.press("Enter");

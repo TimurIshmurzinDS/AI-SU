@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  activatableSatelliteLayers,
   buildSatelliteLayers,
   layerAvailability,
   rankSatelliteProducts,
@@ -65,6 +66,22 @@ test("builds a disabled analyst layer for products with blockers", () => {
   assert.equal(layers[0].enabled, false);
   assert.equal(layers[0].dataUrl, "/api/eo/artifacts/a");
   assert.match(layers[0].scopeNote, /not the full river area/i);
+});
+
+
+test("preset availability excludes blocked and non-renderable satellite products", () => {
+  const catalogue = {
+    schema_version: 1, title: "Satellite products", total: 3, read_only: true,
+    items: [
+      product({ product_id: "blocked", blockers: ["PRODUCT_UNUSABLE"] }),
+      product({ product_id: "missing-artifact", roles: {} }),
+      product({ product_id: "ready" }),
+    ],
+  };
+  assert.deepEqual(
+    activatableSatelliteLayers(catalogue).map((layer) => layer.product.product_id),
+    ["ready"],
+  );
 });
 
 

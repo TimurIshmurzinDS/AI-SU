@@ -1,4 +1,8 @@
-import { buildSatelliteLayers, type SatelliteProductCatalog } from "./satelliteProducts";
+import {
+  buildSatelliteLayers,
+  isSatelliteLayerActivatable,
+  type SatelliteProductCatalog,
+} from "./satelliteProducts";
 
 export interface SatelliteComparison {
   product_id: string;
@@ -88,7 +92,7 @@ export function SatelliteProducts({
       <div className="satellite-products__list">
         {layers.map((layer) => {
           const selected = layer.product.product_id === activeProductId;
-          const unavailable = !layer.dataUrl || layer.blockers.length > 0;
+          const unavailable = !isSatelliteLayerActivatable(layer);
           return (
             <button
               type="button"

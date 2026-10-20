@@ -64,7 +64,7 @@ test("physical geometry and national river fallbacks are not duplicated as point
   assert.equal(shouldRenderPointSymbol(makeFeature(2, "river_point"), 9), true);
 });
 
-test("national zoom aggregates dense point assets by semantic category", () => {
+test("national overview is geometry-first and emits no point or cluster scatter", () => {
   const features = Array.from({ length: 100 }, (_, index) => ({
     ...makeFeature(index, index % 2 ? "station" : "hpp"),
     lat: 48 + (index % 3) * 0.01,
@@ -77,10 +77,7 @@ test("national zoom aggregates dense point assets by semantic category", () => {
     5,
   );
 
-  assert.ok(items.length < 10);
-  assert.ok(items.every(({ kind }) => kind === "cluster"));
-  assert.deepEqual(new Set(items.map(({ category }) => category)), new Set(["station", "hpp"]));
-  assert.equal(items.reduce((total, item) => total + item.count, 0), 100);
+  assert.deepEqual(items, []);
 });
 
 test("selected asset remains an individual semantic symbol at national zoom", () => {
@@ -95,7 +92,22 @@ test("selected asset remains an individual semantic symbol at national zoom", ()
     { selectedId: "feature-17" },
   );
 
-  const selected = items.find((item) => item.kind === "feature" && item.feature.id === "feature-17");
-  assert.ok(selected);
-  assert.equal(items.reduce((total, item) => total + (item.kind === "cluster" ? item.count : 1), 0), 30);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].kind, "feature");
+  assert.equal(items[0].feature.id, "feature-17");
+});
+
+test("regional zoom reveals individual semantic assets without cluster bubbles", () => {
+  const features = Array.from({ length: 30 }, (_, index) => ({
+    ...makeFeature(index, index % 2 ? "station" : "hpp"), lat: 50, lon: 70,
+  }));
+  const items = buildDisplayItems(
+    features,
+    new Set(["station", "hpp"]),
+    [46.5, 40.5, 87.5, 55.8],
+    7,
+  );
+
+  assert.equal(items.length, 30);
+  assert.ok(items.every(({ kind }) => kind === "feature"));
 });

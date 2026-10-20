@@ -6045,3 +6045,46 @@ body::after,
     max-height: min(48dvh, 520px) !important;
   }
 }
+
+/* Final map-stage override. Keep this last: styles.css still contains legacy
+   map declarations used by pre-workbench layouts. */
+.energy-map-page .energy-map-workspace {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+.energy-map-page .energy-map-workspace.has-inspector {
+  grid-template-columns: minmax(0, 1fr) clamp(360px, 28vw, 440px) !important;
+}
+
+.energy-map-page .energy-map-canvas {
+  display: block !important;
+}
+
+.energy-map-page .leaflet-map {
+  width: 100% !important;
+}
+
+.energy-map-page .energy-map-gis-controls {
+  position: absolute !important;
+  top: 12px !important;
+  left: 12px !important;
+  width: min(320px, calc(100% - 24px)) !important;
+  max-height: calc(100% - 24px) !important;
+  box-sizing: border-box !important;
+  padding: 12px !important;
+  border: 1px solid rgba(148, 163, 184, .32) !important;
+  border-radius: 8px !important;
+  background: rgba(7, 24, 38, .94) !important;
+}
+
+.energy-map-page .energy-map-gis-controls.is-collapsed {
+  width: 116px !important;
+  padding: 8px !important;
+}
+
+@media (max-width: 900px) {
+  .energy-map-page .energy-map-workspace,
+  .energy-map-page .energy-map-workspace.has-inspector {
+    grid-template-columns: 1fr !important;
+  }
+}
