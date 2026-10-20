@@ -20,6 +20,8 @@ def test_dockerfile_is_pinned_multistage_and_non_root():
     assert "COPY AI-For-Energy-parser/requirements.txt AI-For-Energy-parser/requirements.txt" in content
     assert "COPY AI-For-Energy-parser/requirements-forecast.txt AI-For-Energy-parser/requirements-forecast.txt" in content
     assert "--from=postgres-tools /usr/lib/postgresql/16/bin/pg_restore" in content
+    assert "/var/lib/ai-su/forecast /var/lib/ai-su/parser /var/cache/ai-su" in content
+    assert "ln -s /var/lib/ai-su/parser /app/AI-For-Energy-parser/storage" in content
 
 
 def test_dockerfile_never_copies_private_runtime_roots():

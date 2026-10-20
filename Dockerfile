@@ -44,7 +44,8 @@ COPY --from=frontend-builder /build/frontend/dist/ /app/frontend/dist/
 COPY scripts/container-entrypoint.sh /usr/local/bin/ai-su-entrypoint
 
 RUN chmod 0555 /usr/local/bin/ai-su-entrypoint \
-    && mkdir -p /var/lib/ai-su/artifacts /var/lib/ai-su/forecast /var/cache/ai-su \
+    && mkdir -p /var/lib/ai-su/artifacts /var/lib/ai-su/forecast /var/lib/ai-su/parser /var/cache/ai-su \
+    && ln -s /var/lib/ai-su/parser /app/AI-For-Energy-parser/storage \
     && chown -R ai-su:ai-su /var/lib/ai-su /var/cache/ai-su
 
 USER ai-su
