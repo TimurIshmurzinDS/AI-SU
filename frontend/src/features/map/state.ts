@@ -75,7 +75,9 @@ export function activeRenderableLayers(state: MapWorkbenchState) {
 function selectModel(state: MapWorkbenchState, modelId: string): MapWorkbenchState {
   const model = state.capabilities?.models.find((candidate) => candidate.model_id === modelId);
   if (!model) return state;
-  const run = model.runs[0] ?? null;
+  const run = model.runs.find(
+    (candidate) => candidate.run_id === state.forecast.selectedRunId,
+  ) ?? model.runs[0] ?? null;
   const requestedTime = nearestTime(run?.valid_times ?? [], state.forecast.requestedTime);
   return {
     ...state,
@@ -83,9 +85,11 @@ function selectModel(state: MapWorkbenchState, modelId: string): MapWorkbenchSta
     forecast: {
       selectedModelId: model.model_id,
       selectedRunId: run?.run_id ?? null,
-      selectedVariableId: run?.variables.includes(state.forecast.selectedVariableId ?? "")
-        ? state.forecast.selectedVariableId
-        : run?.variables[0] ?? null,
+      selectedVariableId: run
+        ? (run.variables.includes(state.forecast.selectedVariableId ?? "")
+          ? state.forecast.selectedVariableId
+          : run.variables[0] ?? state.forecast.selectedVariableId)
+        : state.forecast.selectedVariableId,
       requestedTime,
     },
   };

@@ -2,7 +2,20 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { satelliteApi, type EOFilePreview, type EOObservation, type EOPreview, type EOSceneSummary } from "../api/satellite";
+import { mapApi, type MapFeature } from "../api/map";
 import "./SatelliteImportPanel.css";
+
+const UX_TEXT = {
+  ru: { sceneDate: "Дата спутниковой съёмки", sceneSearch: "Поиск сцены", recent: "Доступные сцены",
+    allDates: "Все даты", openMap: "Открыть дату на карте", technical: "Технические метаданные",
+    objects: "Выберите водный объект", discoverMore: "Загрузить новые сцены из Copernicus" },
+  kk: { sceneDate: "Спутниктік түсірілім күні", sceneSearch: "Көріністі іздеу", recent: "Қолжетімді көріністер",
+    allDates: "Барлық күндер", openMap: "Күнді картада ашу", technical: "Техникалық метадеректер",
+    objects: "Су нысанын таңдаңыз", discoverMore: "Copernicus-тен жаңа көріністерді жүктеу" },
+  en: { sceneDate: "Satellite acquisition date", sceneSearch: "Search scenes", recent: "Available scenes",
+    allDates: "All dates", openMap: "Open date on map", technical: "Technical metadata",
+    objects: "Choose a water object", discoverMore: "Load new scenes from Copernicus" },
+} as const;
 
 const TEXT = {
   ru: { title: "Спутниковые данные", intro: "Импорт сцены, проверка метаданных и публикация показателей воды.",
@@ -44,7 +57,8 @@ export default function SatelliteImportPanel() {
   const { i18n } = useTranslation();
   const language = i18n.resolvedLanguage === "kk" ? "kk" : i18n.resolvedLanguage === "en" ? "en" : "ru";
   const tx = TEXT[language];
-  const [mode, setMode] = useState<"local" | "remote">("local");
+  const ux = UX_TEXT[language];
+  const [mode, setMode] = useState<"local" | "remote">("remote");
   const [files, setFiles] = useState<File[]>([]);
   const [preview, setPreview] = useState<EOPreview | null>(null);
   const [entity, setEntity] = useState("");
@@ -56,6 +70,9 @@ export default function SatelliteImportPanel() {
   const [end, setEnd] = useState("");
   const [scenes, setScenes] = useState<EOSceneSummary[]>([]);
   const [sceneId, setSceneId] = useState("");
+  const [sceneDate, setSceneDate] = useState("");
+  const [sceneSearch, setSceneSearch] = useState("");
+  const [entityCandidates, setEntityCandidates] = useState<MapFeature[]>([]);
   const [plan, setPlan] = useState<any>(null);
   const [job, setJob] = useState<any>(null);
   const [rows, setRows] = useState<EOObservation[]>([]);
@@ -76,6 +93,28 @@ export default function SatelliteImportPanel() {
     () => scenes.find((scene) => scene.scene_id === sceneId) ?? null,
     [scenes, sceneId],
   );
+  const visibleScenes = useMemo(() => scenes
+    .filter((scene) => !sceneDate || scene.acquisition_datetime.slice(0, 10) === sceneDate)
+    .filter((scene) => {
+      const query = sceneSearch.trim().toLocaleLowerCase();
+      if (!query) return true;
+      return `${scene.scene_id} ${scene.collection} ${scene.provider}`.toLocaleLowerCase().includes(query);
+    })
+    .sort((left, right) => Date.parse(right.acquisition_datetime) - Date.parse(left.acquisition_datetime))
+    .slice(0, 12), [sceneDate, sceneSearch, scenes]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    mapApi.features(7_000, controller.signal)
+      .then((response) => {
+        const candidates = (response.data?.features ?? []).filter(
+          (feature: MapFeature) => Boolean(feature.iri),
+        );
+        setEntityCandidates(candidates.slice(0, 12));
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
 
   async function loadRows(includeHistory = showHistory) {
     const result = await satelliteApi.observations(includeHistory ? "include_history=true" : "");
@@ -95,7 +134,11 @@ export default function SatelliteImportPanel() {
       .then((result) => {
         if (!active) return;
         setScenes(result.items);
-        setSceneId((current) => current || result.items[0]?.scene_id || "");
+        const first = result.items
+          .slice()
+          .sort((left, right) => Date.parse(right.acquisition_datetime) - Date.parse(left.acquisition_datetime))[0];
+        setSceneId((current) => current || first?.scene_id || "");
+        setSceneDate((current) => current || first?.acquisition_datetime.slice(0, 10) || "");
       })
       .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : String(cause)); });
     return () => { active = false; };
@@ -145,19 +188,42 @@ export default function SatelliteImportPanel() {
           <button disabled={busy || !files.length} onClick={() => void act(() => satelliteApi.upload(files), (value) => { setPreview(value); const raster = value.files.find((file: EOFilePreview) => file.raster); if (raster) { setGreen({ ...initialBand(), asset_id: raster.asset_id }); setNir({ ...initialBand(), asset_id: raster.asset_id, band: Math.min(2, raster.raster?.band_count || 1) }); } })}>{tx.upload}</button>
           {preview && <div className="eo-preview"><code>{preview.preview_id}</code>{preview.files.map((file) => <div key={file.asset_id}><strong>{file.original_filename}</strong><span>{file.raster ? `${file.raster.width}×${file.raster.height} · ${file.raster.band_count} bands · ${file.raster.crs || "CRS?"}` : file.stac?.scene_id}</span></div>)}</div>}
         </> : <>
-          <label>{tx.period}<div className="eo-inline"><input type="date" value={start} onChange={(event) => setStart(event.target.value)} /><input type="date" value={end} onChange={(event) => setEnd(event.target.value)} /></div></label>
-          <button disabled={busy || !entity || !start || !end} onClick={() => void act(() => satelliteApi.discover({ entity_iri: entity, start, end, limit: 2 }), (value) => { setScenes(value.scenes); setSceneId(value.scenes[0]?.scene_id || ""); })}>{tx.discover}</button>
-          <label>{tx.scenes}<select value={sceneId} onChange={(event) => setSceneId(event.target.value)}><option value="">—</option>{scenes.map((scene) => <option key={scene.scene_id} value={scene.scene_id}>{scene.scene_id} · {scene.acquisition_datetime}</option>)}</select></label>
+          <div className="eo-scene-filters">
+            <label>{ux.sceneDate}<input type="date" value={sceneDate} onChange={(event) => {
+              const nextDate = event.target.value;
+              setSceneDate(nextDate);
+              const first = scenes.find((scene) => !nextDate || scene.acquisition_datetime.startsWith(nextDate));
+              setSceneId(first?.scene_id ?? "");
+            }} /></label>
+            <label>{ux.sceneSearch}<input type="search" value={sceneSearch} onChange={(event) => setSceneSearch(event.target.value)} placeholder="Sentinel-2 · tile · provider" /></label>
+            <button type="button" onClick={() => setSceneDate("")}>{ux.allDates}</button>
+          </div>
+          <div className="eo-scene-browser" data-testid="eo-scene-browser" aria-label={ux.recent}>
+            {visibleScenes.map((scene) => <button
+              type="button"
+              key={scene.scene_id}
+              className={scene.scene_id === sceneId ? "active" : ""}
+              aria-pressed={scene.scene_id === sceneId}
+              onClick={() => setSceneId(scene.scene_id)}
+            >
+              <span><strong>{new Date(scene.acquisition_datetime).toLocaleDateString()}</strong><small>{scene.collection}</small></span>
+              <span><b>{scene.cloud_cover == null ? "—" : `${scene.cloud_cover.toFixed(0)}%`}</b><small>{scene.scene_id.split("_").at(-2) ?? scene.scene_id.slice(-14)}</small></span>
+            </button>)}
+            {!visibleScenes.length && <p>{tx.empty}</p>}
+          </div>
           {selectedScene && <div className="eo-scene-details" data-testid="eo-scene-details">
-            <code>{selectedScene.scene_id}</code>
-            <span>{new Date(selectedScene.acquisition_datetime).toISOString()}</span>
-            <span>{tx.provider}: {selectedScene.provider} · {tx.collection}: {selectedScene.collection}</span>
-            <span>{tx.assets}: {selectedScene.asset_keys.join(", ")}</span>
+            <div><span>{new Date(selectedScene.acquisition_datetime).toLocaleString()}</span><Link to={`/map?workspace=satellite&satellite_date=${selectedScene.acquisition_datetime.slice(0, 10)}`}>{ux.openMap}</Link></div>
+            <details><summary>{ux.technical}</summary><code>{selectedScene.scene_id}</code><span>{tx.provider}: {selectedScene.provider} · {tx.collection}: {selectedScene.collection}</span><span>{tx.assets}: {selectedScene.asset_keys.join(", ")}</span></details>
           </div>}
+          <details className="eo-discover-more"><summary>{ux.discoverMore}</summary>
+            <label>{tx.period}<div className="eo-inline"><input type="date" value={start} onChange={(event) => setStart(event.target.value)} /><input type="date" value={end} onChange={(event) => setEnd(event.target.value)} /></div></label>
+            <button disabled={busy || !entity || !start || !end} onClick={() => void act(() => satelliteApi.discover({ entity_iri: entity, start, end, limit: 12 }), (value) => { setScenes(value.scenes); setSceneId(value.scenes[0]?.scene_id || ""); setSceneDate(value.scenes[0]?.acquisition_datetime?.slice(0, 10) || ""); })}>{tx.discover}</button>
+          </details>
         </>}
       </div>
       <div className="eo-card"><strong>02 · AOI + profile</strong>
         <label>{tx.entity}<input value={entity} onChange={(event) => setEntity(event.target.value)} placeholder="https://aiforenergy.kz/id/entity/…" /></label>
+        {!!entityCandidates.length && <div className="eo-entity-options" aria-label={ux.objects}>{entityCandidates.map((candidate) => <button type="button" key={candidate.id} className={candidate.iri === entity ? "active" : ""} onClick={() => setEntity(candidate.iri ?? "")}>{candidate.label}</button>)}</div>}
         {mode === "local" && <><label>{tx.date}<input type="datetime-local" value={acquired} onChange={(event) => setAcquired(event.target.value)} /></label><div className="eo-bands">{bandEditor(tx.green, green, setGreen)}{bandEditor(tx.nir, nir, setNir)}{bandEditor(tx.quality, quality, setQuality, false)}</div></>}
         <div className="eo-actions"><button disabled={busy || (!preview && !sceneId) || !entity} onClick={() => void act(() => satelliteApi.plan(payload), setPlan)}>{tx.plan}</button><button className="primary" disabled={busy || plan?.state !== "READY"} onClick={() => void act(() => satelliteApi.start(payload), setJob)}>{tx.run}</button></div>
         {plan && <div className={`eo-plan ${plan.state.toLowerCase()}`}><strong>{plan.state}</strong><span>{tx.blocker}: {(plan.blockers || []).join(", ") || "—"}</span><span>AOI {plan.aoi.spatial_id} · {plan.aoi.area_km2.toFixed(2)} km²</span><span>{plan.profile.method} · {plan.profile.version} · threshold {plan.profile.threshold}</span></div>}

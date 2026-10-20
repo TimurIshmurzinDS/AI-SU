@@ -67,6 +67,22 @@ def test_capabilities_publish_exact_times_partial_gaps_and_staleness(monkeypatch
     assert runs[1]["freshness"]["stale"] is True
 
 
+def test_capabilities_keep_registered_models_visible_before_first_sync(monkeypatch):
+    monkeypatch.setattr(service, "_query_all", lambda *_args, **_kwargs: [])
+    monkeypatch.setattr(service, "_utcnow", lambda: NOW)
+
+    result = service.forecast_capabilities()
+
+    assert [model["model_id"] for model in result["models"]] == [
+        "gfs", "ifs", "aifs", "icon",
+    ]
+    assert [model["configured_max_lead_hours"] for model in result["models"]] == [
+        384, 360, 360, 180,
+    ]
+    assert all(model["runs"] == [] for model in result["models"])
+    assert all(model["unavailable_reasons"] == ["NO_PUBLISHED_RUNS"] for model in result["models"])
+
+
 def _write_cog(path: Path, values: np.ndarray) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with rasterio.open(

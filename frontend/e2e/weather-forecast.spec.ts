@@ -89,7 +89,11 @@ test("weather forecast is part of the unified Kazakhstan map workspace", async (
   await expect(page.locator(".forecast-controls")).toContainText("+360 ч");
 
   await page.getByRole("button", { name: /Почва/ }).first().click();
-  await expect(page.getByRole("button", { name: /Температура почвы/ })).toBeDisabled();
+  const pendingSoilLayer = page.getByRole("button", { name: /Температура почвы/ });
+  await expect(pendingSoilLayer).toBeEnabled();
+  await pendingSoilLayer.click();
+  await expect(pendingSoilLayer).toHaveClass(/active/);
+  await expect(pendingSoilLayer.locator("em")).toContainText("выбранном запуске модели");
   await page.getByRole("button", { name: /Пожары/ }).first().click();
   await expect(page.getByRole("button", { name: /Активные очаги/ })).toBeDisabled();
   await expect(page.locator(".map-weather-tools__layers em").last()).toContainText("спутникового продукта");

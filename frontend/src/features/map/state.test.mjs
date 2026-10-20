@@ -65,6 +65,41 @@ test("model switch uses exact discovered times and clamps to nearest valid insta
   assert.equal(availableValidTimes(state).length, 3);
 });
 
+test("pending weather choice survives capability polling and activates when a run arrives", () => {
+  const registered = {
+    ...capabilities,
+    models: [{ model_id: "gfs", label: "GFS", provider: "NOAA", runs: [] }],
+  };
+  let state = createMapWorkbenchState([], registered);
+  state = mapWorkbenchReducer(state, { type: "SET_VARIABLE", variableId: "wind_10m" });
+  state = mapWorkbenchReducer(state, { type: "CAPABILITIES_REFRESH", capabilities: registered });
+  assert.equal(state.forecast.selectedVariableId, "wind_10m");
+  state = mapWorkbenchReducer(state, { type: "CAPABILITIES_REFRESH", capabilities });
+  assert.equal(state.forecast.selectedRunId, "gfs-00");
+  assert.equal(state.forecast.selectedVariableId, "wind_10m");
+});
+
+
+test("capability polling preserves an analyst-selected historical run", () => {
+  const historicalRun = {
+    ...capabilities.models[0].runs[0],
+    run_id: "gfs-20261019T18Z",
+    run_time: "2026-10-19T18:00:00Z",
+  };
+  const withHistory = {
+    ...capabilities,
+    models: [{
+      ...capabilities.models[0],
+      runs: [capabilities.models[0].runs[0], historicalRun],
+    }],
+  };
+  let state = createMapWorkbenchState([], withHistory);
+  state = mapWorkbenchReducer(state, { type: "SET_RUN", runId: historicalRun.run_id });
+  state = mapWorkbenchReducer(state, { type: "CAPABILITIES_REFRESH", capabilities: withHistory });
+
+  assert.equal(state.forecast.selectedRunId, historicalRun.run_id);
+});
+
 
 test("reduced motion stops and blocks timeline animation", () => {
   let state = createMapWorkbenchState([], capabilities);

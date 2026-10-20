@@ -20,6 +20,21 @@ chmod +x start.sh
 ./start.sh --profile core
 ```
 
+For a new Ubuntu server, the root installer validates the bundle, installs
+Docker Compose when necessary, and starts the complete GraphDB/QGIS,
+GFS/IFS/AIFS/ICON and Cloudflare stack:
+
+```bash
+sudo su
+chmod +x deploy-linux.sh
+./deploy-linux.sh
+```
+
+`deploy-linux.sh` is the production default: profile `full`, live forecast
+synchronization enabled, Cloudflare Tunnel enabled, hostname `aisu.space`.
+It supports Ubuntu 22.04 and 24.04 and refuses to start if `verify.py`, the
+manifest, or any checksummed bundle file is missing.
+
 Use `full` instead of `core` to add GraphDB and QGIS Server. Add `-LiveData` on
 Windows or `--live-data` on Ubuntu to run scheduled GFS, IFS, AIFS and ICON synchronization;
 that mode needs internet access to the official provider endpoints. The
@@ -27,21 +42,21 @@ launcher loads `ai-su-app.docker.tar`, extracts the versioned source, attaches
 `AI-Su-dataset/deployment_snapshot`, and starts without rebuilding the app image.
 Open `http://127.0.0.1:8000` after readiness succeeds.
 
-To publish the Ubuntu host at `https://aisu.space`, first create a remotely
-managed Cloudflare Tunnel whose public hostname points to `http://app:8000`,
-place its token in this bundle's private `.env` as
-`CLOUDFLARE_TUNNEL_TOKEN`, then run:
+To publish the Ubuntu host at `https://aisu.space`, configure the remotely
+managed Cloudflare Tunnel public hostname to point to `http://app:8000`. The
+private transfer bundle already carries the owner's `.env`; keep it private.
+The equivalent manual launcher is:
 
 ```bash
-./start.sh --profile core --cloudflare
+./start.sh --profile full --live-data --cloudflare --domain aisu.space
 ```
 
 The tunnel uses an outbound connection; do not expose port 8000 to the public
 Internet. This mode needs Internet access to Cloudflare and may pull the pinned
 `cloudflare/cloudflared` image on its first start.
 
-Before copying or first launch, an optional full integrity check is available on
-hosts with Python 3:
+Before copying, a standalone full integrity check is also available on hosts
+with Python 3. The root deployer runs the same check automatically:
 
 ```powershell
 python .\verify.py

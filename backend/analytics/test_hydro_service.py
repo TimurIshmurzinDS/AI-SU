@@ -88,7 +88,166 @@ def test_national_overview_prioritizes_major_rivers_across_full_view(monkeypatch
 
     assert result["features"][0]["id"] == "reach-major"
     assert result["features"][0]["properties"]["hydrology"]["discharge_m3_s"] == 240.0
-    assert result["metadata"]["selection_strategy"] == "HYDROLOGIC_IMPORTANCE"
+    assert result["metadata"]["selection_strategy"] == "BASIN_BALANCED_HYDROLOGIC_IMPORTANCE"
+
+
+def test_national_overview_reserves_render_budget_for_every_basin(monkeypatch):
+    basin_ids = [
+        "ARAL_SYRDARYA", "BALKHASH_ALAKOL", "IRTYSH", "ISHIM",
+        "NURA_SARYSU", "SHU_TALAS", "TOBOL_TORGAI", "ZHAYIK_CASPIAN",
+    ]
+    rows = [
+        feature(
+            f"reach-balkhash-{index}",
+            [[76 + index * 0.01, 44], [76.5 + index * 0.01, 44.2]],
+            basin="BALKHASH_ALAKOL",
+            discharge=10_000 - index,
+        )
+        for index in range(12)
+    ]
+    rows.extend(
+        feature(
+            f"reach-{basin.casefold()}",
+            [[60 + index, 48], [60.4 + index, 48.2]],
+            basin=basin,
+            discharge=1,
+        )
+        for index, basin in enumerate(basin_ids)
+        if basin != "BALKHASH_ALAKOL"
+    )
+    monkeypatch.setattr(hydro_service, "_reference_feature_rows", lambda: rows)
+
+    result = hydro_service.map_features(
+        bbox=(46, 40, 88, 56),
+        zoom=4,
+        categories={"river_reach"},
+        basin_id=None,
+        region_id=None,
+        limit=8,
+    )
+
+    rendered_basins = {
+        basin_id
+        for item in result["features"]
+        for basin_id in item["properties"]["basin_ids"]
+    }
+    assert rendered_basins == set(basin_ids)
+
+
+def test_national_overview_allocates_official_basins_before_unassigned_rows(monkeypatch):
+    basin_ids = [
+        "ARAL_SYRDARYA", "BALKHASH_ALAKOL", "IRTYSH", "ISHIM",
+        "NURA_SARYSU", "SHU_TALAS", "TOBOL_TORGAI", "ZHAYIK_CASPIAN",
+    ]
+    rows = [
+        feature(
+            f"reach-{basin.casefold()}",
+            [[60 + index, 48], [60.4 + index, 48.2]],
+            basin=basin,
+            discharge=1,
+        )
+        for index, basin in enumerate(basin_ids)
+    ]
+    unassigned = feature(
+        "reach-unassigned",
+        [[70, 45], [71, 45.2]],
+        basin="",
+        discharge=100_000,
+    )
+    unassigned["basin_ids"] = []
+    rows.append(unassigned)
+    monkeypatch.setattr(hydro_service, "_reference_feature_rows", lambda: rows)
+
+    result = hydro_service.map_features(
+        bbox=(46, 40, 88, 56), zoom=4, categories={"river_reach"},
+        basin_id=None, region_id=None, limit=8,
+    )
+
+    assert {item["id"] for item in result["features"]} == {
+        f"reach-{basin.casefold()}" for basin in basin_ids
+    }
+    assert result["metadata"]["unassigned_count"] == 1
+
+
+def test_hydro_search_queries_full_reference_index_and_paginates_by_stable_id(monkeypatch):
+    rows = [
+        feature("reach-001", [[70, 50], [71, 50]], basin="ISHIM"),
+        feature("reach-002", [[71, 50], [72, 50]], basin="ISHIM"),
+        feature("reach-9000", [[80, 50], [81, 50]], basin="IRTYSH"),
+    ]
+    rows[1]["feature_name"] = "Target River Alpha"
+    rows[2]["feature_name"] = "Target River Beta"
+    monkeypatch.setattr(hydro_service, "_reference_feature_rows", lambda: rows)
+
+    first = hydro_service.search_reference_features(
+        query="target river", categories={"river_reach"}, basin_id=None,
+        offset=0, limit=1,
+    )
+    second = hydro_service.search_reference_features(
+        query="target river", categories={"river_reach"}, basin_id=None,
+        offset=1, limit=1,
+    )
+
+    assert first["total"] == 2
+    assert first["has_more"] is True
+    assert first["features"][0]["id"] == "reach-002"
+    assert second["total"] == 2
+    assert second["has_more"] is False
+    assert second["features"][0]["id"] == "reach-9000"
+    assert second["features"][0]["geometry"]["type"] == "LineString"
+
+
+def test_hydro_search_filters_national_index_by_basin_and_category(monkeypatch):
+    river = feature("reach-100", [[70, 50], [71, 50]], basin="ISHIM")
+    lake = feature(
+        "lake-200", [[72, 50], [73, 50]], basin="NURA_SARYSU",
+        feature_type="lake_polygon",
+    )
+    lake["geometry_json"] = {
+        "type": "Polygon",
+        "coordinates": [[[72, 50], [73, 50], [73, 51], [72, 51], [72, 50]]],
+    }
+    monkeypatch.setattr(hydro_service, "_reference_feature_rows", lambda: [river, lake])
+
+    result = hydro_service.search_reference_features(
+        query="", categories={"lake_polygon"}, basin_id="NURA_SARYSU",
+        offset=0, limit=20,
+    )
+
+    assert result["total"] == 1
+    assert result["features"][0]["id"] == "lake-200"
+
+
+def test_map_features_reports_scope_counts_before_layer_filtering(monkeypatch):
+    river = feature("reach-river", [[70, 50], [71, 50]], basin="ISHIM", discharge=4)
+    lake = feature(
+        "lake-waterbody",
+        [[72, 50], [73, 50]],
+        basin="ISHIM",
+        feature_type="lake_polygon",
+    )
+    lake["geometry_json"] = {
+        "type": "Polygon",
+        "coordinates": [[[72, 50], [73, 50], [73, 51], [72, 51], [72, 50]]],
+    }
+    lake["source_properties"] = {"Lake_area": 12.5}
+    monkeypatch.setattr(hydro_service, "_reference_feature_rows", lambda: [river, lake])
+
+    result = hydro_service.map_features(
+        bbox=(69, 49, 74, 52),
+        zoom=7,
+        categories={"river_reach"},
+        basin_id="ISHIM",
+        region_id=None,
+        limit=10,
+    )
+
+    assert result["metadata"]["scope_counts"] == {
+        "lake_polygon": 1,
+        "river_reach": 1,
+    }
+    assert result["metadata"]["matched_counts"] == {"river_reach": 1}
+    assert result["metadata"]["rendered_counts"] == {"river_reach": 1}
 
 
 def test_national_file_loader_assigns_every_source_feature_to_official_basin(tmp_path, monkeypatch):
@@ -257,6 +416,7 @@ def test_routes_and_frontend_contract_expose_new_hydro_services():
     for path in (
         "/map/catalog",
         "/map/features/v2",
+        "/map/hydro-search",
         "/map/river-at-point",
         "/hydro/entities/{entity_id}/profile",
         "/hydro/entities/{entity_id}/network",

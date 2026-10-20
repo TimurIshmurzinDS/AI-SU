@@ -106,9 +106,10 @@ test("Satellite Import V1 real saved-result browser acceptance", async ({ page, 
 
   await openSatellite(page);
   await page.getByRole("button", { name: "Copernicus", exact: true }).click();
-  const sceneSelect = page.getByLabel("Зарегистрированные сцены");
-  await expect(sceneSelect.locator(`option[value="${sceneId}"]`)).toHaveCount(1);
-  await sceneSelect.selectOption(sceneId);
+  await page.getByLabel("Поиск сцены").fill(sceneId);
+  const sceneBrowser = page.getByTestId("eo-scene-browser");
+  await expect(sceneBrowser.getByRole("button")).toHaveCount(1);
+  await sceneBrowser.getByRole("button").click();
   const sceneDetails = page.getByTestId("eo-scene-details");
   await expect(sceneDetails).toContainText(sceneId);
   await expect(sceneDetails).toContainText("2025-05-16T05:36:39.024Z");
@@ -258,6 +259,7 @@ test("Satellite Import V1 real saved-result browser acceptance", async ({ page, 
   await page.unroute(`**/api/eo/imports/jobs/${jobId}/retry`);
 
   await openSatellite(page);
+  await page.getByRole("button", { name: "Локальные файлы", exact: true }).click();
   await page.locator('input[type="file"]').setInputFiles(fixture);
   await page.getByRole("button", { name: "Проверить файлы", exact: true }).click();
   await expect(page.locator(".eo-preview")).toContainText("satellite-e2e.tif");

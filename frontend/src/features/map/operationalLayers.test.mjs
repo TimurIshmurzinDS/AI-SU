@@ -5,16 +5,18 @@ import { buildOperationalLayerGroups } from "./operationalLayers.ts";
 
 const base = {
   counts: { hpp: 12, station: 31, reservoir: 8, lake: 14, other: 4, river: 220, river_point: 500 },
-  enabled: new Set(["basins", "reference_hydrography", "hpp", "gauges"]),
+  enabled: new Set(["basins", "basin_labels", "reference_rivers", "reference_waterbodies", "hpp", "gauges"]),
   available: {
     basins: true,
+    basin_labels: true,
     regions: true,
-    reference_hydrography: true,
+    reference_rivers: true,
+    reference_waterbodies: true,
     satellite_products: false,
     relations: true,
   },
   blockers: { satellite_products: "Нет спутниковых продуктов для выбранной даты" },
-  referenceHydroCount: 74_721,
+  referenceHydroCounts: { river_reach: 62_331, lake_polygon: 12_381, reservoir_polygon: 9 },
   relationCount: 19,
   satelliteCount: 0,
 };
@@ -25,8 +27,10 @@ test("operational catalogue is grouped by analyst task instead of provider", () 
   assert.deepEqual(groups.map(({ id }) => id), [
     "water", "boundaries", "observations", "satellite", "relations",
   ]);
-  assert.ok(groups.flatMap(({ layers }) => layers).some(({ id }) => id === "reference_hydrography"));
+  assert.ok(groups.flatMap(({ layers }) => layers).some(({ id }) => id === "reference_rivers"));
+  assert.ok(groups.flatMap(({ layers }) => layers).some(({ id }) => id === "reference_waterbodies"));
   assert.ok(groups.flatMap(({ layers }) => layers).some(({ id }) => id === "basins"));
+  assert.ok(groups.flatMap(({ layers }) => layers).some(({ id }) => id === "basin_labels"));
   assert.ok(groups.flatMap(({ layers }) => layers).some(({ id }) => id === "regions"));
   assert.ok(groups.every(({ title }) => !/QGIS|EO|STAC/i.test(title)));
 });
@@ -36,8 +40,8 @@ test("layer counts and unavailable blockers are explicit", () => {
 
   assert.equal(layers.find(({ id }) => id === "hpp").count, 12);
   assert.equal(layers.find(({ id }) => id === "gauges").count, 31);
-  assert.equal(layers.find(({ id }) => id === "reservoirs_lakes").count, 22);
-  assert.equal(layers.find(({ id }) => id === "reference_hydrography").count, 74_721);
+  assert.equal(layers.find(({ id }) => id === "reference_rivers").count, 62_331);
+  assert.equal(layers.find(({ id }) => id === "reference_waterbodies").count, 12_390);
   const satellite = layers.find(({ id }) => id === "satellite_products");
   assert.equal(satellite.available, false);
   assert.match(satellite.blocker, /Нет спутниковых/);

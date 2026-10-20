@@ -76,7 +76,7 @@ export function WeatherToolbox({
       <ForecastControls state={state} dispatch={dispatch} />
 
       <div className="map-weather-tools__layers">
-        <div><span>{selectedTheme.title}</span><b>{selectedTheme.layers.filter((layer) => layer.available).length}/{selectedTheme.layers.length}</b></div>
+        <div><span>{selectedTheme.title}</span><b>{selectedTheme.layers.filter((layer) => layer.available).length}/{selectedTheme.layers.length}{!run ? " · выбор доступен" : ""}</b></div>
         {selectedTheme.layers.map((layer) => {
           const active = layer.kind === "observation"
             ? activeObservationLayer === layer.id
@@ -86,7 +86,9 @@ export function WeatherToolbox({
               type="button"
               key={layer.id}
               className={active ? "active" : ""}
-              disabled={!layer.available || (!layer.variableId && layer.kind !== "observation")}
+              disabled={layer.kind === "observation"
+                ? !layer.available
+                : !layer.variableId}
               title={layer.available ? layer.description : layer.blocker}
               onClick={() => {
                 if (layer.kind === "observation") {

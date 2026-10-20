@@ -7,6 +7,7 @@ import math
 import os
 import threading
 import time
+from collections import Counter, defaultdict, deque
 from datetime import date, datetime
 from functools import lru_cache
 from pathlib import Path
@@ -38,6 +39,11 @@ _SPATIAL_INDEX_CACHE: dict[str, Any] = {
     "row_count": -1,
     "tree": None,
     "rows": (),
+}
+_SEARCH_INDEX_CACHE: dict[str, Any] = {
+    "rows_identity": None,
+    "row_count": -1,
+    "entries": (),
 }
 _REFERENCE_LOCK = threading.Lock()
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -263,6 +269,9 @@ def clear_reference_cache() -> None:
         _SPATIAL_INDEX_CACHE.update(
             {"rows_identity": None, "row_count": -1, "tree": None, "rows": ()}
         )
+        _SEARCH_INDEX_CACHE.update(
+            {"rows_identity": None, "row_count": -1, "entries": ()}
+        )
 
 
 def _spatial_candidates(query_geometry) -> list[dict[str, Any]]:
@@ -429,7 +438,144 @@ def _overview_candidates(rows: list[dict[str, Any]], zoom: int) -> list[dict[str
             or _importance(row) >= river_threshold
         )
     ]
+    selected_ids = {str(row["reference_feature_id"]) for row in selected}
+    representatives: dict[tuple[str, str], dict[str, Any]] = {}
+    for row in rows:
+        basin_ids = sorted(str(value) for value in (row.get("basin_ids") or []))
+        basin_id = basin_ids[0] if basin_ids else "UNASSIGNED"
+        key = (basin_id, _feature_type(row))
+        current = representatives.get(key)
+        if current is None or (
+            _importance(row), str(row["reference_feature_id"])
+        ) > (
+            _importance(current), str(current["reference_feature_id"])
+        ):
+            representatives[key] = row
+    for row in representatives.values():
+        if str(row["reference_feature_id"]) not in selected_ids:
+            selected.append(row)
     return selected or rows
+
+
+def _basin_balanced_selection(
+    rows: list[dict[str, Any]], limit: int,
+) -> list[dict[str, Any]]:
+    buckets: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    for row in rows:
+        basin_ids = sorted(str(value) for value in (row.get("basin_ids") or []))
+        basin_id = basin_ids[0] if basin_ids else "UNASSIGNED"
+        buckets[(basin_id, _feature_type(row))].append(row)
+    queues: dict[tuple[str, str], deque[dict[str, Any]]] = {}
+    for key, bucket in buckets.items():
+        bucket.sort(key=lambda row: (-_importance(row), str(row["reference_feature_id"])))
+        queues[key] = deque(bucket)
+    official_order = sorted(
+        (key for key in queues if key[0] != "UNASSIGNED"),
+        key=lambda key: (
+            -_importance(queues[key][0]),
+            key,
+        ),
+    )
+    unassigned_order = sorted(
+        (key for key in queues if key[0] == "UNASSIGNED"),
+        key=lambda key: (-_importance(queues[key][0]), key),
+    )
+    selected: list[dict[str, Any]] = []
+    for order in (official_order, unassigned_order):
+        while len(selected) < limit:
+            added = False
+            for key in order:
+                if queues[key] and len(selected) < limit:
+                    selected.append(queues[key].popleft())
+                    added = True
+            if not added:
+                break
+    return selected
+
+
+def _search_entries() -> tuple[tuple[str, dict[str, Any]], ...]:
+    rows = _reference_feature_rows()
+    identity = id(rows)
+    with _REFERENCE_LOCK:
+        if (
+            _SEARCH_INDEX_CACHE["rows_identity"] != identity
+            or _SEARCH_INDEX_CACHE["row_count"] != len(rows)
+        ):
+            entries = []
+            for row in rows:
+                searchable = " ".join(
+                    str(value)
+                    for value in (
+                        row.get("feature_name"),
+                        row.get("source_feature_id"),
+                        row.get("reference_feature_id"),
+                        _feature_type(row),
+                        *(row.get("basin_ids") or ()),
+                    )
+                    if value not in (None, "")
+                ).casefold()
+                entries.append((searchable, row))
+            entries.sort(key=lambda entry: str(entry[1].get("reference_feature_id") or ""))
+            _SEARCH_INDEX_CACHE.update({
+                "rows_identity": identity,
+                "row_count": len(rows),
+                "entries": tuple(entries),
+            })
+        return _SEARCH_INDEX_CACHE["entries"]
+
+
+def search_reference_features(
+    *,
+    query: str,
+    categories: set[str] | None,
+    basin_id: str | None,
+    offset: int,
+    limit: int,
+) -> dict[str, Any]:
+    normalized_query = str(query or "").strip().casefold()
+    if len(normalized_query) > 100:
+        raise ValueError("query is longer than 100 characters")
+    if not 0 <= int(offset) <= MAX_INDEX_FEATURES:
+        raise ValueError(f"offset is outside 0..{MAX_INDEX_FEATURES}")
+    if not 1 <= int(limit) <= 200:
+        raise ValueError("limit is outside 1..200")
+    normalized_categories = {
+        str(value).strip().casefold() for value in (categories or _ALLOWED_CATEGORIES)
+    }
+    unknown = normalized_categories - _ALLOWED_CATEGORIES
+    if unknown:
+        raise ValueError(f"Unsupported map categories: {', '.join(sorted(unknown))}")
+    normalized_basin = str(basin_id or "").strip().upper() or None
+
+    matches = []
+    for searchable, row in _search_entries():
+        if normalized_query and normalized_query not in searchable:
+            continue
+        if _feature_type(row) not in normalized_categories:
+            continue
+        if normalized_basin and normalized_basin not in set(row.get("basin_ids") or []):
+            continue
+        matches.append(row)
+
+    start = int(offset)
+    stop = start + int(limit)
+    page = matches[start:stop]
+    return {
+        "type": "FeatureCollection",
+        "features": [_map_feature(row) for row in page],
+        "count": len(page),
+        "total": len(matches),
+        "offset": start,
+        "limit": int(limit),
+        "has_more": stop < len(matches),
+        "metadata": {
+            "query": normalized_query,
+            "categories": sorted(normalized_categories),
+            "basin_id": normalized_basin,
+            "index_scope": "FULL_NATIONAL_REFERENCE_HYDROGRAPHY",
+            "stable_sort": "REFERENCE_FEATURE_ID_ASC",
+        },
+    }
 
 
 def map_features(
@@ -456,21 +602,31 @@ def map_features(
     normalized_region = str(region_id or "").strip() or None
     viewport = box(*bounds)
 
-    matches: list[dict[str, Any]] = []
+    scope_matches: list[dict[str, Any]] = []
     for row in _spatial_candidates(viewport):
-        if _feature_type(row) not in normalized_categories:
-            continue
         if normalized_basin and normalized_basin not in set(row.get("basin_ids") or []):
             continue
         if normalized_region and normalized_region not in set(row.get("region_ids") or []):
             continue
         if not _geometry(row).intersects(viewport):
             continue
-        matches.append(row)
+        scope_matches.append(row)
+
+    matches = [
+        row for row in scope_matches
+        if _feature_type(row) in normalized_categories
+    ]
 
     renderable = _overview_candidates(matches, int(zoom))
-    renderable.sort(key=lambda row: (-_importance(row), str(row["reference_feature_id"])))
-    selected = renderable[: int(limit)]
+    national_overview = int(zoom) < 7 and normalized_basin is None and normalized_region is None
+    if national_overview:
+        selected = _basin_balanced_selection(renderable, int(limit))
+    else:
+        renderable.sort(key=lambda row: (-_importance(row), str(row["reference_feature_id"])))
+        selected = renderable[: int(limit)]
+    scope_counts = Counter(_feature_type(row) for row in scope_matches)
+    matched_counts = Counter(_feature_type(row) for row in matches)
+    rendered_counts = Counter(_feature_type(row) for row in selected)
     return {
         "type": "FeatureCollection",
         "features": [_map_feature(row) for row in selected],
@@ -488,8 +644,16 @@ def map_features(
             },
             "geometry_semantics": "INDIVIDUAL_REFERENCE_FEATURES",
             "source_geometry_unchanged": True,
-            "selection_strategy": "HYDROLOGIC_IMPORTANCE" if int(zoom) < 7 else "VIEWPORT_STABLE_ID",
+            "selection_strategy": (
+                "BASIN_BALANCED_HYDROLOGIC_IMPORTANCE"
+                if national_overview else
+                "HYDROLOGIC_IMPORTANCE" if int(zoom) < 7 else "VIEWPORT_STABLE_ID"
+            ),
             "renderable_candidate_count": len(renderable),
+            "scope_counts": dict(sorted(scope_counts.items())),
+            "matched_counts": dict(sorted(matched_counts.items())),
+            "rendered_counts": dict(sorted(rendered_counts.items())),
+            "unassigned_count": sum(not (row.get("basin_ids") or []) for row in matches),
         },
     }
 

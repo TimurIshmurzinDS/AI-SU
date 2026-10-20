@@ -102,8 +102,28 @@ export interface HydroMapFeatureCollection
     };
     geometry_semantics: "INDIVIDUAL_REFERENCE_FEATURES";
     source_geometry_unchanged: true;
-    selection_strategy: "HYDROLOGIC_IMPORTANCE" | "VIEWPORT_STABLE_ID";
+    selection_strategy: "BASIN_BALANCED_HYDROLOGIC_IMPORTANCE" | "HYDROLOGIC_IMPORTANCE" | "VIEWPORT_STABLE_ID";
     renderable_candidate_count: number;
+    scope_counts?: Partial<Record<HydroReferenceProperties["feature_type"], number>>;
+    matched_counts?: Partial<Record<HydroReferenceProperties["feature_type"], number>>;
+    rendered_counts?: Partial<Record<HydroReferenceProperties["feature_type"], number>>;
+    unassigned_count?: number;
+  };
+}
+
+export interface HydroSearchFeatureCollection
+  extends GeoJSON.FeatureCollection<GeoJSON.Geometry, HydroReferenceProperties> {
+  count: number;
+  total: number;
+  offset: number;
+  limit: number;
+  has_more: boolean;
+  metadata: {
+    query: string;
+    categories: string[];
+    basin_id: string | null;
+    index_scope: "FULL_NATIONAL_REFERENCE_HYDROGRAPHY";
+    stable_sort: "REFERENCE_FEATURE_ID_ASC";
   };
 }
 
@@ -381,8 +401,9 @@ export const mapApi = {
   activeFireObservations: () => request<GeoJSON.FeatureCollection>(
     "/api/eo/observations/active-fires"
   ),
-  forecastCapabilities: () => request<import("../features/map/types").ForecastCapabilities>(
-    "/api/weather/capabilities"
+  forecastCapabilities: (signal?: AbortSignal) => request<import("../features/map/types").ForecastCapabilities>(
+    "/api/weather/capabilities",
+    signal,
   ),
   forecastTileUrl: (runId: string, variableId: string, validTime: string) =>
     `${API_URL}/api/weather/tiles/${encodeURIComponent(runId)}/${encodeURIComponent(variableId)}/${encodeURIComponent(validTime)}/{z}/{x}/{y}.png`,
@@ -420,6 +441,25 @@ export const mapApi = {
     if (query.regionId) params.set("region_id", query.regionId);
     return request<{ ok: true; data: HydroMapFeatureCollection }>(
       `/api/analytics/map/features/v2?${params.toString()}`,
+      signal,
+    );
+  },
+  hydroSearch: (query: {
+    q?: string;
+    categories?: string[];
+    basinId?: string;
+    offset?: number;
+    limit?: number;
+  }, signal?: AbortSignal) => {
+    const params = new URLSearchParams({
+      q: query.q ?? "",
+      offset: String(query.offset ?? 0),
+      limit: String(query.limit ?? 80),
+    });
+    if (query.categories?.length) params.set("categories", query.categories.join(","));
+    if (query.basinId) params.set("basin_id", query.basinId);
+    return request<{ ok: true; data: HydroSearchFeatureCollection }>(
+      `/api/analytics/map/hydro-search?${params.toString()}`,
       signal,
     );
   },

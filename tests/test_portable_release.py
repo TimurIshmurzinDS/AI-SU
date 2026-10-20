@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import subprocess
 import sys
 import zipfile
 from pathlib import Path
+
+import pytest
 
 from scripts import build_private_container_bundle
 
@@ -44,7 +48,7 @@ def test_private_bundle_dry_run_has_source_data_model_env_and_checksums():
     assert report["dataset"]["separate_hf_asset"] is True
     assert report["model"]["separate_hf_asset"] is True
     assert report["checksums"] == "sha256"
-    assert report["portable_launchers"] == ["start.ps1", "start.sh"]
+    assert report["portable_launchers"] == ["start.ps1", "start.sh", "deploy-linux.sh"]
     assert report["verifier"] == "verify.py"
     assert report["container_image"]["reference"] == "ai-su-app:local"
     source = (ROOT / "scripts" / "build_private_container_bundle.py").read_text(encoding="utf-8")
@@ -84,6 +88,60 @@ def test_private_bundle_launchers_are_offline_and_one_command():
     assert "-LiveData" in windows
     assert "--live-data" in ubuntu
     assert "--cloudflare" in ubuntu
+
+
+def test_root_linux_deployer_starts_full_live_cloudflare_stack():
+    if sys.platform == "win32":
+        pytest.skip("Linux launcher execution is verified inside the release container")
+    deployer = ROOT / "scripts" / "bundle_deploy_linux.sh"
+    result = subprocess.run(
+        ["bash", str(deployer), "--help"],
+        cwd=ROOT, text=True, capture_output=True, check=False,
+    )
+    assert result.returncode == 0
+    assert "Run as root on Ubuntu" in result.stdout
+    assert "--profile full" in result.stdout
+    assert "live-data" in result.stdout
+    assert "cloudflare" in result.stdout
+
+
+def test_root_linux_deployer_refuses_bundle_without_verifier(tmp_path):
+    git_bash = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Git" / "bin" / "bash.exe"
+    if not git_bash.is_file():
+        pytest.skip("Git Bash is required for the Windows launcher contract test")
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    deployer = bundle / "deploy-linux.sh"
+    shutil.copy2(ROOT / "scripts" / "bundle_deploy_linux.sh", deployer)
+    (bundle / "start.sh").write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+    (bundle / ".env").write_text("AI_SU_PUBLIC_DOMAIN=aisu.space\n", encoding="utf-8")
+
+    result = subprocess.run(
+        [str(git_bash), str(deployer)], text=True, capture_output=True, check=False,
+    )
+
+    assert result.returncode == 1
+    assert "verify.py is missing" in result.stderr
+
+
+def test_root_linux_deployer_refuses_bundle_without_manifest(tmp_path):
+    git_bash = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Git" / "bin" / "bash.exe"
+    if not git_bash.is_file():
+        pytest.skip("Git Bash is required for the Windows launcher contract test")
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    deployer = bundle / "deploy-linux.sh"
+    shutil.copy2(ROOT / "scripts" / "bundle_deploy_linux.sh", deployer)
+    (bundle / "verify.py").write_text("raise SystemExit(0)\n", encoding="utf-8")
+    (bundle / "start.sh").write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+    (bundle / ".env").write_text("AI_SU_PUBLIC_DOMAIN=aisu.space\n", encoding="utf-8")
+
+    result = subprocess.run(
+        [str(git_bash), str(deployer)], text=True, capture_output=True, check=False,
+    )
+
+    assert result.returncode == 1
+    assert "bundle-manifest.json is missing" in result.stderr
 
 
 def test_dry_run_does_not_depend_on_host_port_availability():

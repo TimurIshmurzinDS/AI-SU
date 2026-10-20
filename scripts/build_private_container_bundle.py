@@ -25,6 +25,7 @@ EXCLUDED_RUNTIME_PREFIXES = ("storage/", "AI-For-Energy-parser/storage/")
 BUNDLE_FILES = {
     ROOT / "scripts" / "bundle_start.ps1": "start.ps1",
     ROOT / "scripts" / "bundle_start.sh": "start.sh",
+    ROOT / "scripts" / "bundle_deploy_linux.sh": "deploy-linux.sh",
     ROOT / "scripts" / "verify_private_bundle.py": "verify.py",
     ROOT / "docs" / "private_bundle_README.md": "README.md",
 }
@@ -131,7 +132,7 @@ def dry_run_report() -> dict:
             "reference": PORTABLE_IMAGE_REFERENCE,
         },
         "checksums": "sha256",
-        "portable_launchers": ["start.ps1", "start.sh"],
+        "portable_launchers": ["start.ps1", "start.sh", "deploy-linux.sh"],
         "verifier": "verify.py",
     }
 
@@ -184,6 +185,7 @@ def main() -> None:
             raise SystemExit(f"bundle support file is missing: {source}")
         shutil.copy2(source, output / relative)
     os.chmod(output / "start.sh", 0o755)
+    os.chmod(output / "deploy-linux.sh", 0o755)
 
     files = {}
     for path in sorted(output.rglob("*")):
@@ -215,6 +217,7 @@ def main() -> None:
             "windows_live_data": r".\start.ps1 -Profile core -LiveData",
             "ubuntu_live_data": "./start.sh --profile core --live-data",
             "ubuntu_cloudflare": "./start.sh --profile core --cloudflare",
+            "ubuntu_root_full": "./deploy-linux.sh",
         },
     }
     (output / "bundle-manifest.json").write_text(

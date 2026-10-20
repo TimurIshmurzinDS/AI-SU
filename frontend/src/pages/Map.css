@@ -1192,6 +1192,23 @@
   line-height: 1.45;
 }
 .satellite-products__notice.is-error { background: rgba(248, 113, 113, .12); color: #fecaca; }
+.satellite-products__notice.is-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.satellite-products__notice.is-error button {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid currentColor;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
 .satellite-products__list { display: grid; gap: 6px; max-height: 240px; overflow-y: auto; }
 .satellite-products__list button {
   display: grid;
@@ -1399,6 +1416,8 @@
 }
 .operational-layer-rail__groups i[data-symbol="line"] { height: 9px; border-width: 0 0 2px; border-radius: 50%; transform: rotate(-8deg); }
 .operational-layer-rail__groups i[data-symbol="area"] { background: color-mix(in srgb, var(--layer-color) 28%, transparent); transform: skewX(-10deg); }
+.operational-layer-rail__groups i[data-symbol="label"] { border: 0; }
+.operational-layer-rail__groups i[data-symbol="label"]::after { content: "Aa"; position: absolute; inset: 0; display: grid; place-items: center; color: currentColor; font-size: 9px; font-weight: 800; }
 .operational-layer-rail__groups i[data-symbol="dam"] { clip-path: polygon(50% 0, 100% 30%, 84% 100%, 16% 100%, 0 30%); background: color-mix(in srgb, var(--layer-color) 26%, transparent); }
 .operational-layer-rail__groups i[data-symbol="gauge"]::after { content: ""; position: absolute; left: 4px; right: 4px; top: 4px; height: 1px; background: currentColor; box-shadow: 0 4px currentColor; }
 .operational-layer-rail__groups i[data-symbol="relation"] { height: 2px; border: 0; background: currentColor; }
@@ -1454,30 +1473,29 @@
 .ai-su-map-symbol.other { clip-path: polygon(50% 0, 100% 42%, 82% 100%, 18% 100%, 0 42%); }
 .ai-su-map-symbol svg { width: 68%; height: 68%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .ai-su-map-symbol.is-selected { border-color: #f59e0b; box-shadow: 0 0 0 3px rgba(255,255,255,.94), 0 0 0 6px #f59e0b, 0 8px 20px rgba(15,23,42,.32); }
-.ai-su-basin-label-wrap { border: 0 !important; background: transparent !important; }
+.ai-su-basin-label-wrap {
+  border: 0 !important;
+  background: transparent !important;
+}
 .ai-su-basin-label {
-  display: block;
-  width: max-content;
-  max-width: 125px;
-  padding: 3px 5px;
-  border: 0;
-  background: transparent;
-  color: #f8fafc;
-  font-size: 9px;
+  display: grid;
+  width: 150px;
+  height: 32px;
+  place-items: center;
+  color: #163b43;
+  font-size: 11px;
   font-weight: 800;
-  letter-spacing: .045em;
-  line-height: 1.2;
+  letter-spacing: .035em;
+  line-height: 1.1;
   text-align: center;
-  text-shadow: 0 1px 2px #020617, 0 0 5px #020617, 0 0 9px #020617;
+  text-shadow: 0 1px 1px rgba(255,255,255,.98), 0 0 5px rgba(255,255,255,.96), 0 0 9px rgba(255,255,255,.9);
   text-transform: uppercase;
   white-space: normal;
 }
 .ai-su-basin-label.is-selected {
-  padding: 4px 7px;
-  border: 1px solid color-mix(in srgb, var(--basin-color) 82%, #fff);
-  border-radius: 4px;
-  background: rgba(7, 24, 32, .86);
-  box-shadow: 0 4px 12px rgba(2, 6, 23, .24);
+  color: color-mix(in srgb, var(--basin-color) 72%, #102f36);
+  font-size: 12px;
+  font-weight: 900;
 }
 .ai-su-basin-boundary { transition: fill-opacity .16s ease, stroke-width .16s ease; }
 .ai-su-region-boundary { vector-effect: non-scaling-stroke; }
@@ -1649,24 +1667,6 @@
 
 :root[data-theme="light"] .energy-map-scale-context span {
   color: #607982;
-}
-
-:root[data-theme="light"] .ai-su-basin-label {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: #163743;
-  box-shadow: none;
-  text-shadow: 0 1px 1px rgba(255,255,255,.98), 0 0 5px rgba(255,255,255,.92);
-}
-
-:root[data-theme="light"] .ai-su-basin-label.is-selected {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: #0f2933;
-  box-shadow: none;
 }
 
 :root[data-theme="light"] .satellite-products,
@@ -1902,25 +1902,12 @@
   .energy-map-canvas > .forecast-legend { top: 106px; right: 12px; width: 180px; }
 }
 
-/* The operational map is intentionally light in both application themes.
-   Labels sit directly on the cartography; boxed annotations obscured too much
-   of the national overview and made the stage look like a table. */
+/* The operational map is intentionally light in both application themes. */
 .energy-map-page .energy-map-gis-controls {
   border-color: rgba(69, 96, 101, .18) !important;
   background: rgba(247, 250, 249, .96) !important;
   color: #203d43 !important;
   box-shadow: 0 14px 34px rgba(54, 78, 82, .14) !important;
-}
-
-.energy-map-page .ai-su-basin-label,
-.energy-map-page .ai-su-basin-label.is-selected {
-  padding: 0 !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  color: #173b43 !important;
-  box-shadow: none !important;
-  text-shadow: 0 1px 1px rgba(255,255,255,.98), 0 0 5px rgba(255,255,255,.94) !important;
 }
 
 .energy-map-page .energy-map-scale-context {
@@ -2130,6 +2117,98 @@
   background: rgba(15, 118, 110, .11);
   color: #103c3b;
 }
+
+.energy-map-page .energy-map-object-browser {
+  display: grid;
+  gap: 8px;
+  margin: 0 10px 10px;
+  padding: 10px;
+  border: 1px solid rgba(48, 78, 82, .14);
+  border-radius: 10px;
+  background: rgba(247, 250, 249, .82);
+  color: #17383f;
+}
+
+.energy-map-object-browser__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.energy-map-object-browser__head > div {
+  display: grid;
+  gap: 2px;
+}
+
+.energy-map-object-browser__head strong { font-size: 11px; }
+.energy-map-object-browser__head small,
+.energy-map-object-browser__head > b { color: #536d72; font-size: 9px; }
+
+.energy-map-object-browser > input {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid rgba(48, 78, 82, .18);
+  border-radius: 8px;
+  outline: none;
+  background: rgba(255, 255, 255, .82);
+  color: #17383f;
+  font: inherit;
+  font-size: 11px;
+}
+
+.energy-map-object-browser > input:focus {
+  border-color: rgba(15, 118, 110, .5);
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, .08);
+}
+
+.energy-map-object-table {
+  display: grid;
+  max-height: 210px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.energy-map-object-table > button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 112px;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 6px;
+  border: 0;
+  border-bottom: 1px solid rgba(48, 78, 82, .1);
+  background: transparent;
+  color: #24464c;
+  text-align: left;
+  cursor: pointer;
+}
+
+.energy-map-object-table > button:hover,
+.energy-map-object-table > button.active {
+  background: rgba(15, 118, 110, .09);
+}
+
+.energy-map-object-table > button.active {
+  box-shadow: inset 3px 0 #0f766e;
+}
+
+.energy-map-object-table > button span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.energy-map-object-table > button span:last-child { text-align: right; }
+.energy-map-object-table > button strong,
+.energy-map-object-table > button b {
+  overflow: hidden;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.energy-map-object-table > button small { color: #647b80; font-size: 8px; }
+.energy-map-object-table > p { margin: 6px; color: #647b80; font-size: 10px; }
 
 .energy-map-page .energy-map-basemap-buttons > button {
   border-color: rgba(48, 78, 82, .14);

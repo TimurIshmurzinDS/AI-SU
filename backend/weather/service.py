@@ -21,6 +21,9 @@ from backend.analytics.service import engine
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+FORECAST_REGISTRY_PATH = (
+    PROJECT_ROOT / "AI-For-Energy-parser" / "config" / "forecast_models.json"
+)
 _SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 
 
@@ -48,15 +51,50 @@ def _query_one(sql: str, params: dict[str, Any]) -> dict[str, Any] | None:
     return rows[0] if rows else None
 
 
+@lru_cache(maxsize=1)
+def _registered_forecast_models() -> tuple[dict[str, Any], ...]:
+    payload = json.loads(FORECAST_REGISTRY_PATH.read_text(encoding="utf-8"))
+    registered: list[dict[str, Any]] = []
+    for item in payload.get("models") or []:
+        lead_rules = item.get("lead_rules") or {}
+        maximum = max(
+            (
+                int(rule.get("end") or 0)
+                for rules in lead_rules.values()
+                for rule in rules
+            ),
+            default=0,
+        )
+        registered.append({
+            "model_id": str(item["model_id"]),
+            "label": item.get("label") or item["model_id"],
+            "provider": item.get("provider"),
+            "spatial_resolution_degrees": item.get("spatial_resolution_degrees"),
+            "configured_max_lead_hours": maximum,
+            "registered_variables": list(item.get("variables") or []),
+            "runs": [],
+            "unavailable_reasons": ["NO_PUBLISHED_RUNS"],
+        })
+    return tuple(registered)
+
+
 def forecast_capabilities() -> dict[str, Any]:
-    rows = _query_all(
-        """
-        SELECT * FROM vw_latest_forecast_runs
-        ORDER BY model_id, run_time DESC
-        """
-    )
+    catalogue_error = None
+    try:
+        rows = _query_all(
+            """
+            SELECT * FROM vw_latest_forecast_runs
+            ORDER BY model_id, run_time DESC
+            """
+        )
+    except Exception:
+        rows = []
+        catalogue_error = "FORECAST_CATALOG_UNAVAILABLE"
     now = _utcnow()
-    models: dict[str, dict[str, Any]] = {}
+    models: dict[str, dict[str, Any]] = {
+        model["model_id"]: {**model, "runs": [], "unavailable_reasons": list(model["unavailable_reasons"])}
+        for model in _registered_forecast_models()
+    }
     for row in rows:
         model_id = str(row["model_id"])
         model = models.setdefault(
@@ -66,7 +104,10 @@ def forecast_capabilities() -> dict[str, Any]:
                 "label": row.get("model_label") or model_id,
                 "provider": row.get("provider"),
                 "spatial_resolution_degrees": row.get("spatial_resolution_degrees"),
+                "configured_max_lead_hours": max([int(value) for value in row.get("lead_hours") or []], default=0),
+                "registered_variables": list(row.get("variable_ids") or []),
                 "runs": [],
+                "unavailable_reasons": [],
             },
         )
         run_time = row["run_time"]
@@ -103,10 +144,15 @@ def forecast_capabilities() -> dict[str, Any]:
                 },
             }
         )
+        model["unavailable_reasons"] = []
+    if catalogue_error:
+        for model in models.values():
+            if catalogue_error not in model["unavailable_reasons"]:
+                model["unavailable_reasons"].append(catalogue_error)
     return {
         "schema_version": 1,
         "generated_at": _iso(now),
-        "models": [models[key] for key in sorted(models)],
+        "models": list(models.values()),
         "timeline_contract": "EXACT_DISCOVERED_VALID_TIMES",
     }
 

@@ -76,7 +76,9 @@ test.beforeEach(async ({ page }) => {
         ...emptyCollection, count: 0, matched_count: 0, truncated: false,
         metadata: { query: {}, geometry_semantics: "INDIVIDUAL_REFERENCE_FEATURES",
           source_geometry_unchanged: true, selection_strategy: "HYDROLOGIC_IMPORTANCE",
-          renderable_candidate_count: 0 },
+          renderable_candidate_count: 0,
+          scope_counts: { river_reach: 62_331, lake_polygon: 12_381, reservoir_polygon: 9 },
+          matched_counts: {}, rendered_counts: {} },
       } } });
     }
     if (path === "/api/gis/qgis/status") {
@@ -146,8 +148,10 @@ test("national map owns the stage and keeps point assets out of the overview", a
   await expect(page.getByText("ENERGY MAP", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Debug / EO diagnostics", { exact: true })).toHaveCount(0);
   await expect(page.locator(".energy-map-canvas")).toBeVisible();
-  await expect(page.locator(".energy-map-basin-grid button")).toHaveCount(8);
+  await expect(page.locator(".energy-map-basin-grid button")).toHaveCount(9);
+  await expect(page.getByTestId("all-basins-button")).toHaveClass(/active/);
   await expect(page.locator(".ai-su-basin-label")).toHaveCount(8);
+  await expect(page.locator(".leaflet-energy-basin-border-pane path")).toHaveCount(8);
   await expect(page.locator(".ai-su-map-symbol")).toHaveCount(0);
   await expect(page.locator(".ai-su-cluster-icon")).toHaveCount(0);
   await expect(page.getByTestId("map-scale-context")).toContainText("Национальный обзор");
@@ -202,17 +206,45 @@ test("national map owns the stage and keeps point assets out of the overview", a
   }
 });
 
-test("map annotations stay unboxed on a light operational surface", async ({ page }) => {
+test("basin names are centered, bold and independently switchable from boundaries", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/map");
   await expect(page.locator(".ai-su-basin-label")).toHaveCount(8);
+  await expect(page.locator(".leaflet-energy-basin-border-pane path")).toHaveCount(8);
+  await expect(page.locator(".ai-su-basin-label").first()).toHaveCSS("font-weight", "800");
   await expect(page.locator(".ai-su-country-mask")).toHaveCount(1);
   await expect(page.locator(".ai-su-country-outline")).toHaveCount(1);
+
+  const centers = await page.evaluate(() => {
+    const boundaries = [...document.querySelectorAll<SVGPathElement>(".leaflet-energy-basin-border-pane path")];
+    return [...document.querySelectorAll<HTMLElement>(".ai-su-basin-label")].map((label, index) => {
+      const boundary = boundaries[index];
+      const a = label.getBoundingClientRect();
+      const b = boundary.getBoundingClientRect();
+      return {
+        dx: Math.abs((a.left + a.width / 2) - (b.left + b.width / 2)),
+        dy: Math.abs((a.top + a.height / 2) - (b.top + b.height / 2)),
+      };
+    });
+  });
+  expect(centers.every(({ dx, dy }) => dx <= 2 && dy <= 2)).toBe(true);
+
+  const boundaryGroup = page.locator('.operational-layer-rail__groups details[data-group="boundaries"]');
+  await boundaryGroup.locator("summary").click();
+  const borders = page.locator('[data-layer-id="basins"] input');
+  const labels = page.locator('[data-layer-id="basin_labels"] input');
+  await labels.uncheck();
+  await expect(page.locator(".ai-su-basin-label")).toHaveCount(0);
+  await expect(page.locator(".leaflet-energy-basin-border-pane path")).toHaveCount(8);
+  await borders.uncheck();
+  await expect(page.locator(".leaflet-energy-basin-border-pane path")).toHaveCount(0);
+  await labels.check();
+  await expect(page.locator(".ai-su-basin-label")).toHaveCount(8);
+  await expect(page.locator(".leaflet-energy-basin-border-pane path")).toHaveCount(0);
 
   const appearance = await page.evaluate(() => {
     const style = (selector: string) => getComputedStyle(document.querySelector(selector)!);
     const pageStyle = style(".energy-map-page");
-    const label = style(".ai-su-basin-label");
     const scale = style(".energy-map-scale-context");
     const controls = style(".energy-map-gis-controls");
     const canvas = style(".energy-map-canvas");
@@ -222,9 +254,6 @@ test("map annotations stay unboxed on a light operational surface", async ({ pag
       outsideFill: pageStyle.getPropertyValue("--map-outside-fill").trim(),
       canvasBackground: canvas.backgroundColor,
       controlsBackground: controls.backgroundColor,
-      labelBackground: label.backgroundColor,
-      labelBorder: label.borderTopWidth,
-      labelShadow: label.boxShadow,
       scaleBackground: scale.backgroundColor,
       scaleBorder: scale.borderTopWidth,
       scaleShadow: scale.boxShadow,
@@ -236,9 +265,6 @@ test("map annotations stay unboxed on a light operational surface", async ({ pag
   expect(appearance.outsideFill).toBe("#eef3f2");
   expect(appearance.canvasBackground).toBe("rgb(238, 243, 242)");
   expect(appearance.controlsBackground).toBe("rgba(247, 250, 249, 0.96)");
-  expect(appearance.labelBackground).toBe("rgba(0, 0, 0, 0)");
-  expect(appearance.labelBorder).toBe("0px");
-  expect(appearance.labelShadow).toBe("none");
   expect(appearance.scaleBackground).toBe("rgba(0, 0, 0, 0)");
   expect(appearance.scaleBorder).toBe("0px");
   expect(appearance.scaleShadow).toBe("none");
@@ -262,6 +288,9 @@ test("national summary reports complete hydrology coverage instead of the curate
         source_geometry_unchanged: true,
         selection_strategy: "HYDROLOGIC_IMPORTANCE",
         renderable_candidate_count: 20_254,
+        scope_counts: { river_reach: 62_331, lake_polygon: 12_381, reservoir_polygon: 9 },
+        matched_counts: { river_reach: 62_331, lake_polygon: 12_381, reservoir_polygon: 9 },
+        rendered_counts: { river_reach: 3_761, lake_polygon: 1_230, reservoir_polygon: 9 },
       },
     } },
   }));
@@ -270,6 +299,227 @@ test("national summary reports complete hydrology coverage instead of the curate
   const coverage = page.locator(".map-workbench__header dl > div")
     .filter({ hasText: "Гидрография" });
   await expect(coverage.locator("dd")).toHaveText("74721");
+});
+
+test("water layers expose national river and waterbody counts independently", async ({ page }) => {
+  await page.goto("/map");
+
+  const rivers = page.locator('[data-layer-id="reference_rivers"]');
+  const waterbodies = page.locator('[data-layer-id="reference_waterbodies"]');
+  await expect(rivers).toBeVisible();
+  await expect(rivers.locator("b")).toHaveText("62331");
+  await expect(waterbodies).toBeVisible();
+  await expect(waterbodies.locator("b")).toHaveText("12390");
+  await expect(rivers.locator("input")).toBeChecked();
+  await expect(waterbodies.locator("input")).toBeChecked();
+});
+
+test("water layer controls stay actionable after a temporary national API failure", async ({ page }) => {
+  await page.route("**/api/analytics/map/features/v2?*", (route) => route.fulfill({
+    status: 503,
+    json: { detail: "SOURCE_UNAVAILABLE" },
+  }));
+  await page.goto("/map");
+
+  const rivers = page.locator('[data-layer-id="reference_rivers"] input');
+  const waterbodies = page.locator('[data-layer-id="reference_waterbodies"] input');
+  await expect(rivers).toBeEnabled();
+  await expect(waterbodies).toBeEnabled();
+  await rivers.uncheck();
+  await expect(rivers).not.toBeChecked();
+  await rivers.check();
+  await expect(rivers).toBeChecked();
+});
+
+test("boundary controls stay actionable and retry after temporary publication failures", async ({ page }) => {
+  let basinRequests = 0;
+  let regionRequests = 0;
+  await page.route("**/api/gis/qgis/basins", (route) => {
+    basinRequests += 1;
+    return route.fulfill({ status: 503, json: { detail: "SOURCE_UNAVAILABLE" } });
+  });
+  await page.route("**/data/kazakhstan-basin-boundaries.geojson", (route) =>
+    route.fulfill({ status: 503, json: { detail: "SOURCE_UNAVAILABLE" } }));
+  await page.route("**/api/gis/qgis/regions", (route) => {
+    regionRequests += 1;
+    return route.fulfill({ status: 503, json: { detail: "SOURCE_UNAVAILABLE" } });
+  });
+  await page.route("**/data/kazakhstan-administrative-regions.geojson", (route) =>
+    route.fulfill({ status: 503, json: { detail: "SOURCE_UNAVAILABLE" } }));
+  await page.goto("/map");
+
+  const boundaryGroup = page.locator('.operational-layer-rail__groups details[data-group="boundaries"]');
+  await boundaryGroup.locator("summary").click();
+  const basins = page.locator('[data-layer-id="basins"] input');
+  const labels = page.locator('[data-layer-id="basin_labels"] input');
+  const regions = page.locator('[data-layer-id="regions"] input');
+  await expect(basins).toBeEnabled();
+  await expect(labels).toBeEnabled();
+  await expect(regions).toBeEnabled();
+  await basins.uncheck();
+  await basins.check();
+  await regions.uncheck();
+  await regions.check();
+  await expect.poll(() => basinRequests).toBeGreaterThanOrEqual(2);
+  await expect.poll(() => regionRequests).toBeGreaterThanOrEqual(2);
+});
+
+test("left workbench searches and selects individual hydrography objects", async ({ page }) => {
+  await page.route("**/api/analytics/map/features/v2?*", (route) => route.fulfill({
+    json: { ok: true, data: {
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature", id: "river-100",
+          geometry: { type: "LineString", coordinates: [[71, 50], [72, 50.2]] },
+          properties: {
+            reference_feature_id: "river-100", source_feature_id: "100",
+            feature_type: "river_reach", feature_name: "Есиль",
+            basin_ids: ["ISHIM"], canonical_entity_ids: [], identity_status: "UNRESOLVED",
+            geometry_semantics: "REFERENCE_FEATURE", source_asset_id: "rivers",
+            source_checksum: "a".repeat(64), source_version: "v1", hydrology: {},
+          },
+        },
+        {
+          type: "Feature", id: "lake-200",
+          geometry: { type: "Polygon", coordinates: [[[73, 49], [74, 49], [74, 50], [73, 50], [73, 49]]] },
+          properties: {
+            reference_feature_id: "lake-200", source_feature_id: "200",
+            feature_type: "lake_polygon", feature_name: "Тенгиз",
+            basin_ids: ["NURA_SARYSU"], canonical_entity_ids: [], identity_status: "UNRESOLVED",
+            geometry_semantics: "REFERENCE_FEATURE", source_asset_id: "lakes",
+            source_checksum: "b".repeat(64), source_version: "v1", hydrology: { surface_area_km2: 1590 },
+          },
+        },
+      ],
+      count: 2, matched_count: 2, truncated: false,
+      metadata: {
+        query: {}, geometry_semantics: "INDIVIDUAL_REFERENCE_FEATURES",
+        source_geometry_unchanged: true, selection_strategy: "VIEWPORT_STABLE_ID",
+        renderable_candidate_count: 2,
+        scope_counts: { river_reach: 1, lake_polygon: 1 },
+        matched_counts: { river_reach: 1, lake_polygon: 1 },
+        rendered_counts: { river_reach: 1, lake_polygon: 1 },
+      },
+    } },
+  }));
+  await page.route("**/api/analytics/map/hydro-search?*", (route) => {
+    const query = new URL(route.request().url()).searchParams.get("q") ?? "";
+    const allFeatures = [
+      {
+        type: "Feature", id: "river-100",
+        geometry: { type: "LineString", coordinates: [[71, 50], [72, 50.2]] },
+        properties: {
+          reference_feature_id: "river-100", source_feature_id: "100",
+          feature_type: "river_reach", feature_name: "Есиль",
+          basin_ids: ["ISHIM"], canonical_entity_ids: [], identity_status: "UNRESOLVED",
+          geometry_semantics: "REFERENCE_FEATURE", source_asset_id: "rivers",
+          source_checksum: "a".repeat(64), source_version: "v1", hydrology: {},
+        },
+      },
+      {
+        type: "Feature", id: "lake-9000",
+        geometry: { type: "Polygon", coordinates: [[[73, 49], [74, 49], [74, 50], [73, 50], [73, 49]]] },
+        properties: {
+          reference_feature_id: "lake-9000", source_feature_id: "9000",
+          feature_type: "lake_polygon", feature_name: "Тенгиз",
+          basin_ids: ["NURA_SARYSU"], canonical_entity_ids: [], identity_status: "UNRESOLVED",
+          geometry_semantics: "REFERENCE_FEATURE", source_asset_id: "lakes",
+          source_checksum: "b".repeat(64), source_version: "v1", hydrology: { surface_area_km2: 1590 },
+        },
+      },
+    ];
+    const features = query.toLocaleLowerCase("ru-RU").includes("тенгиз")
+      ? [allFeatures[1]] : allFeatures;
+    return route.fulfill({ json: {
+      ok: true,
+      data: { type: "FeatureCollection", features, count: features.length,
+        total: features.length, offset: 0, limit: 80, has_more: false,
+        metadata: { query, categories: ["river_reach", "lake_polygon", "reservoir_polygon"],
+          basin_id: null, index_scope: "FULL_NATIONAL_REFERENCE_HYDROGRAPHY",
+          stable_sort: "REFERENCE_FEATURE_ID_ASC" } },
+    } });
+  });
+  await page.goto("/map");
+
+  const browser = page.getByTestId("hydro-object-browser");
+  await expect(browser).toBeVisible();
+  await expect(browser.getByRole("row")).toHaveCount(2);
+  await browser.getByRole("searchbox").fill("Тенгиз");
+  await expect(browser.getByRole("row")).toHaveCount(1);
+  await expect(browser).toContainText("9000");
+  await browser.getByRole("row", { name: /Тенгиз/ }).click();
+  await expect(browser.getByRole("row", { name: /Тенгиз/ })).toHaveClass(/active/);
+});
+
+test("registered forecast models explain that live synchronization is pending", async ({ page }) => {
+  await page.route("**/api/weather/capabilities", (route) => route.fulfill({ json: {
+    schema_version: 1, generated_at: "2026-10-20T00:00:00Z",
+    timeline_contract: "EXACT_DISCOVERED_VALID_TIMES",
+    models: [
+      { model_id: "gfs", label: "NOAA GFS 0.25°", provider: "NOAA", runs: [],
+        configured_max_lead_hours: 384, unavailable_reasons: ["NO_PUBLISHED_RUNS"] },
+      { model_id: "ifs", label: "ECMWF IFS Open", provider: "ECMWF", runs: [],
+        configured_max_lead_hours: 360, unavailable_reasons: ["NO_PUBLISHED_RUNS"] },
+      { model_id: "aifs", label: "ECMWF AIFS Single", provider: "ECMWF", runs: [],
+        configured_max_lead_hours: 360, unavailable_reasons: ["NO_PUBLISHED_RUNS"] },
+      { model_id: "icon", label: "DWD ICON Global", provider: "DWD", runs: [],
+        configured_max_lead_hours: 180, unavailable_reasons: ["NO_PUBLISHED_RUNS"] },
+    ],
+  } }));
+  await page.goto("/map?workspace=forecast");
+
+  await expect(page.getByRole("combobox", { name: "Модель прогноза" }).locator("option")).toHaveCount(4);
+  await expect(page.getByTestId("forecast-sync-pending")).toContainText("384");
+  await expect(page.getByTestId("forecast-sync-pending")).toContainText("live-data");
+  const pendingLayer = page.locator(".map-weather-tools__layers button").first();
+  await expect(pendingLayer).toBeEnabled();
+  await pendingLayer.click();
+  await expect(pendingLayer).toHaveClass(/active/);
+});
+
+test("satellite catalogue failure is sanitized and retryable", async ({ page }) => {
+  let requests = 0;
+  await page.route("**/api/eo/products*", (route) => {
+    requests += 1;
+    if (requests <= 2) return route.fulfill({ status: 404, json: { detail: "Not Found" } });
+    return route.fulfill({ json: {
+      schema_version: 1, title: "Satellite products", items: [], total: 0,
+      read_only: true, layer_availability: [],
+    } });
+  });
+  await page.goto("/map?workspace=forecast");
+
+  const panel = page.locator(".satellite-products");
+  await expect(panel).not.toContainText("Not Found");
+  const retry = page.getByTestId("satellite-products-retry");
+  await expect(retry).toBeVisible();
+  await retry.click();
+  await expect(retry).toHaveCount(0);
+  expect(requests).toBeGreaterThanOrEqual(2);
+});
+
+test("basin filter is visible and can return from a basin to all Kazakhstan", async ({ page }) => {
+  const requestedBasins: Array<string | null> = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/api/analytics/map/features/v2") {
+      requestedBasins.push(url.searchParams.get("basin_id"));
+    }
+  });
+  await page.goto("/map");
+
+  const catalogue = page.locator(".energy-map-basin-catalogue");
+  await expect(catalogue).toBeVisible();
+  const balkhash = catalogue.getByRole("button", { name: "BALKHASH ALAKOL" });
+  await balkhash.click();
+  await expect(balkhash).toHaveClass(/active/);
+  await expect.poll(() => requestedBasins.at(-1)).toBe("BALKHASH_ALAKOL");
+
+  const all = page.getByTestId("all-basins-button");
+  await all.click();
+  await expect(all).toHaveClass(/active/);
+  await expect.poll(() => requestedBasins.at(-1)).toBeNull();
 });
 
 test("stale object endpoint does not print raw API errors over the map", async ({ page }) => {
@@ -318,7 +568,7 @@ test("basin boundaries fall back to the portable publication when GIS API is sta
     json: { detail: "Not Found" },
   }));
   await page.goto("/map");
-  await expect(page.locator(".energy-map-basin-grid button")).toHaveCount(8);
+  await expect(page.locator(".energy-map-basin-grid button")).toHaveCount(9);
   await expect(page.getByText("The basin boundary is unavailable.", { exact: true })).toHaveCount(0);
 });
 

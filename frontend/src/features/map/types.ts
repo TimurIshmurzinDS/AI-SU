@@ -47,6 +47,9 @@ export interface ForecastModelCapability {
   label: string;
   provider: string;
   spatial_resolution_degrees?: number;
+  configured_max_lead_hours?: number;
+  registered_variables?: string[];
+  unavailable_reasons?: string[];
   runs: ForecastRunCapability[];
 }
 

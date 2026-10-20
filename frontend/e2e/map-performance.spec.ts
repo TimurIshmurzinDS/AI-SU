@@ -29,6 +29,28 @@ function feature(index: number, category: "river" | "station") {
   };
 }
 
+function referenceFeature(index: number) {
+  const isLake = index >= 4_000;
+  const lon = 47 + (index % 300) * .13;
+  const lat = 41 + (index % 100) * .13;
+  const id = `${isLake ? "lake" : "reach"}-${index}`;
+  return {
+    type: "Feature", id,
+    geometry: isLake
+      ? { type: "Polygon", coordinates: [[[lon, lat], [lon + .04, lat], [lon + .04, lat + .03], [lon, lat + .03], [lon, lat]]] }
+      : { type: "LineString", coordinates: [[lon, lat], [lon + .08, lat + .03]] },
+    properties: {
+      reference_feature_id: id, source_feature_id: String(index),
+      feature_type: isLake ? "lake_polygon" : "river_reach",
+      feature_name: `${isLake ? "Lake" : "River"} ${index}`,
+      basin_ids: [basinIds[index % basinIds.length]], canonical_entity_ids: [],
+      identity_status: "UNRESOLVED", geometry_semantics: "REFERENCE_FEATURE",
+      source_asset_id: isLake ? "hydrolakes" : "hydrorivers",
+      source_checksum: "a".repeat(64), source_version: "fixture", hydrology: {},
+    },
+  };
+}
+
 async function mockMap(page: Page, options: { degraded?: boolean; large?: boolean } = {}) {
   const features = options.large ? [
     ...Array.from({ length: 10_000 }, (_, index) => feature(index, "river")),
@@ -38,6 +60,9 @@ async function mockMap(page: Page, options: { degraded?: boolean; large?: boolea
       lon: 66.9 + (index % 50) * .002,
     })),
   ] : [];
+  const referenceFeatures = options.large
+    ? Array.from({ length: 5_000 }, (_, index) => referenceFeature(index))
+    : [];
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (!path.startsWith("/api/")) return route.continue();
@@ -54,11 +79,30 @@ async function mockMap(page: Page, options: { degraded?: boolean; large?: boolea
     }
     if (path === "/api/analytics/map/features/v2") {
       return route.fulfill({ json: { ok: true, data: {
-        type: "FeatureCollection", features: [], count: 0, matched_count: 0,
-        truncated: false, metadata: { query: {},
+        type: "FeatureCollection", features: referenceFeatures,
+        count: referenceFeatures.length, matched_count: options.large ? 74_721 : 0,
+        truncated: Boolean(options.large), metadata: { query: {},
           geometry_semantics: "INDIVIDUAL_REFERENCE_FEATURES",
           source_geometry_unchanged: true, selection_strategy: "HYDROLOGIC_IMPORTANCE",
-          renderable_candidate_count: 0 },
+          renderable_candidate_count: referenceFeatures.length,
+          scope_counts: options.large
+            ? { river_reach: 62_331, lake_polygon: 12_381, reservoir_polygon: 9 }
+            : {},
+          matched_counts: options.large
+            ? { river_reach: 62_331, lake_polygon: 12_381, reservoir_polygon: 9 }
+            : {},
+          rendered_counts: options.large ? { river_reach: 4_000, lake_polygon: 1_000 } : {} },
+      } } });
+    }
+    if (path === "/api/analytics/map/hydro-search") {
+      const items = referenceFeatures.slice(0, 80);
+      return route.fulfill({ json: { ok: true, data: {
+        type: "FeatureCollection", features: items, count: items.length,
+        total: referenceFeatures.length, offset: 0, limit: 80,
+        has_more: referenceFeatures.length > items.length,
+        metadata: { query: "", categories: ["river_reach", "lake_polygon"],
+          basin_id: null, index_scope: "FULL_NATIONAL_REFERENCE_HYDROGRAPHY",
+          stable_sort: "REFERENCE_FEATURE_ID_ASC" },
       } } });
     }
     if (path === "/api/gis/qgis/status") return route.fulfill({ json: { ok: true, available: false, layers: [], error: "NOT_CONFIGURED" } });
@@ -87,7 +131,9 @@ test("12k-object fixture stays within the declared interaction budget", async ({
   const started = Date.now();
   await page.goto("/map");
   await expect(page.getByRole("heading", { name: "AI-SU", exact: true })).toBeVisible();
-  await expect(page.locator(".leaflet-map canvas").first()).toBeVisible();
+  await expect(page.locator(".leaflet-energy-basin-border-pane path")).toHaveCount(8);
+  await expect(page.locator(".leaflet-energy-reference-hydro-pane canvas")).toBeVisible();
+  await expect(page.locator(".map-workbench__header")).toContainText("74721");
   expect(Date.now() - started).toBeLessThan(8_000);
 
   const regionalStarted = Date.now();
@@ -113,8 +159,7 @@ test("12k-object fixture stays within the declared interaction budget", async ({
   await page.waitForTimeout(350);
   expect(Date.now() - panStarted).toBeLessThan(2_000);
 
-  await page.locator(".operational-layer-rail__tools > summary").click();
-  const firstBasin = page.locator(".energy-map-basin-grid button").first();
+  const firstBasin = page.locator(".energy-map-basin-grid button").nth(1);
   await firstBasin.focus();
   await page.keyboard.press("Enter");
   await expect(firstBasin).toHaveClass(/active/);

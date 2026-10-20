@@ -21,6 +21,7 @@ interface SatelliteProductsProps {
   timelineDate: string;
   loading?: boolean;
   error?: string;
+  onRetry?: () => void;
   onTimelineDateChange: (date: string) => void;
   onActivate: (productId: string | null) => void;
 }
@@ -45,6 +46,7 @@ export function SatelliteProducts({
   timelineDate,
   loading = false,
   error = "",
+  onRetry,
   onTimelineDateChange,
   onActivate,
 }: SatelliteProductsProps) {
@@ -84,7 +86,12 @@ export function SatelliteProducts({
       )}
 
       {loading && <p className="satellite-products__notice">Загрузка доступных наблюдений…</p>}
-      {error && <p className="satellite-products__notice is-error" role="status">{error}</p>}
+      {error && (
+        <div className="satellite-products__notice is-error" role="status">
+          <span>{error}</span>
+          {onRetry && <button type="button" data-testid="satellite-products-retry" onClick={onRetry}>Повторить</button>}
+        </div>
+      )}
       {!loading && !error && !layers.length && (
         <p className="satellite-products__notice">Для выбранного объекта проверенных спутниковых продуктов пока нет.</p>
       )}

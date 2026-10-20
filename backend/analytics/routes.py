@@ -219,6 +219,27 @@ def hydro_map_features(
     )
 
 
+@router.get("/map/hydro-search")
+def hydro_map_search(
+    q: str = Query("", max_length=100),
+    categories: str | None = Query(None),
+    basin_id: str | None = Query(None),
+    offset: int = Query(0, ge=0, le=100_000),
+    limit: int = Query(80, ge=1, le=200),
+):
+    category_set = {
+        item.strip() for item in (categories or "").split(",") if item.strip()
+    } or None
+    return run(
+        hydro_service.search_reference_features,
+        query=q,
+        categories=category_set,
+        basin_id=basin_id,
+        offset=offset,
+        limit=limit,
+    )
+
+
 @router.get("/map/river-at-point")
 def river_at_point(
     lat: float = Query(..., ge=-90, le=90),
