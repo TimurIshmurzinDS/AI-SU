@@ -2604,5 +2604,11 @@ from src.cli_hydroposts_ibb import register_hydroposts_ibb_commands
 register_hydroposts_ibb_commands(app)
 
 
+# National Kazakhstan water publication, DWH/KG projection, and coverage audit.
+from src.cli_kazakhstan_water import register_kazakhstan_water_commands
+
+register_kazakhstan_water_commands(app)
+
+
 if __name__ == "__main__":
     app()

@@ -173,6 +173,27 @@ Representative staged commands:
 
 Publication commands such as `dwh-load`, `graph-load`, `web-project`, `production-run`, and `run-full` can modify external state. Review their `--help`, target URLs, scope, and preflight output first. `cleanup-production` is a guarded domain workflow, not a replacement for deleting `storage/` manually.
 
+### Kazakhstan national water workflow
+
+The national workflow covers the eight configured water-management basins and
+keeps source reference reaches separate from canonical water entities. Every
+command is a dry run unless `--apply` is supplied:
+
+```powershell
+.\.venv\Scripts\python.exe -m src.cli kz-water-build --source PATH_TO_REVIEWED_PUBLICATION --output storage/publications/kazakhstan_water/national_snapshot.json
+.\.venv\Scripts\python.exe -m src.cli kz-water-build --source PATH_TO_REVIEWED_PUBLICATION --output storage/publications/kazakhstan_water/national_snapshot.json --apply
+.\.venv\Scripts\python.exe -m src.cli kz-water-publish --snapshot storage/publications/kazakhstan_water/national_snapshot.json
+.\.venv\Scripts\python.exe -m src.cli kz-water-publish --snapshot storage/publications/kazakhstan_water/national_snapshot.json --apply
+.\.venv\Scripts\python.exe -m src.cli kz-water-audit --snapshot storage/publications/kazakhstan_water/national_snapshot.json --output storage/audit/kazakhstan_water_coverage.json --apply
+```
+
+Build output includes a deterministic snapshot ID and SHA-256 checksum.
+Publication is idempotent in the DWH, preserves source-version reach lineage,
+and writes separate semantic/provenance N-Triples artifacts. The audit reports
+reference, canonical, observation-linked, topology-linked, and unresolved
+coverage independently; an absent category is reported as zero and never
+fabricated. NISVR/qazsu remains local-export-only.
+
 ## Source safety policy
 
 NISVR/qazsu.gov.kz is `EXCLUDED` from automated acquisition. Do not implement crawling, scraping, authentication automation, session/cookie automation, API reverse engineering, or login bypasses. Only manually supplied and authorized local exports may be processed, with normal immutable-asset and provenance controls.
