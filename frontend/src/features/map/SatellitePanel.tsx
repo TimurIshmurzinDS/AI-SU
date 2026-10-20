@@ -25,6 +25,15 @@ function percent(value: number | null) {
   return value === null ? "—" : `${Math.round(value * 100)}%`;
 }
 
+const AVAILABILITY_LABELS: Record<string, string> = {
+  satellite_water_extent: "Водная поверхность",
+  active_fire_observations: "Активные пожары",
+};
+
+function productTitle(type: string) {
+  return type === "SATELLITE_ACTIVE_FIRE" ? "Наблюдаемые очаги" : "Водная поверхность";
+}
+
 export function SatelliteProducts({
   catalogue,
   activeProductId,
@@ -36,6 +45,7 @@ export function SatelliteProducts({
   onActivate,
 }: SatelliteProductsProps) {
   const layers = catalogue ? buildSatelliteLayers(catalogue) : [];
+  const availability = catalogue?.layer_availability ?? [];
   const active = layers.find((layer) => layer.product.product_id === activeProductId) ?? null;
 
   return (
@@ -43,7 +53,7 @@ export function SatelliteProducts({
       <div className="satellite-products__heading">
         <div>
           <span>СПУТНИКОВЫЕ ДАННЫЕ</span>
-          <strong id="satellite-products-title">Водная поверхность</strong>
+          <strong id="satellite-products-title">Оперативные продукты</strong>
         </div>
         <b>{layers.length}</b>
       </div>
@@ -56,6 +66,18 @@ export function SatelliteProducts({
           onChange={(event) => onTimelineDateChange(event.target.value)}
         />
       </label>
+
+      {!!availability.length && (
+        <div className="satellite-products__availability" aria-label="Доступность спутниковых слоёв">
+          {availability.map((item) => (
+            <div key={item.layer_id} className={item.state === "AVAILABLE" ? "is-available" : "is-blocked"}>
+              <span><i />{AVAILABILITY_LABELS[item.layer_id] ?? item.layer_id}</span>
+              <b>{item.state === "AVAILABLE" ? `${item.product_count} · ${item.latest_acquisition_datetime ? new Date(item.latest_acquisition_datetime).toLocaleDateString("ru-RU") : "—"}` : "НЕТ ДАННЫХ"}</b>
+              {item.state === "BLOCKED" && <small>{item.blockers.join(", ")}</small>}
+            </div>
+          ))}
+        </div>
+      )}
 
       {loading && <p className="satellite-products__notice">Загрузка доступных наблюдений…</p>}
       {error && <p className="satellite-products__notice is-error" role="status">{error}</p>}
@@ -78,12 +100,12 @@ export function SatelliteProducts({
               title={unavailable ? layer.blockers.join(", ") : layer.scopeNote}
             >
               <span className="satellite-products__row">
-                <strong>{new Date(layer.date).toLocaleDateString("ru-RU")}</strong>
+                <strong>{productTitle(layer.product.product_type)} · {new Date(layer.date).toLocaleDateString("ru-RU")}</strong>
                 <i>{selected ? "НА КАРТЕ" : "ПОКАЗАТЬ"}</i>
               </span>
-              <span className="satellite-products__meta">
-                Валидные пиксели {percent(layer.validPixelFraction)} · облачность {layer.cloudPercent ?? "—"}%
-              </span>
+              {layer.product.product_type === "SATELLITE_ACTIVE_FIRE"
+                ? <span className="satellite-products__meta">Наблюдение · {layer.product.roles.active_fire_observations?.feature_count ?? 0} очагов</span>
+                : <span className="satellite-products__meta">Валидные пиксели {percent(layer.validPixelFraction)} · облачность {layer.cloudPercent ?? "—"}%</span>}
               <small>{layer.scopeNote}</small>
               {!!layer.warnings.length && <small>Ограничения: {layer.warnings.join(", ")}</small>}
             </button>
@@ -93,11 +115,10 @@ export function SatelliteProducts({
 
       {active && (
         <div className="satellite-products__details" data-testid="satellite-product-details">
-          <b>Площадь поверхности, не объём воды</b>
-          <span>
-            {active.product.roles.surface_area_observation?.value ?? "—"}{" "}
-            {active.product.roles.surface_area_observation?.unit ?? ""}
-          </span>
+          <b>{active.product.product_type === "SATELLITE_ACTIVE_FIRE" ? "Наблюдение, не прогноз пожара" : "Площадь поверхности, не объём воды"}</b>
+          <span>{active.product.product_type === "SATELLITE_ACTIVE_FIRE"
+            ? `${active.product.roles.active_fire_observations?.feature_count ?? 0} очагов`
+            : `${active.product.roles.surface_area_observation?.value ?? "—"} ${active.product.roles.surface_area_observation?.unit ?? ""}`}</span>
           <small>
             {active.product.processing.method} · {active.product.processing.method_version ?? "версия не указана"}
           </small>
@@ -107,7 +128,7 @@ export function SatelliteProducts({
         </div>
       )}
 
-      {active && comparison && (
+      {active?.product.product_type === "SATELLITE_WATER_MASK" && comparison && (
         <div className="satellite-products__comparison" data-testid="satellite-comparison">
           <strong>Сопоставление с гидрологией</strong>
           <span>{comparison.summary ?? comparison.evidence_state}</span>

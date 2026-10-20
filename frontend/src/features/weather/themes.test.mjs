@@ -51,6 +51,15 @@ test("forecast fire danger and observed fires are not conflated", () => {
 
   const observed = weatherThemesForRun(run, { activeFireObservations: true });
   assert.equal(observed.find((theme) => theme.id === "fire").layers.find((layer) => layer.id === "active_fire_observations").available, true);
+
+  const blocked = weatherThemesForRun(run, {
+    activeFireObservations: false,
+    activeFireBlocker: "ACTIVE_FIRE_ARTIFACT_PROVENANCE_INVALID",
+  });
+  assert.match(
+    blocked.find((theme) => theme.id === "fire").layers.find((layer) => layer.id === "active_fire_observations").blocker,
+    /provenance/i,
+  );
 });
 
 test("missing run makes every layer unavailable with an explicit reason", () => {

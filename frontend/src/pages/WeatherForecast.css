@@ -185,6 +185,29 @@
 .weather-map-caption strong { margin-top: 3px; font-size: 14px; }
 .weather-map-caption small { margin-top: 3px; color: #94a3b8; font-size: 9px; font-variant-numeric: tabular-nums; }
 
+.weather-fire-observation { background: transparent; border: 0; }
+.weather-fire-observation span {
+  position: relative;
+  display: block;
+  width: 15px;
+  height: 19px;
+  transform: rotate(45deg);
+  border: 1px solid rgba(255, 237, 213, .92);
+  border-radius: 11px 11px 11px 3px;
+  background: linear-gradient(135deg, #fde047 0 23%, #f97316 24% 62%, #b91c1c 63% 100%);
+  box-shadow: 0 0 0 3px rgba(127, 29, 29, .22), 0 4px 12px rgba(69, 10, 10, .58);
+}
+.weather-fire-observation span::after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 5px;
+  height: 7px;
+  border-radius: 5px 5px 5px 1px;
+  background: #fff7ed;
+}
+
 .weather-map-stage .forecast-timeline {
   position: absolute;
   z-index: 710;

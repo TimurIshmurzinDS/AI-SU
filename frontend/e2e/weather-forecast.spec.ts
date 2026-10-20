@@ -85,3 +85,44 @@ test("weather forecast is a separate Kazakhstan-wide thematic workspace", async 
   await expect(page.getByRole("button", { name: /Активные очаги/ })).toBeDisabled();
   await expect(page.locator(".weather-layer-blocker").last()).toContainText("спутникового продукта");
 });
+
+test("published active-fire observations are selectable and rendered separately from forecasts", async ({ page }) => {
+  await page.route("**/api/eo/products", (route) => route.fulfill({ json: {
+    schema_version: 2,
+    title: "Satellite products",
+    total: 1,
+    read_only: true,
+    layer_availability: [{
+      layer_id: "active_fire_observations", state: "AVAILABLE", product_count: 1,
+      latest_acquisition_datetime: "2026-10-20T07:15:00Z", blockers: [], quality: null,
+      provenance: [{ provider: "NASA FIRMS", collection: "VIIRS_NOAA20_NRT" }],
+    }],
+    items: [{
+      product_id: "sat_fire", product_type: "SATELLITE_ACTIVE_FIRE",
+      display_name: "Observed active fires", acquisition_datetime: "2026-10-20T07:15:00Z",
+      enabled_by_default: true, blockers: [], warnings: [],
+      entity: { entity_id: null, canonical_name: "Kazakhstan", status: "ACTIVE" },
+      quality: { processing: "USABLE", scientific_validation: "VALIDATED_PROVIDER_OBSERVATION",
+        scene_cloud_percent: null, scene_coverage_fraction: null, valid_pixel_fraction: null },
+      processing: { method: "PUBLISHED_PROVIDER_OBSERVATION", method_version: "1" },
+      roles: { analysis_zone: { role: "NATIONAL_OBSERVATION_LAYER" },
+        active_fire_observations: { role: "OBSERVED_ACTIVE_FIRE", href: "/api/eo/observations/active-fires", feature_count: 1 } },
+      artifact: { artifact_id: "active-fire-fixture" },
+      provenance: { provider: "NASA FIRMS", collection: "VIIRS_NOAA20_NRT" },
+    }],
+  } }));
+  await page.route("**/api/eo/observations/active-fires", (route) => route.fulfill({ json: {
+    type: "FeatureCollection",
+    properties: { provider: "NASA FIRMS" },
+    features: [{ type: "Feature", properties: { observed_at: "2026-10-20T07:15:00Z", confidence: "nominal" },
+      geometry: { type: "Point", coordinates: [76.9, 43.2] } }],
+  } }));
+
+  await page.goto("/weather");
+  await page.getByRole("button", { name: /Пожары/ }).first().click();
+  const observed = page.getByRole("button", { name: /Активные очаги/ });
+  await expect(observed).toBeEnabled();
+  await observed.click();
+  await expect(page.locator(".weather-fire-observation")).toHaveCount(1);
+  await expect(page.locator(".weather-map-caption")).toContainText("NASA FIRMS");
+});

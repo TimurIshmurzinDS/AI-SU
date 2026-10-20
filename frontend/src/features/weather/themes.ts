@@ -24,6 +24,7 @@ export interface WeatherTheme {
 
 interface ThemeOptions {
   activeFireObservations?: boolean;
+  activeFireBlocker?: string;
 }
 
 type LayerSeed = Omit<WeatherLayer, "available" | "blocker">;
@@ -104,7 +105,9 @@ export function weatherThemesForRun(
       let blocker: string | undefined;
       if (!run) blocker = "Нет доступного запуска прогностической модели";
       else if (layer.id === "active_fire_observations" && !available) {
-        blocker = "Нет опубликованного спутникового продукта активных пожаров";
+        blocker = options.activeFireBlocker
+          ? `Источник наблюдений недоступен (${options.activeFireBlocker})`
+          : "Нет опубликованного спутникового продукта активных пожаров";
       } else if (!available) {
         blocker = "Поле отсутствует в выбранном запуске модели";
       }

@@ -58,6 +58,7 @@ def row(
 
 
 def test_catalogue_defaults_to_usable_products_and_separates_roles(monkeypatch):
+    monkeypatch.setattr(products, "_active_fire_product", lambda: None)
     monkeypatch.setattr(products, "_product_rows", lambda: [row(), row("eo-bad", quality="UNUSABLE")])
 
     result = products.satellite_product_catalog()
@@ -77,9 +78,15 @@ def test_catalogue_defaults_to_usable_products_and_separates_roles(monkeypatch):
         "scene_coverage_fraction": 0.98,
         "valid_pixel_fraction": 0.91,
     }
+    availability = {item["layer_id"]: item for item in result["layer_availability"]}
+    assert availability["satellite_water_extent"]["state"] == "AVAILABLE"
+    assert availability["satellite_water_extent"]["latest_acquisition_datetime"] == "2026-05-10T08:00:00Z"
+    assert availability["active_fire_observations"]["state"] == "BLOCKED"
+    assert availability["active_fire_observations"]["blockers"] == ["ACTIVE_FIRE_ARTIFACT_NOT_PUBLISHED"]
 
 
 def test_catalogue_filters_entity_bbox_and_time_without_processing(monkeypatch):
+    monkeypatch.setattr(products, "_active_fire_product", lambda: None)
     calls = 0
 
     def rows():
@@ -100,6 +107,7 @@ def test_catalogue_filters_entity_bbox_and_time_without_processing(monkeypatch):
 
 
 def test_orphan_and_unvalidated_products_have_explicit_blockers(monkeypatch):
+    monkeypatch.setattr(products, "_active_fire_product", lambda: None)
     monkeypatch.setattr(
         products,
         "_product_rows",
@@ -116,6 +124,7 @@ def test_orphan_and_unvalidated_products_have_explicit_blockers(monkeypatch):
 
 
 def test_same_artifact_has_stable_product_id(monkeypatch):
+    monkeypatch.setattr(products, "_active_fire_product", lambda: None)
     monkeypatch.setattr(products, "_product_rows", lambda: [row()])
 
     first = products.satellite_product_catalog()["items"][0]
@@ -123,6 +132,52 @@ def test_same_artifact_has_stable_product_id(monkeypatch):
 
     assert first["product_id"] == second["product_id"]
     assert products.satellite_product(first["product_id"])["artifact"]["artifact_id"] == "eo-artifact-1"
+
+
+def test_real_local_active_fire_geojson_is_exposed_as_observation_product(monkeypatch, tmp_path):
+    payload = {
+        "type": "FeatureCollection",
+        "properties": {
+            "provider": "NASA FIRMS",
+            "collection": "VIIRS_NOAA20_NRT",
+            "acquisition_datetime": "2026-10-20T07:15:00Z",
+            "source_url": "https://firms.modaps.eosdis.nasa.gov/",
+        },
+        "features": [{
+            "type": "Feature",
+            "properties": {"confidence": "nominal", "observed_at": "2026-10-20T07:15:00Z"},
+            "geometry": {"type": "Point", "coordinates": [76.9, 43.2]},
+        }],
+    }
+    artifact = tmp_path / "active-fires.geojson"
+    artifact.write_text(__import__("json").dumps(payload), encoding="utf-8")
+    monkeypatch.setenv("ACTIVE_FIRE_GEOJSON_PATH", str(artifact))
+    monkeypatch.setattr(products, "_product_rows", lambda: [])
+
+    result = products.satellite_product_catalog()
+
+    assert result["total"] == 1
+    product = result["items"][0]
+    assert product["product_type"] == "SATELLITE_ACTIVE_FIRE"
+    assert product["roles"]["active_fire_observations"]["href"] == "/api/eo/observations/active-fires"
+    assert product["quality"]["processing"] == "USABLE"
+    assert product["provenance"]["provider"] == "NASA FIRMS"
+    availability = {item["layer_id"]: item for item in result["layer_availability"]}
+    assert availability["active_fire_observations"]["state"] == "AVAILABLE"
+    assert availability["active_fire_observations"]["product_count"] == 1
+
+
+def test_active_fire_artifact_requires_explicit_provenance(monkeypatch, tmp_path):
+    artifact = tmp_path / "active-fires.geojson"
+    artifact.write_text('{"type":"FeatureCollection","features":[]}', encoding="utf-8")
+    monkeypatch.setenv("ACTIVE_FIRE_GEOJSON_PATH", str(artifact))
+    monkeypatch.setattr(products, "_product_rows", lambda: [])
+
+    result = products.satellite_product_catalog()
+
+    assert result["items"] == []
+    availability = {item["layer_id"]: item for item in result["layer_availability"]}
+    assert availability["active_fire_observations"]["blockers"] == ["ACTIVE_FIRE_ARTIFACT_PROVENANCE_INVALID"]
 
 
 def test_product_routes_and_additive_view_are_present():

@@ -9,6 +9,7 @@ x-app-environment: &app-environment
   AI_SU_DATA_ROOT: /var/lib/ai-su
   FORECAST_STORE_ROOT: /var/lib/ai-su/forecast
   FORECAST_STORAGE_QUOTA_BYTES: ${FORECAST_STORAGE_QUOTA_BYTES:-21474836480}
+  ACTIVE_FIRE_GEOJSON_PATH: ${ACTIVE_FIRE_GEOJSON_PATH:-/var/lib/ai-su/observations/active-fires.geojson}
   AI_SU_MODEL_CACHE: /models
   AI_SU_SNAPSHOT_ROOT: /snapshot
   KZ_BASIN_BOUNDARIES_PATH: /snapshot/gis/basin_boundaries.geojson

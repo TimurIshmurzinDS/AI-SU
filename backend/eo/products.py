@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import json
+import os
 from datetime import date, datetime
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import text
@@ -28,6 +31,98 @@ def _product_rows() -> list[dict[str, Any]]:
 def _stable_product_id(artifact_id: str) -> str:
     digest = hashlib.sha256(f"satellite-product-v1|{artifact_id}".encode("utf-8")).hexdigest()
     return f"sat_{digest[:24]}"
+
+
+def _active_fire_path() -> Path | None:
+    configured = os.getenv("ACTIVE_FIRE_GEOJSON_PATH", "").strip()
+    return Path(configured).expanduser().resolve() if configured else None
+
+
+def _read_active_fire_payload() -> tuple[dict[str, Any] | None, str]:
+    path = _active_fire_path()
+    if path is None or not path.is_file():
+        return None, "ACTIVE_FIRE_ARTIFACT_NOT_PUBLISHED"
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None, "ACTIVE_FIRE_ARTIFACT_INVALID"
+    properties = payload.get("properties") if isinstance(payload, dict) else None
+    required = ("provider", "collection", "acquisition_datetime", "source_url")
+    if (
+        payload.get("type") != "FeatureCollection"
+        or not isinstance(payload.get("features"), list)
+        or not isinstance(properties, dict)
+        or any(not str(properties.get(key) or "").strip() for key in required)
+        or _date_value(properties.get("acquisition_datetime")) is None
+    ):
+        return None, "ACTIVE_FIRE_ARTIFACT_PROVENANCE_INVALID"
+    for feature in payload["features"]:
+        geometry = feature.get("geometry") if isinstance(feature, dict) else None
+        if not isinstance(geometry, dict) or geometry.get("type") not in {"Point", "MultiPoint"}:
+            return None, "ACTIVE_FIRE_ARTIFACT_GEOMETRY_INVALID"
+    return payload, ""
+
+
+def _active_fire_product() -> dict[str, Any] | None:
+    payload, _ = _read_active_fire_payload()
+    if payload is None:
+        return None
+    path = _active_fire_path()
+    assert path is not None
+    content = path.read_bytes()
+    checksum = hashlib.sha256(content).hexdigest()
+    artifact_id = f"active-fire-{checksum[:16]}"
+    properties = payload["properties"]
+    return {
+        "product_id": _stable_product_id(artifact_id),
+        "product_type": "SATELLITE_ACTIVE_FIRE",
+        "display_name": "Observed active fires",
+        "acquisition_datetime": str(properties["acquisition_datetime"]),
+        "enabled_by_default": True,
+        "blockers": [],
+        "warnings": [],
+        "entity": {"entity_id": None, "canonical_name": "Kazakhstan", "status": "ACTIVE"},
+        "quality": {
+            "processing": "USABLE",
+            "scientific_validation": "VALIDATED_PROVIDER_OBSERVATION",
+            "scene_cloud_percent": None,
+            "scene_coverage_fraction": None,
+            "valid_pixel_fraction": None,
+        },
+        "processing": {
+            "method": "PUBLISHED_PROVIDER_OBSERVATION",
+            "method_version": str(properties.get("version") or "1"),
+            "parameters_hash": None,
+        },
+        "roles": {
+            "analysis_zone": {
+                "role": "NATIONAL_OBSERVATION_LAYER",
+                "wording": "Observed hotspots inside the published Kazakhstan artifact",
+            },
+            "active_fire_observations": {
+                "role": "OBSERVED_ACTIVE_FIRE",
+                "href": "/api/eo/observations/active-fires",
+                "feature_count": len(payload["features"]),
+            },
+        },
+        "artifact": {
+            "artifact_id": artifact_id,
+            "artifact_type": "ACTIVE_FIRE_GEOJSON",
+            "checksum_sha256": checksum,
+        },
+        "provenance": {
+            "provider": properties["provider"],
+            "collection": properties["collection"],
+            "source_url": properties["source_url"],
+        },
+    }
+
+
+def active_fire_observations() -> dict[str, Any]:
+    payload, blocker = _read_active_fire_payload()
+    if payload is None:
+        raise LookupError(blocker)
+    return payload
 
 
 def _entity_id(value: str | None) -> str | None:
@@ -187,6 +282,40 @@ def _product(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _layer_availability(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    definitions = (
+        ("satellite_water_extent", "SATELLITE_WATER_MASK", "SATELLITE_WATER_PRODUCT_NOT_PUBLISHED"),
+        ("active_fire_observations", "SATELLITE_ACTIVE_FIRE", "ACTIVE_FIRE_ARTIFACT_NOT_PUBLISHED"),
+    )
+    result: list[dict[str, Any]] = []
+    for layer_id, product_type, default_blocker in definitions:
+        products = [item for item in items if item["product_type"] == product_type and not item["blockers"]]
+        products.sort(key=lambda item: (item["acquisition_datetime"], item["product_id"]), reverse=True)
+        blocker = ""
+        if not products:
+            if product_type == "SATELLITE_ACTIVE_FIRE":
+                _, blocker = _read_active_fire_payload()
+            blocker = blocker or default_blocker
+        latest = products[0] if products else None
+        provenance = sorted({
+            (str(item["provenance"].get("provider") or ""), str(item["provenance"].get("collection") or ""))
+            for item in products
+        })
+        result.append({
+            "layer_id": layer_id,
+            "state": "AVAILABLE" if products else "BLOCKED",
+            "product_count": len(products),
+            "latest_acquisition_datetime": latest["acquisition_datetime"] if latest else None,
+            "blockers": [] if products else [blocker],
+            "quality": latest["quality"] if latest else None,
+            "provenance": [
+                {"provider": provider or None, "collection": collection or None}
+                for provider, collection in provenance
+            ],
+        })
+    return result
+
+
 def satellite_product_catalog(
     entity_id: str | None = None,
     bbox: tuple[float, float, float, float] | None = None,
@@ -216,13 +345,22 @@ def satellite_product_catalog(
             continue
         product.pop("_bbox", None)
         items.append(product)
+    if not wanted_entity:
+        fire_product = _active_fire_product()
+        if fire_product is not None:
+            acquired = _date_value(fire_product["acquisition_datetime"])
+            if not start_date or (acquired is not None and acquired >= start_date):
+                if not end_date or (acquired is not None and acquired <= end_date):
+                    if bbox is None or _intersects((46.4, 40.5, 87.4, 55.5), bbox):
+                        items.append(fire_product)
     items.sort(key=lambda item: (item["acquisition_datetime"], item["product_id"]), reverse=True)
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "title": "Satellite products",
         "items": items,
         "total": len(items),
         "read_only": True,
+        "layer_availability": _layer_availability(items),
     }
 
 
@@ -234,4 +372,7 @@ def satellite_product(product_id: str) -> dict[str, Any]:
         if candidate["product_id"] == product_id:
             candidate.pop("_bbox", None)
             return candidate
+    fire_product = _active_fire_product()
+    if fire_product and fire_product["product_id"] == product_id:
+        return fire_product
     raise LookupError("SATELLITE_PRODUCT_NOT_FOUND")

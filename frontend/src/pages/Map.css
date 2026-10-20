@@ -1170,6 +1170,22 @@
   color-scheme: dark;
   font: inherit;
 }
+.satellite-products__availability { display: grid; gap: 5px; }
+.satellite-products__availability > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  padding: 7px 8px;
+  border: 1px solid rgba(148, 163, 184, .16);
+  border-radius: 7px;
+  background: rgba(15, 23, 42, .34);
+}
+.satellite-products__availability span { color: #cbd5e1; font-size: 9px; font-weight: 700; }
+.satellite-products__availability span i { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 1px; background: #64748b; }
+.satellite-products__availability b { color: #94a3b8; font-size: 8px; letter-spacing: .05em; }
+.satellite-products__availability small { grid-column: 1 / -1; color: #a98c8c; font-size: 7.5px; }
+.satellite-products__availability .is-available span i { background: #22c55e; }
+.satellite-products__availability .is-available b { color: #86efac; }
 .satellite-products__notice {
   margin: 0;
   padding: 9px 10px;

@@ -18,6 +18,7 @@ export interface SatelliteProduct {
   roles: {
     analysis_zone?: { role: string; wording?: string };
     water_mask?: { role: string; href?: string };
+    active_fire_observations?: { role: string; href?: string; feature_count?: number };
     surface_area_observation?: {
       role: string;
       quantity: string;
@@ -30,12 +31,23 @@ export interface SatelliteProduct {
   provenance: { provider?: string | null; collection?: string | null; source_url?: string | null };
 }
 
+export interface SatelliteLayerAvailability {
+  layer_id: "satellite_water_extent" | "active_fire_observations" | string;
+  state: "AVAILABLE" | "BLOCKED";
+  product_count: number;
+  latest_acquisition_datetime: string | null;
+  blockers: string[];
+  quality: SatelliteProduct["quality"] | null;
+  provenance: Array<{ provider: string | null; collection: string | null }>;
+}
+
 export interface SatelliteProductCatalog {
   schema_version: number;
   title: "Satellite products" | string;
   items: SatelliteProduct[];
   total: number;
   read_only: boolean;
+  layer_availability?: SatelliteLayerAvailability[];
 }
 
 export interface SatelliteLayerDefinition {
@@ -86,14 +98,21 @@ export function buildSatelliteLayers(catalogue: SatelliteProductCatalog): Satell
     title: `${product.display_name} · ${product.entity.canonical_name ?? "unlinked object"}`,
     enabled: trusted(product) && product.enabled_by_default && product.warnings.length === 0,
     date: product.acquisition_datetime,
-    dataUrl: product.roles.water_mask?.href ?? null,
-    scopeNote: product.roles.analysis_zone?.wording ?? "Validated bounded analysis zone",
+    dataUrl: product.roles.water_mask?.href ?? product.roles.active_fire_observations?.href ?? null,
+    scopeNote: product.roles.analysis_zone?.wording ?? "Validated observation extent",
     blockers: product.blockers,
     warnings: product.warnings,
     validPixelFraction: product.quality.valid_pixel_fraction,
     cloudPercent: product.quality.scene_cloud_percent,
     product,
   }));
+}
+
+export function layerAvailability(
+  catalogue: SatelliteProductCatalog | null,
+  layerId: string,
+): SatelliteLayerAvailability | null {
+  return catalogue?.layer_availability?.find((item) => item.layer_id === layerId) ?? null;
 }
 
 export function selectSatelliteProductForTime(

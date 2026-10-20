@@ -23,7 +23,7 @@ from .geometry_registry import load_validated_geometry
 from backend.gis.spatial_representations import preferred_physical_geometry
 from .catalog import catalog
 from .entity_bundle import entity_bundle
-from .products import satellite_product, satellite_product_catalog
+from .products import active_fire_observations, satellite_product, satellite_product_catalog
 from .comparison_service import compare_satellite_product
 from .imports import (
     MAX_FILE_BYTES, build_local_preview, create_source_manifest,
@@ -208,6 +208,14 @@ def product_comparison(
 @router.get("/comparisons")
 def comparisons():
     return {"comparisons": list_comparisons()}
+
+
+@router.get("/observations/active-fires")
+def observed_active_fires():
+    try:
+        return active_fire_observations()
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
 
 
 @router.get("/artifacts/{artifact_id}")

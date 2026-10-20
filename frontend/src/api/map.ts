@@ -301,6 +301,7 @@ export interface SatelliteProductCatalog {
   items: import("../features/map/satelliteProducts").SatelliteProduct[];
   total: number;
   read_only: boolean;
+  layer_availability?: import("../features/map/satelliteProducts").SatelliteLayerAvailability[];
 }
 
 export interface SatelliteComparison {
@@ -337,6 +338,9 @@ export const mapApi = {
   },
   satelliteComparison: (productId: string) => request<SatelliteComparison>(
     `/api/eo/products/${encodeURIComponent(productId)}/comparison`
+  ),
+  activeFireObservations: () => request<GeoJSON.FeatureCollection>(
+    "/api/eo/observations/active-fires"
   ),
   forecastCapabilities: () => request<import("../features/map/types").ForecastCapabilities>(
     "/api/weather/capabilities"

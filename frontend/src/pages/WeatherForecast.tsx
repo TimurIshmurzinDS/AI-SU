@@ -10,6 +10,7 @@ import { ForecastRasterLayer } from "../features/map/ForecastRasterLayer";
 import { ForecastTimeline } from "../features/map/ForecastTimeline";
 import { KAZAKHSTAN_BOUNDS } from "../features/map/mapBounds";
 import { basinVisual } from "../features/map/basinVisuals";
+import { layerAvailability } from "../features/map/satelliteProducts";
 import {
   createMapWorkbenchState,
   effectiveSelectionTime,
@@ -24,6 +25,7 @@ import "./WeatherForecast.css";
 const FORECAST_PANE = "energy-forecast";
 const BASIN_PANE = "weather-basin-context";
 const MASK_PANE = "weather-country-mask";
+const OBSERVATION_PANE = "weather-observations";
 
 function pane(map: L.Map, name: string, zIndex: number) {
   const target = map.getPane(name) ?? map.createPane(name);
@@ -44,6 +46,8 @@ export default function WeatherForecast() {
   const [activeTheme, setActiveTheme] = useState<WeatherThemeId>("weather");
   const [capabilityError, setCapabilityError] = useState("");
   const [satelliteCatalogue, setSatelliteCatalogue] = useState<SatelliteProductCatalog | null>(null);
+  const [activeObservationLayer, setActiveObservationLayer] = useState<string | null>(null);
+  const [observationError, setObservationError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -79,6 +83,7 @@ export default function WeatherForecast() {
     }).fitBounds(KAZAKHSTAN_BOUNDS, { animate: false });
     pane(instance, FORECAST_PANE, 360);
     pane(instance, BASIN_PANE, 430);
+    pane(instance, OBSERVATION_PANE, 620);
     pane(instance, MASK_PANE, 760);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: "© OpenStreetMap contributors",
@@ -144,16 +149,55 @@ export default function WeatherForecast() {
   const run = selectedRun(state);
   const validTime = effectiveSelectionTime(state);
   const variable = state.forecast.selectedVariableId;
-  const activeFireAvailable = Boolean(satelliteCatalogue?.items.some((product) =>
-    product.product_type.toUpperCase().includes("FIRE") && product.blockers.length === 0));
+  const fireAvailability = layerAvailability(satelliteCatalogue, "active_fire_observations");
+  const activeFireProduct = satelliteCatalogue?.items.find((product) =>
+    product.product_type === "SATELLITE_ACTIVE_FIRE" && product.blockers.length === 0) ?? null;
+  const activeFireAvailable = fireAvailability?.state === "AVAILABLE" && Boolean(activeFireProduct);
+  const effectiveObservationLayer = activeFireAvailable ? activeObservationLayer : null;
   const themes = useMemo(
-    () => weatherThemesForRun(run, { activeFireObservations: activeFireAvailable }),
-    [activeFireAvailable, run],
+    () => weatherThemesForRun(run, {
+      activeFireObservations: activeFireAvailable,
+      activeFireBlocker: fireAvailability?.blockers[0],
+    }),
+    [activeFireAvailable, fireAvailability?.blockers, run],
   );
   const selectedTheme = themes.find((theme) => theme.id === activeTheme) ?? themes[0];
   const tileUrl = run && validTime && variable && variable !== "wind_10m"
     ? mapApi.forecastTileUrl(run.run_id, variable, validTime)
     : null;
+
+  useEffect(() => {
+    if (!map || effectiveObservationLayer !== "active_fire_observations") return;
+    let layer: L.GeoJSON | null = null;
+    let live = true;
+    mapApi.activeFireObservations().then((collection) => {
+      if (!live) return;
+      layer = L.geoJSON(collection, {
+        pane: OBSERVATION_PANE,
+        pointToLayer: (_feature, location) => L.marker(location, {
+          pane: OBSERVATION_PANE,
+          icon: L.divIcon({
+            className: "weather-fire-observation",
+            html: "<span aria-hidden=\"true\"></span>",
+            iconSize: [20, 24],
+            iconAnchor: [10, 20],
+          }),
+        }),
+        onEachFeature: (feature, marker) => {
+          const properties = feature.properties ?? {};
+          const observed = String(properties.observed_at ?? properties.acq_date ?? "Время не указано");
+          const confidence = String(properties.confidence ?? "—");
+          marker.bindTooltip(`Наблюдаемый очаг · ${observed} · достоверность ${confidence}`);
+        },
+      }).addTo(map);
+    }).catch((error) => {
+      if (live) setObservationError(error instanceof Error ? error.message : "ACTIVE_FIRE_LAYER_UNAVAILABLE");
+    });
+    return () => {
+      live = false;
+      layer?.remove();
+    };
+  }, [effectiveObservationLayer, map]);
 
   useEffect(() => {
     windRef.current?.destroy();
@@ -223,14 +267,25 @@ export default function WeatherForecast() {
           <section className="weather-layer-list">
             <header><span>{selectedTheme.title}</span><b>{selectedTheme.layers.filter((layer) => layer.available).length}/{selectedTheme.layers.length}</b></header>
             {selectedTheme.layers.map((layer) => {
-              const active = Boolean(layer.variableId && layer.variableId === variable);
+              const active = layer.kind === "observation"
+                ? effectiveObservationLayer === layer.id
+                : Boolean(layer.variableId && layer.variableId === variable);
+              const activatable = Boolean(layer.variableId || layer.kind === "observation");
               return (
                 <button
                   type="button"
                   key={layer.id}
                   className={active ? "active" : ""}
-                  disabled={!layer.available || !layer.variableId}
-                  onClick={() => layer.variableId && dispatch({ type: "SET_VARIABLE", variableId: layer.variableId })}
+                  disabled={!layer.available || !activatable}
+                  onClick={() => {
+                    if (layer.kind === "observation") {
+                      setObservationError("");
+                      setActiveObservationLayer(active ? null : layer.id);
+                    } else if (layer.variableId) {
+                      setActiveObservationLayer(null);
+                      dispatch({ type: "SET_VARIABLE", variableId: layer.variableId });
+                    }
+                  }}
                   title={layer.available ? layer.description : layer.blocker}
                 >
                   <i style={{ background: layer.color }} />
@@ -241,13 +296,18 @@ export default function WeatherForecast() {
             })}
           </section>
           {capabilityError && <p className="weather-forecast-error" role="status">{capabilityError}</p>}
+          {observationError && <p className="weather-forecast-error" role="status">{observationError}</p>}
         </aside>
 
         <main className="weather-map-stage">
           <div className="weather-map-caption">
             <span>{selectedTheme.title}</span>
-            <strong>{selectedTheme.layers.find((layer) => layer.variableId === variable)?.title ?? variable ?? "Слой не выбран"}</strong>
-            <small>{validTime ? `${new Date(validTime).toLocaleString("ru-RU", { timeZone: "UTC" })} UTC` : "Нет доступного срока"}</small>
+            <strong>{effectiveObservationLayer
+              ? "Наблюдаемые активные очаги"
+              : selectedTheme.layers.find((layer) => layer.variableId === variable)?.title ?? variable ?? "Слой не выбран"}</strong>
+            <small>{effectiveObservationLayer && activeFireProduct
+              ? `${new Date(activeFireProduct.acquisition_datetime).toLocaleString("ru-RU", { timeZone: "UTC" })} UTC · ${activeFireProduct.provenance.provider ?? "источник не указан"}`
+              : validTime ? `${new Date(validTime).toLocaleString("ru-RU", { timeZone: "UTC" })} UTC` : "Нет доступного срока"}</small>
           </div>
           <div ref={containerRef} className="weather-forecast-map" />
           <ForecastRasterLayer map={map} url={tileUrl} opacity={.72} />

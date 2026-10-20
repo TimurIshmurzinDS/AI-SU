@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   buildSatelliteLayers,
+  layerAvailability,
   rankSatelliteProducts,
   selectSatelliteProductForTime,
 } from "./satelliteProducts.ts";
@@ -74,4 +75,33 @@ test("selects the closest acquisition deterministically for the shared timeline"
     selectSatelliteProductForTime([later, earlier], "2026-05-11T06:00:00Z")?.product_id,
     "sat_earlier",
   );
+});
+
+
+test("reads explicit layer availability and keeps the backend blocker", () => {
+  const catalogue = {
+    schema_version: 2, title: "Satellite products", total: 0, read_only: true, items: [],
+    layer_availability: [{
+      layer_id: "active_fire_observations", state: "BLOCKED", product_count: 0,
+      latest_acquisition_datetime: null, blockers: ["ACTIVE_FIRE_ARTIFACT_NOT_PUBLISHED"],
+      quality: null, provenance: [],
+    }],
+  };
+  assert.deepEqual(layerAvailability(catalogue, "active_fire_observations"), catalogue.layer_availability[0]);
+});
+
+
+test("builds an activatable observed fire layer from a real published artifact", () => {
+  const fire = product({
+    product_id: "sat_fire",
+    product_type: "SATELLITE_ACTIVE_FIRE",
+    display_name: "Active fire observations",
+    roles: { active_fire_observations: { role: "OBSERVED_ACTIVE_FIRE", href: "/api/eo/observations/active-fires" } },
+  });
+  const layer = buildSatelliteLayers({
+    schema_version: 2, title: "Satellite products", total: 1, read_only: true, items: [fire],
+    layer_availability: [],
+  })[0];
+  assert.equal(layer.dataUrl, "/api/eo/observations/active-fires");
+  assert.equal(layer.enabled, true);
 });

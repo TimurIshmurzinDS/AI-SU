@@ -70,6 +70,67 @@ FORBIDDEN_TRACKED_SUFFIXES = {
     ".safetensors", ".sql.gz", ".zip",
 }
 
+NATIONAL_BASIN_IDS = {
+    "ARAL_SYRDARYA", "BALKHASH_ALAKOL", "IRTYSH", "ISHIM",
+    "NURA_SARYSU", "TOBOL_TORGAI", "ZHAYIK_CASPIAN", "SHU_TALAS",
+}
+
+
+def operational_contract_failures(root: Path = ROOT) -> list[str]:
+    """Static fail-fast gates for the national operational map contract."""
+    failures: list[str] = []
+
+    basin_source = (root / "frontend/src/features/map/basinVisuals.ts").read_text(encoding="utf-8")
+    missing_basins = sorted(basin for basin in NATIONAL_BASIN_IDS if f'"{basin}"' not in basin_source)
+    if missing_basins:
+        failures.append(f"national basin catalogue is incomplete: {', '.join(missing_basins)}")
+
+    forecast_source = (root / "AI-For-Energy-parser/src/orchestration/forecast_sync.py").read_text(encoding="utf-8")
+    for marker, label in (
+        ('SUPPORTED_MODELS = ("gfs", "aifs")', "GFS+AIFS scheduler"),
+        ('"gfs": (384,', "GFS extended horizon"),
+        ('"aifs": (360,', "AIFS extended horizon"),
+    ):
+        if marker not in forecast_source:
+            failures.append(f"missing operational forecast gate: {label}")
+
+    source_plan = (root / "AI-For-Energy-parser/src/orchestration/all_sources.py").read_text(encoding="utf-8")
+    for source_id in (
+        "kazhydromet-water", "data-egov-water", "kz-renewable-registry-hydro",
+        "hydrolakes-kazakhstan", "openstreetmap-kazakhstan-hydro", "copernicus-kazakhstan",
+    ):
+        if f'"{source_id}"' not in source_plan:
+            failures.append(f"national water source is missing from orchestration: {source_id}")
+    registry_source = (root / "AI-For-Energy-parser/src/importers/kz_hydro_registry.py").read_text(encoding="utf-8")
+    if "is_kazakhstan_hydropower_row" not in registry_source or "across all Kazakhstan regions" not in registry_source:
+        failures.append("hydropower registry is not pinned to all-Kazakhstan scope")
+
+    map_source = (root / "frontend/src/pages/Map.tsx").read_text(encoding="utf-8")
+    symbol_source = (root / "frontend/src/features/map/semanticSymbols.ts").read_text(encoding="utf-8")
+    if "semanticSymbolHtml" not in map_source or "L.divIcon" not in map_source:
+        failures.append("main map does not render semantic operational symbols")
+    if '"dam"' not in symbol_source or '"gauge"' not in symbol_source or '"waterbody"' not in symbol_source:
+        failures.append("semantic map symbol catalogue is incomplete")
+    if "L.circleMarker([feature.lat, feature.lon]" in map_source:
+        failures.append("main map regressed to generic point scatter")
+
+    app_source = (root / "frontend/src/App.tsx").read_text(encoding="utf-8")
+    theme_source = (root / "frontend/src/features/weather/themes.ts").read_text(encoding="utf-8")
+    if 'path="/weather"' not in app_source:
+        failures.append("separate weather forecast workspace route is missing")
+    for theme_id in ("weather", "soil", "fire", "snow_ice", "hydrometeorology"):
+        if f'id: "{theme_id}"' not in theme_source:
+            failures.append(f"weather theme is missing: {theme_id}")
+
+    eo_source = (root / "backend/eo/products.py").read_text(encoding="utf-8")
+    for marker in (
+        "SATELLITE_ACTIVE_FIRE", "ACTIVE_FIRE_ARTIFACT_NOT_PUBLISHED",
+        "layer_availability", "active_fire_observations",
+    ):
+        if marker not in eo_source:
+            failures.append(f"satellite availability contract is missing: {marker}")
+    return failures
+
 
 def git(*args: str) -> str:
     result = subprocess.run(
@@ -86,6 +147,8 @@ def main() -> None:
     )
     args = parser.parse_args()
     failures: list[str] = []
+    operational_failures = operational_contract_failures(ROOT)
+    failures.extend(operational_failures)
 
     missing_files = [item for item in REQUIRED_FILES if not (ROOT / item).is_file()]
     failures.extend(f"missing required file: {item}" for item in missing_files)
@@ -186,6 +249,12 @@ def main() -> None:
         "water_analyst_benchmark": water_benchmark,
         "container_smoke_contract": container_smoke_report,
         "private_bundle_contract": bundle_contract,
+        "operational_contract": {
+            "status": "PASS" if not operational_failures else "FAIL",
+            "basin_count": len(NATIONAL_BASIN_IDS),
+            "models": ["gfs", "aifs"],
+            "failures": operational_failures,
+        },
         "failures": failures,
     }
     print(json.dumps(report, ensure_ascii=False, indent=2))
