@@ -18,6 +18,7 @@ from src.dwh.ids import (
     region_id,
     source_id,
 )
+from src.dwh.hydrography import load_hydrography_publication as load_hydrography_snapshot
 from src.dwh.schema import (
     MIGRATION_SQL,
     SCHEMA_SQL,
@@ -166,6 +167,11 @@ class DWHLoader:
                     MIGRATION_SQL
                 )
             conn.commit()
+
+    def load_hydrography_publication(self, publication: dict[str, Any]) -> dict[str, int]:
+        """Load a validated national hydrography snapshot using this DWH config."""
+
+        return load_hydrography_snapshot(publication, config=self.config)
 
     def load_asset(
         self,

@@ -419,3 +419,179 @@ LEFT JOIN eo_derived_artifact a ON a.derived_artifact_id = o.derived_artifact_id
 WHERE o.quality_status = 'USABLE'
   AND o.scientific_validation_status <> 'INVALIDATED_PROCESSING_PROFILE';
 """
+
+
+# National hydrography is additive for both fresh and upgraded installations.
+# Version IDs retain source lineage while stable basin/source IDs remain
+# directly filterable by application queries.
+HYDROGRAPHY_SCHEMA_SQL = r"""
+CREATE TABLE IF NOT EXISTS dim_water_basin (
+    basin_version_id TEXT PRIMARY KEY,
+    basin_id TEXT NOT NULL,
+    basin_name TEXT NOT NULL,
+    aliases JSONB NOT NULL DEFAULT '[]'::jsonb,
+    geometry_json JSONB NOT NULL,
+    publication_id TEXT NOT NULL,
+    source_asset_id TEXT NOT NULL,
+    source_checksum TEXT NOT NULL,
+    source_version TEXT NOT NULL,
+    valid_from DATE,
+    valid_to DATE,
+    publication_status TEXT NOT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE(source_asset_id, source_version, basin_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_water_basin_current
+    ON dim_water_basin(basin_id, is_active, publication_status);
+CREATE INDEX IF NOT EXISTS idx_water_basin_source
+    ON dim_water_basin(source_asset_id, source_version);
+
+CREATE TABLE IF NOT EXISTS dim_hydro_reference_feature (
+    reference_feature_id TEXT PRIMARY KEY,
+    source_feature_id TEXT NOT NULL,
+    feature_type TEXT NOT NULL,
+    feature_name TEXT,
+    geometry_json JSONB NOT NULL,
+    geometry_crs TEXT NOT NULL DEFAULT 'EPSG:4326',
+    publication_id TEXT NOT NULL,
+    source_asset_id TEXT NOT NULL,
+    source_checksum TEXT NOT NULL,
+    source_version TEXT NOT NULL,
+    valid_from DATE,
+    valid_to DATE,
+    publication_status TEXT NOT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    identity_status TEXT NOT NULL,
+    replaces_reference_feature_id TEXT
+        REFERENCES dim_hydro_reference_feature(reference_feature_id),
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE(source_asset_id, source_version, source_feature_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_hydro_reference_type_source
+    ON dim_hydro_reference_feature(feature_type, source_asset_id, source_feature_id);
+CREATE INDEX IF NOT EXISTS idx_hydro_reference_current
+    ON dim_hydro_reference_feature(is_active, publication_status);
+
+CREATE TABLE IF NOT EXISTS bridge_hydro_feature_basin (
+    reference_feature_id TEXT NOT NULL
+        REFERENCES dim_hydro_reference_feature(reference_feature_id) ON DELETE CASCADE,
+    basin_version_id TEXT NOT NULL
+        REFERENCES dim_water_basin(basin_version_id),
+    basin_id TEXT NOT NULL,
+    overlap_ratio DOUBLE PRECISION NOT NULL,
+    spatial_predicate TEXT NOT NULL,
+    ambiguous BOOLEAN NOT NULL DEFAULT FALSE,
+    evidence JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY(reference_feature_id, basin_version_id),
+    CHECK (overlap_ratio >= 0 AND overlap_ratio <= 1)
+);
+
+CREATE INDEX IF NOT EXISTS idx_hydro_feature_basin
+    ON bridge_hydro_feature_basin(basin_id, reference_feature_id);
+
+CREATE TABLE IF NOT EXISTS bridge_hydro_feature_entity (
+    reference_feature_id TEXT NOT NULL
+        REFERENCES dim_hydro_reference_feature(reference_feature_id) ON DELETE CASCADE,
+    entity_id TEXT NOT NULL REFERENCES dim_entity(entity_id),
+    relation TEXT NOT NULL,
+    evidence_type TEXT NOT NULL,
+    evidence_method TEXT NOT NULL,
+    source_asset_id TEXT NOT NULL,
+    source_checksum TEXT NOT NULL,
+    valid_from DATE,
+    valid_to DATE,
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY(reference_feature_id, entity_id, relation)
+);
+
+CREATE INDEX IF NOT EXISTS idx_hydro_feature_entity
+    ON bridge_hydro_feature_entity(entity_id, reference_feature_id);
+
+CREATE TABLE IF NOT EXISTS fact_hydro_reach_edge (
+    edge_id TEXT PRIMARY KEY,
+    upstream_reference_feature_id TEXT NOT NULL
+        REFERENCES dim_hydro_reference_feature(reference_feature_id),
+    downstream_reference_feature_id TEXT NOT NULL
+        REFERENCES dim_hydro_reference_feature(reference_feature_id),
+    relation TEXT NOT NULL,
+    evidence_type TEXT NOT NULL,
+    evidence_method TEXT NOT NULL,
+    source_asset_id TEXT NOT NULL,
+    source_checksum TEXT NOT NULL,
+    source_version TEXT NOT NULL,
+    valid_from DATE,
+    valid_to DATE,
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE(upstream_reference_feature_id, downstream_reference_feature_id, relation)
+);
+
+CREATE INDEX IF NOT EXISTS idx_hydro_reach_upstream
+    ON fact_hydro_reach_edge(upstream_reference_feature_id);
+CREATE INDEX IF NOT EXISTS idx_hydro_reach_downstream
+    ON fact_hydro_reach_edge(downstream_reference_feature_id);
+
+CREATE OR REPLACE VIEW vw_kz_reference_hydrography AS
+WITH active_features AS (
+    SELECT *
+    FROM dim_hydro_reference_feature
+    WHERE is_active = TRUE
+      AND publication_status = 'VALIDATED'
+)
+SELECT
+    r.reference_feature_id, r.source_feature_id, r.feature_type,
+    r.feature_name, r.geometry_json, r.geometry_crs, r.publication_id,
+    r.source_asset_id, r.source_checksum, r.source_version,
+    r.valid_from, r.valid_to, r.identity_status,
+    COALESCE(
+        array_agg(DISTINCT b.basin_id) FILTER (WHERE b.basin_id IS NOT NULL),
+        ARRAY[]::TEXT[]
+    ) AS basin_ids,
+    COALESCE(
+        array_agg(DISTINCT e.entity_id) FILTER (WHERE e.entity_id IS NOT NULL),
+        ARRAY[]::TEXT[]
+    ) AS canonical_entity_ids
+FROM active_features r
+LEFT JOIN bridge_hydro_feature_basin b
+  ON b.reference_feature_id = r.reference_feature_id
+LEFT JOIN bridge_hydro_feature_entity e
+  ON e.reference_feature_id = r.reference_feature_id
+GROUP BY
+    r.reference_feature_id, r.source_feature_id, r.feature_type,
+    r.feature_name, r.geometry_json, r.geometry_crs, r.publication_id,
+    r.source_asset_id, r.source_checksum, r.source_version,
+    r.valid_from, r.valid_to, r.identity_status;
+
+CREATE OR REPLACE VIEW vw_kz_hydro_entity_coverage AS
+SELECT
+    e.entity_id, e.canonical_name, e.entity_type,
+    COUNT(DISTINCT link.reference_feature_id) AS reference_feature_count,
+    COALESCE(
+        array_agg(DISTINCT basin.basin_id)
+            FILTER (WHERE basin.basin_id IS NOT NULL),
+        ARRAY[]::TEXT[]
+    ) AS basin_ids,
+    COUNT(DISTINCT observation.canonical_fact_id) AS observation_count
+FROM dim_entity e
+JOIN bridge_hydro_feature_entity link ON link.entity_id = e.entity_id
+JOIN dim_hydro_reference_feature feature
+  ON feature.reference_feature_id = link.reference_feature_id
+ AND feature.is_active = TRUE
+ AND feature.publication_status = 'VALIDATED'
+LEFT JOIN bridge_hydro_feature_basin basin
+  ON basin.reference_feature_id = feature.reference_feature_id
+LEFT JOIN fact_observation observation ON observation.entity_id = e.entity_id
+GROUP BY e.entity_id, e.canonical_name, e.entity_type;
+"""
+
+SCHEMA_SQL = SCHEMA_SQL + HYDROGRAPHY_SCHEMA_SQL
+MIGRATION_SQL = MIGRATION_SQL + HYDROGRAPHY_SCHEMA_SQL
