@@ -1,0 +1,54 @@
+from pathlib import Path
+
+import yaml
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def compose():
+    return yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
+
+
+def test_core_services_have_health_ordering_and_restart_policy():
+    data = compose()
+    services = data["services"]
+    assert {"app", "app-migrate", "app-postgres", "dwh-postgres", "dwh-init"} <= set(services)
+    assert services["app"]["depends_on"]["app-migrate"]["condition"] == "service_completed_successfully"
+    assert services["app"]["depends_on"]["dwh-init"]["condition"] == "service_completed_successfully"
+    for name in ("app", "app-postgres", "dwh-postgres"):
+        assert services[name]["healthcheck"]
+        assert services[name]["restart"] == "unless-stopped"
+
+
+def test_optional_services_and_named_volumes_are_explicit():
+    data = compose()
+    services = data["services"]
+    for name in ("graphdb", "qgis-server", "qgis-nginx", "forecast-sync"):
+        assert "full" in services[name]["profiles"]
+    assert services["graphdb"]["volumes"]
+    assert services["qgis-server"]["volumes"]
+    for name, definition in data["volumes"].items():
+        assert definition.get("external") is not True, name
+
+
+def test_images_are_major_pinned_ports_are_configurable_and_unique():
+    data = compose()
+    services = data["services"]
+    assert services["app-postgres"]["image"].startswith("postgres:17")
+    assert services["dwh-postgres"]["image"].startswith("postgres:16")
+    assert services["graphdb"]["image"].startswith("ontotext/graphdb:11")
+    rendered_ports = [str(port) for service in services.values() for port in service.get("ports", [])]
+    assert len(rendered_ports) == len(set(rendered_ports))
+    assert all("${" in port for port in rendered_ports)
+
+
+def test_compatibility_compose_files_delegate_to_root():
+    for relative in (
+        "docker-compose.qgis.yml",
+        "AI-For-Energy-parser/docker-compose.dwh.yml",
+        "AI-For-Energy-parser/docker-compose.graphdb.yml",
+    ):
+        text = (ROOT / relative).read_text(encoding="utf-8")
+        assert "include:" in text
+        assert "docker-compose.yml" in text

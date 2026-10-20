@@ -1,25 +1,3 @@
-services:
-  postgres-dwh:
-    image: postgres:16
-    container_name: hydro-data-platform-dwh
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: hydro_dwh
-      POSTGRES_USER: hydro
-      POSTGRES_PASSWORD: ${DWH_DB_PASSWORD:?Set DWH_DB_PASSWORD in the private .env file}
-    ports:
-      - "127.0.0.1:5433:5432"
-    volumes:
-      - hydro_dwh_postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "pg_isready -U hydro -d hydro_dwh"
-        ]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-volumes:
-  hydro_dwh_postgres_data:
+# Compatibility entry point. The DWH now belongs to the root portable stack.
+include:
+  - path: ../docker-compose.yml

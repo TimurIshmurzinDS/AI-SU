@@ -1,18 +1,3 @@
-services:
-  graphdb:
-    image: ontotext/graphdb:11.4.3
-    container_name: hydro-data-platform-graphdb
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:7201:7200"
-    volumes:
-      - hydro_graphdb_data:/opt/graphdb/home
-      - type: bind
-        source: ./secrets/graphdb.license
-        target: /opt/graphdb/home/conf/graphdb.license
-        read_only: true
-        bind:
-          create_host_path: false
-
-volumes:
-  hydro_graphdb_data:
+# Compatibility entry point. Prefer the root Compose full profile.
+include:
+  - path: ../docker-compose.yml
