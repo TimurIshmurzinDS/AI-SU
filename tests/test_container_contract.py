@@ -58,3 +58,8 @@ def test_backend_runtime_dependencies_are_explicit():
     assert "email-validator" in content
     unified = (ROOT / "requirements-all.txt").read_text(encoding="utf-8")
     assert "huggingface-hub" in unified
+
+
+def test_forecast_runtime_dependencies_are_installed_in_production_image():
+    unified = (ROOT / "requirements-all.txt").read_text(encoding="utf-8")
+    assert "-r AI-For-Energy-parser/requirements-forecast.txt" in unified

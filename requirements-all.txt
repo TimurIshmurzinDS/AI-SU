@@ -6,6 +6,7 @@
 -r AI-For-Energy-parser/requirements.txt
 -r AI-For-Energy-parser/requirements-dwh.txt
 -r AI-For-Energy-parser/requirements-graph.txt
+-r AI-For-Energy-parser/requirements-forecast.txt
 
 # Backend / API / auth
 fastapi
