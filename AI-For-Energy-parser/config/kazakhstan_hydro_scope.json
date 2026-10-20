@@ -1,0 +1,34 @@
+{
+  "scope_name": "Kazakhstan national water resources",
+  "country": "Kazakhstan",
+  "country_code": "KZ",
+  "basin_ids": [
+    "ARAL_SYRDARYA",
+    "BALKHASH_ALAKOL",
+    "IRTYSH",
+    "ISHIM",
+    "NURA_SARYSU",
+    "TOBOL_TORGAI",
+    "ZHAYIK_CASPIAN",
+    "SHU_TALAS"
+  ],
+  "basin_aliases": {
+    "ARAL_SYRDARYA": ["Aral-Syr Darya", "Арало-Сырдарьинский", "Арал-Сырдария"],
+    "BALKHASH_ALAKOL": ["Balkhash-Alakol", "Ili-Balkhash", "Балхаш-Алакольский", "Иле-Балхашский", "Іле-Балқаш"],
+    "IRTYSH": ["Irtysh", "Ertis", "Иртышский", "Ертіс"],
+    "ISHIM": ["Ishim", "Esil", "Ишимский", "Есіл"],
+    "NURA_SARYSU": ["Nura-Sarysu", "Нура-Сарысуский", "Нұра-Сарысу"],
+    "TOBOL_TORGAI": ["Tobol-Torgai", "Тобол-Торгайский", "Тобыл-Торғай"],
+    "ZHAYIK_CASPIAN": ["Zhaiyk-Caspian", "Ural-Caspian", "Жайык-Каспийский", "Жайық-Каспий", "Урало-Каспийский"],
+    "SHU_TALAS": ["Shu-Talas", "Chu-Talas", "Шу-Таласский", "Шу-Талас"]
+  },
+  "jambyl_allowed_districts": [
+    "Moiynkum District",
+    "Korday District",
+    "Shu District"
+  ],
+  "jambyl_allowed_rivers": [],
+  "jambyl_allowed_facilities": [],
+  "jambyl_allowed_settlements": [],
+  "note": "National application scope. Basin identity is explicit and never inferred from a same-name river."
+}

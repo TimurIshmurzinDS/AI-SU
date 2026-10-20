@@ -7,6 +7,52 @@ from pathlib import Path
 
 TARGET_COUNTRY = "kazakhstan"
 
+BASIN_IDS = frozenset({
+    "ARAL_SYRDARYA",
+    "BALKHASH_ALAKOL",
+    "IRTYSH",
+    "ISHIM",
+    "NURA_SARYSU",
+    "TOBOL_TORGAI",
+    "ZHAYIK_CASPIAN",
+    "SHU_TALAS",
+})
+
+DEFAULT_NATIONAL_SCOPE_CONFIG = "config/kazakhstan_hydro_scope.json"
+PARSER_ROOT = Path(__file__).resolve().parents[2]
+
+_DEFAULT_BASIN_ALIASES = {
+    "aral syr darya": "ARAL_SYRDARYA",
+    "арало сырдарьинский": "ARAL_SYRDARYA",
+    "balkhash alakol": "BALKHASH_ALAKOL",
+    "ili balkhash": "BALKHASH_ALAKOL",
+    "иле балхашский": "BALKHASH_ALAKOL",
+    "іле балқаш": "BALKHASH_ALAKOL",
+    "irtysh": "IRTYSH",
+    "ertis": "IRTYSH",
+    "иртышский": "IRTYSH",
+    "ертіс": "IRTYSH",
+    "ishim": "ISHIM",
+    "esil": "ISHIM",
+    "ишимский": "ISHIM",
+    "есіл": "ISHIM",
+    "nura sarysu": "NURA_SARYSU",
+    "нура сарысуский": "NURA_SARYSU",
+    "нұра сарысу": "NURA_SARYSU",
+    "tobol torgai": "TOBOL_TORGAI",
+    "тобол торгайский": "TOBOL_TORGAI",
+    "тобыл торғай": "TOBOL_TORGAI",
+    "zhaiyk caspian": "ZHAYIK_CASPIAN",
+    "ural caspian": "ZHAYIK_CASPIAN",
+    "жайык каспийский": "ZHAYIK_CASPIAN",
+    "жайық каспий": "ZHAYIK_CASPIAN",
+    "урало каспийский": "ZHAYIK_CASPIAN",
+    "shu talas": "SHU_TALAS",
+    "chu talas": "SHU_TALAS",
+    "шу таласский": "SHU_TALAS",
+    "шу талас": "SHU_TALAS",
+}
+
 REGION_ALIASES = {
     "almaty": "Almaty Region",
     "almaty region": "Almaty Region",
@@ -130,12 +176,20 @@ def normalize_jambyl_district(value: str | None) -> str | None:
 
 
 def load_scope_config(
-    path: str | Path = "config/hydro_scope.json",
+    path: str | Path = DEFAULT_NATIONAL_SCOPE_CONFIG,
 ) -> dict:
     path = Path(path)
 
+    if not path.is_absolute() and not path.exists():
+        path = PARSER_ROOT / path
+
     if not path.exists():
         return {
+            "scope_name": "Kazakhstan national water resources",
+            "country": "Kazakhstan",
+            "country_code": "KZ",
+            "basin_ids": sorted(BASIN_IDS),
+            "basin_aliases": {},
             "jambyl_allowed_districts": sorted(
                 TARGET_JAMBYL_DISTRICTS
             ),
@@ -149,6 +203,19 @@ def load_scope_config(
     )
 
     return {
+        "scope_name": clean(payload.get("scope_name")),
+        "country": clean(payload.get("country")) or "Kazakhstan",
+        "country_code": clean(payload.get("country_code")) or "KZ",
+        "basin_ids": [
+            clean(x).upper()
+            for x in payload.get("basin_ids", [])
+            if clean(x).upper() in BASIN_IDS
+        ],
+        "basin_aliases": {
+            clean(basin_id).upper(): [clean(alias) for alias in aliases if clean(alias)]
+            for basin_id, aliases in (payload.get("basin_aliases") or {}).items()
+            if clean(basin_id).upper() in BASIN_IDS and isinstance(aliases, list)
+        },
         "jambyl_allowed_districts": [
             clean(x)
             for x in payload.get(
@@ -182,6 +249,73 @@ def load_scope_config(
             if clean(x)
         ],
     }
+
+
+def _basin_alias_index(config: dict | None = None) -> dict[str, str]:
+    aliases = dict(_DEFAULT_BASIN_ALIASES)
+    for basin_id in BASIN_IDS:
+        aliases[clean_key(basin_id)] = basin_id
+    for basin_id, values in (config or {}).get("basin_aliases", {}).items():
+        if basin_id not in BASIN_IDS:
+            continue
+        for value in values:
+            aliases[clean_key(value)] = basin_id
+    return aliases
+
+
+def normalize_basin_id(value: str | None, *, config: dict | None = None) -> str | None:
+    key = clean_key(value).replace("_", " ").replace("–", " ").replace("-", " ")
+    key = re.sub(r"\s+", " ", key).strip()
+    if not key:
+        return None
+    return _basin_alias_index(config).get(key)
+
+
+def is_kazakhstan_hydropower_row(
+    row: dict,
+    *,
+    config: dict | None = None,
+) -> bool:
+    config = config or load_scope_config()
+    expected_country = clean(config.get("country") or "Kazakhstan").casefold()
+    return (
+        clean(row.get("Country/area")).casefold() == expected_country
+        and clean(row.get("Type")).casefold() == "hydropower"
+    )
+
+
+def entity_scope_memberships(
+    entity,
+    *,
+    related_regions: set[str] | None = None,
+    related_basins: set[str] | None = None,
+) -> set[str]:
+    config = load_scope_config()
+    metadata = getattr(entity, "metadata", {}) or {}
+    memberships: set[str] = set()
+
+    country_code = clean(metadata.get("country_code")).upper()
+    country_name = clean(metadata.get("country")).casefold()
+    if country_code == "KZ" or country_name == TARGET_COUNTRY:
+        memberships.add("COUNTRY:KZ")
+    elif getattr(entity, "region", None) or related_regions:
+        memberships.add("COUNTRY:KZ")
+
+    raw_basins: list[str] = []
+    for key in ("basin_id", "basin", "basin_name"):
+        value = metadata.get(key)
+        if value:
+            raw_basins.append(str(value))
+    value = metadata.get("basin_ids")
+    if isinstance(value, (list, tuple, set)):
+        raw_basins.extend(str(item) for item in value)
+    raw_basins.extend(str(item) for item in (related_basins or set()))
+
+    for value in raw_basins:
+        basin_id = normalize_basin_id(value, config=config)
+        if basin_id:
+            memberships.add(f"BASIN:{basin_id}")
+    return memberships
 
 
 def row_jambyl_district(row: dict) -> str | None:
