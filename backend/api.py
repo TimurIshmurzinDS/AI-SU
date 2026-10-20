@@ -29,6 +29,7 @@ from backend.agent_hub.routes import router as agent_hub_router
 from backend.agent_hub.scheduler import start_agent_scheduler, stop_agent_scheduler
 from backend.gis.routes import router as gis_router
 from backend.eo.routes import router as eo_router
+from backend.weather.routes import router as weather_router
 from backend.data_snapshot import read_snapshot
 from backend.source_inventory import source_inventory
 from dotenv import load_dotenv
@@ -105,6 +106,7 @@ app.include_router(integrations_router)
 app.include_router(llm_router)
 app.include_router(gis_router)
 app.include_router(eo_router)
+app.include_router(weather_router)
 
 
 @app.get("/api/data/snapshot", tags=["Data"])
