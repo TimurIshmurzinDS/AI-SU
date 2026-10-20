@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 from dotenv import dotenv_values
@@ -25,6 +26,7 @@ REQUIRED_FILES = (
     "scripts/start_ai_su_local.sh",
     "scripts/smoke_ai_su_local.py",
     "scripts/smoke_forecast_sources.py",
+    "scripts/evaluate_water_analyst.py",
     "scripts/publish_hf_model.py",
     "scripts/start_platform_windows.ps1",
     "scripts/start_platform_ubuntu.sh",
@@ -34,6 +36,7 @@ REQUIRED_FILES = (
     "backend/ai_su_local_api.py",
     "backend/weather/routes.py",
     "docs/forecast_sources.md",
+    "research/benchmarks/water_analyst_v1.jsonl",
     "frontend/package.json",
 )
 REQUIRED_ENV_KEYS = (
@@ -111,6 +114,17 @@ def main() -> None:
     if "MODEL_REVISION = " not in source or "BASE_REVISION = " not in source:
         failures.append("AI-Su model/base immutable revisions are missing")
 
+    benchmark_process = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "evaluate_water_analyst.py"), "--mode", "tools-only"],
+        cwd=ROOT, text=True, capture_output=True,
+    )
+    try:
+        water_benchmark = json.loads(benchmark_process.stdout)
+    except json.JSONDecodeError:
+        water_benchmark = {"status": "FAIL", "error": benchmark_process.stderr.strip() or "invalid output"}
+    if benchmark_process.returncode or water_benchmark.get("status") != "PASS":
+        failures.append("water analyst benchmark gate failed")
+
     report = {
         "status": "PASS" if not failures else "FAIL",
         "git_commit": git("rev-parse", "HEAD"),
@@ -120,6 +134,7 @@ def main() -> None:
         "env_template_keys": len(template),
         "env_ignored": ignored,
         "clean_required": args.require_clean,
+        "water_analyst_benchmark": water_benchmark,
         "failures": failures,
     }
     print(json.dumps(report, ensure_ascii=False, indent=2))
