@@ -12,6 +12,7 @@ skip_docker_images=0
 skip_dependencies=0
 skip_start=0
 production=0
+container_only=0
 
 usage() {
   cat <<'EOF'
@@ -28,6 +29,7 @@ Options:
   --skip-docker-images     Do not load optional offline Docker image ZIPs
   --skip-dependencies      Reuse existing Python/Node dependencies
   --skip-start             Install and restore data without starting application processes
+  --container-only         Delegate to the canonical one-command container launcher
   -h, --help               Show this help
 
 Run as a normal sudo-capable user on Ubuntu 22.04/24.04. Docker services bind
@@ -48,12 +50,26 @@ while [[ $# -gt 0 ]]; do
     --skip-docker-images) skip_docker_images=1; shift ;;
     --skip-dependencies) skip_dependencies=1; shift ;;
     --skip-start) skip_start=1; shift ;;
+    --container-only) container_only=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
   esac
 done
 
 bundle_directory="$(cd "$bundle_directory" && pwd -P)"
+if (( container_only == 1 )); then
+  container_env="$environment_file"
+  if [[ -z "$container_env" ]]; then
+    container_env="$project_root/.env"
+    [[ -f "$container_env" ]] || container_env="$bundle_directory/.env"
+  fi
+  container_profile=core
+  (( include_qgis == 0 )) || container_profile=full
+  up_arguments=(--profile "$container_profile" --env-file "$container_env")
+  snapshot_manifest="$(find "$bundle_directory" -type f -name ai-energy-deployment-snapshot.json -print -quit)"
+  [[ -z "$snapshot_manifest" ]] || up_arguments+=(--snapshot "$(dirname "$snapshot_manifest")")
+  exec "$project_root/scripts/up.sh" "${up_arguments[@]}"
+fi
 runtime_directory="$project_root/.runtime"
 cache_directory="$project_root/.install-cache"
 mkdir -p "$runtime_directory" "$cache_directory"

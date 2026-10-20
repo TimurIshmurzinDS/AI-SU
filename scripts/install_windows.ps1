@@ -9,7 +9,8 @@ param(
     [switch]$SkipStart,
     [switch]$IncludeQgis,
     [switch]$IncludeLocalModel,
-    [switch]$Production
+    [switch]$Production,
+    [switch]$ContainerOnly
 )
 
 $ErrorActionPreference = "Stop"
@@ -20,6 +21,23 @@ if ([string]::IsNullOrWhiteSpace($BundleDirectory)) {
 $BundleDirectory = (Resolve-Path $BundleDirectory).Path
 $RuntimeDirectory = Join-Path $ProjectRoot ".runtime"
 $CacheDirectory = Join-Path $ProjectRoot ".install-cache"
+
+if ($ContainerOnly) {
+    $containerEnv = $EnvironmentFile
+    if ([string]::IsNullOrWhiteSpace($containerEnv)) {
+        $containerEnv = Join-Path $ProjectRoot ".env"
+        if (-not (Test-Path -LiteralPath $containerEnv -PathType Leaf)) {
+            $containerEnv = Join-Path $BundleDirectory ".env"
+        }
+    }
+    $containerProfile = if ($IncludeQgis) { "full" } else { "core" }
+    $upArguments = @{Profile=$containerProfile; EnvironmentFile=$containerEnv}
+    $snapshotManifest = Get-ChildItem -LiteralPath $BundleDirectory -Filter "ai-energy-deployment-snapshot.json" -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($snapshotManifest) { $upArguments["SnapshotPath"] = $snapshotManifest.DirectoryName }
+    & (Join-Path $PSScriptRoot "up.ps1") @upArguments
+    if ($LASTEXITCODE -ne 0) { throw "Container startup failed." }
+    return
+}
 
 function Require-Command([string]$Name, [string]$InstallHint) {
     if (-not (Get-Command $Name -ErrorAction SilentlyContinue)) {

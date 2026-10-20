@@ -1,0 +1,48 @@
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _text(name: str) -> str:
+    return (ROOT / "scripts" / name).read_text(encoding="utf-8")
+
+
+def test_up_wrappers_validate_configuration_ports_and_prerequisites():
+    powershell = _text("up.ps1")
+    shell = _text("up.sh")
+    for content in (powershell, shell):
+        assert "CHANGE_ME" in content
+        assert "APP_DB_PASSWORD" in content
+        assert "DWH_DB_PASSWORD" in content
+        assert "JWT_SECRET_KEY" in content
+        assert "CREDENTIAL_ENCRYPTION_KEY" in content
+        assert "GRAPHDB_LICENSE_PATH" in content
+        assert "ai-energy-deployment-snapshot.json" in content
+        assert "docker" in content and "compose" in content
+        assert "core" in content and "full" in content
+        assert "DryRun" in content or "dry-run" in content
+        assert "port" in content.lower()
+
+
+def test_wrappers_preserve_quoted_paths_and_wait_for_readiness():
+    powershell = _text("up.ps1")
+    shell = _text("up.sh")
+    assert "@composeArguments" in powershell
+    assert '"${compose_args[@]}"' in shell
+    assert "/api/ready" in powershell
+    assert "/api/ready" in shell
+
+
+def test_down_is_nondestructive_by_default():
+    for name in ("down.ps1", "down.sh"):
+        content = _text(name)
+        assert " compose" in content or '"compose"' in content
+        assert " down" in content or '"down"' in content
+        assert "--volumes" not in content
+        assert "-v" not in content
+
+
+def test_legacy_installers_offer_delegation_to_canonical_wrapper():
+    assert "up.ps1" in _text("install_windows.ps1")
+    assert "up.sh" in _text("install_ubuntu.sh")
