@@ -1,4 +1,4 @@
-# Unified development environment for AI-For-Energy
+# Unified Python 3.12 runtime for development and the ai-su-app container.
 # Main backend
 -r backend/requirements.txt
 
