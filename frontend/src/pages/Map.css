@@ -1582,10 +1582,6 @@
   background: #eef3f2;
 }
 
-.energy-map-page .ai-su-country-outline {
-  filter: drop-shadow(0 1px 1px rgba(255, 255, 255, .95));
-}
-
 :root[data-theme="light"] .energy-map-gis-controls {
   border-color: rgba(51, 78, 88, .22);
   background: rgba(248, 251, 251, .96);

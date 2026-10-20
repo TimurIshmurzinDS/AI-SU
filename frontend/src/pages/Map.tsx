@@ -36,7 +36,6 @@ import { MapToolbar } from "../features/map/MapToolbar";
 import {
   KAZAKHSTAN_BOUNDS,
   WORLD_MAP_BOUNDS,
-  pointInKazakhstanBounds,
 } from "../features/map/mapBounds";
 import { ObjectInspector } from "../features/map/ObjectInspector";
 import type { InspectorBundle } from "../features/map/inspector";
@@ -605,7 +604,6 @@ export default function MapPage() {
       : null);
 
   const resolveRiverAtPoint = useCallback(async (lat: number, lon: number) => {
-    if (!pointInKazakhstanBounds(lat, lon)) return;
     setRiverInspectorLoading(true);
     setRiverInspectorError("");
     setRiverInspectorBlockers([]);
