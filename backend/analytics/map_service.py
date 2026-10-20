@@ -13,6 +13,7 @@ from sqlalchemy import text
 from shapely.geometry import mapping, shape
 
 from .evidence_map import project_evidence_relations
+from . import hydro_service as national_hydro_service
 
 from .service import (
     GRAPH_SEMANTIC,
@@ -841,3 +842,11 @@ def map_features(limit: int = 7000) -> dict[str, Any]:
         "evidence_relation_blockers": relation_projection["blockers"],
         "graph_error": graph_error,
     }
+
+
+# V2 contracts retain individual source reaches for hit-testing. The legacy
+# map response above remains available while the frontend migrates layer by
+# layer instead of silently changing its established shape.
+map_catalog = national_hydro_service.map_catalog
+viewport_hydro_features = national_hydro_service.map_features
+river_at_point = national_hydro_service.river_at_point

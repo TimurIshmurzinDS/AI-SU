@@ -12,6 +12,7 @@ from backend.database.db import get_db
 from backend.settings.routes import get_or_create_settings
 from . import service
 from . import map_service
+from . import hydro_service
 
 router = APIRouter(
     prefix="/api/analytics",
@@ -172,3 +173,82 @@ def reference_hydrography(
     tolerance: float = Query(default=0.0015, ge=0, le=0.01),
 ):
     return run(map_service.reference_hydrography, limit, tolerance)
+
+
+def _bbox_query(value: str) -> tuple[float, float, float, float]:
+    try:
+        values = tuple(float(item.strip()) for item in value.split(","))
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail="bbox must be min_lon,min_lat,max_lon,max_lat",
+        ) from exc
+    if len(values) != 4:
+        raise HTTPException(
+            status_code=400,
+            detail="bbox must be min_lon,min_lat,max_lon,max_lat",
+        )
+    return values
+
+
+@router.get("/map/catalog")
+def hydro_map_catalog():
+    return run(hydro_service.map_catalog)
+
+
+@router.get("/map/features/v2")
+def hydro_map_features(
+    bbox: str = Query(..., description="min_lon,min_lat,max_lon,max_lat"),
+    zoom: int = Query(6, ge=4, le=18),
+    categories: str | None = Query(None),
+    basin_id: str | None = Query(None),
+    region_id: str | None = Query(None),
+    limit: int = Query(2_000, ge=1, le=5_000),
+):
+    category_set = {
+        item.strip() for item in (categories or "").split(",") if item.strip()
+    } or None
+    return run(
+        hydro_service.map_features,
+        bbox=_bbox_query(bbox),
+        zoom=zoom,
+        categories=category_set,
+        basin_id=basin_id,
+        region_id=region_id,
+        limit=limit,
+    )
+
+
+@router.get("/map/river-at-point")
+def river_at_point(
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+    max_distance_m: float = Query(1_500, ge=1, le=50_000),
+):
+    return run(hydro_service.river_at_point, lat, lon, max_distance_m)
+
+
+@router.get("/hydro/entities/{entity_id}/profile")
+def hydro_entity_profile(entity_id: str):
+    return run(hydro_service.hydro_entity_profile, entity_id)
+
+
+@router.get("/hydro/entities/{entity_id}/network")
+def hydro_entity_network(entity_id: str):
+    return run(hydro_service.hydro_entity_network, entity_id)
+
+
+@router.get("/hydro/entities/{entity_id}/observations")
+def hydro_entity_observations(
+    entity_id: str,
+    parameter: str | None = Query(None, max_length=128),
+    start: str | None = Query(None, max_length=10),
+    end: str | None = Query(None, max_length=10),
+):
+    return run(
+        hydro_service.hydro_entity_observations,
+        entity_id,
+        parameter,
+        start,
+        end,
+    )

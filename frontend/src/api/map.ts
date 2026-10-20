@@ -41,6 +41,83 @@ export interface MapFeature {
   properties: MapProperty[];
 }
 
+export interface HydroMapLayer {
+  id: string;
+  title: string;
+  geometry_types: string[];
+  geometry_semantics: string;
+  selectable: boolean;
+  min_zoom: number;
+}
+
+export interface HydroMapCatalog {
+  country_code: "KZ";
+  bounds: [number, number, number, number];
+  max_feature_limit: number;
+  layers: HydroMapLayer[];
+}
+
+export interface HydroReferenceProperties {
+  reference_feature_id: string;
+  source_feature_id: string;
+  feature_type: "river_reach" | "lake_polygon" | "reservoir_polygon" | "catchment";
+  feature_name: string | null;
+  basin_ids: string[];
+  canonical_entity_ids: string[];
+  identity_status: "RESOLVED" | "UNRESOLVED" | string;
+  geometry_semantics: "REFERENCE_FEATURE";
+  source_asset_id: string;
+  source_checksum: string;
+  source_version: string;
+}
+
+export interface HydroMapFeatureCollection
+  extends GeoJSON.FeatureCollection<GeoJSON.Geometry, HydroReferenceProperties> {
+  count: number;
+  matched_count: number;
+  truncated: boolean;
+  metadata: {
+    query: {
+      bbox: [number, number, number, number];
+      zoom: number;
+      categories: string[];
+      basin_id: string | null;
+      region_id: string | null;
+      limit: number;
+    };
+    geometry_semantics: "INDIVIDUAL_REFERENCE_FEATURES";
+    source_geometry_unchanged: true;
+  };
+}
+
+export interface RiverAtPointResponse {
+  status: "OK" | "PARTIAL" | "NOT_FOUND";
+  reference_feature_id: string | null;
+  source_feature_id?: string;
+  feature_name?: string | null;
+  basin_ids?: string[];
+  canonical_entity_id: string | null;
+  canonical_entity_candidates?: string[];
+  distance_m: number | null;
+  blockers: string[];
+  max_distance_m?: number;
+  tie_break?: {
+    rule: "DISTANCE_THEN_STABLE_REFERENCE_ID";
+    distance_precision_m: number;
+    candidate_count: number;
+  };
+}
+
+export interface HydroEntityResponse<T> {
+  status: "OK" | "PARTIAL" | "DEGRADED" | "NOT_FOUND";
+  entity_id: string;
+  blockers: string[];
+  profile?: T | null;
+  relations?: T[];
+  observations?: T[];
+  metadata?: Record<string, unknown>;
+}
+
 export interface MapNetworkLink {
   id: string;
   source_iri: string;
@@ -237,6 +314,53 @@ export const mapApi = {
     ),
   referenceHydrography: () =>
     request<any>("/api/analytics/map/reference-hydrography"),
+  hydroCatalog: () =>
+    request<{ ok: true; data: HydroMapCatalog }>("/api/analytics/map/catalog"),
+  hydroFeatures: (query: {
+    bbox: [number, number, number, number];
+    zoom: number;
+    categories?: string[];
+    basinId?: string;
+    regionId?: string;
+    limit?: number;
+  }) => {
+    const params = new URLSearchParams({
+      bbox: query.bbox.join(","),
+      zoom: String(query.zoom),
+      limit: String(query.limit ?? 2000),
+    });
+    if (query.categories?.length) params.set("categories", query.categories.join(","));
+    if (query.basinId) params.set("basin_id", query.basinId);
+    if (query.regionId) params.set("region_id", query.regionId);
+    return request<{ ok: true; data: HydroMapFeatureCollection }>(
+      `/api/analytics/map/features/v2?${params.toString()}`
+    );
+  },
+  riverAtPoint: (lat: number, lon: number, maxDistanceM = 1500) =>
+    request<{ ok: true; data: RiverAtPointResponse }>(
+      `/api/analytics/map/river-at-point?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&max_distance_m=${encodeURIComponent(maxDistanceM)}`
+    ),
+  hydroEntityProfile: <T = Record<string, unknown>>(entityId: string) =>
+    request<{ ok: true; data: HydroEntityResponse<T> }>(
+      `/api/analytics/hydro/entities/${encodeURIComponent(entityId)}/profile`
+    ),
+  hydroEntityNetwork: <T = Record<string, unknown>>(entityId: string) =>
+    request<{ ok: true; data: HydroEntityResponse<T> }>(
+      `/api/analytics/hydro/entities/${encodeURIComponent(entityId)}/network`
+    ),
+  hydroEntityObservations: <T = Record<string, unknown>>(
+    entityId: string,
+    filters: { parameter?: string; start?: string; end?: string } = {}
+  ) => {
+    const params = new URLSearchParams();
+    if (filters.parameter) params.set("parameter", filters.parameter);
+    if (filters.start) params.set("start", filters.start);
+    if (filters.end) params.set("end", filters.end);
+    const suffix = params.size ? `?${params.toString()}` : "";
+    return request<{ ok: true; data: HydroEntityResponse<T> }>(
+      `/api/analytics/hydro/entities/${encodeURIComponent(entityId)}/observations${suffix}`
+    );
+  },
 
   graphEntity: (iri: string) =>
     request<any>(
