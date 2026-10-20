@@ -27,6 +27,7 @@ BUNDLE_FILES = {
     ROOT / "scripts" / "verify_private_bundle.py": "verify.py",
     ROOT / "docs" / "private_bundle_README.md": "README.md",
 }
+PORTABLE_IMAGE_REFERENCE = "ai-su-app:local"
 
 
 def sha256(path: Path) -> str:
@@ -64,6 +65,23 @@ def _copy_tree(source: Path | None, target: Path) -> bool:
     return True
 
 
+def _save_image_archive(source_reference: str, target: Path) -> None:
+    commands = []
+    if source_reference != PORTABLE_IMAGE_REFERENCE:
+        commands.append([
+            "docker", "image", "tag", source_reference, PORTABLE_IMAGE_REFERENCE,
+        ])
+    commands.append([
+        "docker", "image", "save", "--output", str(target), PORTABLE_IMAGE_REFERENCE,
+    ])
+    for command in commands:
+        completed = subprocess.run(command, check=False)
+        if completed.returncode:
+            raise SystemExit(
+                "docker image export failed; start Docker and build the image first"
+            )
+
+
 def dry_run_report() -> dict:
     return {
         "schema": "ai-su-private-container-bundle/v1",
@@ -72,7 +90,11 @@ def dry_run_report() -> dict:
         "private_env": {"included": False, "values_recorded": False},
         "dataset": {"separate_hf_asset": True, "included": False},
         "model": {"separate_hf_asset": True, "included": False},
-        "container_image": {"included": False, "format": "docker-archive"},
+        "container_image": {
+            "included": False,
+            "format": "docker-archive",
+            "reference": PORTABLE_IMAGE_REFERENCE,
+        },
         "checksums": "sha256",
         "portable_launchers": ["start.ps1", "start.sh"],
         "verifier": "verify.py",
@@ -120,12 +142,7 @@ def main() -> None:
     )
     image_target = output / "ai-su-app.docker.tar"
     if args.include_image:
-        completed = subprocess.run(
-            ["docker", "image", "save", "--output", str(image_target), args.image],
-            check=False,
-        )
-        if completed.returncode:
-            raise SystemExit("docker image save failed; start Docker and build the image first")
+        _save_image_archive(args.image, image_target)
 
     for source, relative in BUNDLE_FILES.items():
         if not source.is_file():
@@ -153,7 +170,8 @@ def main() -> None:
         "model": {"separate_hf_asset": True, "included": model_included},
         "container_image": {
             "included": image_target.is_file(), "format": "docker-archive",
-            "reference": args.image,
+            "reference": PORTABLE_IMAGE_REFERENCE,
+            "source_reference": args.image,
         },
         "files": files,
         "start": {

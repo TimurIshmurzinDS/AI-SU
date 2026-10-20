@@ -46,9 +46,30 @@ def test_private_bundle_dry_run_has_source_data_model_env_and_checksums():
     assert report["checksums"] == "sha256"
     assert report["portable_launchers"] == ["start.ps1", "start.sh"]
     assert report["verifier"] == "verify.py"
+    assert report["container_image"]["reference"] == "ai-su-app:local"
     source = (ROOT / "scripts" / "build_private_container_bundle.py").read_text(encoding="utf-8")
     assert "secret_values" not in source
     assert '".git"' in source
+
+
+def test_private_bundle_normalizes_custom_image_to_portable_local_tag(monkeypatch, tmp_path):
+    calls = []
+
+    class Result:
+        returncode = 0
+
+    def fake_run(command, **_kwargs):
+        calls.append(command)
+        return Result()
+
+    monkeypatch.setattr(build_private_container_bundle.subprocess, "run", fake_run)
+    build_private_container_bundle._save_image_archive(
+        "ai-su-app:revision", tmp_path / "image.tar",
+    )
+    assert calls == [
+        ["docker", "image", "tag", "ai-su-app:revision", "ai-su-app:local"],
+        ["docker", "image", "save", "--output", str(tmp_path / "image.tar"), "ai-su-app:local"],
+    ]
 
 
 def test_private_bundle_launchers_are_offline_and_one_command():
