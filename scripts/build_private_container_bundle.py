@@ -13,6 +13,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -45,15 +46,49 @@ def _git(*args: str) -> str:
 
 
 def _source_archive(target: Path) -> int:
-    files = [item for item in _git("ls-files").splitlines() if item]
-    with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
-        for relative in files:
-            path = ROOT / relative
-            normalized = Path(relative).as_posix()
-            is_runtime_data = normalized == "storage" or normalized.startswith(EXCLUDED_RUNTIME_PREFIXES)
-            if path.is_file() and not is_runtime_data and not (set(Path(relative).parts) & EXCLUDED_PARTS):
-                archive.write(path, f"AI-For-Energy/{Path(relative).as_posix()}")
-    return len(files)
+    """Archive the immutable HEAD tree without private or runtime assets.
+
+    Reading files from the worktree made an otherwise revision-addressed bundle
+    depend on unrelated local edits.  ``git archive`` gives us the exact bytes
+    from HEAD; the second pass keeps the established source-only exclusions.
+    """
+
+    prefix = "AI-For-Energy/"
+    included = 0
+    with tempfile.TemporaryDirectory(prefix="ai-su-source-", dir=target.parent) as temp_dir:
+        full_archive = Path(temp_dir) / "head.zip"
+        subprocess.run(
+            [
+                "git",
+                "archive",
+                "--format=zip",
+                f"--prefix={prefix}",
+                f"--output={full_archive}",
+                "HEAD",
+            ],
+            cwd=ROOT,
+            check=True,
+        )
+        with (
+            zipfile.ZipFile(full_archive, "r") as source,
+            zipfile.ZipFile(
+                target, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6
+            ) as archive,
+        ):
+            for item in source.infolist():
+                if item.is_dir() or not item.filename.startswith(prefix):
+                    continue
+                relative = item.filename.removeprefix(prefix)
+                normalized = Path(relative).as_posix()
+                is_runtime_data = normalized == "storage" or normalized.startswith(
+                    EXCLUDED_RUNTIME_PREFIXES
+                )
+                if is_runtime_data or (set(Path(relative).parts) & EXCLUDED_PARTS):
+                    continue
+                with source.open(item) as reader, archive.open(item, "w", force_zip64=True) as writer:
+                    shutil.copyfileobj(reader, writer, length=1024 * 1024)
+                included += 1
+    return included
 
 
 def _copy_tree(source: Path | None, target: Path) -> bool:
