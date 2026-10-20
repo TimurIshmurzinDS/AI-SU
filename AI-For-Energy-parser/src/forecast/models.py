@@ -101,6 +101,8 @@ class ForecastArtifact:
     extent: tuple[float, float, float, float] | None = None
     statistics: Metadata = ()
     metadata: Metadata = ()
+    source_url: str = ""
+    source_units: str = ""
 
     @property
     def path(self) -> Path:

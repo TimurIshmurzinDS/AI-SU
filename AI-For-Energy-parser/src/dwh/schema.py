@@ -595,3 +595,110 @@ GROUP BY e.entity_id, e.canonical_name, e.entity_type;
 
 SCHEMA_SQL = SCHEMA_SQL + HYDROGRAPHY_SCHEMA_SQL
 MIGRATION_SQL = MIGRATION_SQL + HYDROGRAPHY_SCHEMA_SQL
+
+
+FORECAST_SCHEMA_SQL = r"""
+CREATE TABLE IF NOT EXISTS dim_forecast_model (
+    model_id TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    cycles_utc INTEGER[] NOT NULL,
+    spatial_resolution_degrees DOUBLE PRECISION NOT NULL,
+    licence TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS dim_forecast_variable (
+    model_id TEXT NOT NULL REFERENCES dim_forecast_model(model_id),
+    variable_id TEXT NOT NULL,
+    label TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    canonical_units TEXT NOT NULL,
+    levels TEXT[] NOT NULL,
+    accumulation BOOLEAN NOT NULL DEFAULT FALSE,
+    explicit_lightning BOOLEAN NOT NULL DEFAULT FALSE,
+    description TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY(model_id, variable_id)
+);
+
+CREATE TABLE IF NOT EXISTS fact_forecast_run (
+    run_id TEXT PRIMARY KEY,
+    model_id TEXT NOT NULL REFERENCES dim_forecast_model(model_id),
+    run_time TIMESTAMPTZ NOT NULL,
+    discovered_at TIMESTAMPTZ NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('discovered','partial','complete','failed','retired')),
+    available_from TIMESTAMPTZ NOT NULL,
+    available_to TIMESTAMPTZ NOT NULL,
+    lead_hours INTEGER[] NOT NULL,
+    variable_ids TEXT[] NOT NULL,
+    gaps INTEGER[] NOT NULL DEFAULT ARRAY[]::INTEGER[],
+    source_url TEXT NOT NULL,
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE(model_id, run_time)
+);
+
+CREATE INDEX IF NOT EXISTS idx_forecast_run_model_time
+    ON fact_forecast_run(model_id, run_time DESC);
+CREATE INDEX IF NOT EXISTS idx_forecast_run_status
+    ON fact_forecast_run(model_id, status, run_time DESC);
+
+CREATE TABLE IF NOT EXISTS fact_forecast_artifact (
+    artifact_id TEXT PRIMARY KEY,
+    asset_id TEXT NOT NULL,
+    run_id TEXT NOT NULL REFERENCES fact_forecast_run(run_id) ON DELETE CASCADE,
+    model_id TEXT NOT NULL,
+    variable_id TEXT NOT NULL,
+    level TEXT NOT NULL,
+    valid_time TIMESTAMPTZ NOT NULL,
+    artifact_uri TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    artifact_format TEXT NOT NULL,
+    processing_profile TEXT NOT NULL,
+    canonical_units TEXT NOT NULL,
+    source_units TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    extent JSONB,
+    statistics JSONB NOT NULL DEFAULT '{}'::jsonb,
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    FOREIGN KEY(model_id, variable_id)
+        REFERENCES dim_forecast_variable(model_id, variable_id),
+    UNIQUE(run_id, variable_id, level, valid_time, processing_profile)
+);
+
+CREATE INDEX IF NOT EXISTS idx_forecast_artifact_lookup
+    ON fact_forecast_artifact(run_id, variable_id, level, valid_time);
+
+CREATE OR REPLACE VIEW vw_forecast_run_capabilities AS
+SELECT
+    r.run_id, r.model_id, m.label AS model_label, m.provider,
+    r.run_time, r.discovered_at, r.status, r.available_from, r.available_to,
+    r.lead_hours, r.variable_ids, r.gaps, m.spatial_resolution_degrees,
+    r.source_url, r.metadata,
+    COUNT(a.artifact_id) AS artifact_count,
+    MAX(a.updated_at) AS artifacts_updated_at
+FROM fact_forecast_run r
+JOIN dim_forecast_model m ON m.model_id = r.model_id
+LEFT JOIN fact_forecast_artifact a ON a.run_id = r.run_id
+GROUP BY r.run_id, m.label, m.provider, m.spatial_resolution_degrees;
+
+CREATE OR REPLACE VIEW vw_latest_forecast_runs AS
+WITH ranked AS (
+    SELECT c.*,
+           ROW_NUMBER() OVER (PARTITION BY model_id ORDER BY run_time DESC) AS latest_rank,
+           ROW_NUMBER() OVER (PARTITION BY model_id, status ORDER BY run_time DESC) AS state_rank
+    FROM vw_forecast_run_capabilities c
+)
+SELECT * FROM ranked
+WHERE latest_rank = 1 OR (status = 'complete' AND state_rank = 1);
+"""
+
+SCHEMA_SQL = SCHEMA_SQL + FORECAST_SCHEMA_SQL
+MIGRATION_SQL = MIGRATION_SQL + FORECAST_SCHEMA_SQL
