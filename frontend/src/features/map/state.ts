@@ -1,0 +1,177 @@
+import type {
+  ForecastCapabilities,
+  ForecastRunCapability,
+  LayerDefinition,
+  MapWorkbenchAction,
+  MapWorkbenchState,
+} from "./types";
+
+
+function boundedOpacity(value: number) {
+  return Math.max(0, Math.min(1, Number.isFinite(value) ? value : 1));
+}
+
+function firstForecastSelection(capabilities: ForecastCapabilities | null) {
+  const model = capabilities?.models[0] ?? null;
+  const run = model?.runs[0] ?? null;
+  return {
+    selectedModelId: model?.model_id ?? null,
+    selectedRunId: run?.run_id ?? null,
+    selectedVariableId: run?.variables[0] ?? null,
+    requestedTime: run?.valid_times[0] ?? null,
+  };
+}
+
+export function createMapWorkbenchState(
+  catalogue: LayerDefinition[] = [],
+  capabilities: ForecastCapabilities | null = null,
+): MapWorkbenchState {
+  return {
+    catalogue,
+    layers: Object.fromEntries(catalogue.map((layer) => [layer.id, {
+      enabled: Boolean(layer.available && layer.defaultEnabled),
+      desiredEnabled: Boolean(layer.defaultEnabled),
+      opacity: boundedOpacity(layer.defaultOpacity ?? 1),
+    }])),
+    capabilities,
+    forecast: firstForecastSelection(capabilities),
+    selection: null,
+    reducedMotion: false,
+    timelinePlaying: false,
+  };
+}
+
+export function selectedRun(state: MapWorkbenchState): ForecastRunCapability | null {
+  const model = state.capabilities?.models.find(
+    (candidate) => candidate.model_id === state.forecast.selectedModelId,
+  );
+  return model?.runs.find((run) => run.run_id === state.forecast.selectedRunId) ?? null;
+}
+
+export function availableValidTimes(state: MapWorkbenchState): string[] {
+  return [...(selectedRun(state)?.valid_times ?? [])];
+}
+
+function nearestTime(validTimes: string[], requested: string | null) {
+  if (!validTimes.length) return null;
+  const target = Date.parse(requested ?? validTimes[0]);
+  if (!Number.isFinite(target)) return validTimes[0];
+  return [...validTimes].sort((left, right) => {
+    const distance = Math.abs(Date.parse(left) - target) - Math.abs(Date.parse(right) - target);
+    return distance || Date.parse(left) - Date.parse(right);
+  })[0];
+}
+
+export function effectiveSelectionTime(state: MapWorkbenchState) {
+  return nearestTime(availableValidTimes(state), state.forecast.requestedTime);
+}
+
+export function activeRenderableLayers(state: MapWorkbenchState) {
+  return state.catalogue.filter(
+    (layer) => layer.available && Boolean(state.layers[layer.id]?.enabled),
+  );
+}
+
+function selectModel(state: MapWorkbenchState, modelId: string): MapWorkbenchState {
+  const model = state.capabilities?.models.find((candidate) => candidate.model_id === modelId);
+  if (!model) return state;
+  const run = model.runs[0] ?? null;
+  const requestedTime = nearestTime(run?.valid_times ?? [], state.forecast.requestedTime);
+  return {
+    ...state,
+    timelinePlaying: false,
+    forecast: {
+      selectedModelId: model.model_id,
+      selectedRunId: run?.run_id ?? null,
+      selectedVariableId: run?.variables.includes(state.forecast.selectedVariableId ?? "")
+        ? state.forecast.selectedVariableId
+        : run?.variables[0] ?? null,
+      requestedTime,
+    },
+  };
+}
+
+export function mapWorkbenchReducer(
+  state: MapWorkbenchState,
+  action: MapWorkbenchAction,
+): MapWorkbenchState {
+  if (action.type === "CATALOGUE_REFRESH") {
+    const layers = Object.fromEntries(action.layers.map((layer) => {
+      const previous = state.layers[layer.id];
+      const desiredEnabled = previous?.desiredEnabled ?? Boolean(layer.defaultEnabled);
+      return [layer.id, {
+        desiredEnabled,
+        enabled: layer.available && desiredEnabled,
+        opacity: boundedOpacity(previous?.opacity ?? layer.defaultOpacity ?? 1),
+      }];
+    }));
+    return { ...state, catalogue: action.layers, layers };
+  }
+  if (action.type === "CAPABILITIES_REFRESH") {
+    const next = { ...state, capabilities: action.capabilities };
+    const sameModel = action.capabilities.models.some(
+      (model) => model.model_id === state.forecast.selectedModelId,
+    );
+    return selectModel(
+      next,
+      sameModel ? state.forecast.selectedModelId as string : action.capabilities.models[0]?.model_id ?? "",
+    );
+  }
+  if (action.type === "TOGGLE_LAYER") {
+    const definition = state.catalogue.find((layer) => layer.id === action.layerId);
+    if (!definition) return state;
+    const layers = { ...state.layers };
+    if (action.enabled && definition.exclusiveGroup) {
+      for (const layer of state.catalogue) {
+        if (layer.id !== action.layerId && layer.exclusiveGroup === definition.exclusiveGroup) {
+          layers[layer.id] = { ...layers[layer.id], enabled: false, desiredEnabled: false };
+        }
+      }
+    }
+    layers[action.layerId] = {
+      ...layers[action.layerId],
+      desiredEnabled: action.enabled,
+      enabled: Boolean(action.enabled && definition.available),
+    };
+    return { ...state, layers };
+  }
+  if (action.type === "SET_OPACITY") {
+    const current = state.layers[action.layerId];
+    if (!current) return state;
+    return { ...state, layers: { ...state.layers, [action.layerId]: {
+      ...current, opacity: boundedOpacity(action.opacity),
+    } } };
+  }
+  if (action.type === "SET_MODEL") return selectModel(state, action.modelId);
+  if (action.type === "SET_RUN") {
+    const model = state.capabilities?.models.find(
+      (candidate) => candidate.model_id === state.forecast.selectedModelId,
+    );
+    const run = model?.runs.find((candidate) => candidate.run_id === action.runId);
+    if (!run) return state;
+    return { ...state, timelinePlaying: false, forecast: {
+      ...state.forecast,
+      selectedRunId: run.run_id,
+      selectedVariableId: run.variables.includes(state.forecast.selectedVariableId ?? "")
+        ? state.forecast.selectedVariableId : run.variables[0] ?? null,
+      requestedTime: nearestTime(run.valid_times, state.forecast.requestedTime),
+    } };
+  }
+  if (action.type === "SET_VARIABLE") {
+    return { ...state, forecast: { ...state.forecast, selectedVariableId: action.variableId } };
+  }
+  if (action.type === "SET_TIME") {
+    return { ...state, forecast: {
+      ...state.forecast,
+      requestedTime: nearestTime(availableValidTimes(state), action.validTime),
+    } };
+  }
+  if (action.type === "SET_SELECTION") return { ...state, selection: action.selection };
+  if (action.type === "SET_REDUCED_MOTION") {
+    return { ...state, reducedMotion: action.reduced, timelinePlaying: action.reduced ? false : state.timelinePlaying };
+  }
+  if (action.type === "SET_PLAYING") {
+    return { ...state, timelinePlaying: state.reducedMotion ? false : action.playing };
+  }
+  return state;
+}

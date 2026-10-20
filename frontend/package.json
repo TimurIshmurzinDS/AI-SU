@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "test:graph": "node --experimental-strip-types --test src/pages/graphLayout.test.mjs src/pages/graphRoam.test.mjs",
     "test:map-relations": "node --experimental-strip-types --test src/pages/mapRelations.test.mjs",
+    "test:map": "node --experimental-strip-types --test src/features/map/*.test.mjs src/pages/mapRelations.test.mjs",
     "test:e2e:satellite": "playwright test e2e/satellite-import-v1.acceptance.spec.ts",
     "lint": "oxlint",
     "preview": "vite preview"

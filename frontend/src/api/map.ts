@@ -312,6 +312,8 @@ export interface SatelliteComparison {
   caveat?: string;
 }
 
+export type { ForecastCapabilities, LayerDefinition, MapSelection } from "../features/map/types";
+
 export const mapApi = {
   physicalGeometry: (entity_iri: string) => request<{spatial_id?: string; geometry_id?: string; geometry_role: string;
     geometry_type: string; geometry: GeoJSON.Geometry; validation_status: string; provenance?: string;
@@ -335,6 +337,15 @@ export const mapApi = {
   satelliteComparison: (productId: string) => request<SatelliteComparison>(
     `/api/eo/products/${encodeURIComponent(productId)}/comparison`
   ),
+  forecastCapabilities: () => request<import("../features/map/types").ForecastCapabilities>(
+    "/api/weather/capabilities"
+  ),
+  forecastTileUrl: (runId: string, variableId: string, validTime: string) =>
+    `${API_URL}/api/weather/tiles/${encodeURIComponent(runId)}/${encodeURIComponent(variableId)}/${encodeURIComponent(validTime)}/{z}/{x}/{y}.png`,
+  forecastVectors: (runId: string, variableId: string, validTime: string,
+    bbox: [number, number, number, number], density = 30) => request<Record<string, unknown>>(
+      `/api/weather/vectors/${encodeURIComponent(runId)}/${encodeURIComponent(variableId)}/${encodeURIComponent(validTime)}?bbox=${bbox.join(",")}&density=${density}`
+    ),
   eoPlan: (entity_iri: string, period: string) =>
     post<any>("/api/eo/plan", eoPlanPayload(entity_iri, period)),
   features: (limit = 7000) =>
