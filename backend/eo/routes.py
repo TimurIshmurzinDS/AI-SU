@@ -24,6 +24,7 @@ from backend.gis.spatial_representations import preferred_physical_geometry
 from .catalog import catalog
 from .entity_bundle import entity_bundle
 from .products import satellite_product, satellite_product_catalog
+from .comparison_service import compare_satellite_product
 from .imports import (
     MAX_FILE_BYTES, build_local_preview, create_source_manifest,
     discover_copernicus, process_import, public_preview,
@@ -180,6 +181,24 @@ def products(
 def product(product_id: str):
     try:
         return satellite_product(product_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@router.get("/products/{product_id}/comparison")
+def product_comparison(
+    product_id: str,
+    parameter: str | None = Query(None, max_length=128),
+    tolerance_hours: int = Query(72, ge=1, le=720),
+):
+    try:
+        return compare_satellite_product(
+            product_id,
+            parameter=parameter,
+            tolerance_hours=tolerance_hours,
+        )
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     except LookupError as exc:
