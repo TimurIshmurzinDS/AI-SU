@@ -702,3 +702,56 @@ WHERE latest_rank = 1 OR (status = 'complete' AND state_rank = 1);
 
 SCHEMA_SQL = SCHEMA_SQL + FORECAST_SCHEMA_SQL
 MIGRATION_SQL = MIGRATION_SQL + FORECAST_SCHEMA_SQL
+
+
+SATELLITE_PRODUCT_SCHEMA_SQL = r"""
+CREATE OR REPLACE VIEW vw_satellite_products AS
+SELECT
+    artifact.derived_artifact_id,
+    artifact.artifact_type,
+    artifact.storage_uri AS artifact_storage_uri,
+    artifact.checksum_sha256 AS artifact_checksum_sha256,
+    artifact.provenance AS artifact_provenance,
+    run.processing_run_id,
+    run.method_version,
+    run.parameters_hash,
+    run.quality_status,
+    run.blocker_code,
+    run.provenance AS run_provenance,
+    run.canonical_entity_id,
+    entity.entity_id,
+    entity.canonical_name,
+    entity.status AS entity_status,
+    run.aoi_spatial_id,
+    run.aoi_checksum,
+    scene.scene_id,
+    scene.provider,
+    scene.collection,
+    scene.acquisition_datetime,
+    scene.spatial_extent,
+    scene.cloud_cover_scene_percent,
+    scene.source_asset_id,
+    scene.source_url,
+    observation.observation_id,
+    observation.metric,
+    observation.value,
+    observation.unit,
+    observation.measurement_scope,
+    observation.scene_coverage_fraction,
+    observation.valid_coverage_fraction,
+    observation.scientific_validation_status,
+    observation.definition,
+    observation.denominator
+FROM eo_derived_artifact artifact
+JOIN eo_processing_run run
+  ON run.processing_run_id = artifact.processing_run_id
+JOIN eo_scene scene ON scene.scene_id = run.scene_id
+LEFT JOIN fact_eo_observation observation
+  ON observation.derived_artifact_id = artifact.derived_artifact_id
+ AND observation.processing_run_id = run.processing_run_id
+LEFT JOIN dim_entity entity
+  ON entity.entity_id = regexp_replace(run.canonical_entity_id, '^.*/', '');
+"""
+
+SCHEMA_SQL = SCHEMA_SQL + SATELLITE_PRODUCT_SCHEMA_SQL
+MIGRATION_SQL = MIGRATION_SQL + SATELLITE_PRODUCT_SCHEMA_SQL

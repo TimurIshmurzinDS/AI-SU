@@ -23,6 +23,7 @@ from .geometry_registry import load_validated_geometry
 from backend.gis.spatial_representations import preferred_physical_geometry
 from .catalog import catalog
 from .entity_bundle import entity_bundle
+from .products import satellite_product, satellite_product_catalog
 from .imports import (
     MAX_FILE_BYTES, build_local_preview, create_source_manifest,
     discover_copernicus, process_import, public_preview,
@@ -148,6 +149,41 @@ def preview(
 @router.get("/artifacts")
 def artifacts():
     return {"artifacts": list_artifacts()}
+
+
+def _product_bbox(value: str | None):
+    if value is None:
+        return None
+    try:
+        result = tuple(float(item.strip()) for item in value.split(","))
+    except ValueError as exc:
+        raise HTTPException(400, "INVALID_SATELLITE_BBOX") from exc
+    if len(result) != 4:
+        raise HTTPException(400, "INVALID_SATELLITE_BBOX")
+    return result
+
+
+@router.get("/products")
+def products(
+    entity_id: str | None = Query(None),
+    bbox: str | None = Query(None),
+    start: str | None = Query(None),
+    end: str | None = Query(None),
+):
+    try:
+        return satellite_product_catalog(entity_id, _product_bbox(bbox), start, end)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.get("/products/{product_id}")
+def product(product_id: str):
+    try:
+        return satellite_product(product_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
 
 
 @router.get("/comparisons")
