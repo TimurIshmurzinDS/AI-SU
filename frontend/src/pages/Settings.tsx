@@ -33,6 +33,7 @@ import type {
 import type {
   AppLanguage,
 } from "../i18n";
+import { SatelliteProviderStatus } from "../components/settings/SatelliteProviderStatus";
 
 export default function Settings() {
   const { t, i18n } = useTranslation();
@@ -723,6 +724,7 @@ export default function Settings() {
               )}
             </span>
           </div>
+          <SatelliteProviderStatus />
         </section>
 
         <section className="panel settings-card">

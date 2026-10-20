@@ -62,6 +62,23 @@ export interface LlmCatalog {
   error: string | null;
 }
 
+export interface SatelliteProviderStatusData {
+  configured: boolean;
+  enabled: boolean;
+  state: "DISABLED" | "CONFIGURED" | "STAC_REACHABLE" | "ASSET_ACCESS_READY" | "ERROR";
+  provider: string;
+  credentials_configured: boolean;
+  stac_reachable: boolean;
+  asset_access_ready: boolean;
+  raster_backend: string;
+  asset_access_issue?: boolean;
+  last_probe?: {
+    checked_at: string;
+    stage: string | null;
+    error_code: string | null;
+  } | null;
+}
+
 async function apiRequest<T>(
   path: string,
   options: RequestInit = {}
@@ -175,6 +192,13 @@ export function getLlmCatalog(
   const query = new URLSearchParams({ provider });
   if (credentialId !== null) query.set("credential_id", String(credentialId));
   return apiRequest<LlmCatalog>(`/api/llm/catalog?${query.toString()}`);
+}
+
+export function getSatelliteProviderStatus(): Promise<{
+  provider: SatelliteProviderStatusData;
+  dynamic_qgis_publication: boolean;
+}> {
+  return apiRequest("/api/eo/status", { cache: "no-store" });
 }
 
 export function updateLlmPreference(data: {
