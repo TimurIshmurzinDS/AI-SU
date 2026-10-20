@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
 } from "react";
@@ -33,6 +34,17 @@ import { MapToolbar } from "../features/map/MapToolbar";
 import { KAZAKHSTAN_BOUNDS } from "../features/map/mapBounds";
 import { ObjectInspector } from "../features/map/ObjectInspector";
 import type { InspectorBundle } from "../features/map/inspector";
+import { ForecastControls } from "../features/map/ForecastControls";
+import { ForecastTimeline } from "../features/map/ForecastTimeline";
+import { ForecastLegend } from "../features/map/ForecastLegend";
+import { ForecastRasterLayer } from "../features/map/ForecastRasterLayer";
+import { WindParticleLayer, type WindVector } from "../features/map/WindParticleLayer";
+import {
+  createMapWorkbenchState,
+  effectiveSelectionTime,
+  mapWorkbenchReducer,
+  selectedRun,
+} from "../features/map/state";
 
 import "./Map.css";
 
@@ -239,6 +251,12 @@ export default function MapPage() {
   const selectedMarkerLayerRef = useRef<L.CircleMarker | null>(null);
   const basinBoundsRef = useRef<L.LatLngBounds | null>(null);
   const markersRef = useRef<Map<string, L.CircleMarker>>(new Map());
+  const windLayerRef = useRef<WindParticleLayer | null>(null);
+  const [forecastState, forecastDispatch] = useReducer(
+    mapWorkbenchReducer,
+    undefined,
+    () => createMapWorkbenchState(),
+  );
 
   const [features, setFeatures] = useState<MapFeature[]>([]);
   const publishedSnapshot = useRef<string | null>(null);
@@ -315,6 +333,18 @@ export default function MapPage() {
   const [satelliteDate, setSatelliteDate] = useState(new Date().toISOString().slice(0, 10));
   const [satelliteLoading, setSatelliteLoading] = useState(false);
   const [satelliteError, setSatelliteError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    mapApi.forecastCapabilities()
+      .then((capabilities) => { if (active) forecastDispatch({ type: "CAPABILITIES_REFRESH", capabilities }); })
+      .catch(() => {});
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const updateMotion = () => forecastDispatch({ type: "SET_REDUCED_MOTION", reduced: media.matches });
+    updateMotion();
+    media.addEventListener("change", updateMotion);
+    return () => { active = false; media.removeEventListener("change", updateMotion); };
+  }, []);
 
   useEffect(() => {
     const product = satelliteCatalogue?.items.find(
@@ -707,6 +737,7 @@ export default function MapPage() {
     configurePane(map, BASIN_BORDER_PANE, 390, "none");
     configurePane(map, REFERENCE_HYDRO_PANE, 400, "none");
     configurePane(map, "energy-eo-derived", 370);
+    configurePane(map, "energy-forecast", 365, "none");
     configurePane(map, HYBRID_LABELS_PANE, 350, "none");
     // Relation hit targets sit above physical geometries but below point
     // markers, so river-aligned evidence paths remain clickable without
@@ -980,6 +1011,39 @@ export default function MapPage() {
     if (bounds.isValid()) map.fitBounds(bounds.pad(0.12), { animate: false, maxZoom: 13 });
     return () => { layer.remove(); };
   }, [satelliteGeojson]);
+
+  const activeForecastRun = selectedRun(forecastState);
+  const activeForecastTime = effectiveSelectionTime(forecastState);
+  const activeForecastVariable = forecastState.forecast.selectedVariableId;
+  const forecastTileUrl = activeForecastRun && activeForecastVariable && activeForecastTime
+    && activeForecastVariable !== "wind_10m"
+    ? mapApi.forecastTileUrl(activeForecastRun.run_id, activeForecastVariable, activeForecastTime)
+    : null;
+
+  useEffect(() => {
+    windLayerRef.current?.destroy();
+    windLayerRef.current = null;
+    const map = mapRef.current;
+    if (!map || !activeForecastRun || activeForecastVariable !== "wind_10m" || !activeForecastTime) return;
+    const controller = new WindParticleLayer(map);
+    controller.setReducedMotion(forecastState.reducedMotion);
+    windLayerRef.current = controller;
+    const bounds = map.getBounds();
+    let active = true;
+    mapApi.forecastVectors(
+      activeForecastRun.run_id,
+      activeForecastVariable,
+      activeForecastTime,
+      [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()],
+      34,
+    ).then((payload) => {
+      if (!active) return;
+      const vectors = Array.isArray(payload.vectors) ? payload.vectors as WindVector[] : [];
+      controller.setField(vectors);
+      controller.start();
+    }).catch(() => {});
+    return () => { active = false; controller.destroy(); if (windLayerRef.current === controller) windLayerRef.current = null; };
+  }, [activeForecastRun, activeForecastTime, activeForecastVariable, forecastState.reducedMotion]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1720,6 +1784,7 @@ export default function MapPage() {
               onTimelineDateChange={setSatelliteDate}
               onActivate={setSelectedSatelliteProduct}
             />
+            <ForecastControls state={forecastState} dispatch={forecastDispatch} />
           </div>
 
           <div className="energy-map-coordinate-readout">
@@ -1732,6 +1797,9 @@ export default function MapPage() {
             </div>
           )}
           <div ref={mapContainerRef} className="leaflet-map" />
+          <ForecastRasterLayer map={mapRef.current} url={forecastTileUrl} />
+          <ForecastLegend variableId={activeForecastVariable} />
+          <ForecastTimeline state={forecastState} dispatch={forecastDispatch} />
         </main>
 
         <aside className="energy-object-panel">

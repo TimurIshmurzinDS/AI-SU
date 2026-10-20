@@ -67,6 +67,23 @@ test.beforeEach(async ({ page }) => {
         observations: [{ observation_date: "2026-10-20", parameter: "water_level", value: 321, unit: "cm", station_name: "Капшагай" }],
       } } });
     }
+    if (path === "/api/weather/capabilities") {
+      const run = (model: string, maxLead: number, variables: string[]) => ({
+        run_id: `${model}-20261020T00Z`, run_time: "2026-10-20T00:00:00Z", status: "complete",
+        available_from: "2026-10-20T00:00:00Z", available_to: new Date(Date.UTC(2026, 9, 20, maxLead)).toISOString(),
+        lead_hours: [0, maxLead],
+        valid_times: ["2026-10-20T00:00:00Z", new Date(Date.UTC(2026, 9, 20, maxLead)).toISOString()],
+        variables, gaps: [], artifact_count: variables.length * 2, unavailable_reasons: [],
+        freshness: { age_hours: 1, stale: false, discovered_at: "2026-10-20T01:00:00Z" },
+      });
+      return route.fulfill({ json: { schema_version: 1, generated_at: "2026-10-20T01:00:00Z", timeline_contract: "EXACT_DISCOVERED_VALID_TIMES", models: [
+        { model_id: "gfs", label: "NOAA GFS", provider: "NOAA", runs: [run("gfs", 384, ["wind_10m", "air_temperature_2m", "precipitation"]) ] },
+        { model_id: "icon", label: "DWD ICON", provider: "DWD", runs: [run("icon", 120, ["wind_10m", "soil_temperature_0_10cm"]) ] },
+      ] } });
+    }
+    if (path.startsWith("/api/weather/vectors/")) {
+      return route.fulfill({ json: { schema_version: 1, vectors: [], etag: "fixture" } });
+    }
     return route.fulfill({ json: {} });
   });
 });
@@ -110,4 +127,17 @@ test("different points resolve to the same linked river and open operational evi
   await page.mouse.click(box!.x + box!.width * .58, box!.y + box!.height * .2);
   await expect(page.getByTestId("river-inspector")).toContainText("Река Или");
   await expect(page.getByTestId("river-inspector")).toContainText("Балхаш");
+});
+
+
+test("forecast horizon and exact timeline change with the selected model", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/map");
+  const forecast = page.locator(".forecast-controls");
+  await expect(forecast).toContainText("+384 ч");
+  await forecast.getByLabel("Модель").selectOption("icon");
+  await expect(forecast).toContainText("+120 ч");
+  await expect(page.locator(".forecast-timeline")).toBeVisible();
+  await page.getByRole("button", { name: "Запустить прогноз" }).click();
+  await expect(page.getByRole("button", { name: "Остановить прогноз" })).toBeVisible();
 });
