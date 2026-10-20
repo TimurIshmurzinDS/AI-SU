@@ -21,14 +21,11 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
 & docker compose version | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Docker Compose v2 is unavailable." }
 
-& docker image inspect "ai-su-app:local" *> $null
-if ($LASTEXITCODE -ne 0) {
-    if (-not (Test-Path -LiteralPath $ImageArchive -PathType Leaf)) {
-        throw "Bundled Docker image is missing: $ImageArchive"
-    }
-    & docker image load --input $ImageArchive
-    if ($LASTEXITCODE -ne 0) { throw "Could not load the bundled AI-SU image." }
+if (-not (Test-Path -LiteralPath $ImageArchive -PathType Leaf)) {
+    throw "Bundled Docker image is missing: $ImageArchive"
 }
+& docker image load --input $ImageArchive
+if ($LASTEXITCODE -ne 0) { throw "Could not load the bundled AI-SU image." }
 
 if (-not (Test-Path -LiteralPath (Join-Path $ProjectRoot "docker-compose.yml") -PathType Leaf)) {
     if (-not (Test-Path -LiteralPath $SourceArchive -PathType Leaf)) {

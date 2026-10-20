@@ -28,10 +28,8 @@ project_root="$runtime_root/AI-For-Energy"
 env_file="$bundle_root/.env"
 snapshot_path="$bundle_root/AI-Su-dataset/deployment_snapshot"
 
-if ! docker image inspect ai-su-app:local >/dev/null 2>&1; then
-  [[ -f "$image_archive" ]] || { echo "Bundled Docker image is missing: $image_archive" >&2; exit 1; }
-  docker image load --input "$image_archive"
-fi
+[[ -f "$image_archive" ]] || { echo "Bundled Docker image is missing: $image_archive" >&2; exit 1; }
+docker image load --input "$image_archive"
 if [[ ! -f "$project_root/docker-compose.yml" ]]; then
   [[ -f "$source_archive" ]] || { echo "Source archive is missing: $source_archive" >&2; exit 1; }
   mkdir -p "$runtime_root"

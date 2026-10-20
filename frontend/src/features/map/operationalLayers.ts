@@ -78,12 +78,11 @@ const groupTitles: Record<OperationalLayerGroup["id"], string> = {
 
 function countFor(id: OperationalLayerId, input: OperationalLayerInput) {
   if (id === "reference_rivers") {
-    return input.referenceHydroCounts?.river_reach
-      ?? (input.counts.river ?? 0) + (input.counts.river_point ?? 0);
+    return input.referenceHydroCounts?.river_reach ?? 0;
   }
   if (id === "reference_waterbodies") {
-    return (input.referenceHydroCounts?.lake_polygon ?? input.counts.lake ?? 0)
-      + (input.referenceHydroCounts?.reservoir_polygon ?? input.counts.reservoir ?? 0);
+    return (input.referenceHydroCounts?.lake_polygon ?? 0)
+      + (input.referenceHydroCounts?.reservoir_polygon ?? 0);
   }
   if (id === "hpp") return input.counts.hpp ?? 0;
   if (id === "gauges" || id === "observations") return input.counts.station ?? 0;

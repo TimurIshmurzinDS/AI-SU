@@ -90,6 +90,54 @@ def test_private_bundle_launchers_are_offline_and_one_command():
     assert "--cloudflare" in ubuntu
 
 
+def test_bundle_launcher_reloads_pinned_image_even_if_local_tag_exists(tmp_path):
+    git_bash = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Git" / "bin" / "bash.exe"
+    if not git_bash.is_file():
+        pytest.skip("Git Bash is required for the Windows launcher behavior test")
+
+    def git_path(path: Path) -> str:
+        result = subprocess.run(
+            [str(git_bash), "-lc", f"cygpath -u '{path.as_posix()}'"],
+            text=True, capture_output=True, check=True,
+        )
+        return result.stdout.strip()
+
+    bundle = tmp_path / "bundle"
+    fake_bin = tmp_path / "bin"
+    project = bundle / "runtime" / "AI-For-Energy"
+    snapshot = bundle / "AI-Su-dataset" / "deployment_snapshot"
+    fake_bin.mkdir(parents=True)
+    (project / "scripts").mkdir(parents=True)
+    snapshot.mkdir(parents=True)
+    shutil.copy2(ROOT / "scripts" / "bundle_start.sh", bundle / "start.sh")
+    (bundle / ".env").write_text("AI_SU_PUBLIC_DOMAIN=aisu.space\n", encoding="utf-8")
+    (bundle / "ai-su-app.docker.tar").write_bytes(b"pinned-image")
+    (snapshot / "ai-energy-deployment-snapshot.json").write_text("{}\n", encoding="utf-8")
+    (project / "docker-compose.yml").write_text("services: {}\n", encoding="utf-8")
+    call_log = bundle / "docker-calls.log"
+    (fake_bin / "docker").write_text(
+        "#!/usr/bin/env bash\n"
+        "printf '%s\\n' \"$*\" >> \"$BUNDLE_TEST_LOG\"\n"
+        "exit 0\n",
+        encoding="utf-8",
+    )
+    (project / "scripts" / "up.sh").write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+
+    command = (
+        f"chmod +x '{git_path(fake_bin / 'docker')}' "
+        f"'{git_path(project / 'scripts' / 'up.sh')}'; "
+        f"export PATH='{git_path(fake_bin)}':$PATH; "
+        f"export BUNDLE_TEST_LOG='{git_path(call_log)}'; "
+        f"'{git_path(bundle / 'start.sh')}' --dry-run"
+    )
+    result = subprocess.run(
+        [str(git_bash), "-lc", command], text=True, capture_output=True, check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "image load --input" in call_log.read_text(encoding="utf-8")
+
+
 def test_root_linux_deployer_starts_full_live_cloudflare_stack():
     if sys.platform == "win32":
         pytest.skip("Linux launcher execution is verified inside the release container")

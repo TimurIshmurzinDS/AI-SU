@@ -47,6 +47,15 @@ test("layer counts and unavailable blockers are explicit", () => {
   assert.match(satellite.blocker, /Нет спутниковых/);
 });
 
+test("national hydro layers never reuse the legacy canonical object counts", () => {
+  const { referenceHydroCounts: _missingNationalCounts, ...withoutNationalHydro } = base;
+  const layers = buildOperationalLayerGroups(withoutNationalHydro)
+    .flatMap(({ layers: groupLayers }) => groupLayers);
+
+  assert.equal(layers.find(({ id }) => id === "reference_rivers").count, 0);
+  assert.equal(layers.find(({ id }) => id === "reference_waterbodies").count, 0);
+});
+
 test("availability disables a desired layer without erasing user intent", () => {
   const groups = buildOperationalLayerGroups({
     ...base,
