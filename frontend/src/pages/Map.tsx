@@ -31,6 +31,8 @@ import {
 import { MapWorkbench } from "../features/map/MapWorkbench";
 import { MapToolbar } from "../features/map/MapToolbar";
 import { KAZAKHSTAN_BOUNDS } from "../features/map/mapBounds";
+import { ObjectInspector } from "../features/map/ObjectInspector";
+import type { InspectorBundle } from "../features/map/inspector";
 
 import "./Map.css";
 
@@ -253,6 +255,10 @@ export default function MapPage() {
   >("idle");
   const [, setSelectedGeometryMessage] = useState("");
   const [graphDetails, setGraphDetails] = useState<any>(null);
+  const [riverInspector, setRiverInspector] = useState<InspectorBundle | null>(null);
+  const [riverInspectorLoading, setRiverInspectorLoading] = useState(false);
+  const [riverInspectorError, setRiverInspectorError] = useState("");
+  const [riverInspectorBlockers, setRiverInspectorBlockers] = useState<string[]>([]);
 
   const [query, setQuery] = useState("");
   const [objectTypeFilter, setObjectTypeFilter] = useState("");
@@ -487,6 +493,37 @@ export default function MapPage() {
       ? `https://aiforenergy.kz/id/entity/${selectedCanonicalId}`
       : null);
 
+  const resolveRiverAtPoint = useCallback(async (lat: number, lon: number) => {
+    setRiverInspectorLoading(true);
+    setRiverInspectorError("");
+    setRiverInspectorBlockers([]);
+    setRiverInspector(null);
+    setSelectedId(null);
+    setSelectedRelationId(null);
+    try {
+      const resolved = (await mapApi.riverAtPoint(lat, lon)).data;
+      const entityId = resolved.canonical_entity_id;
+      if (!entityId) {
+        setRiverInspectorBlockers(resolved.blockers.length ? resolved.blockers : ["CANONICAL_RIVER_NOT_RESOLVED"]);
+        return;
+      }
+      const [profile, network, observations] = await Promise.all([
+        mapApi.hydroEntityProfile<Record<string, unknown>>(entityId),
+        mapApi.hydroEntityNetwork<Record<string, unknown>>(entityId),
+        mapApi.hydroEntityObservations<Record<string, unknown>>(entityId),
+      ]);
+      setRiverInspector({
+        profile: profile.data,
+        network: network.data,
+        observations: observations.data,
+      });
+    } catch (cause) {
+      setRiverInspectorError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setRiverInspectorLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
     setSatelliteLoading(true);
@@ -609,6 +646,9 @@ export default function MapPage() {
     [qgisLayers, selectedQgisLayers]
   );
   const focusFeature = useCallback((feature: MapFeature) => {
+    setRiverInspector(null);
+    setRiverInspectorError("");
+    setRiverInspectorBlockers([]);
     setSelectedRelationId(null);
     setGraphDetails(null);
     setSelectedId(feature.id);
@@ -632,6 +672,9 @@ export default function MapPage() {
   }, [features]);
 
   const focusRelation = useCallback((link: MapNetworkLink) => {
+    setRiverInspector(null);
+    setRiverInspectorError("");
+    setRiverInspectorBlockers([]);
     setSelectedId(null);
     setGraphDetails(null);
     setSelectedRelationId(link.id);
@@ -893,7 +936,7 @@ export default function MapPage() {
     const renderer = L.canvas({ padding: 0.35, pane: REFERENCE_HYDRO_PANE });
     const layer = L.geoJSON(referenceHydrography, {
       pane: REFERENCE_HYDRO_PANE,
-      interactive: false,
+      interactive: true,
       style: (feature) => {
         const kind = String(feature?.properties?.feature_type ?? "");
         if (kind === "river_reach") {
@@ -905,9 +948,26 @@ export default function MapPage() {
           renderer,
         };
       },
+      onEachFeature: (feature, featureLayer) => {
+        if (feature?.properties?.feature_type !== "river_reach") return;
+        featureLayer.on("click", (event: L.LeafletMouseEvent) => {
+          L.DomEvent.stopPropagation(event);
+          void resolveRiverAtPoint(event.latlng.lat, event.latlng.lng);
+        });
+      },
     }).addTo(map);
     return () => { layer.remove(); renderer.remove(); };
-  }, [referenceHydroEnabled, referenceHydrography]);
+  }, [referenceHydroEnabled, referenceHydrography, resolveRiverAtPoint]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const handle = (event: L.LeafletMouseEvent) => {
+      void resolveRiverAtPoint(event.latlng.lat, event.latlng.lng);
+    };
+    map.on("click", handle);
+    return () => { map.off("click", handle); };
+  }, [resolveRiverAtPoint]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1675,7 +1735,14 @@ export default function MapPage() {
         </main>
 
         <aside className="energy-object-panel">
-          {selectedRelation ? (
+          {riverInspectorLoading || riverInspector || riverInspectorError || riverInspectorBlockers.length ? (
+            <ObjectInspector
+              bundle={riverInspector}
+              loading={riverInspectorLoading}
+              error={riverInspectorError}
+              unresolvedBlockers={riverInspectorBlockers}
+            />
+          ) : selectedRelation ? (
             <div className="energy-relation-card">
               <span className="energy-relation-kicker">{copy.relationCard}</span>
               <h2>{relationLabel(selectedRelation.relation_type, copy)}</h2>

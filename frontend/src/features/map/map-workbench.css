@@ -37,3 +37,26 @@
 @media (prefers-reduced-motion: reduce) {
   .map-workbench *, .map-workbench *::before, .map-workbench *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+.object-inspector { display: grid; gap: 16px; }
+.object-inspector section { display: grid; gap: 8px; }
+.object-inspector h3 { margin: 0; color: #475569; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+.object-inspector-status { padding: 18px; border-radius: 10px; background: rgba(14,116,144,.08); color: #0e7490; font-size: 12px; line-height: 1.5; }
+.object-inspector-status.is-error { background: #fef2f2; color: #991b1b; }
+.river-profile > span { color: #0e7490; font-size: 9px; font-weight: 800; letter-spacing: .12em; }
+.river-profile h2 { margin: 4px 0 12px; color: #0f2740; font-size: 21px; }
+.river-profile dl { display: grid; gap: 5px; margin: 0; }
+.river-profile dl > div { display: grid; grid-template-columns: minmax(100px, .8fr) 1fr; gap: 10px; padding: 7px 8px; border-radius: 7px; background: rgba(148,163,184,.08); font-size: 9px; }
+.river-profile dt { color: #64748b; }
+.river-profile dd { margin: 0; overflow-wrap: anywhere; font-weight: 700; }
+.observation-list, .topology-list { display: grid; gap: 6px; }
+.observation-list article, .topology-list article { display: grid; gap: 3px; padding: 9px; border: 1px solid rgba(148,163,184,.18); border-radius: 8px; }
+.observation-list article > div { display: flex; justify-content: space-between; gap: 10px; }
+.observation-list strong { color: #075985; font-size: 13px; }
+.observation-list span, .topology-list b { font-size: 10px; }
+.observation-list small, .topology-list small, .topology-list span { color: #64748b; font-size: 9px; }
+.topology-list b { color: #0e7490; }
+.inspector-empty { margin: 0; padding: 10px; border-radius: 8px; background: rgba(148,163,184,.08); color: #64748b; font-size: 10px; }
+.inspector-blocker { display: block; color: #b45309; font-size: 9px; }
+.object-inspector details { padding: 9px; border: 1px solid rgba(148,163,184,.18); border-radius: 8px; }
+.object-inspector summary { cursor: pointer; font-size: 10px; font-weight: 750; }
+.object-inspector details code { display: block; margin-top: 5px; color: #b45309; font-size: 8px; }

@@ -42,6 +42,31 @@ test.beforeEach(async ({ page }) => {
     if (path === "/api/data/snapshot") {
       return route.fulfill({ json: { snapshot_id: null, created_at: null, stores: {} } });
     }
+    if (path === "/api/analytics/map/river-at-point") {
+      return route.fulfill({ json: { ok: true, data: {
+        status: "OK", reference_feature_id: "reach-ili-1", feature_name: "Или",
+        basin_ids: ["BALKHASH_ALAKOL"], canonical_entity_id: "river-ili",
+        distance_m: 12, blockers: [],
+      } } });
+    }
+    if (path === "/api/analytics/hydro/entities/river-ili/profile") {
+      return route.fulfill({ json: { ok: true, data: {
+        status: "OK", entity_id: "river-ili", blockers: [],
+        profile: { canonical_name: "Река Или", entity_type: "river", basin_id: "BALKHASH_ALAKOL" },
+      } } });
+    }
+    if (path === "/api/analytics/hydro/entities/river-ili/network") {
+      return route.fulfill({ json: { ok: true, data: {
+        status: "OK", entity_id: "river-ili", blockers: [],
+        relations: [{ relation_type: "DOWNSTREAM", source_name: "Или", target_name: "Балхаш", evidence_type: "DIRECT" }],
+      } } });
+    }
+    if (path === "/api/analytics/hydro/entities/river-ili/observations") {
+      return route.fulfill({ json: { ok: true, data: {
+        status: "OK", entity_id: "river-ili", blockers: [],
+        observations: [{ observation_date: "2026-10-20", parameter: "water_level", value: 321, unit: "cm", station_name: "Капшагай" }],
+      } } });
+    }
     return route.fulfill({ json: {} });
   });
 });
@@ -71,4 +96,18 @@ test("mobile layer catalogue opens as a drawer without shrinking the map", async
   await layers.click();
   await expect(page.locator("#map-layer-catalogue")).toBeVisible();
   await expect(layers).toHaveAttribute("aria-expanded", "true");
+});
+
+
+test("different points resolve to the same linked river and open operational evidence", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/map");
+  const box = await page.locator(".leaflet-map").boundingBox();
+  expect(box).toBeTruthy();
+  await page.mouse.click(box!.x + box!.width * .48, box!.y + box!.height * .18);
+  await expect(page.getByTestId("river-inspector")).toContainText("Река Или");
+  await expect(page.getByTestId("river-inspector")).toContainText("321 cm");
+  await page.mouse.click(box!.x + box!.width * .58, box!.y + box!.height * .2);
+  await expect(page.getByTestId("river-inspector")).toContainText("Река Или");
+  await expect(page.getByTestId("river-inspector")).toContainText("Балхаш");
 });
