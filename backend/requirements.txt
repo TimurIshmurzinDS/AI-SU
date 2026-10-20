@@ -14,6 +14,8 @@ requests>=2.31
 
 # Data platform / EDA integration
 PyJWT>=2.8
+pwdlib[argon2]>=0.2
+email-validator>=2.0
 APScheduler>=3.10,<4
 tzdata>=2024.1
 httpx>=0.27

@@ -7,6 +7,8 @@ RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
 
+FROM postgres:16-bookworm AS postgres-tools
+
 FROM python:3.12-slim-bookworm AS ai-su-app
 
 ENV PYTHONUNBUFFERED=1 \
@@ -20,16 +22,19 @@ RUN groupadd --gid 10001 ai-su \
     && useradd --uid 10001 --gid ai-su --create-home --shell /usr/sbin/nologin ai-su
 
 RUN apt-get update \
-    && apt-get install --no-install-recommends -y postgresql-client \
+    && apt-get install --no-install-recommends -y libexpat1 postgresql-client \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY requirements-all.txt backend/requirements.txt ./
-COPY AI-For-Energy-parser/requirements.txt /tmp/parser-requirements.txt
-COPY AI-For-Energy-parser/requirements-dwh.txt /tmp/parser-requirements-dwh.txt
-COPY AI-For-Energy-parser/requirements-graph.txt /tmp/parser-requirements-graph.txt
+COPY requirements-all.txt ./
+COPY backend/requirements.txt backend/requirements.txt
+COPY AI-For-Energy-parser/requirements.txt AI-For-Energy-parser/requirements.txt
+COPY AI-For-Energy-parser/requirements-dwh.txt AI-For-Energy-parser/requirements-dwh.txt
+COPY AI-For-Energy-parser/requirements-graph.txt AI-For-Energy-parser/requirements-graph.txt
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install --no-cache-dir -r requirements-all.txt
+    pip install -r requirements-all.txt
+
+COPY --from=postgres-tools /usr/lib/postgresql/16/bin/pg_restore /usr/local/bin/pg_restore
 
 COPY backend/ /app/backend/
 COPY scripts/ /app/scripts/

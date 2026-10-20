@@ -8,8 +8,8 @@
 **/*.pyc
 **/node_modules
 frontend/dist
-storage
-**/storage
+storage/**
+AI-For-Energy-parser/storage/**
 secrets
 **/secrets
 research/checkpoints
@@ -26,4 +26,5 @@ transfer
 *.bin
 *.license
 .test-tmp
+**/.test-tmp
 .worktrees

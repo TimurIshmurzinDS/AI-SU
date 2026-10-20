@@ -102,6 +102,31 @@ def test_checksum_mismatch_stops_before_any_database_action(tmp_path):
     assert calls == []
 
 
+def test_dwh_bootstrap_verifies_only_restore_critical_artifacts(tmp_path):
+    snapshot = _snapshot(tmp_path / "snapshot")
+    manifest_path = snapshot / "ai-energy-deployment-snapshot.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    unrelated = snapshot / "runtime" / "large-derived-raster.tif"
+    unrelated.parent.mkdir()
+    unrelated.write_bytes(b"changed-after-bundle-verification")
+    manifest["files"]["runtime/large-derived-raster.tif"] = {
+        "sha256": hashlib.sha256(b"original").hexdigest(),
+        "bytes": len(b"changed-after-bundle-verification"),
+    }
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    calls: list[str] = []
+
+    report = bootstrap(
+        snapshot_root=snapshot,
+        state_root=tmp_path / "state",
+        restore_snapshot=lambda _path: calls.append("restore"),
+        is_populated=lambda: False,
+    )
+
+    assert report.action == "restored_snapshot"
+    assert calls == ["restore"]
+
+
 def test_populated_database_refuses_snapshot_mismatch_without_explicit_restore(tmp_path):
     snapshot = _snapshot(tmp_path / "snapshot")
     state_root = tmp_path / "state"

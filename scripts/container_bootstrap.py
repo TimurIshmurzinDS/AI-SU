@@ -54,7 +54,11 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def verified_snapshot(snapshot_root: str | Path | None) -> tuple[Path, dict] | None:
+def verified_snapshot(
+    snapshot_root: str | Path | None,
+    *,
+    required_files: set[str] | None = None,
+) -> tuple[Path, dict] | None:
     if not snapshot_root:
         return None
     root = Path(snapshot_root).resolve()
@@ -70,7 +74,13 @@ def verified_snapshot(snapshot_root: str | Path | None) -> tuple[Path, dict] | N
     files = manifest.get("files")
     if not isinstance(files, dict) or not files:
         raise BootstrapError("snapshot manifest contains no files")
-    for name, expected in files.items():
+    selected_names = set(files) if required_files is None else required_files
+    missing_manifest_entries = selected_names - set(files)
+    if missing_manifest_entries:
+        missing = ", ".join(sorted(missing_manifest_entries))
+        raise BootstrapError(f"snapshot manifest is missing required files: {missing}")
+    for name in sorted(selected_names):
+        expected = files[name]
         candidate = (root / name).resolve()
         try:
             candidate.relative_to(root)
@@ -143,7 +153,7 @@ def bootstrap(
 
     state_root = Path(state_root).resolve()
     ensure_artifact_directories(state_root)
-    verified = verified_snapshot(snapshot_root)
+    verified = verified_snapshot(snapshot_root, required_files={"hydro_dwh.dump"})
     snapshot_id = verified[1]["snapshot_id"] if verified else None
     initialize = initialize or (lambda: None)
     restore_snapshot = restore_snapshot or (lambda _root: None)
@@ -223,7 +233,10 @@ def bootstrap_graph(
 
     state_root = Path(state_root).resolve()
     ensure_artifact_directories(state_root)
-    verified = verified_snapshot(snapshot_root)
+    verified = verified_snapshot(
+        snapshot_root,
+        required_files={"hydro_kg.nq", "repository-config.ttl"},
+    )
     snapshot_id = verified[1]["snapshot_id"] if verified else None
     if verified and "hydro_kg.nq" not in verified[1]["files"]:
         raise BootstrapError("snapshot manifest has no hydro_kg.nq")

@@ -14,10 +14,11 @@ case "$mode" in
     exec python -m backend.database.migrate "$@"
     ;;
   "bootstrap")
-    exec python /app/scripts/container_bootstrap.py "$@"
+    exec python -m scripts.container_bootstrap "$@"
     ;;
   "compile")
-    exec python -m compileall -q /app/backend /app/scripts
+    export PYTHONPYCACHEPREFIX=/var/cache/ai-su/pyc
+    exec python -m compileall -q -f /app/backend /app/scripts
     ;;
   *)
     exec "$mode" "$@"

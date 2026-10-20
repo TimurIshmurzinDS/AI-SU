@@ -753,5 +753,4 @@ LEFT JOIN dim_entity entity
   ON entity.entity_id = regexp_replace(run.canonical_entity_id, '^.*/', '');
 """
 
-SCHEMA_SQL = SCHEMA_SQL + SATELLITE_PRODUCT_SCHEMA_SQL
 MIGRATION_SQL = MIGRATION_SQL + SATELLITE_PRODUCT_SCHEMA_SQL
