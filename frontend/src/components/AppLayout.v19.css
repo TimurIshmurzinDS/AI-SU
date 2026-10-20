@@ -155,3 +155,8 @@
     justify-content: flex-end !important;
   }
 }
+
+@media (max-width: 620px) {
+  .sidebar { display: none !important; }
+  .main { width: 100% !important; margin-left: 0 !important; }
+}

@@ -4609,6 +4609,9 @@ body::after,
 }
 
 @media (max-width: 620px) {
+  .sidebar { display: none !important; }
+  .main { width: 100% !important; margin-left: 0 !important; }
+
   .eda-summary,
   .lake-header-stats,
   .energy-map-summary {

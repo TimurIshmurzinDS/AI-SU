@@ -1,0 +1,60 @@
+import { expect, test } from "@playwright/test";
+
+
+const emptyCollection = { type: "FeatureCollection", features: [] };
+
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (!path.startsWith("/api/")) return route.continue();
+    if (path === "/api/auth/me") {
+      return route.fulfill({ json: {
+        id: 1, email: "analyst@example.kz", full_name: "Analyst",
+        role: "analyst", is_active: true, created_at: "2026-10-20T00:00:00Z",
+      } });
+    }
+    if (path === "/api/analytics/map/features") {
+      return route.fulfill({ json: { data: { features: [], network_links: [], evidence_relation_inventory: [] } } });
+    }
+    if (path === "/api/analytics/map/reference-hydrography") {
+      return route.fulfill({ json: { data: emptyCollection } });
+    }
+    if (path === "/api/gis/qgis/status") {
+      return route.fulfill({ json: { ok: true, available: false, layers: [], error: "NOT_CONFIGURED" } });
+    }
+    if (path === "/api/gis/qgis/basin-boundary") return route.fulfill({ json: emptyCollection });
+    if (path === "/api/eo/products") {
+      return route.fulfill({ json: { schema_version: 1, title: "Satellite products", items: [], total: 0, read_only: true } });
+    }
+    if (path === "/api/data/snapshot") {
+      return route.fulfill({ json: { snapshot_id: null, created_at: null, stores: {} } });
+    }
+    return route.fulfill({ json: {} });
+  });
+});
+
+
+test("balanced map shell keeps analyst terminology", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/map");
+  await expect(page.getByRole("heading", { name: "AI-SU", exact: true })).toBeVisible();
+  await expect(page.getByText("ENERGY MAP", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Debug / EO diagnostics", { exact: true })).toHaveCount(0);
+  await expect(page.locator(".energy-map-canvas")).toBeVisible();
+  const columns = await page.locator(".energy-map-canvas").evaluate((node) => getComputedStyle(node).gridTemplateColumns);
+  expect(columns).toMatch(/^330px /);
+});
+
+
+test("mobile layer catalogue opens as a drawer without shrinking the map", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/map");
+  const map = page.locator(".energy-map-canvas");
+  await expect(map).toBeVisible();
+  expect((await map.boundingBox())?.width).toBeGreaterThan(350);
+  const layers = page.locator(".energy-map-mobile-layers");
+  await expect(layers).toBeVisible();
+  await layers.click();
+  await expect(page.locator("#map-layer-catalogue")).toBeVisible();
+  await expect(layers).toHaveAttribute("aria-expanded", "true");
+});

@@ -28,6 +28,8 @@ import {
   selectSatelliteProductForTime,
   type SatelliteProductCatalog,
 } from "../features/map/satelliteProducts";
+import { MapWorkbench } from "../features/map/MapWorkbench";
+import { MapToolbar } from "../features/map/MapToolbar";
 
 import "./Map.css";
 
@@ -288,6 +290,7 @@ export default function MapPage() {
   const [referenceHydrography, setReferenceHydrography] = useState<GeoJSON.FeatureCollection | null>(null);
   const [referenceHydroEnabled, setReferenceHydroEnabled] = useState(true);
   const [mapFullscreen, setMapFullscreen] = useState(false);
+  const [mobileLayersOpen, setMobileLayersOpen] = useState(false);
 
   const [selectedQgisLayers, setSelectedQgisLayers] =
     useState<Set<string>>(new Set());
@@ -1231,33 +1234,12 @@ export default function MapPage() {
         : copy.toggleOverlay;
 
   return (
-    <div className="energy-map-page">
-      <header className="energy-map-header">
-        <div>
-          <span className="energy-map-kicker">ENERGY MAP</span>
-          <h1>{copy.title}</h1>
-          <p>{copy.description}</p>
-        </div>
-
-        <div className="energy-map-summary">
-          <div>
-            <span>{copy.objects}</span>
-            <strong>{features.length}</strong>
-          </div>
-          <div>
-            <span>ГЭС</span>
-            <strong>{categoryCounts.hpp ?? 0}</strong>
-          </div>
-          <div>
-            <span>{copy.gauges}</span>
-            <strong>{categoryCounts.station ?? 0}</strong>
-          </div>
-          <div>
-            <span>{copy.evidenceRelations}</span>
-            <strong>{visibleNetworkLinks.length}</strong>
-          </div>
-        </div>
-      </header>
+    <MapWorkbench counts={[
+      { label: copy.objects, value: features.length },
+      { label: "ГЭС", value: categoryCounts.hpp ?? 0 },
+      { label: copy.gauges, value: categoryCounts.station ?? 0 },
+      { label: copy.evidenceRelations, value: visibleNetworkLinks.length },
+    ]}>
 
       {error && <div className="energy-map-error">{error}</div>}
 
@@ -1271,7 +1253,7 @@ export default function MapPage() {
         </div>
       )}
 
-      <div className="energy-map-toolbar">
+      <MapToolbar>
         <label className="energy-map-type-filter">{copy.objectType}
           <select value={objectTypeFilter} onChange={(event) => setObjectTypeFilter(event.target.value)}>
             <option value="">{copy.allTypes}</option>
@@ -1425,16 +1407,25 @@ export default function MapPage() {
             </div>
           </div>
         </details>
-      </div>
+      </MapToolbar>
 
       <div ref={workspaceRef} className="energy-map-workspace">
         <main className="energy-map-canvas">
+          <button
+            type="button"
+            className="energy-map-mobile-layers"
+            aria-expanded={mobileLayersOpen}
+            aria-controls="map-layer-catalogue"
+            onClick={() => setMobileLayersOpen((value) => !value)}
+          >
+            {mobileLayersOpen ? "Закрыть слои" : "Слои"}
+          </button>
           <div className="energy-map-view-actions" aria-label={copy.viewControls}>
             <button type="button" onClick={focusVisibleFeatures} disabled={!visibleFeatures.length} title={copy.allObjectsTitle}>{copy.allObjects}</button>
             <button type="button" onClick={focusBasinBoundary} disabled={!basinBoundary || !basinBorderEnabled} title={copy.basinTitle}>{copy.basin}</button>
             <button type="button" onClick={toggleMapFullscreen} title={mapFullscreen ? copy.exitFullscreen : copy.enterFullscreen}>{mapFullscreen ? copy.collapse : copy.fullscreen}</button>
           </div>
-          <div className="energy-map-gis-controls">
+          <div id="map-layer-catalogue" className={`energy-map-gis-controls ${mobileLayersOpen ? "is-open" : ""}`}>
             <div className="energy-map-gis-title">
               <div>
                 <span>GIS VIEW</span>
@@ -1728,6 +1719,6 @@ export default function MapPage() {
           )}
         </aside>
       </div>
-    </div>
+    </MapWorkbench>
   );
 }
