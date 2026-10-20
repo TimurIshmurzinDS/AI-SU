@@ -71,3 +71,9 @@ python scripts/build_private_container_bundle.py --env-file .env --dataset-packa
 ```
 
 Model and data remain separate private Hugging Face repositories. Offline hosts can load `ai-su-app.docker.tar` with `docker load --input` and start with `-NoBuild`/`--no-build`.
+
+A complete private bundle includes root-level `start.ps1` and `start.sh` wrappers.
+They load the bundled image, extract the pinned source revision, attach the
+deployment snapshot and invoke the normal launcher with build disabled. Therefore
+a transferred bundle starts with one command and does not require GitHub, Hugging
+Face, host Python or host Node dependencies.

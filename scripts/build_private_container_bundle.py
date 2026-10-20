@@ -19,7 +19,14 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-EXCLUDED_PARTS = {".git", ".env", "transfer", ".worktrees", "node_modules", "storage"}
+EXCLUDED_PARTS = {".git", ".env", "transfer", ".worktrees", "node_modules"}
+EXCLUDED_RUNTIME_PREFIXES = ("storage/", "AI-For-Energy-parser/storage/")
+BUNDLE_FILES = {
+    ROOT / "scripts" / "bundle_start.ps1": "start.ps1",
+    ROOT / "scripts" / "bundle_start.sh": "start.sh",
+    ROOT / "scripts" / "verify_private_bundle.py": "verify.py",
+    ROOT / "docs" / "private_bundle_README.md": "README.md",
+}
 
 
 def sha256(path: Path) -> str:
@@ -41,7 +48,9 @@ def _source_archive(target: Path) -> int:
     with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
         for relative in files:
             path = ROOT / relative
-            if path.is_file() and not (set(Path(relative).parts) & EXCLUDED_PARTS):
+            normalized = Path(relative).as_posix()
+            is_runtime_data = normalized == "storage" or normalized.startswith(EXCLUDED_RUNTIME_PREFIXES)
+            if path.is_file() and not is_runtime_data and not (set(Path(relative).parts) & EXCLUDED_PARTS):
                 archive.write(path, f"AI-For-Energy/{Path(relative).as_posix()}")
     return len(files)
 
@@ -65,6 +74,8 @@ def dry_run_report() -> dict:
         "model": {"separate_hf_asset": True, "included": False},
         "container_image": {"included": False, "format": "docker-archive"},
         "checksums": "sha256",
+        "portable_launchers": ["start.ps1", "start.sh"],
+        "verifier": "verify.py",
     }
 
 
@@ -116,6 +127,12 @@ def main() -> None:
         if completed.returncode:
             raise SystemExit("docker image save failed; start Docker and build the image first")
 
+    for source, relative in BUNDLE_FILES.items():
+        if not source.is_file():
+            raise SystemExit(f"bundle support file is missing: {source}")
+        shutil.copy2(source, output / relative)
+    os.chmod(output / "start.sh", 0o755)
+
     files = {}
     for path in sorted(output.rglob("*")):
         if path.is_file() and path.name != "bundle-manifest.json":
@@ -140,8 +157,8 @@ def main() -> None:
         },
         "files": files,
         "start": {
-            "windows": r"scripts\up.ps1 -Profile core",
-            "ubuntu": "./scripts/up.sh --profile core",
+            "windows": r".\start.ps1 -Profile core",
+            "ubuntu": "./start.sh --profile core",
         },
     }
     (output / "bundle-manifest.json").write_text(

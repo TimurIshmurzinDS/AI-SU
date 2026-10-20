@@ -3,7 +3,10 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
+
+from scripts import build_private_container_bundle
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,9 +44,31 @@ def test_private_bundle_dry_run_has_source_data_model_env_and_checksums():
     assert report["dataset"]["separate_hf_asset"] is True
     assert report["model"]["separate_hf_asset"] is True
     assert report["checksums"] == "sha256"
+    assert report["portable_launchers"] == ["start.ps1", "start.sh"]
+    assert report["verifier"] == "verify.py"
     source = (ROOT / "scripts" / "build_private_container_bundle.py").read_text(encoding="utf-8")
     assert "secret_values" not in source
     assert '".git"' in source
+
+
+def test_private_bundle_launchers_are_offline_and_one_command():
+    windows = (ROOT / "scripts" / "bundle_start.ps1").read_text(encoding="utf-8")
+    ubuntu = (ROOT / "scripts" / "bundle_start.sh").read_text(encoding="utf-8")
+    assert "docker image load" in windows
+    assert "-NoBuild" in windows
+    assert "AI-Su-dataset" in windows and "deployment_snapshot" in windows
+    assert "docker image load" in ubuntu
+    assert "--no-build" in ubuntu
+    assert "AI-Su-dataset" in ubuntu and "deployment_snapshot" in ubuntu
+
+
+def test_source_archive_keeps_storage_code_but_excludes_runtime_data(tmp_path):
+    archive = tmp_path / "source.zip"
+    build_private_container_bundle._source_archive(archive)
+    with zipfile.ZipFile(archive) as source_zip:
+        names = set(source_zip.namelist())
+    assert "AI-For-Energy/AI-For-Energy-parser/src/storage/catalog.py" in names
+    assert not any(name.startswith("AI-For-Energy/AI-For-Energy-parser/storage/") for name in names)
 
 
 def test_hf_publishers_can_use_existing_huggingface_login_without_printing_token():

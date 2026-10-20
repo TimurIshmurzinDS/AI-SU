@@ -42,7 +42,7 @@ if [[ -n "$snapshot_path" ]]; then
   export SNAPSHOT_ROOT="$snapshot_path"
 fi
 if [[ "$profile" == "full" ]]; then
-  license_path="$(env_value GRAPHDB_LICENSE_PATH)"
+  license_path="${GRAPHDB_LICENSE_PATH:-$(env_value GRAPHDB_LICENSE_PATH)}"
   [[ -n "$license_path" ]] || { echo "GRAPHDB_LICENSE_PATH is required for profile full" >&2; exit 1; }
   [[ "$license_path" = /* ]] || license_path="$project_root/$license_path"
   [[ -f "$license_path" ]] || { echo "GraphDB licence was not found: $license_path" >&2; exit 1; }

@@ -59,7 +59,8 @@ if (-not [string]::IsNullOrWhiteSpace($SnapshotPath)) {
 }
 
 if ($Profile -eq "full") {
-    $licensePath = [string]$settings["GRAPHDB_LICENSE_PATH"]
+    $licensePath = [string]$env:GRAPHDB_LICENSE_PATH
+    if ([string]::IsNullOrWhiteSpace($licensePath)) { $licensePath = [string]$settings["GRAPHDB_LICENSE_PATH"] }
     if ([string]::IsNullOrWhiteSpace($licensePath)) { throw "GRAPHDB_LICENSE_PATH is required for profile full." }
     if (-not [System.IO.Path]::IsPathRooted($licensePath)) { $licensePath = Join-Path $ProjectRoot $licensePath }
     if (-not (Test-Path -LiteralPath $licensePath -PathType Leaf)) { throw "GraphDB licence was not found: $licensePath" }
