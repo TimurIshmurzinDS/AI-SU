@@ -6,12 +6,17 @@ import type { MapWorkbenchAction, MapWorkbenchState } from "./types";
 const VARIABLE_LABELS: Record<string, string> = {
   wind_10m: "Ветер на 10 м",
   air_temperature_2m: "Температура на 2 м",
-  soil_temperature_0_10cm: "Температура почвы 0–10 см",
-  precipitation: "Осадки",
+  soil_temperature: "Температура почвы",
+  precipitation_rate: "Интенсивность осадков",
   precipitation_accumulation: "Накопленные осадки",
   mean_sea_level_pressure: "Давление и циклоны",
   lightning: "Молнии",
   cape: "Конвективный потенциал (CAPE)",
+  cloud_total: "Общая облачность",
+  cloud_low: "Низкая облачность",
+  cloud_mid: "Средняя облачность",
+  cloud_high: "Высокая облачность",
+  cyclone_candidates: "Расчётные зоны циклонов",
 };
 
 export function ForecastControls({ state, dispatch }: {
