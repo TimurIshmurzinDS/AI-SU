@@ -22,6 +22,11 @@ import { analyticsApi } from "../api/analytics";
 import { mapApi } from "../api/map";
 
 import "./AgentWorkspace.css";
+import {
+  suggestedWaterQuestion,
+  takeWaterAgentContext,
+  type WaterAgentContext,
+} from "../features/map/agentContext";
 
 
 type AgentMode =
@@ -1429,6 +1434,17 @@ export default function AgentWorkspace() {
     question,
     setQuestion,
   ] = useState("");
+  const [waterContext, setWaterContext] = useState<WaterAgentContext | null>(null);
+
+  useEffect(() => {
+    const context = takeWaterAgentContext();
+    if (!context) return;
+    setWaterContext(context);
+    setQuestion(suggestedWaterQuestion(context));
+    window.requestAnimationFrame(() => {
+      document.querySelector<HTMLTextAreaElement>(".aw-composer textarea")?.focus();
+    });
+  }, []);
 
   const [
     loading,
@@ -2112,6 +2128,7 @@ export default function AgentWorkspace() {
         threadId,
         undefined,
         decisionModel,
+        waterContext,
       );
 
       await refreshAfterRun(
@@ -2761,6 +2778,13 @@ export default function AgentWorkspace() {
             className="aw-composer"
             ref={composerRef}
           >
+            {waterContext && activeAgent === "decision" && (
+              <div className="aw-water-context" role="status">
+                <span><strong>Контекст карты</strong>{waterContext.selection.label ?? waterContext.selection.id}</span>
+                <small>{waterContext.basin_id ?? "Бассейн не выбран"}{waterContext.forecast ? ` · ${waterContext.forecast.model_id.toUpperCase()} · ${new Date(waterContext.forecast.valid_time).toLocaleString("ru-RU")}` : ""}</small>
+                <button type="button" onClick={() => setWaterContext(null)} aria-label="Убрать контекст карты">×</button>
+              </div>
+            )}
             {activeAgent
               === "decision"
               ? (

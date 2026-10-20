@@ -241,6 +241,7 @@ def create_decision_report(
     thread_id: int | None = None,
     runtime: Any | None = None,
     synthesis_provider: str = "claude",
+    water_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     generated_at = datetime.now(
         ALMATY_TZ
@@ -262,6 +263,7 @@ def create_decision_report(
                 question,
                 user_id=user_id,
                 runtime=pipeline.runtime,
+                water_context=water_context,
             )
         else:
             result = pipeline.run(
@@ -316,6 +318,7 @@ def create_decision_report(
             content_markdown=markdown,
             content_json={
                 "question": question,
+                "water_context": water_context,
                 "decision_state": result.get("decision_state") or adaptive_coverage.get("decision"),
                 "architecture": metadata.get("architecture") or (
                     "DecisionPlanner -> HybridRetriever -> DecisionSynthesizer"

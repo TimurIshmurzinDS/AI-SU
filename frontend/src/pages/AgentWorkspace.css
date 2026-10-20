@@ -1487,6 +1487,39 @@ body:has(.aw-page) {
   pointer-events: auto !important;
 }
 
+.aw-water-context {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  margin-bottom: 9px;
+  padding: 9px 42px 9px 11px;
+  border: 1px solid rgba(14, 116, 144, 0.22);
+  border-radius: 9px;
+  background: rgba(236, 254, 255, 0.72);
+  color: #0f2940;
+}
+
+.aw-water-context span {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.aw-water-context small { color: #64748b; }
+
+.aw-water-context button {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #475569;
+  font-size: 20px;
+}
+
 .aw-turn,
 .aw-message,
 .aw-report-message,

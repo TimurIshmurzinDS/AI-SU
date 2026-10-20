@@ -1,11 +1,51 @@
 from __future__ import annotations
 
-from typing import Literal
+from datetime import datetime
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+
+
+SAFE_ID = r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,255}$"
+SafeIdentifier = Annotated[str, Field(pattern=SAFE_ID)]
+
+
+class WaterMapSelection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["river", "reach", "hpp", "reservoir", "station", "lake", "other"]
+    id: str = Field(pattern=SAFE_ID)
+    canonical_entity_id: str | None = Field(default=None, pattern=SAFE_ID)
+    reference_feature_id: str | None = Field(default=None, pattern=SAFE_ID)
+    label: str | None = Field(default=None, max_length=300)
+
+
+class WaterForecastContext(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    model_id: str = Field(pattern=SAFE_ID)
+    run_id: str = Field(pattern=SAFE_ID)
+    variable_id: str = Field(pattern=SAFE_ID)
+    valid_time: datetime
+
+
+class WaterAgentContext(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    version: Literal[1]
+    selection: WaterMapSelection
+    basin_id: Literal[
+        "ARAL_SYRDARYA", "BALKHASH_ALAKOL", "IRTYSH", "ISHIM", "NURA_SARYSU",
+        "TOBOL_TORGAI", "ZHAYIK_CASPIAN", "SHU_TALAS",
+    ] | None = None
+    region_id: str | None = Field(default=None, pattern=SAFE_ID)
+    forecast: WaterForecastContext | None = None
+    satellite_product_id: str | None = Field(default=None, pattern=r"^sat_[a-fA-F0-9]{24}$")
+    active_layer_ids: list[SafeIdentifier] = Field(default_factory=list, max_length=32)
 
 
 class DecisionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     question: str = Field(
         min_length=3,
         max_length=12000,
@@ -22,6 +62,7 @@ class DecisionRequest(BaseModel):
         "claude",
         "ai_su_local",
     ] = "claude"
+    water_context: WaterAgentContext | None = None
 
 
 class DigestRequest(BaseModel):

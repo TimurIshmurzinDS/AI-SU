@@ -1,3 +1,5 @@
+import type { WaterAgentContext } from "../features/map/agentContext";
+
 const API_URL =
   (import.meta.env.VITE_API_URL as string | undefined)?.trim() || "";
 
@@ -248,6 +250,7 @@ export const agentHubApi = {
     threadId?: number | null,
     title?: string,
     modelProvider: "claude" | "ai_su_local" = "claude",
+    waterContext?: WaterAgentContext | null,
   ) =>
     request<AgentReport>(
       "/api/agent-hub/decision",
@@ -260,6 +263,7 @@ export const agentHubApi = {
             threadId || null,
           model_provider:
             modelProvider,
+          water_context: waterContext || null,
         }),
       },
     ),

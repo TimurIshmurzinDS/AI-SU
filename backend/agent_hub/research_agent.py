@@ -1,6 +1,7 @@
 """Bounded Claude research loop over safe, read-only platform tools."""
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from .db import list_reports
@@ -132,6 +133,7 @@ def run_claude_research(
     user_id: int | None,
     runtime: Any,
     provider_factory=AnthropicDecisionProvider,
+    water_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     provider = provider_factory(
         model=getattr(runtime, "model", None),
@@ -165,9 +167,15 @@ def run_claude_research(
         )
         return result
 
+    context_instruction = ""
+    if water_context:
+        context_instruction = (
+            "\n\nMAP_SELECTION_CONTEXT_JSON (validated identifiers only; use bounded tools to retrieve facts):\n"
+            + json.dumps(water_context, ensure_ascii=False, separators=(",", ":"))
+        )
     report, provider_meta = provider.generate(
         question=question,
-        system_prompt=claude_synthesis_system(RESEARCH_TASK_PROMPT),
+        system_prompt=claude_synthesis_system(RESEARCH_TASK_PROMPT + context_instruction),
         tool_runner=runner,
     )
     if not report.strip():

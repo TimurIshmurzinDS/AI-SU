@@ -39,6 +39,8 @@ import { ForecastTimeline } from "../features/map/ForecastTimeline";
 import { ForecastLegend } from "../features/map/ForecastLegend";
 import { ForecastRasterLayer } from "../features/map/ForecastRasterLayer";
 import { WindParticleLayer, type WindVector } from "../features/map/WindParticleLayer";
+import { AskAiSu } from "../features/map/AskAiSu";
+import { buildWaterAgentContext } from "../features/map/agentContext";
 import {
   createMapWorkbenchState,
   effectiveSelectionTime,
@@ -279,6 +281,12 @@ export default function MapPage() {
   const [riverInspectorLoading, setRiverInspectorLoading] = useState(false);
   const [riverInspectorError, setRiverInspectorError] = useState("");
   const [riverInspectorBlockers, setRiverInspectorBlockers] = useState<string[]>([]);
+  const [riverMapSelection, setRiverMapSelection] = useState<{
+    reference_feature_id?: string | null;
+    canonical_entity_id?: string | null;
+    feature_name?: string | null;
+    basin_ids?: string[];
+  } | null>(null);
 
   const [query, setQuery] = useState("");
   const [objectTypeFilter, setObjectTypeFilter] = useState("");
@@ -535,8 +543,10 @@ export default function MapPage() {
     setRiverInspector(null);
     setSelectedId(null);
     setSelectedRelationId(null);
+    setRiverMapSelection(null);
     try {
       const resolved = (await mapApi.riverAtPoint(lat, lon)).data;
+      setRiverMapSelection(resolved);
       const entityId = resolved.canonical_entity_id;
       if (!entityId) {
         setRiverInspectorBlockers(resolved.blockers.length ? resolved.blockers : ["CANONICAL_RIVER_NOT_RESOLVED"]);
@@ -685,6 +695,7 @@ export default function MapPage() {
     [qgisLayers, selectedQgisLayers]
   );
   const focusFeature = useCallback((feature: MapFeature) => {
+    setRiverMapSelection(null);
     setRiverInspector(null);
     setRiverInspectorError("");
     setRiverInspectorBlockers([]);
@@ -1041,6 +1052,40 @@ export default function MapPage() {
     && activeForecastVariable !== "wind_10m"
     ? mapApi.forecastTileUrl(activeForecastRun.run_id, activeForecastVariable, activeForecastTime)
     : null;
+  const waterAgentContext = useMemo(() => {
+    const mapSelection = riverMapSelection ? {
+      kind: "river",
+      id: riverMapSelection.canonical_entity_id ?? riverMapSelection.reference_feature_id ?? "",
+      canonicalEntityId: riverMapSelection.canonical_entity_id,
+      referenceFeatureId: riverMapSelection.reference_feature_id,
+      label: riverMapSelection.feature_name,
+    } : selected ? {
+      kind: selected.category === "river_point" ? "river" : selected.category,
+      id: selectedCanonicalId ?? selected.id,
+      canonicalEntityId: selectedCanonicalId,
+      label: selected.label,
+    } : null;
+    return buildWaterAgentContext({
+      selection: mapSelection,
+      basinId: selectedBasinId ?? riverMapSelection?.basin_ids?.[0],
+      forecast: activeForecastRun && activeForecastVariable && activeForecastTime ? {
+        modelId: forecastState.forecast.selectedModelId,
+        runId: activeForecastRun.run_id,
+        variableId: activeForecastVariable,
+        validTime: activeForecastTime,
+      } : null,
+      satelliteProductId: selectedSatelliteProduct,
+      activeLayerIds: [
+        ...(basinBorderEnabled ? ["water_basins"] : []),
+        ...(referenceHydroEnabled ? ["reference_hydrography"] : []),
+        ...(selectedSatelliteProduct ? [`satellite:${selectedSatelliteProduct}`] : []),
+        ...(activeForecastVariable ? [`forecast:${activeForecastVariable}`] : []),
+        ...selectedQgisLayerNames.map((name) => `qgis:${name}`),
+      ],
+    });
+  }, [activeForecastRun, activeForecastTime, activeForecastVariable, basinBorderEnabled,
+    forecastState.forecast.selectedModelId, referenceHydroEnabled, riverMapSelection, selected,
+    selectedBasinId, selectedCanonicalId, selectedQgisLayerNames, selectedSatelliteProduct]);
 
   useEffect(() => {
     windLayerRef.current?.destroy();
@@ -1823,6 +1868,7 @@ export default function MapPage() {
               loading={riverInspectorLoading}
               error={riverInspectorError}
               unresolvedBlockers={riverInspectorBlockers}
+              agentContext={waterAgentContext}
             />
           ) : selectedRelation ? (
             <div className="energy-relation-card">
@@ -1856,6 +1902,7 @@ export default function MapPage() {
             </div>
           ) : (
             <>
+              {waterAgentContext && <AskAiSu context={waterAgentContext} />}
               <div className="energy-object-head">
                 <div
                   className="energy-object-dot"

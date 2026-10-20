@@ -433,6 +433,7 @@ def decision(
             thread_id=thread_id,
             runtime=runtime,
             synthesis_provider=payload.model_provider,
+            water_context=(payload.water_context.model_dump(mode="json") if payload.water_context else None),
         )
 
         set_thread_title_if_default(
