@@ -64,7 +64,7 @@ port_available() {
     return 1
   fi
 }
-if [[ -z "$running_app" ]]; then
+if (( dry_run == 0 )) && [[ -z "$running_app" ]]; then
   port_names=(AI_SU_PORT APP_DB_PORT DWH_DB_PORT)
   [[ "$profile" == "core" ]] || port_names+=(GRAPHDB_PORT QGIS_PORT)
   for name in "${port_names[@]}"; do

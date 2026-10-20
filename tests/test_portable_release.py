@@ -62,6 +62,13 @@ def test_private_bundle_launchers_are_offline_and_one_command():
     assert "AI-Su-dataset" in ubuntu and "deployment_snapshot" in ubuntu
 
 
+def test_dry_run_does_not_depend_on_host_port_availability():
+    windows = (ROOT / "scripts" / "up.ps1").read_text(encoding="utf-8")
+    ubuntu = (ROOT / "scripts" / "up.sh").read_text(encoding="utf-8")
+    assert "IsNullOrWhiteSpace($runningApp) -and -not $DryRun" in windows
+    assert '(( dry_run == 0 )) && [[ -z "$running_app" ]]' in ubuntu
+
+
 def test_source_archive_keeps_storage_code_but_excludes_runtime_data(tmp_path):
     archive = tmp_path / "source.zip"
     build_private_container_bundle._source_archive(archive)

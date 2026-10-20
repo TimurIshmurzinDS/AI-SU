@@ -78,7 +78,7 @@ $runningApp = ""
 if (-not $DryRun) {
     $runningApp = (& docker @composeArguments "ps" "--status" "running" "--quiet" "app" 2>$null | Select-Object -First 1)
 }
-if ([string]::IsNullOrWhiteSpace($runningApp)) {
+if ([string]::IsNullOrWhiteSpace($runningApp) -and -not $DryRun) {
     $portNames = @("AI_SU_PORT", "APP_DB_PORT", "DWH_DB_PORT")
     if ($Profile -eq "full") { $portNames += @("GRAPHDB_PORT", "QGIS_PORT") }
     $defaults = @{AI_SU_PORT=8000; APP_DB_PORT=5434; DWH_DB_PORT=5433; GRAPHDB_PORT=7201; QGIS_PORT=8081}
