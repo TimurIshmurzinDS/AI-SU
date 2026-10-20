@@ -30,13 +30,13 @@ export function ForecastControls({ state, dispatch }: {
   return (
     <section className="forecast-controls" aria-label="Модель прогноза">
       <div className="forecast-controls__head"><div><span>ПРОГНОЗ</span><strong>Погодные модели</strong></div><b>{run?.status ?? "—"}</b></div>
-      <label>Модель<select value={model?.model_id ?? ""} onChange={(event) => dispatch({ type: "SET_MODEL", modelId: event.target.value })}>
+      <label>Модель<select aria-label="Модель прогноза" value={model?.model_id ?? ""} onChange={(event) => dispatch({ type: "SET_MODEL", modelId: event.target.value })}>
         {state.capabilities.models.map((item) => <option key={item.model_id} value={item.model_id}>{item.label}</option>)}
       </select></label>
-      <label>Запуск<select value={run?.run_id ?? ""} onChange={(event) => dispatch({ type: "SET_RUN", runId: event.target.value })}>
+      <label>Запуск<select aria-label="Запуск прогноза" value={run?.run_id ?? ""} onChange={(event) => dispatch({ type: "SET_RUN", runId: event.target.value })}>
         {(model?.runs ?? []).map((item) => <option key={item.run_id} value={item.run_id}>{new Date(item.run_time).toLocaleString("ru-RU", { timeZone: "UTC" })} UTC</option>)}
       </select></label>
-      <label>Слой<select value={state.forecast.selectedVariableId ?? ""} onChange={(event) => dispatch({ type: "SET_VARIABLE", variableId: event.target.value })}>
+      <label>Слой<select aria-label="Слой прогноза" value={state.forecast.selectedVariableId ?? ""} onChange={(event) => dispatch({ type: "SET_VARIABLE", variableId: event.target.value })}>
         {(run?.variables ?? []).map((variable) => <option key={variable} value={variable}>{VARIABLE_LABELS[variable] ?? variable}</option>)}
       </select></label>
       <div className="forecast-controls__facts"><span>Горизонт <b>+{maxLead} ч</b></span><span>Шагов <b>{run?.valid_times.length ?? 0}</b></span></div>

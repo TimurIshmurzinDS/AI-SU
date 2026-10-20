@@ -35,6 +35,7 @@ const en = {
     dashboard: "Dashboard",
     dataLake: "Energy Data Lake",
     map: "Map",
+    weather: "Weather forecast",
     agents: "AI Agents",
     analytics: "Analytics",
     automation: "Automation",
@@ -42,7 +43,7 @@ const en = {
   },
 
   topbar: {
-    product: "AI-Su",
+    product: "AI-SU",
     synced: "Data synced",
     systemOperational: "System operational",
     allServicesAvailable: "All services available",

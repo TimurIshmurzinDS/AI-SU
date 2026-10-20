@@ -35,6 +35,7 @@ const kk = {
     dashboard: "Басқару панелі",
     dataLake: "Energy Data Lake",
     map: "Карта",
+    weather: "Weather forecast",
     agents: "AI агенттері",
     analytics: "Аналитика",
     automation: "Автоматтандыру",
@@ -42,7 +43,7 @@ const kk = {
   },
 
   topbar: {
-    product: "AI-Su",
+    product: "AI-SU",
     synced: "Деректер синхрондалды",
     systemOperational: "Жүйе қалыпты жұмыс істеуде",
     allServicesAvailable: "Барлық сервистер қолжетімді",

@@ -35,6 +35,7 @@ const ru = {
     dashboard: "Панель управления",
     dataLake: "Energy Data Lake",
     map: "Карта",
+    weather: "Weather forecast",
     agents: "ИИ-агенты",
     analytics: "Аналитика",
     automation: "Автоматизация",
@@ -42,7 +43,7 @@ const ru = {
   },
 
   topbar: {
-    product: "AI-Su",
+    product: "AI-SU",
     synced: "Данные синхронизированы",
     systemOperational: "Система работает",
     allServicesAvailable: "Все сервисы доступны",

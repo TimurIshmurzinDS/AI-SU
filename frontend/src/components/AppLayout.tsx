@@ -7,6 +7,7 @@ import {
   Settings,
   Workflow,
   MapPinned,
+  CloudSun,
 } from "lucide-react";
 
 import {
@@ -47,6 +48,11 @@ export default function AppLayout() {
       icon: MapPinned,
     },
     {
+      name: t("nav.weather"),
+      path: "/weather",
+      icon: CloudSun,
+    },
+    {
       name: t("nav.agents"),
       path: "/agents",
       icon: Bot,
@@ -76,7 +82,7 @@ export default function AppLayout() {
         <div className="brand">
           <div>
             <div className="brand-title">
-              AI-Su
+              AI-SU
             </div>
 
             <div className="brand-subtitle">
