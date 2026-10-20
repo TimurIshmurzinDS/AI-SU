@@ -97,6 +97,44 @@ def test_dry_run_selects_latest_complete_and_never_acquires(tmp_path, monkeypatc
     assert list(tmp_path.rglob("*")) == []
 
 
+def test_model_specific_max_lead_bounds_assets_and_advertised_times(tmp_path, monkeypatch):
+    adapter = FakeAdapter()
+    selected = adapter.runs[1]
+    adapter.runs[1] = ForecastRunManifest(
+        run_id=selected.run_id,
+        model_id=selected.model_id,
+        run_time=selected.run_time,
+        discovered_at=selected.discovered_at,
+        status=selected.status,
+        lead_hours=(0, 6, 12),
+        variable_ids=selected.variable_ids,
+        source_url=selected.source_url,
+    )
+
+    def discover_assets(run, variables, bbox):
+        return [
+            ForecastAsset(
+                asset_id=f"asset-{lead}", run_id=run.run_id, model_id="gfs",
+                variable_id=variables[0], level="2_m_above_ground", lead_hour=lead,
+                valid_time=run.run_time + timedelta(hours=lead),
+                source_url=f"https://example.test/f{lead:03d}", source_units="K",
+            )
+            for lead in run.lead_hours
+        ]
+
+    adapter.discover_assets = discover_assets
+    monkeypatch.setattr(cli_forecast, "_adapter_for", lambda _model: adapter)
+    monkeypatch.setenv("FORECAST_STORE_ROOT", str(tmp_path))
+
+    result = cli_forecast.sync_forecast_run(
+        "gfs", variables=("air_temperature_2m",), max_lead_hour=6,
+    )
+
+    assert result["lead_hours"] == [0, 6]
+    assert result["asset_count"] == 2
+    assert result["max_lead_hour"] == 6
+
+
 def test_apply_is_restart_safe_and_publishes_manifest_product(tmp_path, monkeypatch):
     adapter = FakeAdapter()
     manifests = []
@@ -117,6 +155,44 @@ def test_apply_is_restart_safe_and_publishes_manifest_product(tmp_path, monkeypa
     assert len(manifests) == 2
     assert len(artifacts) == 2
     assert not list(tmp_path.rglob("*.part"))
+
+
+def test_same_provider_grib_is_downloaded_once_for_multiple_aifs_fields(tmp_path, monkeypatch):
+    adapter = FakeAdapter()
+    selected = adapter.runs[1]
+    adapter.runs = [ForecastRunManifest(
+        run_id="aifs-previous-complete", model_id="aifs",
+        run_time=selected.run_time, discovered_at=selected.discovered_at,
+        status="complete", lead_hours=(0,),
+        variable_ids=("air_temperature_2m", "mean_sea_level_pressure"),
+        source_url="https://data.ecmwf.int/forecasts/",
+    )]
+
+    def discover_assets(run, variables, bbox):
+        return [ForecastAsset(
+            asset_id=f"asset-{variable}", run_id=run.run_id, model_id="aifs",
+            variable_id=variable, level="surface", lead_hour=0,
+            valid_time=run.run_time,
+            source_url="https://data.ecmwf.int/forecasts/shared.grib2",
+            source_units="1",
+        ) for variable in variables]
+
+    adapter.discover_assets = discover_assets
+    monkeypatch.setattr(cli_forecast, "_adapter_for", lambda _model: adapter)
+    monkeypatch.setattr(cli_forecast, "upsert_forecast_manifest", lambda _value: None)
+    monkeypatch.setattr(cli_forecast, "publish_forecast_artifact", lambda _value: None)
+    monkeypatch.setattr(cli_forecast, "_process_asset", _artifact)
+    monkeypatch.setenv("FORECAST_STORE_ROOT", str(tmp_path))
+
+    result = cli_forecast.sync_forecast_run(
+        "aifs",
+        variables=("air_temperature_2m", "mean_sea_level_pressure"),
+        apply=True,
+    )
+
+    assert result["downloaded"] == 1
+    assert result["reused"] == 1
+    assert adapter.acquired == 1
 
 
 def test_lock_quota_and_partial_publication_are_explicit(tmp_path, monkeypatch):

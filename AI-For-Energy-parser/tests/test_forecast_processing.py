@@ -14,6 +14,7 @@ from src.forecast.processing import (
     derive_accumulation_interval,
     open_normalized_grid,
 )
+from src.forecast import processing
 from src.forecast.products import (
     build_cyclone_candidates,
     build_scalar_product,
@@ -64,6 +65,36 @@ def test_open_grid_normalizes_longitude_clips_kazakhstan_and_preserves_values(tm
     )
     assert normalized.attrs["source_url"].startswith("https://nomads")
     assert normalized.attrs["clip_bbox"] == list(KAZAKHSTAN_BBOX)
+
+
+def test_grib_asset_selectors_open_and_merge_only_requested_fields(tmp_path, monkeypatch) -> None:
+    path = tmp_path / "aifs.grib2"
+    path.write_bytes(b"fixture")
+    calls = []
+
+    def fake_open_dataset(_path, *, engine=None, backend_kwargs=None):
+        calls.append((engine, backend_kwargs))
+        short_name = backend_kwargs["filter_by_keys"]["shortName"]
+        variable = "u10" if short_name == "10u" else "v10"
+        return xr.Dataset(
+            {variable: (("latitude", "longitude"), np.ones((2, 2)))},
+            coords={"latitude": [44.0, 50.0], "longitude": [60.0, 70.0]},
+        )
+
+    monkeypatch.setattr(processing.xr, "open_dataset", fake_open_dataset)
+    asset = ForecastAsset(
+        **{
+            field: getattr(_asset("wind_10m"), field)
+            for field in _asset("wind_10m").__dataclass_fields__
+        }
+    )
+    object.__setattr__(asset, "model_id", "aifs")
+    object.__setattr__(asset, "metadata", (("grib_short_names", ("10u", "10v")),))
+
+    normalized = open_normalized_grid(path, asset)
+
+    assert [call[1]["filter_by_keys"]["shortName"] for call in calls] == ["10u", "10v"]
+    assert set(normalized.data_vars) == {"u10", "v10"}
 
 
 def test_scalar_product_converts_units_preserves_nodata_and_is_deterministic(tmp_path) -> None:

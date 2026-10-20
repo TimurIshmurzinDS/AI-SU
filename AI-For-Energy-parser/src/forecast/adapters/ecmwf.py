@@ -16,6 +16,25 @@ _PATH_RE = re.compile(
     r"[^\"]*?-(?P<lead>\d+)h-[^\"]*?\.grib2)"
 )
 
+_ECMWF_SHORT_NAMES = {
+    "wind_10m": ("10u", "10v"),
+    "wind_pressure": ("u", "v"),
+    "precipitation_rate": ("tprate",),
+    "precipitation_accumulation": ("tp",),
+    "air_temperature_2m": ("2t",),
+    "soil_temperature": ("sot",),
+    "cloud_total": ("tcc",),
+    "cloud_low": ("lcc",),
+    "cloud_mid": ("mcc",),
+    "cloud_high": ("hcc",),
+    "mean_sea_level_pressure": ("msl",),
+    "relative_humidity": ("2r",),
+    "snow_depth": ("sd",),
+    "snow_accumulation": ("sf",),
+    "cape": ("cape",),
+    "cyclone_candidates": ("msl", "10u", "10v"),
+}
+
 
 class EcmwfOpenDataAdapter(OfficialForecastAdapter):
     index_url = "https://data.ecmwf.int/forecasts/"
@@ -137,7 +156,11 @@ class EcmwfOpenDataAdapter(OfficialForecastAdapter):
                 valid_time=run.run_time + timedelta(hours=lead),
                 source_url=f"{self._asset_base_url}{path}",
                 source_units=variable_map[variable_id].units,
-                metadata=(("clip_bbox", tuple(bbox)), ("requires_local_clip", True)),
+                metadata=(
+                    ("clip_bbox", tuple(bbox)),
+                    ("requires_local_clip", True),
+                    ("grib_short_names", _ECMWF_SHORT_NAMES.get(variable_id, (variable_id,))),
+                ),
             )
             for lead, path in sorted(paths.items())
             for variable_id in variables

@@ -11,11 +11,28 @@ from src.forecast.models import ForecastAsset
 KAZAKHSTAN_BBOX = (46.0, 40.0, 88.0, 56.0)
 
 
-def _open_dataset(path: Path) -> xr.Dataset:
+def _open_dataset(path: Path, asset: ForecastAsset) -> xr.Dataset:
     suffix = path.suffix.lower()
     if suffix in {".nc", ".netcdf"}:
         return xr.open_dataset(path)
+    selectors = tuple(dict(asset.metadata).get("grib_short_names") or ())
     try:
+        if selectors:
+            selected: list[xr.Dataset] = []
+            for short_name in selectors:
+                source = xr.open_dataset(
+                    path,
+                    engine="cfgrib",
+                    backend_kwargs={
+                        "filter_by_keys": {"shortName": short_name},
+                        "indexpath": "",
+                    },
+                )
+                selected.append(source.load())
+                source.close()
+            if not selected:
+                raise ValueError("GRIB selector set is empty")
+            return xr.merge(selected, compat="override", join="exact")
         return xr.open_dataset(path, engine="cfgrib")
     except (ImportError, ValueError) as exc:
         raise RuntimeError(
@@ -26,7 +43,7 @@ def _open_dataset(path: Path) -> xr.Dataset:
 def open_normalized_grid(path: str | Path, asset: ForecastAsset) -> xr.Dataset:
     """Open a provider grid, normalise coordinates, and clip to Kazakhstan."""
 
-    source = _open_dataset(Path(path))
+    source = _open_dataset(Path(path), asset)
     rename: dict[str, str] = {}
     for candidate in ("longitude", "x"):
         if candidate in source.coords and "lon" not in source.coords:

@@ -76,6 +76,28 @@ def test_asset_discovery_is_bounded_by_variables_and_kazakhstan_bbox() -> None:
         adapter.discover_assets(run, ("air_temperature_2m",), (-200, 40, 88, 56))
 
 
+def test_aifs_assets_publish_explicit_grib_field_selectors() -> None:
+    adapter = EcmwfOpenDataAdapter(
+        model_id="aifs",
+        transport=FixtureTransport((FIXTURES / "ecmwf_index.json").read_bytes()),
+    )
+    run = next(item for item in adapter.discover_runs(NOW) if item.model_id == "aifs")
+
+    assets = adapter.discover_assets(
+        run,
+        ("wind_10m", "air_temperature_2m", "mean_sea_level_pressure"),
+        KZ_BBOX,
+    )
+    selectors = {asset.variable_id: dict(asset.metadata)["grib_short_names"] for asset in assets if asset.lead_hour == 0}
+
+    assert selectors == {
+        "wind_10m": ("10u", "10v"),
+        "air_temperature_2m": ("2t",),
+        "mean_sea_level_pressure": ("msl",),
+    }
+    assert len({asset.source_url for asset in assets if asset.lead_hour == 0}) == 1
+
+
 def test_missing_provider_lead_is_a_gap_not_a_fabricated_asset() -> None:
     adapter = GfsAdapter(
         transport=FixtureTransport((FIXTURES / "gfs_index.html").read_bytes())

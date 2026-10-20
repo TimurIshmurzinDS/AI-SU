@@ -8,6 +8,7 @@ x-app-environment: &app-environment
   QGIS_WMS_INTERNAL_URL: http://qgis-nginx/qgis-server/
   AI_SU_DATA_ROOT: /var/lib/ai-su
   FORECAST_STORE_ROOT: /var/lib/ai-su/forecast
+  FORECAST_STORAGE_QUOTA_BYTES: ${FORECAST_STORAGE_QUOTA_BYTES:-21474836480}
   AI_SU_MODEL_CACHE: /models
   AI_SU_SNAPSHOT_ROOT: /snapshot
   KZ_BASIN_BOUNDARIES_PATH: /snapshot/gis/basin_boundaries.geojson
@@ -189,9 +190,18 @@ services:
 
   forecast-sync:
     <<: *app-base
-    profiles: [full]
-    command: [python, /app/scripts/smoke_forecast_sources.py, --live]
-    restart: on-failure
+    profiles: [live-data]
+    command:
+      - python
+      - -m
+      - src.orchestration.forecast_sync
+      - --apply
+      - --loop
+      - --profile
+      - ${FORECAST_SYNC_PROFILE:-operational}
+      - --interval-seconds
+      - ${FORECAST_SYNC_INTERVAL_SECONDS:-10800}
+    restart: unless-stopped
     depends_on:
       dwh-init:
         condition: service_completed_successfully

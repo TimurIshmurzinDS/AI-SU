@@ -31,6 +31,33 @@ python scripts/smoke_forecast_sources.py --discover-only --output storage/audit/
 
 The smoke report strips URL query values and never prints credentials. A missing run, changed file contract, timeout, or provider delay returns a non-zero exit and a model-specific error. Grid synchronization is a separate explicit `forecast-sync --apply` operation and is disabled at application startup.
 
+## Bounded GFS + AIFS synchronization
+
+The operational synchronizer treats GFS and AIFS as independent providers. A delayed or failed cycle from one model is reported without suppressing the other model. It is dry-run-only unless `--apply` is supplied.
+
+```powershell
+python -m src.orchestration.forecast_sync --profile operational
+python -m src.orchestration.forecast_sync --profile operational --apply
+```
+
+Profiles deliberately have model-specific horizons and variable lists:
+
+| Profile | GFS horizon | AIFS horizon | Intended use |
+|---|---:|---:|---|
+| `quick` | +72 h | +72 h | connection and pipeline validation |
+| `operational` | +168 h | +240 h | routine national map refresh |
+| `extended` | +384 h | +360 h | explicit long-range acquisition |
+
+The published run manifest is bounded to the artifacts actually selected by the profile. The capability API therefore cannot advertise a forecast time or variable that the synchronizer intentionally omitted.
+
+For continuous refresh in the portable stack, start the opt-in profile together with the normal stack profile:
+
+```powershell
+docker compose --profile full --profile live-data up -d
+```
+
+`FORECAST_SYNC_INTERVAL_SECONDS`, `FORECAST_SYNC_PROFILE`, and `FORECAST_STORAGE_QUOTA_BYTES` are documented in `.env.container.example`. Official GFS and ECMWF Open Data access does not require a GitHub, Hugging Face, or provider token. The default core/full startup never downloads live grids.
+
 ## Operational boundaries
 
 - Kazakhstan downloads are bounded by requested variables and the national bounding box where the provider supports server-side subsetting; otherwise the isolated provider adapter records that a local clip is required.

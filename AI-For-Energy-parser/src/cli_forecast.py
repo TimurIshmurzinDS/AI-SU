@@ -6,7 +6,8 @@ import hashlib
 import json
 import os
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -52,6 +53,13 @@ def _quota_bytes() -> int:
 
 def _store_size(root: Path) -> int:
     return sum(path.stat().st_size for path in root.rglob("*") if path.is_file()) if root.exists() else 0
+
+
+def _raw_path(root: Path, asset: ForecastAsset) -> Path:
+    """Deduplicate provider files while preserving per-field artifact identity."""
+
+    source_key = hashlib.sha256(asset.source_url.encode("utf-8")).hexdigest()[:32]
+    return root / "raw" / asset.model_id / asset.run_id / f"{asset.lead_hour:03d}-{source_key}.grib2"
 
 
 @contextmanager
@@ -119,6 +127,7 @@ def sync_forecast_run(
     run_time: datetime | None = None,
     variables: tuple[str, ...] | None = None,
     *,
+    max_lead_hour: int | None = None,
     apply: bool = False,
 ) -> dict[str, Any]:
     """Discover one bounded run and optionally acquire/process/publish it."""
@@ -130,13 +139,36 @@ def sync_forecast_run(
     unknown = sorted(set(selected_variables) - set(selected.variable_ids))
     if unknown:
         raise ValueError(f"variables unavailable in {selected.run_id}: {', '.join(unknown)}")
-    assets = adapter.discover_assets(selected, selected_variables, KAZAKHSTAN_BBOX)
+    if max_lead_hour is not None and max_lead_hour < 0:
+        raise ValueError("max_lead_hour cannot be negative")
+    discovered_assets = adapter.discover_assets(selected, selected_variables, KAZAKHSTAN_BBOX)
+    assets = [
+        asset for asset in discovered_assets
+        if max_lead_hour is None or asset.lead_hour <= max_lead_hour
+    ]
+    if not assets:
+        raise RuntimeError("forecast lead limit selected no provider assets")
+    bounded_leads = tuple(sorted({asset.lead_hour for asset in assets}))
+    bounded_manifest = replace(
+        selected,
+        lead_hours=bounded_leads,
+        variable_ids=selected_variables,
+        available_from=selected.run_time + timedelta(hours=bounded_leads[0]),
+        available_to=selected.run_time + timedelta(hours=bounded_leads[-1]),
+        gaps=tuple(gap for gap in selected.gaps if gap <= bounded_leads[-1]),
+        metadata=tuple(selected.metadata) + (
+            ("sync_max_lead_hour", max_lead_hour),
+            ("provider_lead_hours", tuple(selected.lead_hours)),
+        ),
+    )
     result: dict[str, Any] = {
         "mode": "APPLY" if apply else "DRY_RUN",
         "model_id": model_id,
         "run_id": selected.run_id,
         "run_status": selected.status,
-        "lead_hours": list(selected.lead_hours),
+        "lead_hours": list(bounded_leads),
+        "provider_lead_hours": list(selected.lead_hours),
+        "max_lead_hour": max_lead_hour,
         "variables": list(selected_variables),
         "asset_count": len(assets),
         "newer_partial_run_ids": newer_partial,
@@ -150,19 +182,21 @@ def sync_forecast_run(
 
     root = _store_root()
     with _run_lock(root, selected.run_id):
-        upsert_forecast_manifest(selected)
+        upsert_forecast_manifest(bounded_manifest)
         for asset in assets:
-            raw = root / "raw" / asset.model_id / asset.run_id / f"{asset.asset_id}.grib2"
+            raw = _raw_path(root, asset)
             sidecar = raw.with_name(f"{raw.name}.sha256")
             partial = raw.with_name(f"{raw.name}.part")
             partial.unlink(missing_ok=True)
+            downloaded_now = False
             if raw.is_file() and sidecar.is_file():
                 result["reused"] += 1
             else:
                 adapter.acquire(asset, raw)
                 result["downloaded"] += 1
+                downloaded_now = True
             if _store_size(root) > _quota_bytes():
-                if result["downloaded"]:
+                if downloaded_now:
                     raw.unlink(missing_ok=True)
                     sidecar.unlink(missing_ok=True)
                 raise RuntimeError("forecast storage quota exceeded")
@@ -218,6 +252,7 @@ def register_forecast_commands(app: typer.Typer) -> None:
         model: str = typer.Option(..., "--model"),
         variable: list[str] = typer.Option([], "--variable"),
         run: str | None = typer.Option(None, "--run"),
+        max_lead_hour: int | None = typer.Option(None, "--max-lead-hour", min=0),
         apply: bool = typer.Option(False, "--apply"),
     ):
         run_time = datetime.fromisoformat(run.replace("Z", "+00:00")) if run else None
@@ -225,9 +260,29 @@ def register_forecast_commands(app: typer.Typer) -> None:
             model,
             run_time=run_time,
             variables=tuple(variable) or None,
+            max_lead_hour=max_lead_hour,
             apply=apply,
         ), ensure_ascii=False, indent=2))
 
     @app.command("forecast-audit")
     def forecast_audit():
         typer.echo(json.dumps(audit_forecast_store(), ensure_ascii=False, indent=2))
+
+    @app.command("forecast-sync-all")
+    def forecast_sync_all(
+        model: list[str] = typer.Option([], "--model"),
+        profile: str = typer.Option("operational", "--profile"),
+        apply: bool = typer.Option(False, "--apply"),
+    ):
+        from dataclasses import asdict
+
+        from src.orchestration.forecast_sync import run_forecast_sync_plan
+
+        result = run_forecast_sync_plan(
+            tuple(model) or ("gfs", "aifs"),
+            profile,
+            apply=apply,
+        )
+        typer.echo(json.dumps(asdict(result), ensure_ascii=False, indent=2, default=str))
+        if result.failed:
+            raise typer.Exit(code=1)
