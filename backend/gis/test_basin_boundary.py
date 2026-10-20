@@ -4,25 +4,25 @@ import asyncio
 
 import httpx
 from fastapi import FastAPI
+from shapely.geometry import shape
 
 from backend.gis.basin_boundary import basin_boundary_feature_collection
 from backend.gis.routes import router
 
 
-def test_basin_boundary_uses_local_shapefile_geometry_only():
+def test_basin_boundary_prefers_the_national_balkhash_alakol_alias():
     payload = basin_boundary_feature_collection()
     assert payload["type"] == "FeatureCollection"
+    assert payload["metadata"]["compatibility_alias"] is True
+    assert payload["metadata"]["coverage"] == "ALL_EIGHT_KAZAKHSTAN_WATER_BASINS"
     feature = payload["features"][0]
-    # The 13 overlapping source polygons must yield only the outer perimeter.
-    assert feature["geometry"]["type"] == "Polygon"
-    assert feature["properties"] == {
-        "label": "Иле–Балхашский бассейн",
-        "source": "mapshape/basin_data.shp",
-        "source_crs": "EPSG:3857",
-    }
-    points = [point for ring in feature["geometry"]["coordinates"] for point in ring]
-    assert points
-    assert all(72 < lon < 84 and 42 < lat < 50 for lon, lat in points)
+    assert feature["id"] == "BALKHASH_ALAKOL"
+    assert feature["properties"]["basin_id"] == "BALKHASH_ALAKOL"
+    geometry = shape(feature["geometry"])
+    assert geometry.geom_type in {"Polygon", "MultiPolygon"}
+    assert geometry.is_valid
+    assert 72 < geometry.bounds[0] < geometry.bounds[2] < 84
+    assert 42 < geometry.bounds[1] < geometry.bounds[3] < 50
 
 
 def test_boundary_route_is_available_without_qgis_server():
@@ -36,4 +36,4 @@ def test_boundary_route_is_available_without_qgis_server():
 
     response = asyncio.run(exercise())
     assert response.status_code == 200
-    assert response.json()["features"][0]["id"] == "ile-balkhash-basin-boundary"
+    assert response.json()["features"][0]["id"] == "BALKHASH_ALAKOL"
