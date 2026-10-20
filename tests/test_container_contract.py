@@ -18,6 +18,7 @@ def test_dockerfile_is_pinned_multistage_and_non_root():
     assert "libexpat1 postgresql-client" in content
     assert "COPY backend/requirements.txt backend/requirements.txt" in content
     assert "COPY AI-For-Energy-parser/requirements.txt AI-For-Energy-parser/requirements.txt" in content
+    assert "COPY AI-For-Energy-parser/requirements-forecast.txt AI-For-Energy-parser/requirements-forecast.txt" in content
     assert "--from=postgres-tools /usr/lib/postgresql/16/bin/pg_restore" in content
 
 

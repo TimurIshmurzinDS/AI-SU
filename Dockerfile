@@ -31,6 +31,7 @@ COPY backend/requirements.txt backend/requirements.txt
 COPY AI-For-Energy-parser/requirements.txt AI-For-Energy-parser/requirements.txt
 COPY AI-For-Energy-parser/requirements-dwh.txt AI-For-Energy-parser/requirements-dwh.txt
 COPY AI-For-Energy-parser/requirements-graph.txt AI-For-Energy-parser/requirements-graph.txt
+COPY AI-For-Energy-parser/requirements-forecast.txt AI-For-Energy-parser/requirements-forecast.txt
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r requirements-all.txt
 
