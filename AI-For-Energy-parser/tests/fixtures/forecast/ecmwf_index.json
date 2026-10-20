@@ -1,0 +1,10 @@
+{
+  "files": [
+    {"path": "20261020/00z/ifs/0p25/oper/20261020000000-0h-oper-fc.grib2"},
+    {"path": "20261020/00z/ifs/0p25/oper/20261020000000-3h-oper-fc.grib2"},
+    {"path": "20261020/00z/ifs/0p25/oper/20261020000000-6h-oper-fc.grib2"},
+    {"path": "20261020/00z/aifs-single/0p25/oper/20261020000000-0h-oper-fc.grib2"},
+    {"path": "20261020/00z/aifs-single/0p25/oper/20261020000000-6h-oper-fc.grib2"},
+    {"path": "20261020/00z/aifs-single/0p25/oper/20261020000000-12h-oper-fc.grib2"}
+  ]
+}

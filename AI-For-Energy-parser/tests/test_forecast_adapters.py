@@ -1,0 +1,130 @@
+from __future__ import annotations
+
+import hashlib
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+from src.forecast.adapters.base import TransportResponse
+from src.forecast.adapters.ecmwf import EcmwfOpenDataAdapter
+from src.forecast.adapters.gfs import GfsAdapter
+from src.forecast.adapters.icon import IconAdapter
+from src.forecast.models import ForecastAsset
+
+
+FIXTURES = Path(__file__).parent / "fixtures" / "forecast"
+NOW = datetime(2026, 10, 20, 8, tzinfo=UTC)
+KZ_BBOX = (46.0, 40.0, 88.0, 56.0)
+
+
+class FixtureTransport:
+    def __init__(self, body: bytes, *, failures: int = 0) -> None:
+        self.body = body
+        self.failures = failures
+        self.calls: list[tuple[str, str, dict[str, str]]] = []
+
+    def __call__(self, method: str, url: str, headers: dict[str, str]) -> TransportResponse:
+        self.calls.append((method, url, headers))
+        if self.failures:
+            self.failures -= 1
+            return TransportResponse(503, b"temporary", {})
+        return TransportResponse(200, self.body, {"etag": '"fixture-v1"'})
+
+
+@pytest.mark.parametrize(
+    ("adapter_factory", "fixture", "model_id", "expected_leads"),
+    [
+        (GfsAdapter, "gfs_index.html", "gfs", (0, 1, 3)),
+        (lambda **kw: EcmwfOpenDataAdapter(model_id="ifs", **kw), "ecmwf_index.json", "ifs", (0, 3, 6)),
+        (lambda **kw: EcmwfOpenDataAdapter(model_id="aifs", **kw), "ecmwf_index.json", "aifs", (0, 6, 12)),
+        (IconAdapter, "icon_index.html", "icon", (0, 1, 3)),
+    ],
+)
+def test_discovery_uses_saved_official_indexes_without_acquiring_grids(
+    adapter_factory, fixture: str, model_id: str, expected_leads: tuple[int, ...]
+) -> None:
+    transport = FixtureTransport((FIXTURES / fixture).read_bytes())
+    adapter = adapter_factory(transport=transport)
+
+    runs = adapter.discover_runs(NOW)
+
+    run = next(item for item in runs if item.model_id == model_id and item.run_time.hour == 0)
+    assert run.lead_hours == expected_leads
+    assert run.status == "partial"
+    assert all(call[0] == "GET" for call in transport.calls)
+    assert len(transport.calls) == 1
+    assert not any(".grib" in call[1] for call in transport.calls)
+
+
+def test_asset_discovery_is_bounded_by_variables_and_kazakhstan_bbox() -> None:
+    transport = FixtureTransport((FIXTURES / "gfs_index.html").read_bytes())
+    adapter = GfsAdapter(transport=transport)
+    run = adapter.discover_runs(NOW)[0]
+
+    assets = adapter.discover_assets(run, ("air_temperature_2m",), KZ_BBOX)
+
+    assert len(assets) == len(run.lead_hours)
+    assert {asset.variable_id for asset in assets} == {"air_temperature_2m"}
+    assert all("filter_gfs_0p25.pl" in asset.source_url for asset in assets)
+    assert all("leftlon=46.0" in asset.source_url for asset in assets)
+    assert len(transport.calls) == 1
+
+    with pytest.raises(ValueError, match="not available"):
+        adapter.discover_assets(run, ("made_up",), KZ_BBOX)
+    with pytest.raises(ValueError, match="bounding box"):
+        adapter.discover_assets(run, ("air_temperature_2m",), (-200, 40, 88, 56))
+
+
+def test_missing_provider_lead_is_a_gap_not_a_fabricated_asset() -> None:
+    adapter = GfsAdapter(
+        transport=FixtureTransport((FIXTURES / "gfs_index.html").read_bytes())
+    )
+    run = adapter.discover_runs(NOW)[0]
+
+    assert 2 in run.gaps
+    assert 2 not in run.lead_hours
+
+
+def test_transport_retries_and_uses_conditional_request() -> None:
+    transport = FixtureTransport(
+        (FIXTURES / "gfs_index.html").read_bytes(), failures=1
+    )
+    adapter = GfsAdapter(transport=transport, retries=2)
+
+    adapter.discover_runs(NOW)
+    adapter.discover_runs(NOW)
+
+    assert len(transport.calls) == 3
+    assert transport.calls[-1][2]["If-None-Match"] == '"fixture-v1"'
+
+
+def test_acquire_rejects_non_allowlisted_url_and_verifies_checksum(tmp_path) -> None:
+    payload = b"bounded forecast bytes"
+    transport = FixtureTransport(payload)
+    adapter = GfsAdapter(transport=transport)
+    digest = hashlib.sha256(payload).hexdigest()
+    valid = ForecastAsset(
+        asset_id="asset-1",
+        run_id="gfs-20261020T00Z",
+        model_id="gfs",
+        variable_id="air_temperature_2m",
+        level="2_m_above_ground",
+        lead_hour=0,
+        valid_time=NOW,
+        source_url="https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl?file=test",
+        source_units="K",
+        checksum=digest,
+    )
+
+    destination = adapter.acquire(valid, tmp_path / "asset.grib2")
+
+    assert destination.read_bytes() == payload
+    assert not destination.with_suffix(".grib2.part").exists()
+
+    evil = ForecastAsset(
+        **{field: getattr(valid, field) for field in valid.__dataclass_fields__}
+    )
+    object.__setattr__(evil, "source_url", "https://evil.example/forecast")
+    with pytest.raises(ValueError, match="allowlisted"):
+        adapter.acquire(evil, tmp_path / "evil.grib2")
