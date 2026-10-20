@@ -15,7 +15,7 @@ OPERATIONS = frozenset({
     "AVG", "SUM", "AGGREGATE", "GROUP_BY", "COMPARE", "TREND", "TIME_SERIES",
     "COVERAGE", "RELATION", "TOPOLOGY", "STATISTICAL_ASSOCIATION",
     "IMPACT_ANALYSIS", "GAP_ANALYSIS", "DATASET_PROFILE", "PROVENANCE",
-    "SPATIAL_LOOKUP", "SPATIAL_RELATION", "EO_LOOKUP", "OVERVIEW", "UNIT",
+    "SPATIAL_LOOKUP", "SPATIAL_RELATION", "EO_LOOKUP", "FORECAST", "OVERVIEW", "UNIT",
 })
 RELATIONS = frozenset({
     "LOCATED_ON", "USES_RESERVOIR", "LOCATED_IN", "TRIBUTARY_OF", "FLOWS_INTO",
@@ -26,7 +26,7 @@ SUBJECTS = frozenset({
     "river", "lake", "reservoir", "hydrological_station",
     "hydrology_observation", "hpp", "generation", "capacity", "tariff",
     "workforce", "water_quality", "region", "source", "document", "gis",
-    "eo", "dataset", "knowledge_graph", "platform", "hpp_hydrology",
+    "eo", "forecast", "dataset", "knowledge_graph", "platform", "hpp_hydrology",
 })
 
 # Multilingual labels are catalog vocabulary, not intent handlers.  They are
@@ -44,6 +44,7 @@ CONCEPT_ALIASES: dict[str, tuple[str, ...]] = {
     "dataset": ("датасет", "набор данных", "dataset"),
     "gis": ("карта", "геометрия", "координаты", "GIS"),
     "eo": ("спутниковые данные", "Copernicus", "EO"),
+    "forecast": ("прогноз", "погода", "GFS", "IFS", "AIFS", "ICON", "forecast", "weather"),
     "source": ("источник", "provenance", "source"),
     "water_quality": ("качество воды", "water quality"),
     "tariff": ("тариф", "tariff"),
@@ -158,6 +159,7 @@ CATALOG: dict[str, CatalogEntry] = {
     "knowledge_graph": CatalogEntry("knowledge_graph", ("GraphDB named graphs",), ("semantic_triples", "provenance_triples"), None, None, ("COUNT", "DESCRIBE", "OVERVIEW", "COVERAGE", "RELATION", "TOPOLOGY"), True, False),
     "gis": CatalogEntry("gis", ("spatial registry", "QGIS publication"), ("geometry_role", "geometry_type", "validation_status"), None, "canonical_entity_id", ("SPATIAL_LOOKUP", "SPATIAL_RELATION", "COVERAGE", "OVERVIEW"), True, True),
     "eo": CatalogEntry("eo", ("Copernicus catalog",), ("product_id", "acquisition_time", "footprint"), "acquisition_time", "product_id", ("EO_LOOKUP", "LIST", "COUNT", "COVERAGE", "OVERVIEW"), True, True),
+    "forecast": CatalogEntry("forecast", ("forecast capability catalog", "fact_forecast_artifact"), ("model_id", "run_id", "run_time", "valid_time", "variable_id", "freshness"), "valid_time", "run_id", ("FORECAST", "LIST", "DESCRIBE", "COVERAGE", "OVERVIEW"), True, True),
     "platform": CatalogEntry("platform", ("all registered authoritative layers",), ("coverage", "gaps"), None, None, ("OVERVIEW", "DATASET_PROFILE", "GAP_ANALYSIS", "COVERAGE", "DESCRIBE"), True, True),
     "region": CatalogEntry("region", ("dim_region", "GraphDB LOCATED_IN"), ("region_name",), None, "region_id", ("LIST", "COUNT", "SEARCH", "DESCRIBE", "SPATIAL_LOOKUP"), True, True),
     "document": CatalogEntry("document", ("source_asset", "fact_provenance"), ("title", "url", "checksum", "publication_date"), "publication_date", "source_asset_id", ("LIST", "SEARCH", "DESCRIBE", "PROVENANCE", "COVERAGE"), True, False),

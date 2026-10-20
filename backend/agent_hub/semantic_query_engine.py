@@ -615,6 +615,35 @@ def _gaps(task: Subtask, frame: QueryFrame) -> TaskResult:
                    headline="Ключевые evidence gaps рассчитаны детерминированно.", bullets=bullets)
 
 
+def _forecast(task: Subtask, frame: QueryFrame) -> TaskResult:
+    from backend.weather.service import forecast_capabilities
+
+    capabilities = forecast_capabilities()
+    rows: list[dict[str, Any]] = []
+    for model in capabilities.get("models") or []:
+        for run in model.get("runs") or []:
+            rows.append({
+                "model_id": model.get("model_id"),
+                "provider": model.get("provider"),
+                "run_id": run.get("run_id"),
+                "run_time": run.get("run_time"),
+                "available_to": run.get("available_to"),
+                "variables": run.get("variables") or [],
+                "freshness": run.get("freshness") or {},
+            })
+    bullets = [
+        f"{row['model_id']}: run {row['run_id']}, valid through {row['available_to']}"
+        for row in rows[:20]
+    ]
+    stale = sum(bool(row.get("freshness", {}).get("stale")) for row in rows)
+    return _result(
+        task, rows, sources=["forecast capability catalog", "fact_forecast_artifact"],
+        headline=f"Discovered {len(rows)} bounded forecast runs.", bullets=bullets,
+        coverage={"run_count": len(rows), "stale_run_count": stale},
+        limitations=["Forecasts are model outputs, not observations."],
+    )
+
+
 EXECUTORS: dict[str, Callable[[Subtask, QueryFrame], TaskResult]] = {
     "DATASET_PROFILE": _dataset,
     "HPP_LIST": _hpp_list,
@@ -635,6 +664,7 @@ EXECUTORS: dict[str, Callable[[Subtask, QueryFrame], TaskResult]] = {
     "WATER_QUALITY_SUMMARY": _water_quality,
     "SPATIAL_COVERAGE": _spatial,
     "EO_COVERAGE": _eo,
+    "FORECAST_CAPABILITIES": _forecast,
     "PLATFORM_GAPS": _gaps,
     "CATALOG_AWARE_SUMMARY": _dataset,
 }
@@ -703,6 +733,7 @@ ROUTE_RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str | None, str], ...
     (("water_quality",), ("LIST", "DESCRIBE", "COUNT", "AVG", "MIN", "MAX", "TREND", "TIME_SERIES", "COVERAGE", "OVERVIEW"), None, "WATER_QUALITY_SUMMARY"),
     (("generation", "hydrology_observation"), ("UNIT",), None, "UNIT_SUMMARY"),
     (("eo",), ("EO_LOOKUP", "LIST", "COUNT", "COVERAGE", "OVERVIEW"), None, "EO_COVERAGE"),
+    (("forecast",), ("FORECAST", "LIST", "DESCRIBE", "COVERAGE", "OVERVIEW"), None, "FORECAST_CAPABILITIES"),
 )
 
 

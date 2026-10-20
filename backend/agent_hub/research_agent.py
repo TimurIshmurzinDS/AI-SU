@@ -16,6 +16,10 @@ from .retrieval import (
     run_readonly_sql,
     search_graph,
 )
+from .water_tools import WaterToolContext, execute_water_tool, water_tool_schemas
+
+
+WATER_TOOL_NAMES = frozenset(schema["name"] for schema in water_tool_schemas())
 
 
 RESEARCH_TASK_PROMPT = """
@@ -66,6 +70,12 @@ def _report_context(user_id: int | None, limit: int) -> dict[str, Any]:
 
 
 def _execute_tool(name: str, inputs: dict[str, Any], *, user_id: int | None) -> Any:
+    if name in WATER_TOOL_NAMES:
+        return execute_water_tool(
+            name,
+            inputs,
+            context=WaterToolContext(user_id=user_id, tenant_id="ai-su"),
+        )
     if name == "get_data_catalog":
         return data_catalog(
             search=str(inputs.get("search") or ""),

@@ -1,0 +1,157 @@
+from __future__ import annotations
+
+from datetime import date, timedelta
+
+import pytest
+
+from backend.agent_hub.water_tools import (
+    WaterToolContext,
+    WaterToolServices,
+    execute_water_tool,
+    water_tool_schemas,
+)
+
+
+@pytest.fixture()
+def services() -> WaterToolServices:
+    return WaterToolServices(
+        profile=lambda entity_id: {
+            "status": "OK", "entity_id": entity_id,
+            "profile": {"canonical_name": "Или", "basin_ids": ["BALKHASH_ALAKOL"]},
+            "blockers": [],
+        },
+        network=lambda entity_id: {
+            "status": "OK", "entity_id": entity_id,
+            "relations": [
+                {"relation": "FLOWS_INTO", "evidence_type": "DIRECT", "target": "Балхаш"},
+                {"relation": "POSSIBLY_LINKED", "evidence_type": "INFERRED", "target": "X"},
+            ],
+            "blockers": [],
+        },
+        observations=lambda entity_id, parameter, start, end: {
+            "status": "OK", "entity_id": entity_id, "blockers": [],
+            "observations": [
+                {"canonical_fact_id": f"obs-{index}", "parameter_name": parameter or "water_level",
+                 "value_numeric": index, "unit": "cm", "observation_date": "2026-10-20",
+                 "station_name": "Капшагай"}
+                for index in range(12)
+            ],
+            "metadata": {"association": "INDIRECT_GAUGE_RELATION"},
+        },
+        forecast=lambda: {"generated_at": "2026-10-20T01:00:00Z", "models": [{
+            "model_id": "gfs", "provider": "NOAA", "runs": [{
+                "run_id": "gfs-20261019T00Z", "run_time": "2026-10-19T00:00:00Z",
+                "valid_times": ["2026-10-20T00:00:00Z"], "variables": ["precipitation_rate"],
+                "freshness": {"stale": True, "age_hours": 25}, "gaps": [],
+            }],
+        }]},
+        satellite=lambda **kwargs: {"items": [{"product_id": "sat_" + "1" * 24}], "total": 1},
+        compare=lambda product_id, parameter, tolerance_hours: {
+            "product_id": product_id, "evidence_state": "INSUFFICIENT_SAMPLE",
+            "sample_size": 1, "association": None,
+            "caveat": "Correlation does not establish causality.",
+        },
+    )
+
+
+def context() -> WaterToolContext:
+    return WaterToolContext(user_id=7, tenant_id="minwater-kz")
+
+
+def test_profile_supports_canonical_and_reference_only_selection(services):
+    canonical = execute_water_tool(
+        "get_water_object_profile", {"canonical_entity_id": "river-ili"},
+        context=context(), services=services,
+    )
+    assert canonical["evidence_kind"] == "REFERENCE_ONLY"
+    assert canonical["data"]["profile"]["canonical_name"] == "Или"
+
+    unresolved = execute_water_tool(
+        "get_water_object_profile", {"reference_feature_id": "reach-42"},
+        context=context(), services=services,
+    )
+    assert unresolved["data"]["reference_feature_id"] == "reach-42"
+    assert "CANONICAL_RIVER_IDENTITY_UNRESOLVED" in unresolved["blockers"]
+
+
+def test_observations_validate_window_parameter_and_pagination(services):
+    page = execute_water_tool(
+        "get_water_observations",
+        {"canonical_entity_id": "river-ili", "parameter": "water_level",
+         "start": "2026-10-01", "end": "2026-10-20", "page": 2, "page_size": 5},
+        context=context(), services=services,
+    )
+    assert len(page["data"]["observations"]) == 5
+    assert page["pagination"] == {"page": 2, "page_size": 5, "total": 12, "truncated": True}
+    assert page["evidence_kind"] == "OBSERVATION"
+    with pytest.raises(ValueError, match="parameter"):
+        execute_water_tool(
+            "get_water_observations",
+            {"canonical_entity_id": "river-ili", "parameter": "drop table observations"},
+            context=context(), services=services,
+        )
+    start = date(2020, 1, 1)
+    with pytest.raises(ValueError, match="window"):
+        execute_water_tool(
+            "get_water_observations",
+            {"canonical_entity_id": "river-ili", "start": start.isoformat(),
+             "end": (start + timedelta(days=367)).isoformat()},
+            context=context(), services=services,
+        )
+
+
+def test_topology_returns_only_proven_relations(services):
+    result = execute_water_tool(
+        "trace_water_flow", {"canonical_entity_id": "river-ili"},
+        context=context(), services=services,
+    )
+    assert result["evidence_kind"] == "TOPOLOGY_DIRECT"
+    assert [item["target"] for item in result["data"]["relations"]] == ["Балхаш"]
+    assert "UNPROVEN_RELATIONS_EXCLUDED" in result["warnings"]
+
+
+def test_forecast_exposes_run_time_and_staleness(services):
+    result = execute_water_tool(
+        "get_weather_forecast", {"model_id": "gfs", "variable_id": "precipitation_rate"},
+        context=context(), services=services,
+    )
+    assert result["evidence_kind"] == "FORECAST"
+    assert result["data"]["run"]["run_id"] == "gfs-20261019T00Z"
+    assert "FORECAST_RUN_STALE" in result["warnings"]
+
+
+def test_satellite_and_comparison_preserve_provenance_and_noncausal_caveat(services):
+    products = execute_water_tool(
+        "get_satellite_products", {"canonical_entity_id": "river-ili", "page_size": 10},
+        context=context(), services=services,
+    )
+    assert products["evidence_kind"] == "SATELLITE_DERIVED"
+    assert products["provenance"]["tool"] == "get_satellite_products"
+    comparison = execute_water_tool(
+        "compare_water_evidence", {"product_id": "sat_" + "1" * 24},
+        context=context(), services=services,
+    )
+    assert comparison["data"]["association"] is None
+    assert "causality" in comparison["data"]["caveat"]
+
+
+def test_registry_rejects_missing_auth_arbitrary_fields_and_unknown_tools(services):
+    names = {schema["name"] for schema in water_tool_schemas()}
+    assert names == {
+        "get_water_object_profile", "trace_water_flow", "get_water_observations",
+        "get_weather_forecast", "get_satellite_products", "compare_water_evidence",
+    }
+    with pytest.raises(PermissionError):
+        execute_water_tool(
+            "get_water_object_profile", {"canonical_entity_id": "river-ili"},
+            context=WaterToolContext(user_id=None, tenant_id="minwater-kz"), services=services,
+        )
+    with pytest.raises(ValueError, match="Unsupported arguments"):
+        execute_water_tool(
+            "get_water_object_profile", {"canonical_entity_id": "river-ili", "sql": "select *"},
+            context=context(), services=services,
+        )
+    with pytest.raises(ValueError, match="Unsupported water tool"):
+        execute_water_tool(
+            "run_readonly_sql", {"sql": "select *"}, context=context(), services=services,
+        )

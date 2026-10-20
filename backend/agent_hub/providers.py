@@ -7,6 +7,8 @@ from typing import Any, Callable
 
 from dotenv import load_dotenv
 
+from .water_tools import water_tool_schemas
+
 
 ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(ROOT / ".env")
@@ -197,6 +199,10 @@ DECISION_TOOLS = [
         },
     },
 ]
+
+# Explicit domain schemas keep water retrieval separate from free-form query
+# languages and provider/network configuration.
+DECISION_TOOLS.extend(water_tool_schemas())
 
 
 def _block_dict(block: Any) -> dict[str, Any]:
