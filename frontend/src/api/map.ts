@@ -294,6 +294,24 @@ export interface EOProviderStatus {
   } | null;
 }
 
+export interface SatelliteProductCatalog {
+  schema_version: number;
+  title: string;
+  items: import("../features/map/satelliteProducts").SatelliteProduct[];
+  total: number;
+  read_only: boolean;
+}
+
+export interface SatelliteComparison {
+  product_id: string;
+  evidence_state: string;
+  sample_size: number;
+  summary?: string;
+  association: { pearson: number; spearman: number } | null;
+  exclusions: { product_id: string; reason: string }[];
+  caveat?: string;
+}
+
 export const mapApi = {
   physicalGeometry: (entity_iri: string) => request<{spatial_id?: string; geometry_id?: string; geometry_role: string;
     geometry_type: string; geometry: GeoJSON.Geometry; validation_status: string; provenance?: string;
@@ -306,6 +324,17 @@ export const mapApi = {
   ),
   eoComparisons: () => request<{ comparisons: EOComparison[] }>("/api/eo/comparisons"),
   eoArtifact: (id: string) => request<any>(`/api/eo/artifacts/${encodeURIComponent(id)}`),
+  satelliteProducts: (entityId?: string, start?: string, end?: string) => {
+    const params = new URLSearchParams();
+    if (entityId) params.set("entity_id", entityId);
+    if (start) params.set("start", start);
+    if (end) params.set("end", end);
+    const suffix = params.size ? `?${params.toString()}` : "";
+    return request<SatelliteProductCatalog>(`/api/eo/products${suffix}`);
+  },
+  satelliteComparison: (productId: string) => request<SatelliteComparison>(
+    `/api/eo/products/${encodeURIComponent(productId)}/comparison`
+  ),
   eoPlan: (entity_iri: string, period: string) =>
     post<any>("/api/eo/plan", eoPlanPayload(entity_iri, period)),
   features: (limit = 7000) =>

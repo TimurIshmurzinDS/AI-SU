@@ -13,27 +13,21 @@ import { useSearchParams } from "react-router-dom";
 
 import {
   QGIS_WMS_PROXY_URL,
-  eoPlanPayload,
   mapApi,
   type MapFeature,
   type MapEvidenceRelation,
   type MapNetworkLink,
   type QgisPublishedLayer,
-  type EOArtifact,
-  type EOEntityBundle,
-  type EOComparison,
-  type EOProviderStatus,
+  type SatelliteComparison,
 } from "../api/map";
-import {
-  blockerCode,
-  canonicalEntityId,
-  executionState,
-  isReservoirSelection,
-  selectionState,
-  type EOPlanSummary,
-} from "./eoSelection";
+import { canonicalEntityId } from "./eoSelection";
 import { agentHubApi } from "../api/agentHub";
 import { filterRenderedRelations, relationTouchesEntity } from "./mapRelations";
+import { SatelliteProducts } from "../features/map/SatellitePanel";
+import {
+  selectSatelliteProductForTime,
+  type SatelliteProductCatalog,
+} from "../features/map/satelliteProducts";
 
 import "./Map.css";
 
@@ -251,10 +245,10 @@ export default function MapPage() {
   );
   const [selectedRelationId, setSelectedRelationId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [selectedGeometryState, setSelectedGeometryState] = useState<
+  const [, setSelectedGeometryState] = useState<
     "idle" | "loading" | "validated" | "unavailable" | "error"
   >("idle");
-  const [selectedGeometryMessage, setSelectedGeometryMessage] = useState("");
+  const [, setSelectedGeometryMessage] = useState("");
   const [graphDetails, setGraphDetails] = useState<any>(null);
 
   const [query, setQuery] = useState("");
@@ -300,36 +294,35 @@ export default function MapPage() {
 
   const [cursorPositionV25, setCursorPositionV25] =
     useState("");
-  const [eoArtifacts, setEoArtifacts] = useState<EOArtifact[]>([]);
-  const [eoEntityBundle, setEoEntityBundle] = useState<EOEntityBundle | null>(null);
-  const [eoComparisons, setEoComparisons] = useState<EOComparison[]>([]);
-  const [selectedEoArtifact, setSelectedEoArtifact] = useState<string | null>(
-    searchParams.get("eo_artifact"),
+  const [satelliteCatalogue, setSatelliteCatalogue] = useState<SatelliteProductCatalog | null>(null);
+  const [selectedSatelliteProduct, setSelectedSatelliteProduct] = useState<string | null>(
+    searchParams.get("satellite_product") ?? searchParams.get("eo_artifact"),
   );
-  const [eoGeojson, setEoGeojson] = useState<any>(null);
-  const [eoDate, setEoDate] = useState("2025-05-15");
-  const [eoMessage, setEoMessage] = useState("");
-  const [eoPlan, setEoPlan] = useState<EOPlanSummary | null>(null);
-  const [lastEoPlanRequest, setLastEoPlanRequest] = useState<ReturnType<typeof eoPlanPayload> | null>(null);
-  const [eoPlanPending, setEoPlanPending] = useState(false);
-  const eoPlanRequestRef = useRef(0);
-  const [eoProvider, setEoProvider] = useState<EOProviderStatus | null>(null);
-  const [eoStatusLoadError, setEoStatusLoadError] = useState(false);
+  const [satelliteGeojson, setSatelliteGeojson] = useState<GeoJSON.FeatureCollection | null>(null);
+  const [satelliteComparison, setSatelliteComparison] = useState<SatelliteComparison | null>(null);
+  const [satelliteDate, setSatelliteDate] = useState(new Date().toISOString().slice(0, 10));
+  const [satelliteLoading, setSatelliteLoading] = useState(false);
+  const [satelliteError, setSatelliteError] = useState("");
 
   useEffect(() => {
-    mapApi.eoStatus().then((response) => {
-      setEoProvider(response.provider);
-    }).catch(() => setEoStatusLoadError(true));
-    mapApi.eoComparisons().then((response) => setEoComparisons(response.comparisons)).catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    if (!selectedEoArtifact) { setEoGeojson(null); return; }
+    const product = satelliteCatalogue?.items.find(
+      (item) => item.product_id === selectedSatelliteProduct,
+    );
+    if (!product) {
+      setSatelliteGeojson(null);
+      setSatelliteComparison(null);
+      return;
+    }
     let active = true;
-    mapApi.eoArtifact(selectedEoArtifact).then((data) => { if (active) setEoGeojson(data); })
-      .catch((cause) => { if (active) setEoMessage(String(cause)); });
+    setSatelliteError("");
+    mapApi.eoArtifact(product.artifact.artifact_id)
+      .then((data) => { if (active) setSatelliteGeojson(data); })
+      .catch((cause) => { if (active) setSatelliteError(String(cause)); });
+    mapApi.satelliteComparison(product.product_id)
+      .then((data) => { if (active) setSatelliteComparison(data); })
+      .catch(() => { if (active) setSatelliteComparison(null); });
     return () => { active = false; };
-  }, [selectedEoArtifact]);
+  }, [satelliteCatalogue, selectedSatelliteProduct]);
 
 
   useEffect(() => {
@@ -482,29 +475,29 @@ export default function MapPage() {
 
   useEffect(() => {
     let active = true;
-    setEoEntityBundle(null);
-    setEoArtifacts([]);
-    if (!selectedCanonicalId) {
-      setSelectedEoArtifact(null);
-      return () => { active = false; };
-    }
-    mapApi.eoEntity(selectedCanonicalId).then((bundle) => {
+    setSatelliteLoading(true);
+    setSatelliteError("");
+    setSatelliteCatalogue(null);
+    setSatelliteComparison(null);
+    const entityId = selectedCanonicalId ?? undefined;
+    mapApi.satelliteProducts(entityId).then((catalogue) => {
       if (!active) return;
-      setEoEntityBundle(bundle);
-      setEoArtifacts(bundle.artifacts);
-      setSelectedEoArtifact((current) => {
-        if (current && bundle.artifacts.some((item) => item.artifact_id === current)) {
+      setSatelliteCatalogue(catalogue);
+      setSelectedSatelliteProduct((current) => {
+        if (current && catalogue.items.some((item) => item.product_id === current)) {
           return current;
         }
-        return bundle.artifacts[0]?.artifact_id ?? null;
+        return selectSatelliteProductForTime(catalogue.items, `${satelliteDate}T12:00:00Z`)?.product_id ?? null;
       });
     }).catch((cause) => {
       if (!active) return;
-      setSelectedEoArtifact(null);
-      setEoMessage(`EO entity coverage: ${String(cause)}`);
+      setSelectedSatelliteProduct(null);
+      setSatelliteError(`Спутниковые продукты: ${String(cause)}`);
+    }).finally(() => {
+      if (active) setSatelliteLoading(false);
     });
     return () => { active = false; };
-  }, [selectedCanonicalId]);
+  }, [selectedCanonicalId, satelliteDate]);
 
   useEffect(() => {
     selectedMarkerLayerRef.current?.remove();
@@ -577,14 +570,6 @@ export default function MapPage() {
     return () => { active = false; physicalLayerRef.current?.remove(); physicalLayerRef.current = null; };
   }, [selected, selectedEntityIri]);
 
-  useEffect(() => {
-    eoPlanRequestRef.current += 1;
-    setEoPlan(null);
-    setLastEoPlanRequest(null);
-    setEoPlanPending(false);
-    setEoMessage("");
-  }, [selected?.id, eoDate]);
-
   const visibleFeatures = useMemo(
     () =>
       features.filter((feature) =>
@@ -609,8 +594,6 @@ export default function MapPage() {
       .map((layer) => layer.name),
     [qgisLayers, selectedQgisLayers]
   );
-  const selectedEoDetails = eoArtifacts.find((item) => item.artifact_id === selectedEoArtifact) ?? null;
-
   const focusFeature = useCallback((feature: MapFeature) => {
     setSelectedRelationId(null);
     setGraphDetails(null);
@@ -888,15 +871,15 @@ export default function MapPage() {
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !eoGeojson) return;
-    const layer = L.geoJSON(eoGeojson, {
+    if (!map || !satelliteGeojson) return;
+    const layer = L.geoJSON(satelliteGeojson, {
       pane: "energy-eo-derived",
       style: { color: "#06b6d4", weight: 2, fillColor: "#22d3ee", fillOpacity: 0.45 },
     }).addTo(map);
     const bounds = layer.getBounds();
     if (bounds.isValid()) map.fitBounds(bounds.pad(0.12), { animate: false, maxZoom: 13 });
     return () => { layer.remove(); };
-  }, [eoGeojson]);
+  }, [satelliteGeojson]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1246,23 +1229,6 @@ export default function MapPage() {
       : selectedQgisLayerNames.length === 0
         ? copy.selectGisLayer
         : copy.toggleOverlay;
-
-  const eoProviderStatus = eoProvider?.state;
-  const eoCredentialsConfigured = eoProvider?.credentials_configured ?? false;
-  const eoAssetIssue = Boolean(eoProvider?.asset_access_issue);
-  const eoStatusLabel = eoStatusLoadError ? copy.eoUnavailable
-    : eoAssetIssue ? copy.eoRasterUnverified
-      : eoProviderStatus === "ASSET_ACCESS_READY" ? copy.eoReady
-        : eoProviderStatus === "STAC_REACHABLE" ? copy.eoMetadataOnly
-          : eoProviderStatus === "CONFIGURED" ? copy.eoConfigured
-            : eoProviderStatus === "DISABLED" ? copy.providerDisabled
-              : eoProviderStatus === "ERROR" ? copy.stacError
-                : copy.eoChecking;
-  const selectedGraphDetails = selected?.iri && graphDetails?.iri === selected.iri ? graphDetails : null;
-  const selectedIsEoWaterEntity = isReservoirSelection(selected, selectedGraphDetails);
-  const eoSelectionState = selectionState(selected, selectedGraphDetails, eoPlan);
-  const eoExecutionState = executionState(eoSelectionState, eoPlan, eoProvider);
-  const eoBlocker = blockerCode(eoSelectionState, eoExecutionState, eoPlan);
 
   return (
     <div className="energy-map-page">
@@ -1632,145 +1598,16 @@ export default function MapPage() {
                 </div>
               )}
             </section>
-            <section className="energy-map-eo-panel">
-              <div className="energy-map-eo-heading">
-                <span>EARTH OBSERVATION</span>
-                <strong>Sentinel-2 · Copernicus</strong>
-              </div>
-              <div className={`energy-map-eo-status ${eoAssetIssue ? "partial" : eoProviderStatus === "ASSET_ACCESS_READY" ? "ready" : eoProviderStatus === "ERROR" || eoStatusLoadError ? "error" : "neutral"}`} role="status">
-                <i aria-hidden="true" />
-                <span>{eoStatusLabel}</span>
-              </div>
-              {eoAssetIssue && (
-                <p className="energy-map-eo-note">
-                  {copy.rasterFailure}
-                  {eoProvider?.last_probe?.error_code === "UNCLASSIFIED_PREVIOUS_FAILURE"
-                    ? ` ${copy.oldStageMissing}`
-                    : eoProvider?.last_probe?.error_code
-                      ? ` ${eoProvider.last_probe.error_code}${eoProvider.last_probe.stage ? ` · ${eoProvider.last_probe.stage}` : ""}.`
-                      : ""}
-                </p>
-              )}
-              <div className="energy-map-eo-facts">
-                <span>{copy.s3Keys}: <b>{eoCredentialsConfigured ? copy.set : copy.notSet}</b></span>
-                <span>AOI: <b>{eoSelectionState}</b></span>
-                <span>{copy.execution}: <b>{eoExecutionState ?? "BLOCKED"}</b></span>
-              </div>
-              <div className="energy-map-eo-selection">
-                <strong>{selected ? selected.label : copy.noObject}</strong>
-                {selected && (
-                  <>
-                    <span>canonical_entity_id: <code>{selectedCanonicalId ?? "—"}</code></span>
-                    <span>entity_type: <code>{selectedGraphDetails?.type ?? selected.type}</code></span>
-                    <span>source: <code>{selected.source}</code></span>
-                    <span>{copy.markerGeometry}: <code>Point</code></span>
-                    {eoPlan?.aoi?.geometry_type && <span>geometry_type validated AOI: <code>{eoPlan.aoi.geometry_type}</code></span>}
-                    {eoPlan?.aoi?.aoi_role && <span>AOI role: <code>{eoPlan.aoi.aoi_role}</code></span>}
-                    {eoPlan?.aoi?.aoi_role === "EO_ANALYSIS_ZONE" && (
-                      <span>{copy.riverCorridor}</span>
-                    )}
-                    {selectedGraphDetails?.type && selectedGraphDetails.type !== selected.type && (
-                      <span>{copy.mapType}: <code>{selected.type}</code> · {copy.graphType}: <code>{selectedGraphDetails.type}</code></span>
-                    )}
-                  </>
-                )}
-              </div>
-              {basinBoundary && basinBorderEnabled && (
-                <div className="energy-map-eo-selection energy-map-eo-geometry-source">
-                  <strong>{copy.basinGeometry}</strong>
-                  <span>layer: <code>energy-basin-border</code>{qgisEnabledV25 && selectedQgisLayers.has("ile_balkhash_basin") ? <> / <code>ile_balkhash_basin (WMS)</code></> : null}</span>
-                  <span>feature_id: <code>{basinBoundary.features[0]?.id ?? "—"}</code></span>
-                  <span>source: <code>mapshape/basin_data.shp</code></span>
-                  <span>geometry_type: <code>{basinBoundary.features[0]?.geometry?.type ?? "—"}</code></span>
-                  <span>canonical_entity_id: <code>—</code></span>
-                </div>
-              )}
-              <label>{copy.observationDate} <input type="date" value={eoDate} onChange={(event) => setEoDate(event.target.value)} /></label>
-              <button type="button" disabled={!selected?.iri || !selectedCanonicalId || !selectedIsEoWaterEntity || eoPlanPending}
-                title={!selected ? copy.selectFirst : !selectedIsEoWaterEntity ? copy.eoWaterOnly : !selectedCanonicalId ? copy.noCanonicalIri : copy.validateWaterAoi}
-                onClick={() => {
-                if (!selected?.iri || !selectedCanonicalId || !selectedIsEoWaterEntity) return;
-                const requestId = ++eoPlanRequestRef.current;
-                setEoPlanPending(true);
-                setEoMessage("");
-                setLastEoPlanRequest(eoPlanPayload(selected.iri, eoDate));
-                mapApi.eoPlan(selected.iri, eoDate).then((plan: EOPlanSummary) => {
-                  if (requestId !== eoPlanRequestRef.current) return;
-                  setEoPlan(plan);
-                  setEoMessage(plan.reason ? `EO: ${plan.reason}` : copy.aoiValidated);
-                }).catch((cause) => {
-                  if (requestId === eoPlanRequestRef.current) setEoMessage(String(cause));
-                }).finally(() => {
-                  if (requestId === eoPlanRequestRef.current) setEoPlanPending(false);
-                });
-              }}>{eoPlanPending ? copy.checkingAoi : copy.eoPlan}</button>
-              {eoMessage && <p role="status">{eoMessage}</p>}
-              {eoEntityBundle && (
-                <div className="energy-map-eo-science" data-testid="eo-entity-coverage">
-                  <strong>EO coverage · {eoEntityBundle.entity.canonical_name}</strong>
-                  <span>Scenes: {eoEntityBundle.coverage.scene_count}</span>
-                  <span>Runs: {eoEntityBundle.coverage.processing_run_count}</span>
-                  <span>Current observations: {eoEntityBundle.coverage.observation_count}</span>
-                  <span>Derived layers: {eoEntityBundle.coverage.artifact_count}</span>
-                  <span>Latest acquisition: {eoEntityBundle.coverage.latest_acquisition_datetime ?? "—"}</span>
-                  <span>Metrics: {eoEntityBundle.coverage.metrics.join(", ") || "—"}</span>
-                  {eoEntityBundle.blockers.length > 0 && (
-                    <small>Blockers: {eoEntityBundle.blockers.join(", ")}</small>
-                  )}
-                </div>
-              )}
-              <span>Derived water extent · GeoJSON</span>
-              {eoArtifacts.length ? eoArtifacts.map((artifact) => (
-                <label key={artifact.artifact_id} title={`${artifact.operation} · ${artifact.source_scene_ids.join(", ")} · ${artifact.crs}`}>
-                  <input type="checkbox" checked={selectedEoArtifact === artifact.artifact_id}
-                    onChange={(event) => setSelectedEoArtifact(event.target.checked ? artifact.artifact_id : null)} />
-                  {artifact.artifact_id}
-                </label>
-              )) : <small>{copy.noEoLayers}</small>}
-              {selectedEoArtifact && <span data-testid="eo-layer-state">
-                Layer: {eoGeojson?.features?.length ? `RENDERED · ${eoGeojson.features.length} feature(s)` : "LOADING"}
-              </span>}
-              {selectedEoDetails?.scientific_details && (
-                <div className="energy-map-eo-science">
-                  <b className="energy-map-eo-badge">SURFACE AREA · NOT VOLUME</b>
-                  <span>Scene: {selectedEoDetails.scientific_details.scene_id}</span>
-                  <span>Canonical entity: {selectedEoDetails.canonical_entity}</span>
-                  <span>Date: {selectedEoDetails.scientific_details.acquisition_datetime}</span>
-                  <span>NDWI threshold: {fmt(selectedEoDetails.scientific_details.threshold)}</span>
-                  <span>Valid AOI: {fmt(selectedEoDetails.scientific_details.valid_pixel_ratio * 100)}%</span>
-                  <span>Surface area: {fmt(selectedEoDetails.scientific_details.surface_area_km2)} km²</span>
-                  <span>Validation: {selectedEoDetails.scientific_details.reference_validation_status}</span>
-                  <span>Processing: {selectedEoDetails.quality_status ?? "—"} · {selectedEoDetails.method_version ?? "—"}</span>
-                  <span>Scientific status: {selectedEoDetails.scientific_validation_status ?? "COMPUTED_UNVALIDATED"}</span>
-                  <span>Scope: {selectedEoDetails.measurement_scope ?? "—"}</span>
-                  {selectedEoDetails.scientific_details.validation_metrics &&
-                    Object.entries(selectedEoDetails.scientific_details.validation_metrics).map(([key, value]) =>
-                      <span key={key}>{key}: {fmt(value)}</span>)}
-                  <span>Backend: {selectedEoDetails.scientific_details.processing_backend}</span>
-                  <small>Provenance: {selectedEoDetails.artifact_id} · SHA-256 {selectedEoDetails.checksum_sha256.slice(0, 16)}…</small>
-                </div>
-              )}
-              {eoComparisons.map((item) => (
-                <div className="energy-map-eo-science" key={item.comparison_id}>
-                  <b className="energy-map-eo-badge">SURFACE AREA · NOT VOLUME</b>
-                  <strong>Surface-water extent change</strong>
-                  {item.observations.map((observation, index) =>
-                    <span key={observation.scene.scene_id}>Date {index ? "B" : "A"}: {observation.scene.datetime} · Area {index ? "B" : "A"}: {fmt(observation.area_m2 / 1_000_000)} km²</span>)}
-                  <span>Delta: {fmt(item.comparison.delta_area_m2 / 1_000_000)} km²</span>
-                  <span>Relative change: {item.comparison.relative_change === null ? "—" : `${fmt(item.comparison.relative_change * 100)}%`}</span>
-                  {item.cross_store?.stations?.map((station, index) => station.association && (
-                    <div key={index}>
-                      <span>Association: {station.association.evidence_state} · N={station.association.sample_size}</span>
-                      <span>Period: {station.association.time_range.join(" – ")}</span>
-                      <span>Pearson: {fmt(station.association.metrics.pearson)} · Spearman: {fmt(station.association.metrics.spearman)}</span>
-                      <span>Tolerance: {fmt(station.association.metrics.matching_tolerance_hours)} h</span>
-                      <small>{copy.correlationCaution}</small>
-                    </div>
-                  ))}
-                </div>
-              ))}
-              <small>{copy.areaCaution}</small>
-            </section>
+            <SatelliteProducts
+              catalogue={satelliteCatalogue}
+              activeProductId={selectedSatelliteProduct}
+              comparison={satelliteComparison}
+              timelineDate={satelliteDate}
+              loading={satelliteLoading}
+              error={satelliteError}
+              onTimelineDateChange={setSatelliteDate}
+              onActivate={setSelectedSatelliteProduct}
+            />
           </div>
 
           <div className="energy-map-coordinate-readout">
@@ -1848,31 +1685,6 @@ export default function MapPage() {
                   </strong>
                 </div>
               </div>
-
-              <details className="energy-map-eo-debug">
-                <summary>Debug / EO diagnostics</summary>
-                <dl>
-                  <dt>selected feature ID</dt><dd>{selected.id}</dd>
-                  <dt>canonical_entity_id</dt><dd>{selectedCanonicalId ?? "—"}</dd>
-                  <dt>IRI</dt><dd>{selected.iri ?? "—"}</dd>
-                  <dt>label</dt><dd>{selected.label}</dd>
-                  <dt>entity_type</dt><dd>{selectedGraphDetails?.type ?? selected.type}</dd>
-                  <dt>source</dt><dd>{selected.source} ({selected.source_kind})</dd>
-                  <dt>geometry_type</dt><dd>{selected.geometry_type ?? "Point"} (map marker)</dd>
-                  <dt>latitude / longitude</dt><dd>{selected.lat.toFixed(6)} / {selected.lon.toFixed(6)}</dd>
-                  <dt>feature source / layer</dt><dd>{selected.dataset} / {APP_MARKERS_PANE}</dd>
-                  <dt>canonical_water_entity (EO)</dt><dd>{eoPlan?.aoi || eoPlan?.reason === "MISSING_GEOMETRY" || eoPlan?.reason === "MISSING_ANALYSIS_ZONE" ? "true" : eoPlan?.reason === "CANONICAL_RESERVOIR_REQUIRED" || eoPlan?.reason === "CANONICAL_WATER_ENTITY_REQUIRED" || eoPlan?.reason === "CANONICAL_ENTITY_NOT_FOUND" || eoPlan?.reason === "INVALID_CANONICAL_ENTITY" ? "false" : `UNVERIFIED (map candidate: ${String(selectedIsEoWaterEntity && Boolean(selectedCanonicalId))})`}</dd>
-                  <dt>physical_geometry</dt><dd>{eoPlan?.aoi ? `${eoPlan.aoi.geometry_type ?? "Polygon"} · ${eoPlan.aoi.geometry_id ?? "validated"}` : eoSelectionState === "MISSING_GEOMETRY" ? "MISSING" : "NOT_VERIFIED"}</dd>
-                  <dt>selection_highlight</dt><dd>{selectedGeometryState}: {selectedGeometryMessage || "marker selected"}</dd>
-                  <dt>aoi_status</dt><dd>{eoSelectionState}</dd>
-                  <dt>execution_status</dt><dd>{eoExecutionState ?? "BLOCKED"}</dd>
-                  <dt>exact EO blocker</dt><dd>{eoBlocker ?? "NONE"}</dd>
-                  <dt>/api/eo/plan body</dt><dd><code>{lastEoPlanRequest ? JSON.stringify(lastEoPlanRequest) : "NOT_SENT"}</code></dd>
-                  {selected.canonical_entity_id && selected.canonical_entity_id !== selectedCanonicalId && (
-                    <><dt>canonical ID consistency</dt><dd>API_ID_MISMATCH</dd></>
-                  )}
-                </dl>
-              </details>
 
               <div className="energy-object-section-title">
                 {copy.objectInfo}

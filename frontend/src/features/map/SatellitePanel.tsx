@@ -1,0 +1,124 @@
+import { buildSatelliteLayers, type SatelliteProductCatalog } from "./satelliteProducts";
+
+export interface SatelliteComparison {
+  product_id: string;
+  evidence_state: string;
+  sample_size: number;
+  summary?: string;
+  association: { pearson: number; spearman: number } | null;
+  exclusions: { product_id: string; reason: string }[];
+  caveat?: string;
+}
+
+interface SatelliteProductsProps {
+  catalogue: SatelliteProductCatalog | null;
+  activeProductId: string | null;
+  comparison: SatelliteComparison | null;
+  timelineDate: string;
+  loading?: boolean;
+  error?: string;
+  onTimelineDateChange: (date: string) => void;
+  onActivate: (productId: string | null) => void;
+}
+
+function percent(value: number | null) {
+  return value === null ? "—" : `${Math.round(value * 100)}%`;
+}
+
+export function SatelliteProducts({
+  catalogue,
+  activeProductId,
+  comparison,
+  timelineDate,
+  loading = false,
+  error = "",
+  onTimelineDateChange,
+  onActivate,
+}: SatelliteProductsProps) {
+  const layers = catalogue ? buildSatelliteLayers(catalogue) : [];
+  const active = layers.find((layer) => layer.product.product_id === activeProductId) ?? null;
+
+  return (
+    <section className="satellite-products" aria-labelledby="satellite-products-title">
+      <div className="satellite-products__heading">
+        <div>
+          <span>СПУТНИКОВЫЕ ДАННЫЕ</span>
+          <strong id="satellite-products-title">Водная поверхность</strong>
+        </div>
+        <b>{layers.length}</b>
+      </div>
+
+      <label className="satellite-products__date">
+        Дата анализа
+        <input
+          type="date"
+          value={timelineDate}
+          onChange={(event) => onTimelineDateChange(event.target.value)}
+        />
+      </label>
+
+      {loading && <p className="satellite-products__notice">Загрузка доступных наблюдений…</p>}
+      {error && <p className="satellite-products__notice is-error" role="status">{error}</p>}
+      {!loading && !error && !layers.length && (
+        <p className="satellite-products__notice">Для выбранного объекта проверенных спутниковых продуктов пока нет.</p>
+      )}
+
+      <div className="satellite-products__list">
+        {layers.map((layer) => {
+          const selected = layer.product.product_id === activeProductId;
+          const unavailable = !layer.dataUrl || layer.blockers.length > 0;
+          return (
+            <button
+              type="button"
+              key={layer.id}
+              className={selected ? "is-active" : ""}
+              disabled={unavailable}
+              onClick={() => onActivate(selected ? null : layer.product.product_id)}
+              aria-pressed={selected}
+              title={unavailable ? layer.blockers.join(", ") : layer.scopeNote}
+            >
+              <span className="satellite-products__row">
+                <strong>{new Date(layer.date).toLocaleDateString("ru-RU")}</strong>
+                <i>{selected ? "НА КАРТЕ" : "ПОКАЗАТЬ"}</i>
+              </span>
+              <span className="satellite-products__meta">
+                Валидные пиксели {percent(layer.validPixelFraction)} · облачность {layer.cloudPercent ?? "—"}%
+              </span>
+              <small>{layer.scopeNote}</small>
+              {!!layer.warnings.length && <small>Ограничения: {layer.warnings.join(", ")}</small>}
+            </button>
+          );
+        })}
+      </div>
+
+      {active && (
+        <div className="satellite-products__details" data-testid="satellite-product-details">
+          <b>Площадь поверхности, не объём воды</b>
+          <span>
+            {active.product.roles.surface_area_observation?.value ?? "—"}{" "}
+            {active.product.roles.surface_area_observation?.unit ?? ""}
+          </span>
+          <small>
+            {active.product.processing.method} · {active.product.processing.method_version ?? "версия не указана"}
+          </small>
+          <small>
+            Источник: {active.product.provenance.provider ?? "—"} / {active.product.provenance.collection ?? "—"}
+          </small>
+        </div>
+      )}
+
+      {active && comparison && (
+        <div className="satellite-products__comparison" data-testid="satellite-comparison">
+          <strong>Сопоставление с гидрологией</strong>
+          <span>{comparison.summary ?? comparison.evidence_state}</span>
+          {comparison.association && (
+            <span>
+              N={comparison.sample_size} · Pearson {comparison.association.pearson.toFixed(2)} · Spearman {comparison.association.spearman.toFixed(2)}
+            </span>
+          )}
+          <small>{comparison.caveat ?? "Корреляция не доказывает причинно-следственную связь."}</small>
+        </div>
+      )}
+    </section>
+  );
+}
