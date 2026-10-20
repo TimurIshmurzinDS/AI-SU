@@ -211,3 +211,15 @@ def test_missing_publication_routes_return_sanitized_503(tmp_path, monkeypatch):
 
     assert [response.status_code for response in responses] == [503, 503, 503]
     assert all("missing" not in str(response.json()).casefold() for response in responses)
+
+
+def test_default_boundary_publications_are_container_ready(monkeypatch):
+    monkeypatch.delenv("KZ_BASIN_BOUNDARIES_PATH", raising=False)
+    monkeypatch.delenv("KZ_ADMIN_BOUNDARIES_PATH", raising=False)
+
+    basins = basin_boundaries.basin_boundaries_feature_collection()
+    regions = administrative_boundaries.region_boundaries_feature_collection()
+
+    assert {feature["properties"]["basin_id"] for feature in basins["features"]} == BASIN_IDS
+    assert len(regions["features"]) >= 17
+    assert len({feature["properties"]["region_id"] for feature in regions["features"]}) == len(regions["features"])

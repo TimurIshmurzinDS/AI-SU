@@ -148,6 +148,51 @@ def test_country_subset_clips_border_reach_and_preserves_source_id(tmp_path, mon
     assert published["features"][0]["geometry"]["coordinates"] == [[0.0, 1.0], [1.0, 1.0]]
 
 
+def test_country_subset_uses_country_feature_in_display_mask(tmp_path, monkeypatch):
+    archive = _write_hydrorivers_archive(tmp_path)
+    asset = SimpleNamespace(
+        asset_id="asset-hydrorivers-mask",
+        source_name="HydroRIVERS",
+        stored_path=str(archive),
+        sha256="d" * 64,
+        source_url="https://www.hydrosheds.org/products/hydrorivers",
+        detected_format=SimpleNamespace(value="zip"),
+        metadata={"discovery_metadata": {"dataset_version": "v1.0"}},
+    )
+    monkeypatch.setattr(
+        hydrosheds_ingest,
+        "AssetCatalog",
+        lambda: SimpleNamespace(find_asset=lambda _asset_id: asset),
+    )
+    boundary_path = tmp_path / "country-mask.geojson"
+    boundary_path.write_text(json.dumps({
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {"role": "OUTSIDE_KAZAKHSTAN_MASK"},
+                "geometry": box(-180, -85, 180, 85).difference(box(0, 0, 2, 2)).__geo_interface__,
+            },
+            {
+                "type": "Feature",
+                "properties": {"role": "KAZAKHSTAN_BOUNDARY", "iso_a3": "KAZ"},
+                "geometry": box(0, 0, 2, 2).__geo_interface__,
+            },
+        ],
+    }), encoding="utf-8")
+
+    manifest = hydrosheds_ingest.extract_country_subset(
+        asset.asset_id,
+        boundary_path=boundary_path,
+        output_root=tmp_path / "mask-out",
+    )
+    published = json.loads(Path(manifest["artifact_path"]).read_text(encoding="utf-8"))
+
+    assert manifest["feature_count"] == 1
+    assert manifest["boundary_selection"] == "KAZAKHSTAN_BOUNDARY"
+    assert published["features"][0]["geometry"]["coordinates"] == [[0.0, 1.0], [1.0, 1.0]]
+
+
 def test_hydrolakes_reports_existing_national_subset(tmp_path, monkeypatch):
     asset = SimpleNamespace(
         asset_id="asset-lakes",

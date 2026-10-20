@@ -54,3 +54,15 @@ def test_compatibility_compose_files_delegate_to_root():
         text = (ROOT / relative).read_text(encoding="utf-8")
         assert "include:" in text
         assert "docker-compose.yml" in text
+
+
+def test_container_reads_national_gis_assets_from_the_verified_snapshot():
+    environment = compose()["x-app-environment"]
+    assert environment["KZ_BASIN_BOUNDARIES_PATH"] == "/snapshot/gis/basin_boundaries.geojson"
+    assert environment["KZ_ADMIN_BOUNDARIES_PATH"] == "/snapshot/gis/administrative_boundaries.geojson"
+    assert environment["KZ_REFERENCE_HYDROGRAPHY_ROOT"].endswith(
+        "/storage/bronze/derived/hydro_kazakhstan"
+    )
+    assert environment["KZ_HYDROPOWER_PUBLICATION_PATH"].endswith(
+        "/backend/resources/kazakhstan-national-hydropower.geojson"
+    )

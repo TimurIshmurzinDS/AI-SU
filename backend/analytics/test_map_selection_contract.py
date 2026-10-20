@@ -2,6 +2,18 @@ from __future__ import annotations
 
 from backend.analytics import map_service
 import json
+import pytest
+from pathlib import Path
+
+
+@pytest.fixture(autouse=True)
+def _empty_national_publication(monkeypatch):
+    """Keep merge-contract fixtures isolated from the checked-in catalog."""
+    monkeypatch.setattr(
+        map_service,
+        "NATIONAL_HYDROPOWER_PUBLICATION",
+        Path(".test-tmp/missing-national-hydropower.geojson"),
+    )
 
 
 def test_station_type_wins_when_label_mentions_hpp():
@@ -191,3 +203,72 @@ def test_map_uses_one_canonical_graph_identity_for_same_dwh_object(monkeypatch):
     assert feature["id"] == "kg:hpp"
     assert feature["canonical_entity_id"] == "ent_hpp"
     assert {item["key"] for item in feature["properties"]} == {"iri", "capacity_mw"}
+
+
+def test_national_hydropower_publication_is_selectable_without_databases(
+    tmp_path, monkeypatch
+):
+    publication = tmp_path / "national-hydropower.geojson"
+    publication.write_text(json.dumps({
+        "type": "FeatureCollection",
+        "metadata": {
+            "review_status": "SOURCE_PUBLISHED",
+            "country_code": "KZ",
+            "feature_count": 1,
+        },
+        "features": [{
+            "type": "Feature",
+            "id": "kz-hpp:fixture",
+            "geometry": {"type": "Point", "coordinates": [77.1, 43.9]},
+            "properties": {
+                "name": "Fixture HPP",
+                "source_name": "Fixture registry",
+                "source_record_id": "fixture-1",
+                "capacity_mw": 100,
+                "basin_id": "BALKHASH_ALAKOL",
+            },
+        }],
+    }), encoding="utf-8")
+    monkeypatch.setattr(map_service, "NATIONAL_HYDROPOWER_PUBLICATION", publication)
+
+    features = map_service.publication_map_features(10)
+
+    assert len(features) == 1
+    assert features[0]["id"] == "publication:kz-hpp:fixture"
+    assert features[0]["category"] == "hpp"
+    assert features[0]["source_kind"] == "publication"
+    assert {item["key"] for item in features[0]["properties"]} >= {
+        "capacity_mw", "basin_id", "source_record_id",
+    }
+
+
+def test_map_remains_available_when_dwh_and_graph_are_down(monkeypatch):
+    published = {
+        "id": "publication:kz-hpp:fixture", "label": "Fixture HPP",
+        "type": "hydropower_plant", "category": "hpp", "category_label": "ГЭС",
+        "lat": 43.9, "lon": 77.1, "source": "National publication",
+        "source_kind": "publication", "geometry_type": "Point",
+        "dataset": "national_hydropower", "dataset_label": "National hydropower",
+        "properties": [],
+    }
+    monkeypatch.setattr(
+        map_service, "dwh_map_features",
+        lambda _limit: (_ for _ in ()).throw(RuntimeError("dwh unavailable")),
+    )
+    monkeypatch.setattr(
+        map_service, "graph_map_features",
+        lambda _limit: (_ for _ in ()).throw(RuntimeError("graph unavailable")),
+    )
+    monkeypatch.setattr(map_service, "publication_map_features", lambda _limit: [published])
+    monkeypatch.setattr(map_service, "spatial_map_features", lambda _limit: [])
+    monkeypatch.setattr(map_service, "graph_network_links", lambda _features: {
+        "links": [], "inventory": [], "coverage": {}, "blockers": {},
+    })
+
+    result = map_service.map_features()
+
+    assert result["count"] == 1
+    assert result["publication_count"] == 1
+    assert result["dwh_count"] == 0
+    assert "dwh unavailable" in result["source_errors"]["dwh"]
+    assert "graph unavailable" in result["graph_error"]

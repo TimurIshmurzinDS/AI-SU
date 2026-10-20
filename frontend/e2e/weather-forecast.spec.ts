@@ -50,6 +50,16 @@ test.beforeEach(async ({ page }) => {
       etag: "fixture",
     } });
     if (path === "/api/gis/qgis/basins") return route.fulfill({ json: { type: "FeatureCollection", features: [] } });
+    if (path === "/api/gis/qgis/regions") return route.fulfill({ json: { type: "FeatureCollection", features: [] } });
+    if (path === "/api/gis/qgis/status") return route.fulfill({ json: { ok: true, available: false, layers: [] } });
+    if (path === "/api/analytics/map/features") return route.fulfill({ json: { data: { features: [], network_links: [], evidence_relation_inventory: [] } } });
+    if (path === "/api/analytics/map/features/v2") return route.fulfill({ json: { ok: true, data: {
+      type: "FeatureCollection", features: [], count: 0, matched_count: 0, truncated: false,
+      metadata: { query: {}, geometry_semantics: "INDIVIDUAL_REFERENCE_FEATURES",
+        source_geometry_unchanged: true, selection_strategy: "HYDROLOGIC_IMPORTANCE",
+        renderable_candidate_count: 0 },
+    } } });
+    if (path === "/api/data/snapshot") return route.fulfill({ json: { snapshot_id: null, stores: {} } });
     if (path === "/api/eo/products") return route.fulfill({ json: {
       schema_version: 1, title: "Satellite products", items: [], total: 0, read_only: true,
     } });
@@ -57,33 +67,32 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("weather forecast is a separate Kazakhstan-wide thematic workspace", async ({ page }) => {
+test("weather forecast is part of the unified Kazakhstan map workspace", async ({ page }) => {
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/weather");
   await page.waitForTimeout(500);
   expect(pageErrors).toEqual([]);
-  expect(await page.locator("body").innerText()).toContain("Weather forecast");
-
-  await expect(page.getByRole("heading", { name: "Weather forecast" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Weather forecast" })).toHaveClass(/nav-item-active/);
+  await expect(page).toHaveURL(/\/map\?workspace=forecast$/);
+  await expect(page.getByRole("heading", { name: "AI-SU" })).toBeVisible();
+  await expect(page.locator('a[href="/weather"]')).toHaveCount(0);
   for (const theme of ["Погода", "Почва", "Пожары", "Снег и лёд", "Гидрометеорология"]) {
     await expect(page.getByRole("button", { name: new RegExp(theme) }).first()).toBeVisible();
   }
-  await expect(page.locator(".weather-forecast-map")).toBeVisible();
+  await expect(page.locator(".leaflet-map")).toBeVisible();
   await expect(page.locator(".forecast-timeline")).toBeVisible();
   await expect(page.locator(".wind-particle-layer")).toHaveCount(1);
-  await expect(page.locator(".weather-model-horizon")).toContainText("+384 ч");
+  await expect(page.locator(".forecast-controls")).toContainText("+384 ч");
 
   await page.getByRole("combobox", { name: "Модель прогноза" }).selectOption("aifs");
-  await expect(page.locator(".weather-model-horizon")).toContainText("+360 ч");
+  await expect(page.locator(".forecast-controls")).toContainText("+360 ч");
 
   await page.getByRole("button", { name: /Почва/ }).first().click();
   await expect(page.getByRole("button", { name: /Температура почвы/ })).toBeDisabled();
   await page.getByRole("button", { name: /Пожары/ }).first().click();
   await expect(page.getByRole("button", { name: /Активные очаги/ })).toBeDisabled();
-  await expect(page.locator(".weather-layer-blocker").last()).toContainText("спутникового продукта");
+  await expect(page.locator(".map-weather-tools__layers em").last()).toContainText("спутникового продукта");
 });
 
 test("published active-fire observations are selectable and rendered separately from forecasts", async ({ page }) => {
@@ -125,5 +134,5 @@ test("published active-fire observations are selectable and rendered separately 
   await observed.click();
   await expect(page.locator(".weather-fire-observation")).toHaveCount(1);
   await expect(page.locator(".wind-particle-layer")).toHaveCount(0);
-  await expect(page.locator(".weather-map-caption")).toContainText("NASA FIRMS");
+  await expect(page.getByTestId("weather-toolbox")).toBeVisible();
 });

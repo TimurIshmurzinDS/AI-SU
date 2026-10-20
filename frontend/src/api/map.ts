@@ -35,7 +35,7 @@ export interface MapFeature {
   lat: number;
   lon: number;
   source: string;
-  source_kind: "dwh" | "graphdb" | "spatial_registry";
+  source_kind: "dwh" | "graphdb" | "spatial_registry" | "publication";
   dataset: string;
   dataset_label: string;
   properties: MapProperty[];
@@ -69,6 +69,21 @@ export interface HydroReferenceProperties {
   source_asset_id: string;
   source_checksum: string;
   source_version: string;
+  hydrology: {
+    discharge_m3_s?: number;
+    reach_length_km?: number;
+    upstream_area_km2?: number;
+    local_catchment_area_km2?: number;
+    strahler_order?: number;
+    flow_order?: number;
+    downstream_source_feature_id?: string | number;
+    surface_area_km2?: number;
+    volume_million_m3?: number;
+    average_depth_m?: number;
+    average_discharge_m3_s?: number;
+    elevation_m?: number;
+    lake_type_code?: number;
+  };
 }
 
 export interface HydroMapFeatureCollection
@@ -87,6 +102,8 @@ export interface HydroMapFeatureCollection
     };
     geometry_semantics: "INDIVIDUAL_REFERENCE_FEATURES";
     source_geometry_unchanged: true;
+    selection_strategy: "HYDROLOGIC_IMPORTANCE" | "VIEWPORT_STABLE_ID";
+    renderable_candidate_count: number;
   };
 }
 
@@ -106,6 +123,7 @@ export interface RiverAtPointResponse {
     distance_precision_m: number;
     candidate_count: number;
   };
+  hydrology?: HydroReferenceProperties["hydrology"];
 }
 
 export interface HydroEntityResponse<T> {
@@ -201,6 +219,27 @@ async function request<T>(path: string, signal?: AbortSignal): Promise<T> {
   }
 
   return response.json();
+}
+
+async function boundaryPublication<T>(apiPath: string, staticPath: string): Promise<T> {
+  try {
+    const publication = await request<T>(apiPath);
+    const candidate = publication as { type?: unknown; features?: unknown };
+    if (candidate?.type !== "FeatureCollection" || !Array.isArray(candidate.features)) {
+      throw new Error("Boundary API returned an invalid publication");
+    }
+    return publication;
+  } catch (apiError) {
+    const response = await fetch(staticPath, { credentials: "same-origin" });
+    if (response.ok) {
+      const publication = await response.json() as T;
+      const candidate = publication as { type?: unknown; features?: unknown };
+      if (candidate?.type === "FeatureCollection" && Array.isArray(candidate.features)) {
+        return publication;
+      }
+    }
+    throw apiError;
+  }
 }
 
 async function post<T>(path: string, body: unknown): Promise<T> {
@@ -370,7 +409,7 @@ export const mapApi = {
     basinId?: string;
     regionId?: string;
     limit?: number;
-  }) => {
+  }, signal?: AbortSignal) => {
     const params = new URLSearchParams({
       bbox: query.bbox.join(","),
       zoom: String(query.zoom),
@@ -380,7 +419,8 @@ export const mapApi = {
     if (query.basinId) params.set("basin_id", query.basinId);
     if (query.regionId) params.set("region_id", query.regionId);
     return request<{ ok: true; data: HydroMapFeatureCollection }>(
-      `/api/analytics/map/features/v2?${params.toString()}`
+      `/api/analytics/map/features/v2?${params.toString()}`,
+      signal,
     );
   },
   riverAtPoint: (lat: number, lon: number, maxDistanceM = 1500) =>
@@ -417,11 +457,14 @@ export const mapApi = {
   qgisStatus: () =>
     request<QgisStatus>("/api/gis/qgis/status"),
   basinBoundaries: () =>
-    request<GeoJSON.FeatureCollection<GeoJSON.Polygon | GeoJSON.MultiPolygon, {
+    boundaryPublication<GeoJSON.FeatureCollection<GeoJSON.Polygon | GeoJSON.MultiPolygon, {
       basin_id: string; name: string; aliases?: string[]; source_locator?: string;
-    }>>("/api/gis/qgis/basins"),
+    }>>("/api/gis/qgis/basins", "/data/kazakhstan-basin-boundaries.geojson"),
   regionBoundaries: () =>
-    request<GeoJSON.FeatureCollection>("/api/gis/qgis/regions"),
+    boundaryPublication<GeoJSON.FeatureCollection>(
+      "/api/gis/qgis/regions",
+      "/data/kazakhstan-administrative-regions.geojson",
+    ),
   kazakhstanBoundary: () =>
     request<GeoJSON.FeatureCollection>("/api/gis/qgis/kazakhstan-boundary"),
   basinBoundary: () =>

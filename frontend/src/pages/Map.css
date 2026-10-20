@@ -1565,3 +1565,336 @@
 @media (max-width: 760px) {
   .energy-map-scale-context { display: none; }
 }
+
+/* National map theme: the application theme also controls the map workbench. */
+.energy-map-page {
+  --map-outside-fill: #edf2f3;
+  --map-country-outline: #0f766e;
+}
+
+:root[data-theme="dark"] .energy-map-page {
+  --map-outside-fill: #071820;
+  --map-country-outline: #67e8f9;
+}
+
+:root[data-theme="light"] .energy-map-canvas,
+:root[data-theme="light"] .energy-map-workspace:fullscreen {
+  background: #e7eef0;
+}
+
+:root[data-theme="light"] .energy-map-gis-controls {
+  border-color: rgba(51, 78, 88, .22);
+  background: rgba(248, 251, 251, .96);
+  color: #18333e;
+  box-shadow: 0 16px 42px rgba(47, 67, 75, .16);
+}
+
+:root[data-theme="light"] .energy-map-layer-panel-head,
+:root[data-theme="light"] .energy-map-presets,
+:root[data-theme="light"] .operational-layer-rail__header {
+  border-color: rgba(51, 78, 88, .14);
+}
+
+:root[data-theme="light"] .energy-map-layer-panel-head strong,
+:root[data-theme="light"] .operational-layer-rail__groups details[open] > summary,
+:root[data-theme="light"] .operational-layer-rail__groups label.is-active,
+:root[data-theme="light"] .energy-map-basin-grid button.active {
+  color: #102f3a;
+}
+
+:root[data-theme="light"] .energy-map-layer-panel-head div > span,
+:root[data-theme="light"] .energy-map-presets > div:first-child small,
+:root[data-theme="light"] .operational-layer-rail__groups details[open] > summary::before {
+  color: #087f8c;
+}
+
+:root[data-theme="light"] .energy-map-presets > div:first-child span,
+:root[data-theme="light"] .operational-layer-rail__header small,
+:root[data-theme="light"] .operational-layer-rail__groups summary,
+:root[data-theme="light"] .operational-layer-rail__groups label,
+:root[data-theme="light"] .operational-layer-rail__groups label small,
+:root[data-theme="light"] .operational-layer-rail__groups label > b,
+:root[data-theme="light"] .energy-map-basin-catalogue > div:first-child span {
+  color: #607982;
+}
+
+:root[data-theme="light"] .energy-map-presets button,
+:root[data-theme="light"] .operational-layer-rail__groups details,
+:root[data-theme="light"] .operational-layer-rail__tools,
+:root[data-theme="light"] .operational-layer-rail__groups label.is-active,
+:root[data-theme="light"] .energy-map-advanced-sources,
+:root[data-theme="light"] .energy-map-basin-catalogue,
+:root[data-theme="light"] .energy-map-basin-grid button {
+  border-color: rgba(51, 78, 88, .14);
+  background: rgba(224, 234, 235, .42);
+  color: #294852;
+}
+
+:root[data-theme="light"] .energy-map-presets button[aria-pressed="true"],
+:root[data-theme="light"] .operational-layer-rail__groups label.is-active,
+:root[data-theme="light"] .energy-map-basin-grid button.active {
+  border-color: rgba(8, 127, 140, .42);
+  background: rgba(14, 148, 160, .1);
+}
+
+:root[data-theme="light"] .energy-map-layer-panel-head button,
+:root[data-theme="light"] .energy-map-view-actions button,
+:root[data-theme="light"] .energy-map-coordinate-readout,
+:root[data-theme="light"] .energy-map-scale-context {
+  border-color: rgba(51, 78, 88, .22);
+  background: rgba(248, 251, 251, .94);
+  color: #18333e;
+  box-shadow: 0 8px 24px rgba(47, 67, 75, .14);
+}
+
+:root[data-theme="light"] .energy-map-scale-context span {
+  color: #607982;
+}
+
+:root[data-theme="light"] .ai-su-basin-label {
+  padding: 4px 7px;
+  border: 1px solid color-mix(in srgb, var(--basin-color) 46%, #fff);
+  border-radius: 4px;
+  background: rgba(250, 252, 252, .82);
+  color: #163743;
+  box-shadow: 0 3px 10px rgba(47, 67, 75, .12);
+  text-shadow: none;
+}
+
+:root[data-theme="light"] .ai-su-basin-label.is-selected {
+  background: rgba(255, 255, 255, .96);
+  color: #0f2933;
+}
+
+:root[data-theme="light"] .satellite-products,
+:root[data-theme="light"] .energy-map-qgis-panel {
+  border-color: rgba(8, 127, 140, .2);
+  background: rgba(231, 241, 242, .76);
+  color: #18333e;
+}
+
+:root[data-theme="light"] .leaflet-bar a {
+  border-color: #c8d5d8;
+  background: #fbfdfd;
+  color: #18333e;
+}
+
+/* Unified forecast tools use the same restrained workbench language as hydrology. */
+.map-weather-tools {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid rgba(148, 163, 184, .15);
+  border-radius: 10px;
+  background: rgba(15, 23, 42, .24);
+}
+.map-weather-tools > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.map-weather-tools > header span,
+.map-weather-tools > header strong { display: block; }
+.map-weather-tools > header > div span {
+  color: #67a9b5;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+.map-weather-tools > header > div strong { margin-top: 3px; color: #e5edf0; font-size: 12px; }
+.map-weather-tools__switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #91a4ad;
+  font-size: 9px;
+  cursor: pointer;
+}
+.map-weather-tools__switch input { accent-color: #0f766e; }
+.map-weather-tools__themes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.map-weather-tools__themes button {
+  display: grid;
+  grid-template-columns: 3px minmax(0, 1fr);
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px;
+  border: 1px solid rgba(148, 163, 184, .12);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .025);
+  color: #bac8ce;
+  text-align: left;
+  cursor: pointer;
+}
+.map-weather-tools__themes button:last-child { grid-column: 1 / -1; }
+.map-weather-tools__themes button > i { border-radius: 2px; background: var(--weather-theme); opacity: .72; }
+.map-weather-tools__themes button strong,
+.map-weather-tools__themes button small { display: block; }
+.map-weather-tools__themes button strong { font-size: 10px; }
+.map-weather-tools__themes button small { margin-top: 2px; color: #778d98; font-size: 8px; line-height: 1.3; }
+.map-weather-tools__themes button.active {
+  border-color: color-mix(in srgb, var(--weather-theme) 45%, #94a3b8);
+  background: color-mix(in srgb, var(--weather-theme) 9%, transparent);
+  color: #f1f5f6;
+}
+.map-weather-tools .forecast-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 11px; border-top: 1px solid rgba(148,163,184,.13); }
+.map-weather-tools .forecast-controls__head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
+.map-weather-tools .forecast-controls__head span { display: block; color: #67a9b5; font-size: 8px; font-weight: 800; letter-spacing: .1em; }
+.map-weather-tools .forecast-controls__head strong { display: block; margin-top: 2px; color: #e5edf0; font-size: 11px; }
+.map-weather-tools .forecast-controls__head > b { color: #84aeb5; font-size: 8px; font-weight: 700; }
+.map-weather-tools .forecast-controls label { display: grid; gap: 4px; color: #7f939d; font-size: 8px; font-weight: 700; text-transform: uppercase; }
+.map-weather-tools .forecast-controls label:nth-of-type(3) { grid-column: 1 / -1; }
+.map-weather-tools .forecast-controls select {
+  min-width: 0;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid rgba(148,163,184,.18);
+  border-radius: 7px;
+  background: #13232c;
+  color: #dbe6ea;
+  font-size: 10px;
+  text-transform: none;
+}
+.map-weather-tools .forecast-controls__facts { grid-column: 1 / -1; display: flex; justify-content: space-between; color: #81949d; font-size: 9px; }
+.map-weather-tools .forecast-controls__facts b { color: #dbe6ea; font-variant-numeric: tabular-nums; }
+.map-weather-tools .forecast-controls > small,
+.map-weather-tools .forecast-unavailable { grid-column: 1 / -1; margin: 0; color: #b99797; font-size: 8px; }
+.map-weather-tools__layers { display: grid; gap: 4px; }
+.map-weather-tools__layers > div { display: flex; justify-content: space-between; color: #80939c; font-size: 8px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.map-weather-tools__layers > button {
+  display: grid;
+  grid-template-columns: 4px minmax(0, 1fr) auto;
+  gap: 8px;
+  min-height: 44px;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #b9c7cd;
+  text-align: left;
+  cursor: pointer;
+}
+.map-weather-tools__layers > button:hover:not(:disabled) { background: rgba(255,255,255,.035); }
+.map-weather-tools__layers > button.active { border-color: rgba(103,169,181,.32); background: rgba(103,169,181,.08); color: #eef4f5; }
+.map-weather-tools__layers > button:disabled { cursor: default; opacity: .48; }
+.map-weather-tools__layers > button > i { border-radius: 3px; opacity: .78; }
+.map-weather-tools__layers strong,
+.map-weather-tools__layers small,
+.map-weather-tools__layers em { display: block; }
+.map-weather-tools__layers strong { font-size: 10px; }
+.map-weather-tools__layers small { margin-top: 2px; color: #718691; font-size: 8px; line-height: 1.3; }
+.map-weather-tools__layers em { margin-top: 3px; color: #b99797; font-size: 8px; font-style: normal; }
+.map-weather-tools__layers > button > b { align-self: center; color: #647983; font-size: 8px; }
+.map-weather-tools__error { margin: 0; color: #b97c7c; font-size: 9px; }
+
+.energy-map-canvas > .forecast-timeline {
+  position: absolute;
+  z-index: 710;
+  right: 20px;
+  bottom: 18px;
+  left: 358px;
+  display: grid;
+  grid-template-columns: auto minmax(140px, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid rgba(61, 89, 99, .24);
+  border-radius: 10px;
+  background: rgba(248, 251, 251, .92);
+  color: #294852;
+  box-shadow: 0 10px 28px rgba(30, 52, 60, .14);
+  backdrop-filter: blur(12px);
+}
+.energy-map-canvas > .forecast-timeline button { min-height: 32px; padding: 0 12px; border: 1px solid #aac0c5; border-radius: 7px; background: #f7fbfb; color: #31545d; }
+.energy-map-canvas > .forecast-timeline input { width: 100%; accent-color: #0f766e; }
+.energy-map-canvas > .forecast-timeline time { color: #526f77; font-size: 9px; font-variant-numeric: tabular-nums; }
+.energy-map-canvas > .forecast-legend {
+  position: absolute;
+  z-index: 705;
+  right: 20px;
+  top: 64px;
+  display: grid;
+  gap: 5px;
+  width: 210px;
+  padding: 10px 11px;
+  border: 1px solid rgba(61, 89, 99, .22);
+  border-radius: 9px;
+  background: rgba(248, 251, 251, .92);
+  color: #294852;
+  box-shadow: 0 8px 24px rgba(30,52,60,.12);
+  backdrop-filter: blur(12px);
+}
+.energy-map-canvas > .forecast-legend > div { display: flex; justify-content: space-between; gap: 8px; }
+.energy-map-canvas > .forecast-legend strong { font-size: 9px; }
+.energy-map-canvas > .forecast-legend span,
+.energy-map-canvas > .forecast-legend small { color: #678089; font-size: 8px; }
+.energy-map-canvas > .forecast-legend > i { display: block; height: 8px; border-radius: 4px; }
+
+.energy-region-analysis { display: grid; gap: 14px; padding: 6px; }
+.energy-region-analysis__kicker { color: #0f766e; font-size: 9px; font-weight: 800; letter-spacing: .12em; }
+.energy-region-analysis h2 { margin: 0; color: var(--text-primary); font-size: 22px; letter-spacing: -.025em; }
+.energy-region-analysis > p { margin: -6px 0 0; color: var(--text-secondary); font-size: 11px; line-height: 1.5; }
+.energy-region-analysis__facts { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.energy-region-analysis__facts div { display: grid; gap: 3px; padding: 10px; border: 1px solid var(--border-color); border-radius: 9px; background: color-mix(in srgb, var(--surface) 82%, transparent); }
+.energy-region-analysis__facts span { color: var(--text-secondary); font-size: 9px; }
+.energy-region-analysis__facts strong { color: var(--text-primary); font-size: 17px; font-variant-numeric: tabular-nums; }
+.energy-region-analysis__tools { display: grid; gap: 7px; }
+.energy-region-analysis__tools button {
+  display: grid;
+  gap: 2px;
+  min-height: 50px;
+  padding: 9px 11px;
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+.energy-region-analysis__tools button:hover { border-color: rgba(15,118,110,.38); background: rgba(15,118,110,.06); }
+.energy-region-analysis__tools button strong { font-size: 11px; }
+.energy-region-analysis__tools button span { color: var(--text-secondary); font-size: 9px; }
+.energy-region-analysis__forecast { display: grid; gap: 3px; padding: 11px; border-left: 3px solid #0f766e; border-radius: 5px 9px 9px 5px; background: rgba(15,118,110,.07); }
+.energy-region-analysis__forecast span,
+.energy-region-analysis__forecast small { color: var(--text-secondary); font-size: 9px; }
+.energy-region-analysis__forecast strong { color: var(--text-primary); font-size: 11px; }
+.energy-region-analysis__close { justify-self: start; border: 0; background: transparent; color: #0f766e; font-size: 10px; cursor: pointer; }
+
+.weather-fire-observation { border: 0 !important; background: transparent !important; }
+.weather-fire-observation span {
+  display: block;
+  width: 14px;
+  height: 18px;
+  border: 1px solid #fff7ed;
+  border-radius: 10px 10px 10px 3px;
+  background: linear-gradient(145deg, #facc15, #ea580c 58%, #991b1b);
+  box-shadow: 0 0 0 3px rgba(153,27,27,.14), 0 4px 10px rgba(69,10,10,.35);
+  transform: rotate(45deg);
+}
+
+:root[data-theme="dark"] .energy-map-canvas > .forecast-timeline,
+:root[data-theme="dark"] .energy-map-canvas > .forecast-legend {
+  border-color: rgba(148,163,184,.2);
+  background: rgba(10, 25, 34, .9);
+  color: #e2e8f0;
+}
+:root[data-theme="dark"] .energy-map-canvas > .forecast-timeline button { border-color: rgba(148,163,184,.24); background: #122630; color: #d9e5e8; }
+:root[data-theme="light"] .map-weather-tools { border-color: rgba(51,78,88,.14); background: rgba(224,234,235,.32); }
+:root[data-theme="light"] .map-weather-tools > header > div strong,
+:root[data-theme="light"] .map-weather-tools .forecast-controls__head strong,
+:root[data-theme="light"] .map-weather-tools .forecast-controls__facts b { color: #24454f; }
+:root[data-theme="light"] .map-weather-tools__themes button,
+:root[data-theme="light"] .map-weather-tools__layers > button { color: #365760; }
+:root[data-theme="light"] .map-weather-tools__themes button.active { color: #173943; }
+:root[data-theme="light"] .map-weather-tools .forecast-controls select { border-color: rgba(51,78,88,.18); background: #f8fbfb; color: #294852; }
+
+@media (max-width: 1100px) {
+  .energy-map-canvas > .forecast-timeline { left: 20px; }
+}
+@media (max-width: 620px) {
+  .map-weather-tools__themes { grid-template-columns: 1fr; }
+  .map-weather-tools__themes button:last-child { grid-column: auto; }
+  .energy-map-canvas > .forecast-timeline { right: 12px; bottom: 12px; left: 12px; grid-template-columns: auto 1fr; }
+  .energy-map-canvas > .forecast-timeline time { grid-column: 1 / -1; text-align: right; }
+  .energy-map-canvas > .forecast-legend { top: 106px; right: 12px; width: 180px; }
+}

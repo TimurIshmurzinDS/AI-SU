@@ -14,6 +14,8 @@ x-app-environment: &app-environment
   AI_SU_SNAPSHOT_ROOT: /snapshot
   KZ_BASIN_BOUNDARIES_PATH: /snapshot/gis/basin_boundaries.geojson
   KZ_ADMIN_BOUNDARIES_PATH: /snapshot/gis/administrative_boundaries.geojson
+  KZ_REFERENCE_HYDROGRAPHY_ROOT: /snapshot/runtime/AI-For-Energy-parser/storage/bronze/derived/hydro_kazakhstan
+  KZ_HYDROPOWER_PUBLICATION_PATH: /app/backend/resources/kazakhstan-national-hydropower.geojson
   JWT_SECRET_KEY: ${JWT_SECRET_KEY}
   CREDENTIAL_ENCRYPTION_KEY: ${CREDENTIAL_ENCRYPTION_KEY}
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}

@@ -2,10 +2,11 @@ import type { CSSProperties, ReactNode } from "react";
 
 import type { OperationalLayerGroup, OperationalLayerId } from "./operationalLayers";
 
-export function OperationalLayerRail({ groups, onToggle, children }: {
+export function OperationalLayerRail({ groups, onToggle, children, toolsOpen = false }: {
   groups: OperationalLayerGroup[];
   onToggle: (layerId: OperationalLayerId, enabled: boolean) => void;
   children?: ReactNode;
+  toolsOpen?: boolean;
 }) {
   const enabledCount = groups.flatMap((group) => group.layers).filter((layer) => layer.enabled).length;
 
@@ -50,7 +51,7 @@ export function OperationalLayerRail({ groups, onToggle, children }: {
         ))}
       </div>
       {children && (
-        <details className="operational-layer-rail__tools">
+        <details className="operational-layer-rail__tools" open={toolsOpen || undefined}>
           <summary><span>Источники и параметры</span><small>WMS · спутник · прогноз</small></summary>
           <div className="operational-layer-rail__modules">{children}</div>
         </details>

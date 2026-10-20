@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,7 @@ def feature(
     basin="IRTYSH",
     canonical_entity_ids=None,
     feature_type="RIVER_REACH",
+    discharge=None,
 ):
     return {
         "reference_feature_id": reference_id,
@@ -29,6 +31,7 @@ def feature(
         "source_checksum": "a" * 64,
         "source_version": "v1.0",
         "identity_status": "RESOLVED" if canonical_entity_ids else "UNRESOLVED",
+        "source_properties": {"DIS_AV_CMS": discharge} if discharge is not None else {},
     }
 
 
@@ -65,6 +68,73 @@ def test_map_features_filters_bbox_category_basin_and_limit(monkeypatch):
     assert result["features"][0]["id"] == "reach-200"
     assert result["features"][0]["properties"]["geometry_semantics"] == "REFERENCE_FEATURE"
     assert result["metadata"]["query"]["bbox"] == [79.0, 49.0, 84.0, 51.0]
+
+
+def test_national_overview_prioritizes_major_rivers_across_full_view(monkeypatch):
+    rows = [
+        feature("reach-local", [[80, 50], [81, 50]], discharge=0.02),
+        feature("reach-major", [[60, 48], [72, 49]], basin="ISHIM", discharge=240.0),
+    ]
+    monkeypatch.setattr(hydro_service, "_reference_feature_rows", lambda: rows)
+
+    result = hydro_service.map_features(
+        bbox=(46, 40, 88, 56),
+        zoom=4,
+        categories={"river_reach"},
+        basin_id=None,
+        region_id=None,
+        limit=1,
+    )
+
+    assert result["features"][0]["id"] == "reach-major"
+    assert result["features"][0]["properties"]["hydrology"]["discharge_m3_s"] == 240.0
+    assert result["metadata"]["selection_strategy"] == "HYDROLOGIC_IMPORTANCE"
+
+
+def test_national_file_loader_assigns_every_source_feature_to_official_basin(tmp_path, monkeypatch):
+    source_root = tmp_path / "hydro_kazakhstan"
+    source_root.mkdir()
+    rivers = source_root / "asset-rivers_kazakhstan_subset.geojson"
+    rivers.write_text(json.dumps({
+        "type": "FeatureCollection",
+        "features": [{
+            "type": "Feature",
+            "properties": {
+                "HYRIV_ID": 101,
+                "NEXT_DOWN": 0,
+                "DIS_AV_CMS": 12.5,
+                "LENGTH_KM": 22.0,
+            },
+            "geometry": {"type": "LineString", "coordinates": [[70, 50], [71, 50]]},
+        }],
+    }), encoding="utf-8")
+    rivers.with_suffix(".json").write_text(json.dumps({
+        "source_asset_id": "asset-rivers",
+        "source_name": "HydroRIVERS",
+        "source_sha256": "a" * 64,
+        "dataset_version": "v1.0",
+        "feature_count": 1,
+    }), encoding="utf-8")
+    monkeypatch.setenv("KZ_REFERENCE_HYDROGRAPHY_ROOT", str(source_root))
+    monkeypatch.setattr(
+        hydro_service,
+        "_official_basin_features",
+        lambda: ({
+            "type": "Feature",
+            "properties": {"basin_id": "ISHIM"},
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [[[69, 49], [72, 49], [72, 51], [69, 51], [69, 49]]],
+            },
+        },),
+    )
+
+    rows = hydro_service._load_national_reference_rows()
+
+    assert len(rows) == 1
+    assert rows[0]["basin_ids"] == ["ISHIM"]
+    assert rows[0]["source_feature_id"] == "101"
+    assert rows[0]["source_properties"]["DIS_AV_CMS"] == 12.5
 
 
 @pytest.mark.parametrize(

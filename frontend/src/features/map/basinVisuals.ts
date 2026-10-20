@@ -51,9 +51,9 @@ export function basinVisual(id: string, selected: boolean): BasinVisual {
       shortLabel: "Нет данных",
       color: "#64748b",
       fillColor: "#64748b",
-      fillOpacity: selected ? 0.22 : 0.13,
+      fillOpacity: selected ? 0.3 : 0.2,
       opacity: 0.88,
-      weight: selected ? 3.5 : 1.5,
+      weight: selected ? 4 : 2,
       selected,
       known: false,
     };
@@ -64,9 +64,9 @@ export function basinVisual(id: string, selected: boolean): BasinVisual {
     shortLabel: definition.shortLabel,
     color: definition.color,
     fillColor: definition.color,
-    fillOpacity: selected ? 0.3 : 0.15,
+    fillOpacity: selected ? 0.36 : 0.22,
     opacity: selected ? 1 : 0.9,
-    weight: selected ? 4 : 1.7,
+    weight: selected ? 4.4 : 2.2,
     selected,
     known: true,
   };

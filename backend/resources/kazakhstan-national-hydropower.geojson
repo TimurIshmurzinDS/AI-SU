@@ -1,0 +1,1618 @@
+{
+  "type": "FeatureCollection",
+  "metadata": {
+    "title": "Kazakhstan national hydropower source publication",
+    "country_code": "KZ",
+    "review_status": "SOURCE_PUBLISHED",
+    "geometry_role": "SOURCE_REPORTED_LOCATION",
+    "crs": "EPSG:4326",
+    "feature_count": 45,
+    "source_record_count": 54,
+    "unresolved_record_count": 9,
+    "basin_count": 5,
+    "basin_ids": [
+      "ARAL_SYRDARYA",
+      "BALKHASH_ALAKOL",
+      "IRTYSH",
+      "ISHIM",
+      "SHU_TALAS"
+    ],
+    "basin_boundary_count": 8,
+    "basin_boundary_checksum": "0e3aa472930577860c2e8d1d7f3ad81ded5c2b7320a7205960eaeecaad0ff9c3",
+    "generated_at": "2026-10-20T13:23:55.310317+00:00",
+    "scope_note": "All Kazakhstan records found in the two supplied source snapshots are retained. Only records with one unambiguous source coordinate are published as map points."
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:4",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          77.49509167,
+          43.27763889
+        ]
+      },
+      "properties": {
+        "name": "ГЭС при ТОО «Казэлектро энергия» [строка реестра 4]",
+        "aliases": [
+          "ТОО «Казэлектро энергия»"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-4",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=4",
+        "source_row": 4,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "registry_hpp_without_explicit_name",
+        "capacity_mw": 4.95,
+        "hydropower_type": "Деривационная",
+        "commissioning_year": 2008.0,
+        "organization": "ТОО «Казэлектро энергия»",
+        "bin": "160340007396",
+        "region": "Almaty Region",
+        "district": "Енбекшиказахский",
+        "basin_id": "BALKHASH_ALAKOL",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:5",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          77.49849167,
+          43.31251667
+        ]
+      },
+      "properties": {
+        "name": "ГЭС при ТОО «Энергия Әлемі» [строка реестра 5]",
+        "aliases": [
+          "ТОО «Энергия Әлемі»"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-5",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=5",
+        "source_row": 5,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "registry_hpp_without_explicit_name",
+        "capacity_mw": 0.98,
+        "hydropower_type": "Деривационная",
+        "commissioning_year": 2013.0,
+        "organization": "ТОО «Энергия Әлемі»",
+        "bin": "090640002925",
+        "region": "Almaty Region",
+        "district": "Енбекшиказахский",
+        "basin_id": "BALKHASH_ALAKOL",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:6",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          78.735989,
+          44.872152
+        ]
+      },
+      "properties": {
+        "name": "ГЭС при ТОО «Каскад КГЭС» [строка реестра 6]",
+        "aliases": [
+          "ТОО «Каскад КГЭС» (10,08 МВт, 4,4 МВт, 4,2 МВт, 3,1 МВт)"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-6",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=6",
+        "source_row": 6,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "registry_hpp_without_explicit_name",
+        "capacity_mw": 10.08,
+        "hydropower_type": "Плотинная",
+        "commissioning_year": 1953.0,
+        "organization": "ТОО «Каскад КГЭС» (10,08 МВт, 4,4 МВт, 4,2 МВт, 3,1 МВт)",
+        "bin": "080840014210",
+        "region": "Jetisu Region",
+        "district": "Ескельдинский",
+        "basin_id": "BALKHASH_ALAKOL",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:7",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          78.715655,
+          44.880909
+        ]
+      },
+      "properties": {
+        "name": "Каратальская ГЭС-2",
+        "aliases": [
+          "ТОО «Каскад КГЭС» (10,08 МВт, 4,4 МВт, 4,2 МВт, 3,1 МВт)"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-7",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=7",
+        "source_row": 7,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "explicit_contact_label",
+        "capacity_mw": 4.4,
+        "hydropower_type": "Плотинная",
+        "commissioning_year": 2008.0,
+        "organization": "ТОО «Каскад КГЭС» (10,08 МВт, 4,4 МВт, 4,2 МВт, 3,1 МВт)",
+        "bin": "080840014210",
+        "region": "Jetisu Region",
+        "district": "Ескельдинский",
+        "basin_id": "BALKHASH_ALAKOL",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:8",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          78.735989,
+          44.872152
+        ]
+      },
+      "properties": {
+        "name": "Каратальская ГЭС-3",
+        "aliases": [
+          "ТОО «Каскад КГЭС» (10,08 МВт, 4,4 МВт, 4,2 МВт, 3,1 МВт)"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-8",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=8",
+        "source_row": 8,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "explicit_contact_label",
+        "capacity_mw": 4.2,
+        "hydropower_type": "Плотинная",
+        "commissioning_year": 2009.0,
+        "organization": "ТОО «Каскад КГЭС» (10,08 МВт, 4,4 МВт, 4,2 МВт, 3,1 МВт)",
+        "bin": "080840014210",
+        "region": "Jetisu Region",
+        "district": "Ескельдинский",
+        "basin_id": "BALKHASH_ALAKOL",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:9",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          78.698869,
+          44.888572
+        ]
+      },
+      "properties": {
+        "name": "Каратальская ГЭС-4",
+        "aliases": [
+          "ТОО «Каскад КГЭС» (10,08 МВт, 4,4 МВт, 4,2 МВт, 3,1 МВт)"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-9",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=9",
+        "source_row": 9,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "explicit_contact_label",
+        "capacity_mw": 3.1,
+        "hydropower_type": "Плотинная",
+        "commissioning_year": 2010.0,
+        "organization": "ТОО «Каскад КГЭС» (10,08 МВт, 4,4 МВт, 4,2 МВт, 3,1 МВт)",
+        "bin": "080840014210",
+        "region": "Jetisu Region",
+        "district": "Ескельдинский",
+        "basin_id": "BALKHASH_ALAKOL",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:10",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          80.9895,
+          45.78
+        ]
+      },
+      "properties": {
+        "name": "ГЭС при ТОО «Sun Volt» [строка реестра 10]",
+        "aliases": [
+          "ТОО «Sun Volt» (бвыш. ТОО «Кайнар-АКБ») - (Койлыкская ГЭС-3 (Антоновская), Бибаканская ГЭС-4 (Успеновская))"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-10",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=10",
+        "source_row": 10,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "multi_hpp_organization_needs_disambiguation",
+        "capacity_mw": 1.6,
+        "hydropower_type": "Деривационная",
+        "commissioning_year": 1960.0,
+        "organization": "ТОО «Sun Volt» (бвыш. ТОО «Кайнар-АКБ») - (Койлыкская ГЭС-3 (Антоновская), Бибаканская ГЭС-4 (Успеновская))",
+        "bin": "250240003606",
+        "region": "Jetisu Region",
+        "district": "Саркандский",
+        "basin_id": "BALKHASH_ALAKOL",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:11",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          80.29661111,
+          45.6945
+        ]
+      },
+      "properties": {
+        "name": "ГЭС при ТОО «Sun Volt» [строка реестра 11]",
+        "aliases": [
+          "ТОО «Sun Volt» (бвыш. ТОО «Кайнар-АКБ») - (Койлыкская ГЭС-3 (Антоновская), Бибаканская ГЭС-4 (Успеновская))"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-11",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=11",
+        "source_row": 11,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "multi_hpp_organization_needs_disambiguation",
+        "capacity_mw": 1.9,
+        "hydropower_type": "Деривационная",
+        "commissioning_year": 1962.0,
+        "organization": "ТОО «Sun Volt» (бвыш. ТОО «Кайнар-АКБ») - (Койлыкская ГЭС-3 (Антоновская), Бибаканская ГЭС-4 (Успеновская))",
+        "bin": "250240003606",
+        "region": "Jetisu Region",
+        "district": "Саркандский",
+        "basin_id": "BALKHASH_ALAKOL",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:12",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          79.92666667,
+          45.37027778
+        ]
+      },
+      "properties": {
+        "name": "ГЭС-2",
+        "aliases": [
+          "ТОО «Фирма Тамерлан» ГЭС-2"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-12",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=12",
+        "source_row": 12,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "explicit_hpp_annotation",
+        "capacity_mw": 1.9,
+        "hydropower_type": "Деривационная",
+        "commissioning_year": 1954.0,
+        "organization": "ТОО «Фирма Тамерлан» ГЭС-2",
+        "bin": "960940001732",
+        "region": "Jetisu Region",
+        "district": "г. Сарканд",
+        "basin_id": "BALKHASH_ALAKOL",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:15",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          80.306361,
+          45.692972
+        ]
+      },
+      "properties": {
+        "name": "ГЭС Лепсы",
+        "aliases": [
+          "ТОО «ГЭС Лепсы»"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-15",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=15",
+        "source_row": 15,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "explicit_organization_label",
+        "capacity_mw": 16.99,
+        "hydropower_type": "Плотинная",
+        "commissioning_year": 2016.0,
+        "organization": "ТОО «ГЭС Лепсы»",
+        "bin": "130940012051",
+        "region": "Jetisu Region",
+        "district": "Саркандский",
+        "basin_id": "BALKHASH_ALAKOL",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:16",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          80.19481111,
+          45.35299444
+        ]
+      },
+      "properties": {
+        "name": "ГЭС при ТОО «BaskanPOWER» [строка реестра 16]",
+        "aliases": [
+          "ТОО «BaskanPOWER»"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-16",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=16",
+        "source_row": 16,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "registry_hpp_without_explicit_name",
+        "capacity_mw": 4.2,
+        "hydropower_type": "Плотинная",
+        "commissioning_year": 2015.0,
+        "organization": "ТОО «BaskanPOWER»",
+        "bin": "130140018120",
+        "region": "Jetisu Region",
+        "district": "Саркандский",
+        "basin_id": "BALKHASH_ALAKOL",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:21",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          77.62934167,
+          43.3255825
+        ]
+      },
+      "properties": {
+        "name": "ГЭС при ТОО «EC Energy Qazaqstan» [строка реестра 21]",
+        "aliases": [
+          "ТОО «EC Energy Qazaqstan (ранее ТОО «Завод электрокабель»)"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-21",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=21",
+        "source_row": 21,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "registry_hpp_without_explicit_name",
+        "capacity_mw": 1.4,
+        "hydropower_type": "Деривационная",
+        "commissioning_year": 2017.0,
+        "organization": "ТОО «EC Energy Qazaqstan (ранее ТОО «Завод электрокабель»)",
+        "bin": "020440002816",
+        "region": "Almaty Region",
+        "district": "Енбекшиказахский",
+        "basin_id": "BALKHASH_ALAKOL",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:22",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          77.04225,
+          43.16153
+        ]
+      },
+      "properties": {
+        "name": "ГЭС при ТОО «Алматы инжиниринг» [строка реестра 22]",
+        "aliases": [
+          "ТОО «Алматы инжиниринг»"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-22",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=22",
+        "source_row": 22,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "registry_hpp_without_explicit_name",
+        "capacity_mw": 3.2,
+        "hydropower_type": "Деривационная",
+        "commissioning_year": 1960.0,
+        "organization": "ТОО «Алматы инжиниринг»",
+        "bin": "180340015995",
+        "region": "Almaty Region",
+        "district": "Талгарский",
+        "basin_id": "BALKHASH_ALAKOL",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:25",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          83.526227,
+          50.305549
+        ]
+      },
+      "properties": {
+        "name": "ГЭС при ТОО Компания «ЛКГЭС» [строка реестра 25]",
+        "aliases": [
+          "ТОО Компания «ЛКГЭС»"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-25",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=25",
+        "source_row": 25,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "registry_hpp_without_explicit_name",
+        "capacity_mw": 5.625,
+        "hydropower_type": "Плотинно-деривационная",
+        "commissioning_year": 1928.0,
+        "organization": "ТОО Компания «ЛКГЭС»",
+        "bin": "060240006422",
+        "region": "East Kazakhstan Region",
+        "district": "г.Риддер",
+        "basin_id": "IRTYSH",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:26",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          83.468731,
+          50.345682
+        ]
+      },
+      "properties": {
+        "name": "Тишинская ГЭС",
+        "aliases": [
+          "ТОО Компания «ЛКГЭС»"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-26",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=26",
+        "source_row": 26,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "explicit_contact_label",
+        "capacity_mw": 6.15,
+        "hydropower_type": "Плотинно-деривационная",
+        "commissioning_year": 1949.0,
+        "organization": "ТОО Компания «ЛКГЭС»",
+        "bin": "060240006422",
+        "region": "East Kazakhstan Region",
+        "district": "г.Риддер",
+        "basin_id": "IRTYSH",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:27",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          83.325528,
+          50.262664
+        ]
+      },
+      "properties": {
+        "name": "Ульбинская ГЭС",
+        "aliases": [
+          "ТОО Компания «ЛКГЭС»"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-27",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=27",
+        "source_row": 27,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "explicit_contact_label",
+        "capacity_mw": 27.6,
+        "hydropower_type": "Плотинно-деривационная",
+        "commissioning_year": 1937.0,
+        "organization": "ТОО Компания «ЛКГЭС»",
+        "bin": "060240006422",
+        "region": "East Kazakhstan Region",
+        "district": "г.Риддер",
+        "basin_id": "IRTYSH",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:29",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          69.135,
+          41.42397222
+        ]
+      },
+      "properties": {
+        "name": "ГЭС при ТОО «Келесгидрострой» [строка реестра 29]",
+        "aliases": [
+          "ТОО «Келесгидрострой»"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-29",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=29",
+        "source_row": 29,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "registry_hpp_without_explicit_name",
+        "capacity_mw": 1.2,
+        "hydropower_type": "Деривационная",
+        "commissioning_year": 2001.0,
+        "organization": "ТОО «Келесгидрострой»",
+        "bin": "981240002860",
+        "region": "Turkistan Region",
+        "district": "Зайсанский",
+        "basin_id": "ARAL_SYRDARYA",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:32",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          69.84758041,
+          42.40372688
+        ]
+      },
+      "properties": {
+        "name": "ГЭС при ТОО «Аксу-Энерго» [строка реестра 32]",
+        "aliases": [
+          "ТОО «Аксу-Энерго»"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-32",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=32",
+        "source_row": 32,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "registry_hpp_without_explicit_name",
+        "capacity_mw": 2.5,
+        "hydropower_type": "Деривационная",
+        "commissioning_year": 2014.0,
+        "organization": "ТОО «Аксу-Энерго»",
+        "bin": "010740008329",
+        "region": "Turkistan Region",
+        "district": "Сайрамский",
+        "basin_id": "ARAL_SYRDARYA",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:36",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          73.22799,
+          42.77684
+        ]
+      },
+      "properties": {
+        "name": "ГЭС при ТОО «Гидроэнергетическая компания» [строка реестра 36]",
+        "aliases": [
+          "ТОО «Гидроэнергетическая компания»"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-36",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=36",
+        "source_row": 36,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "registry_hpp_without_explicit_name",
+        "capacity_mw": 0.55,
+        "hydropower_type": "Деривационная",
+        "commissioning_year": 1956.0,
+        "organization": "ТОО «Гидроэнергетическая компания»",
+        "bin": "060540008458",
+        "region": "Jambyl Region",
+        "district": "Меркенский",
+        "basin_id": "SHU_TALAS",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:37",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          73.22235,
+          42.72696
+        ]
+      },
+      "properties": {
+        "name": "ГЭС при ТОО «Гидроэнергетическая компания» [строка реестра 37]",
+        "aliases": [
+          "ТОО «Гидроэнергетическая компания»"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-37",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=37",
+        "source_row": 37,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "registry_hpp_without_explicit_name",
+        "capacity_mw": 1.2,
+        "hydropower_type": "Деривационная",
+        "commissioning_year": 1965.0,
+        "organization": "ТОО «Гидроэнергетическая компания»",
+        "bin": "060540008458",
+        "region": "Jambyl Region",
+        "district": "Меркенский",
+        "basin_id": "SHU_TALAS",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:40",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          73.87806,
+          43.388225
+        ]
+      },
+      "properties": {
+        "name": "ГЭС при ТОО «A&T-Энерго» [строка реестра 40]",
+        "aliases": [
+          "ТОО «A&T-Энерго»"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-40",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=40",
+        "source_row": 40,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "registry_hpp_without_explicit_name",
+        "capacity_mw": 9.2,
+        "hydropower_type": "Деривационная",
+        "commissioning_year": 2013.0,
+        "organization": "ТОО «A&T-Энерго»",
+        "bin": "060140019242",
+        "region": "Jambyl Region",
+        "district": "Shu District",
+        "basin_id": "SHU_TALAS",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:41",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          72.8993722,
+          42.803905
+        ]
+      },
+      "properties": {
+        "name": "Жамбылские ГЭС",
+        "aliases": [
+          "ТОО «Жамбылские ГЭС»"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-41",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=41",
+        "source_row": 41,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "explicit_organization_label",
+        "capacity_mw": 2.23,
+        "hydropower_type": "Деривационная",
+        "commissioning_year": 2013.0,
+        "organization": "ТОО «Жамбылские ГЭС»",
+        "bin": "110440000165",
+        "region": "Jambyl Region",
+        "district": "Т.Рыскулова",
+        "basin_id": "SHU_TALAS",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:45",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          67.4317589,
+          53.8724561
+        ]
+      },
+      "properties": {
+        "name": "ГЭС при Северо-Казахстанский филиал РГП «Казводхоз» [строка реестра 45]",
+        "aliases": [
+          "Северо-Казахстанский филиал РГП «Казводхоз»"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-45",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=45",
+        "source_row": 45,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "registry_hpp_without_explicit_name",
+        "capacity_mw": 2.46,
+        "hydropower_type": "Деривационная",
+        "commissioning_year": 2004.0,
+        "organization": "Северо-Казахстанский филиал РГП «Казводхоз»",
+        "bin": "110841008983",
+        "region": "North Kazakhstan Region",
+        "district": "Шал-Акына",
+        "basin_id": "ISHIM",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:51",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          78.7951,
+          44.87
+        ]
+      },
+      "properties": {
+        "name": "Коринская ГЭС",
+        "aliases": [
+          "ТОО «Коринская ГЭС\""
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-51",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=51",
+        "source_row": 51,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "explicit_organization_label_quote_normalized",
+        "capacity_mw": 28.555,
+        "hydropower_type": "Плотинная",
+        "commissioning_year": 2017.0,
+        "organization": "ТОО «Коринская ГЭС\"",
+        "bin": "150140004352",
+        "region": "Jetisu Region",
+        "district": "г. Текели",
+        "basin_id": "BALKHASH_ALAKOL",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:52",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          69.4537656,
+          41.6877744
+        ]
+      },
+      "properties": {
+        "name": "ГЭС при ТОО «Salem Consulting» [строка реестра 52]",
+        "aliases": [
+          "ТОО «Salem Consulting»"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-52",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=52",
+        "source_row": 52,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "registry_hpp_without_explicit_name",
+        "capacity_mw": 0.975,
+        "hydropower_type": "Приплотинная",
+        "commissioning_year": 2017.0,
+        "organization": "ТОО «Salem Consulting»",
+        "bin": "150240005225",
+        "region": "Turkistan Region",
+        "district": "Казыгуртский",
+        "basin_id": "ARAL_SYRDARYA",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:68",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          70.154511,
+          42.2248277
+        ]
+      },
+      "properties": {
+        "name": "ГЭС при ТОО «Ак-су Куат» [строка реестра 68]",
+        "aliases": [
+          "ТОО «Ак-су Куат» МГЭС «Кенес-1»"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-68",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=68",
+        "source_row": 68,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "registry_hpp_without_explicit_name",
+        "capacity_mw": 2.5,
+        "hydropower_type": "Деривационная",
+        "commissioning_year": 2019.0,
+        "organization": "ТОО «Ак-су Куат» МГЭС «Кенес-1»",
+        "bin": "140640008629",
+        "region": "Turkistan Region",
+        "district": "Толебийский",
+        "basin_id": "ARAL_SYRDARYA",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:69",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.908124,
+          43.203712
+        ]
+      },
+      "properties": {
+        "name": "ГЭС-Энерго Алматы",
+        "aliases": [
+          "ТОО «ГЭС-Энерго Алматы» DEF ГЭС"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-69",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=69",
+        "source_row": 69,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "explicit_organization_label_quote_normalized",
+        "capacity_mw": 0.43,
+        "hydropower_type": "Деривационная",
+        "commissioning_year": 2019.0,
+        "organization": "ТОО «ГЭС-Энерго Алматы» DEF ГЭС",
+        "bin": "201040000658",
+        "region": "Almaty City",
+        "district": "Г. АЛМАТЫ",
+        "basin_id": "BALKHASH_ALAKOL",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:70",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          77.48743611,
+          43.26376944
+        ]
+      },
+      "properties": {
+        "name": "ГЭС при ТОО «Гидро-Пауэр» [строка реестра 70]",
+        "aliases": [
+          "ТОО «Гидро-Пауэр»"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-70",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=70",
+        "source_row": 70,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "registry_hpp_without_explicit_name",
+        "capacity_mw": 4.95,
+        "hydropower_type": "Деривационная",
+        "commissioning_year": 2019.0,
+        "organization": "ТОО «Гидро-Пауэр»",
+        "bin": "051040003937",
+        "region": "Almaty Region",
+        "district": "Енбекшиказахский",
+        "basin_id": "BALKHASH_ALAKOL",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:96",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          69.135,
+          41.42397222
+        ]
+      },
+      "properties": {
+        "name": "ГЭС при ТОО «КЕЛЕСГИДРОСТРОЙ» [строка реестра 96]",
+        "aliases": [
+          "ТОО «КЕЛЕСГИДРОСТРОЙ»"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-96",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=96",
+        "source_row": 96,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "registry_hpp_without_explicit_name",
+        "capacity_mw": 4.5,
+        "hydropower_type": "Приплотинная",
+        "commissioning_year": 2020.0,
+        "organization": "ТОО «КЕЛЕСГИДРОСТРОЙ»",
+        "bin": "981240002860",
+        "region": "Turkistan Region",
+        "district": "Сарысуский",
+        "basin_id": "ARAL_SYRDARYA",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:103",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          78.814194,
+          44.8654
+        ]
+      },
+      "properties": {
+        "name": "ГЭС при ТОО «Каскад Каратальских ГЭС» [строка реестра 103]",
+        "aliases": [
+          "ТОО «Каскад Каратальских ГЭС»"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-103",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=103",
+        "source_row": 103,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "registry_hpp_without_explicit_name",
+        "capacity_mw": 25.8,
+        "hydropower_type": "Плотинная",
+        "commissioning_year": 2021.0,
+        "organization": "ТОО «Каскад Каратальских ГЭС»",
+        "bin": "080840014210",
+        "region": "Jetisu Region",
+        "district": "Ескельдинский",
+        "basin_id": "BALKHASH_ALAKOL",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:107",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          84.05059826,
+          49.94982002
+        ]
+      },
+      "properties": {
+        "name": "ГЭС при ТОО «Тургусун 1» [строка реестра 107]",
+        "aliases": [
+          "ТОО «Тургусун 1»"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-107",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=107",
+        "source_row": 107,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "registry_hpp_without_explicit_name",
+        "capacity_mw": 24.9,
+        "hydropower_type": "Плотинная",
+        "commissioning_year": 2021.0,
+        "organization": "ТОО «Тургусун 1»",
+        "bin": "120740005077",
+        "region": "East Kazakhstan Region",
+        "district": "Алтайский",
+        "basin_id": "IRTYSH",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:133",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          69.470724,
+          41.644274
+        ]
+      },
+      "properties": {
+        "name": "ГЭС при ПК «СПК Ынтымак» [строка реестра 133]",
+        "aliases": [
+          "ПК «СПК Ынтымак»"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-133",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=133",
+        "source_row": 133,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "registry_hpp_without_explicit_name",
+        "capacity_mw": 1.5,
+        "hydropower_type": "Деривационная",
+        "commissioning_year": 2023.0,
+        "organization": "ПК «СПК Ынтымак»",
+        "bin": "160940015309",
+        "region": "Turkistan Region",
+        "district": "Казыгуртский",
+        "basin_id": "ARAL_SYRDARYA",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:134",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          79.89085556,
+          42.77987222
+        ]
+      },
+      "properties": {
+        "name": "ГЭС при ТОО «Конаев и компания» [строка реестра 134]",
+        "aliases": [
+          "ТОО «Конаев и компания» возле села Какпак"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-134",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=134",
+        "source_row": 134,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "registry_hpp_without_explicit_name",
+        "capacity_mw": 2.2,
+        "hydropower_type": "Деривационная",
+        "commissioning_year": 2023.0,
+        "organization": "ТОО «Конаев и компания» возле села Какпак",
+        "bin": "960240001549",
+        "region": "Almaty Region",
+        "district": "Райымбекский",
+        "basin_id": "BALKHASH_ALAKOL",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:registry:150",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          77.213722,
+          43.269778
+        ]
+      },
+      "properties": {
+        "name": "ГЭС при ТОО «Бастау энерго» [строка реестра 150]",
+        "aliases": [
+          "ТОО «Бастау энерго»"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Kazakhstan renewable-energy hydropower registry",
+        "source_url": "operator-supplied national renewable-energy registry export",
+        "source_record_id": "kz-renewable-registry-hydro:row-150",
+        "source_checksum": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+        "source_locator": "ВИЭ+!row=150",
+        "source_row": 150,
+        "coordinate_quality": "source_parsed",
+        "name_quality": "registry_hpp_without_explicit_name",
+        "capacity_mw": 0.4,
+        "hydropower_type": "Деривационная",
+        "commissioning_year": 2023.0,
+        "organization": "ТОО «Бастау энерго»",
+        "bin": "080940017586",
+        "region": "Almaty City",
+        "district": "Г. АЛМАТЫ",
+        "basin_id": "BALKHASH_ALAKOL",
+        "record_status": "SOURCE_REGISTRY_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:gem:G100000602353",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          83.3481,
+          49.6608
+        ]
+      },
+      "properties": {
+        "name": "Bukhtarma hydroelectric plant",
+        "aliases": [
+          "Бұқтырма су электр станциясы (СЭС)",
+          "BUKHTARMASKAYA"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Global Energy Monitor Global Hydropower Tracker",
+        "source_url": "https://globalenergymonitor.org/projects/global-hydropower-tracker/",
+        "source_record_id": "gem-hydropower:G100000602353",
+        "source_checksum": "c85f443a6cdc0b0dfa6c7aa3871926cba296ead13ba9a94db2c9a3bcd07f86c5",
+        "source_locator": "https://www.gem.wiki/Bukhtarma_hydroelectric_plant",
+        "gem_location_id": "L100000602324",
+        "gem_unit_id": "G100000602353",
+        "coordinate_quality": "exact",
+        "capacity_mw": 675.0,
+        "status": "operating",
+        "commissioning_year": 1968.0,
+        "hydropower_type": "conventional storage",
+        "river": "Irtysh River",
+        "operator": "Bukhtarma Hydroelectric Plant",
+        "owner": "Samruk-Energo JSC [100%]",
+        "region": "East Kazakhstan Region",
+        "district": "Altai District",
+        "basin_id": "IRTYSH",
+        "record_status": "SOURCE_TRACKER_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:gem:G100000602354",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          77.0978,
+          43.9222
+        ]
+      },
+      "properties": {
+        "name": "Kapshagay hydroelectric plant",
+        "aliases": [
+          "Қапшағай су элеткр станциясы",
+          "KAPCHAGAY"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Global Energy Monitor Global Hydropower Tracker",
+        "source_url": "https://globalenergymonitor.org/projects/global-hydropower-tracker/",
+        "source_record_id": "gem-hydropower:G100000602354",
+        "source_checksum": "c85f443a6cdc0b0dfa6c7aa3871926cba296ead13ba9a94db2c9a3bcd07f86c5",
+        "source_locator": "https://www.gem.wiki/Kapshagay_hydroelectric_plant",
+        "gem_location_id": "L100000602325",
+        "gem_unit_id": "G100000602354",
+        "coordinate_quality": "exact",
+        "capacity_mw": 364.0,
+        "status": "operating",
+        "commissioning_year": 1970.0,
+        "hydropower_type": "conventional storage",
+        "river": "Ili River",
+        "operator": "JSC Almaty Electric Stations",
+        "owner": "Samruk-Energo JSC [100%]",
+        "region": "Almaty Region",
+        "district": "Qonaev",
+        "basin_id": "BALKHASH_ALAKOL",
+        "record_status": "SOURCE_TRACKER_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:gem:G100000602355",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.9918,
+          44.0962
+        ]
+      },
+      "properties": {
+        "name": "Kerbulak hydroelectric plant",
+        "aliases": [
+          "Кербұлақ су электр станциясы (СЭС)",
+          "Кербулакская ГЭС"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Global Energy Monitor Global Hydropower Tracker",
+        "source_url": "https://globalenergymonitor.org/projects/global-hydropower-tracker/",
+        "source_record_id": "gem-hydropower:G100000602355",
+        "source_checksum": "c85f443a6cdc0b0dfa6c7aa3871926cba296ead13ba9a94db2c9a3bcd07f86c5",
+        "source_locator": "https://www.gem.wiki/Kerbulak_hydroelectric_plant",
+        "gem_location_id": "L100000602326",
+        "gem_unit_id": "G100000602355",
+        "coordinate_quality": "approximate",
+        "capacity_mw": 50.0,
+        "status": "announced",
+        "commissioning_year": 2026.0,
+        "hydropower_type": "conventional storage",
+        "river": "Ili River",
+        "operator": "JSC Almaty Electric Stations",
+        "owner": "Samruk-Energo JSC [100%]",
+        "region": "Almaty oblast",
+        "basin_id": "BALKHASH_ALAKOL",
+        "record_status": "SOURCE_TRACKER_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:gem:G100000602356",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          78.7801,
+          43.1022
+        ]
+      },
+      "properties": {
+        "name": "Moynak hydroelectric plant",
+        "aliases": [
+          "Мойнақ су электр станциясы (СЭС)",
+          "MOYNAK"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Global Energy Monitor Global Hydropower Tracker",
+        "source_url": "https://globalenergymonitor.org/projects/global-hydropower-tracker/",
+        "source_record_id": "gem-hydropower:G100000602356",
+        "source_checksum": "c85f443a6cdc0b0dfa6c7aa3871926cba296ead13ba9a94db2c9a3bcd07f86c5",
+        "source_locator": "https://www.gem.wiki/Moynak_hydroelectric_plant",
+        "gem_location_id": "L100000602327",
+        "gem_unit_id": "G100000602356",
+        "coordinate_quality": "exact",
+        "capacity_mw": 300.0,
+        "status": "operating",
+        "commissioning_year": 2011.0,
+        "hydropower_type": "conventional storage",
+        "river": "Sharyn River",
+        "operator": "Moynak HPP",
+        "owner": "Samruk-Energo JSC [100%]",
+        "region": "Almaty Region",
+        "district": "Kegen District",
+        "basin_id": "BALKHASH_ALAKOL",
+        "record_status": "SOURCE_TRACKER_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:gem:G100000602357",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          82.7181,
+          49.9006
+        ]
+      },
+      "properties": {
+        "name": "Oskemen hydroelectric plant",
+        "aliases": [
+          "Өскемен су электр станциясы (СЭС)",
+          "UST-KAMENOGORSK HPP"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Global Energy Monitor Global Hydropower Tracker",
+        "source_url": "https://globalenergymonitor.org/projects/global-hydropower-tracker/",
+        "source_record_id": "gem-hydropower:G100000602357",
+        "source_checksum": "c85f443a6cdc0b0dfa6c7aa3871926cba296ead13ba9a94db2c9a3bcd07f86c5",
+        "source_locator": "https://www.gem.wiki/Oskemen_hydroelectric_plant",
+        "gem_location_id": "L100000602328",
+        "gem_unit_id": "G100000602357",
+        "coordinate_quality": "exact",
+        "capacity_mw": 331.0,
+        "status": "operating",
+        "commissioning_year": 1952.0,
+        "hydropower_type": "conventional storage",
+        "river": "Irtysh River",
+        "operator": "AES Oslemen Hydroelectric Plant",
+        "owner": "Samruk-Energo JSC [100%]",
+        "region": "East Kazakhstan Region",
+        "basin_id": "IRTYSH",
+        "record_status": "SOURCE_TRACKER_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:gem:G100001052014",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          80.8077,
+          50.3553
+        ]
+      },
+      "properties": {
+        "name": "Semipalatinsk hydroelectric plant",
+        "entity_type": "hydropower_plant",
+        "source_name": "Global Energy Monitor Global Hydropower Tracker",
+        "source_url": "https://globalenergymonitor.org/projects/global-hydropower-tracker/",
+        "source_record_id": "gem-hydropower:G100001052014",
+        "source_checksum": "c85f443a6cdc0b0dfa6c7aa3871926cba296ead13ba9a94db2c9a3bcd07f86c5",
+        "source_locator": "https://www.gem.wiki/Semipalatinsk_hydroelectric_plant",
+        "gem_location_id": "L100001046105",
+        "gem_unit_id": "G100001052014",
+        "coordinate_quality": "approximate",
+        "capacity_mw": 300.0,
+        "status": "pre-construction",
+        "commissioning_year": 2030.0,
+        "hydropower_type": "conventional storage",
+        "river": "Irtysh River",
+        "owner": "Samruk-Energo JSC",
+        "region": "Abay Region",
+        "basin_id": "IRTYSH",
+        "record_status": "SOURCE_TRACKER_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:gem:G100000602358",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          67.9667,
+          41.2489
+        ]
+      },
+      "properties": {
+        "name": "Shardara hydroelectric plant",
+        "aliases": [
+          "Шардара су электр станциясы (СЭС)",
+          "SHARDARINSKYA"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Global Energy Monitor Global Hydropower Tracker",
+        "source_url": "https://globalenergymonitor.org/projects/global-hydropower-tracker/",
+        "source_record_id": "gem-hydropower:G100000602358",
+        "source_checksum": "c85f443a6cdc0b0dfa6c7aa3871926cba296ead13ba9a94db2c9a3bcd07f86c5",
+        "source_locator": "https://www.gem.wiki/Shardara_hydroelectric_plant",
+        "gem_location_id": "L100000602329",
+        "gem_unit_id": "G100000602358",
+        "coordinate_quality": "exact",
+        "capacity_mw": 126.0,
+        "status": "operating",
+        "commissioning_year": 1967.0,
+        "hydropower_type": "run-of-river",
+        "river": "Syrdarya River",
+        "operator": "Shardara Hydroelectric Plant",
+        "owner": "Samruk-Energo JSC [100%]",
+        "region": "Turkistan Region",
+        "district": "Şardara District",
+        "basin_id": "ARAL_SYRDARYA",
+        "record_status": "SOURCE_TRACKER_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:gem:G100001090354",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          78.2938,
+          43.617
+        ]
+      },
+      "properties": {
+        "name": "Shelek hydroelectric plant",
+        "aliases": [
+          "Shelek-29"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Global Energy Monitor Global Hydropower Tracker",
+        "source_url": "https://globalenergymonitor.org/projects/global-hydropower-tracker/",
+        "source_record_id": "gem-hydropower:G100001090354",
+        "source_checksum": "c85f443a6cdc0b0dfa6c7aa3871926cba296ead13ba9a94db2c9a3bcd07f86c5",
+        "source_locator": "https://www.gem.wiki/Shelek_hydroelectric_plant",
+        "gem_location_id": "L100001080443",
+        "gem_unit_id": "G100001090354",
+        "coordinate_quality": "approximate",
+        "capacity_mw": 70.0,
+        "status": "announced",
+        "commissioning_year": 2028.0,
+        "hydropower_type": "unknown",
+        "river": "Shelek River",
+        "owner": "Samruk-Energo JSC",
+        "region": "Almaty Region",
+        "district": "Enbekshikazakh District",
+        "basin_id": "BALKHASH_ALAKOL",
+        "record_status": "SOURCE_TRACKER_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:gem:G100000602359",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          81.0675,
+          50.3989
+        ]
+      },
+      "properties": {
+        "name": "Shulbi hydroelectric plant",
+        "aliases": [
+          "Шүлбі су электр станциясы (СЭС)",
+          "SHULBINSKAYA"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Global Energy Monitor Global Hydropower Tracker",
+        "source_url": "https://globalenergymonitor.org/projects/global-hydropower-tracker/",
+        "source_record_id": "gem-hydropower:G100000602359",
+        "source_checksum": "c85f443a6cdc0b0dfa6c7aa3871926cba296ead13ba9a94db2c9a3bcd07f86c5",
+        "source_locator": "https://www.gem.wiki/Shulbi_hydroelectric_plant",
+        "gem_location_id": "L100000602330",
+        "gem_unit_id": "G100000602359",
+        "coordinate_quality": "exact",
+        "capacity_mw": 702.0,
+        "status": "operating",
+        "commissioning_year": 1987.0,
+        "hydropower_type": "conventional storage",
+        "river": "Irtysh River",
+        "operator": "AES Shulbinsk Hydroelectric Plant",
+        "owner": "Samruk-Energo JSC [100%]",
+        "region": "Abay Region",
+        "district": "Borodulikha District",
+        "basin_id": "IRTYSH",
+        "record_status": "SOURCE_TRACKER_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:gem:G100001052016",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          81.0707,
+          50.3979
+        ]
+      },
+      "properties": {
+        "name": "Shulbi Stage 2 hydroelectric plant",
+        "aliases": [
+          "Shulbinsk II"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Global Energy Monitor Global Hydropower Tracker",
+        "source_url": "https://globalenergymonitor.org/projects/global-hydropower-tracker/",
+        "source_record_id": "gem-hydropower:G100001052016",
+        "source_checksum": "c85f443a6cdc0b0dfa6c7aa3871926cba296ead13ba9a94db2c9a3bcd07f86c5",
+        "source_locator": "https://www.gem.wiki/Shulbi_Stage_2_hydroelectric_plant",
+        "gem_location_id": "L100001046107",
+        "gem_unit_id": "G100001052016",
+        "coordinate_quality": "approximate",
+        "capacity_mw": 348.0,
+        "status": "pre-construction",
+        "hydropower_type": "unknown",
+        "river": "Irtysh River",
+        "region": "Abay Region",
+        "basin_id": "IRTYSH",
+        "record_status": "SOURCE_TRACKER_LISTING"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kz-hpp:gem:G100001090355",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          84.0201,
+          49.7711
+        ]
+      },
+      "properties": {
+        "name": "Turgusun II hydroelectric plant",
+        "aliases": [
+          "Turgusunskaya HPP"
+        ],
+        "entity_type": "hydropower_plant",
+        "source_name": "Global Energy Monitor Global Hydropower Tracker",
+        "source_url": "https://globalenergymonitor.org/projects/global-hydropower-tracker/",
+        "source_record_id": "gem-hydropower:G100001090355",
+        "source_checksum": "c85f443a6cdc0b0dfa6c7aa3871926cba296ead13ba9a94db2c9a3bcd07f86c5",
+        "source_locator": "https://www.gem.wiki/Turgusun_II_hydroelectric_plant",
+        "gem_location_id": "L100001080444",
+        "gem_unit_id": "G100001090355",
+        "coordinate_quality": "approximate",
+        "capacity_mw": 44.0,
+        "status": "announced",
+        "commissioning_year": 2029.0,
+        "hydropower_type": "unknown",
+        "river": "Turgusun River",
+        "owner": "Region of East Kazakhstan",
+        "region": "East Kazakhstan Region",
+        "district": "Altai District",
+        "basin_id": "IRTYSH",
+        "record_status": "SOURCE_TRACKER_LISTING"
+      }
+    }
+  ]
+}

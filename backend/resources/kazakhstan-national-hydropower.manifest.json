@@ -1,0 +1,123 @@
+{
+  "title": "Kazakhstan national hydropower source publication",
+  "country_code": "KZ",
+  "review_status": "SOURCE_PUBLISHED",
+  "geometry_role": "SOURCE_REPORTED_LOCATION",
+  "crs": "EPSG:4326",
+  "feature_count": 45,
+  "source_record_count": 54,
+  "unresolved_record_count": 9,
+  "basin_count": 5,
+  "basin_ids": [
+    "ARAL_SYRDARYA",
+    "BALKHASH_ALAKOL",
+    "IRTYSH",
+    "ISHIM",
+    "SHU_TALAS"
+  ],
+  "basin_boundary_count": 8,
+  "basin_boundary_checksum": "0e3aa472930577860c2e8d1d7f3ad81ded5c2b7320a7205960eaeecaad0ff9c3",
+  "generated_at": "2026-10-20T13:23:55.310317+00:00",
+  "scope_note": "All Kazakhstan records found in the two supplied source snapshots are retained. Only records with one unambiguous source coordinate are published as map points.",
+  "publication_path": "backend\\resources\\kazakhstan-national-hydropower.geojson",
+  "mapped_feature_count": 45,
+  "sources": [
+    {
+      "source_name": "Kazakhstan renewable-energy hydropower registry",
+      "path": "AI-For-Energy-parser\\Сводная (БИН, местоположение) (1) (1).xlsx",
+      "checksum_sha256": "4ca29d8669b5997bd4165dbd3c1a18bf1ca1c0aa9cb58bd5e1e85765e7f4c95b",
+      "record_count": 43,
+      "mapped_feature_count": 34
+    },
+    {
+      "source_name": "Global Energy Monitor Global Hydropower Tracker",
+      "path": "AI-For-Energy-parser\\storage\\bronze\\objects\\c8\\c85f443a6cdc0b0dfa6c7aa3871926cba296ead13ba9a94db2c9a3bcd07f86c5\\original.csv",
+      "checksum_sha256": "c85f443a6cdc0b0dfa6c7aa3871926cba296ead13ba9a94db2c9a3bcd07f86c5",
+      "record_count": 11,
+      "mapped_feature_count": 11
+    }
+  ],
+  "unresolved_records": [
+    {
+      "source_name": "Kazakhstan renewable-energy hydropower registry",
+      "source_record_id": "kz-renewable-registry-hydro:row-2",
+      "source_row": 2,
+      "name": "ТОО «Аксу ГЭС»",
+      "reason": "SOURCE_COORDINATES_MISSING_OR_UNPARSEABLE",
+      "coordinate_quality": "missing",
+      "raw_coordinates": ""
+    },
+    {
+      "source_name": "Kazakhstan renewable-energy hydropower registry",
+      "source_record_id": "kz-renewable-registry-hydro:row-13",
+      "source_row": 13,
+      "name": "АО «АлЭС»",
+      "reason": "SOURCE_COORDINATES_MISSING_OR_UNPARSEABLE",
+      "coordinate_quality": "missing",
+      "raw_coordinates": ""
+    },
+    {
+      "source_name": "Kazakhstan renewable-energy hydropower registry",
+      "source_record_id": "kz-renewable-registry-hydro:row-28",
+      "source_row": 28,
+      "name": "ТОО «Зайсанская ГЭС»",
+      "reason": "SOURCE_COORDINATES_MISSING_OR_UNPARSEABLE",
+      "coordinate_quality": "missing",
+      "raw_coordinates": ""
+    },
+    {
+      "source_name": "Kazakhstan renewable-energy hydropower registry",
+      "source_record_id": "kz-renewable-registry-hydro:row-30",
+      "source_row": 30,
+      "name": "ТОО «Келесгидрострой»",
+      "reason": "SOURCE_COORDINATES_MISSING_OR_UNPARSEABLE",
+      "coordinate_quality": "missing",
+      "raw_coordinates": ""
+    },
+    {
+      "source_name": "Kazakhstan renewable-energy hydropower registry",
+      "source_record_id": "kz-renewable-registry-hydro:row-38",
+      "source_row": 38,
+      "name": "ТОО «Ремкоммстрой»",
+      "reason": "SOURCE_COORDINATES_MISSING_OR_UNPARSEABLE",
+      "coordinate_quality": "unparsed",
+      "raw_coordinates": "Широта – 42.738824 Долгота - 73224241"
+    },
+    {
+      "source_name": "Kazakhstan renewable-energy hydropower registry",
+      "source_record_id": "kz-renewable-registry-hydro:row-48",
+      "source_row": 48,
+      "name": "Карагандинский филиал РГП «Казводхоз»",
+      "reason": "SOURCE_COORDINATES_MISSING_OR_UNPARSEABLE",
+      "coordinate_quality": "missing",
+      "raw_coordinates": ""
+    },
+    {
+      "source_name": "Kazakhstan renewable-energy hydropower registry",
+      "source_record_id": "kz-renewable-registry-hydro:row-152",
+      "source_row": 152,
+      "name": "ТОО «Baskan Power» (Верхне-Басканская ГЭС)",
+      "reason": "MULTIPLE_SOURCE_COORDINATES_REQUIRE_FACILITY_DISAMBIGUATION",
+      "coordinate_quality": "multi_point_source",
+      "raw_coordinates": "Широта - 45°22'31.58\" Долгота - 80°08'25.94\" Широта - 45°23'40.91\" Долгота - 80°07'32.89\""
+    },
+    {
+      "source_name": "Kazakhstan renewable-energy hydropower registry",
+      "source_record_id": "kz-renewable-registry-hydro:row-156",
+      "source_row": 156,
+      "name": "ТОО «ВЭС Толкын»",
+      "reason": "SOURCE_COORDINATES_MISSING_OR_UNPARSEABLE",
+      "coordinate_quality": "missing",
+      "raw_coordinates": ""
+    },
+    {
+      "source_name": "Kazakhstan renewable-energy hydropower registry",
+      "source_record_id": "kz-renewable-registry-hydro:row-160",
+      "source_row": 160,
+      "name": "ТОО «Коринская ГЭС-2»",
+      "reason": "SOURCE_COORDINATES_MISSING_OR_UNPARSEABLE",
+      "coordinate_quality": "missing",
+      "raw_coordinates": ""
+    }
+  ]
+}

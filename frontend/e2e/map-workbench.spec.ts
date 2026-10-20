@@ -71,6 +71,14 @@ test.beforeEach(async ({ page }) => {
     if (path === "/api/analytics/map/reference-hydrography") {
       return route.fulfill({ json: { data: emptyCollection } });
     }
+    if (path === "/api/analytics/map/features/v2") {
+      return route.fulfill({ json: { ok: true, data: {
+        ...emptyCollection, count: 0, matched_count: 0, truncated: false,
+        metadata: { query: {}, geometry_semantics: "INDIVIDUAL_REFERENCE_FEATURES",
+          source_geometry_unchanged: true, selection_strategy: "HYDROLOGIC_IMPORTANCE",
+          renderable_candidate_count: 0 },
+      } } });
+    }
     if (path === "/api/gis/qgis/status") {
       return route.fulfill({ json: { ok: true, available: false, layers: [], error: "NOT_CONFIGURED" } });
     }
@@ -200,9 +208,36 @@ test("regional boundaries are an explicit operational layer", async ({ page }) =
   await page.locator('.operational-layer-rail__groups details[data-group="boundaries"] summary').click();
   const regions = page.getByRole("checkbox", { name: "Области Казахстана" });
   await expect(regions).toBeVisible();
-  await regions.check();
+  await expect(regions).toBeChecked();
   await expect(page.locator(".ai-su-region-boundary")).toHaveCount(1);
-  await expect(page.locator('.energy-map-presets button[aria-pressed="true"]')).toHaveCount(0);
+  await page.locator(".ai-su-region-boundary").click({ force: true });
+  await expect(page.getByTestId("region-analysis")).toBeVisible();
+  await expect(page.getByTestId("region-analysis")).toContainText("KZ-ALA");
+  await page.getByTestId("region-tool-forecast").click();
+  await expect(page.getByTestId("map-preset-forecast")).toHaveAttribute("aria-pressed", "true");
+});
+
+
+test("weather route opens the unified map forecast workspace", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/weather");
+  await expect(page).toHaveURL(/\/map\?workspace=forecast$/);
+  await expect(page.locator('a[href="/weather"]')).toHaveCount(0);
+  await expect(page.getByTestId("map-preset-forecast")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("weather-toolbox")).toBeVisible();
+  await expect(page.getByTestId("weather-theme-weather")).toBeVisible();
+  await expect(page.locator(".forecast-timeline")).toBeVisible();
+});
+
+
+test("basin boundaries fall back to the portable publication when GIS API is stale", async ({ page }) => {
+  await page.route("**/api/gis/qgis/basins", (route) => route.fulfill({
+    status: 404,
+    json: { detail: "Not Found" },
+  }));
+  await page.goto("/map");
+  await expect(page.locator(".energy-map-basin-grid button")).toHaveCount(8);
+  await expect(page.getByText("The basin boundary is unavailable.", { exact: true })).toHaveCount(0);
 });
 
 
@@ -261,7 +296,7 @@ test("different points resolve to the same linked river and open operational evi
 test("forecast horizon and exact timeline change with the selected model", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/map");
-  await page.locator(".operational-layer-rail__tools > summary").click();
+  await page.getByTestId("map-preset-forecast").click();
   const forecast = page.locator(".forecast-controls");
   await expect(forecast).toContainText("+384 ч");
   await forecast.getByLabel("Модель").selectOption("icon");

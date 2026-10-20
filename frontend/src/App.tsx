@@ -23,7 +23,6 @@ const Register = lazy(() => import("./pages/Register"));
 const Reports = lazy(() => import("./pages/Reports"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const Settings = lazy(() => import("./pages/Settings"));
-const WeatherForecast = lazy(() => import("./pages/WeatherForecast"));
 
 function PageFallback() {
   return <div role="status" aria-live="polite">Loading...</div>;
@@ -49,7 +48,7 @@ export default function App() {
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/data-lake" element={<EnergyDataLake />} />
           <Route path="/map" element={<MapPage />} />
-          <Route path="/weather" element={<WeatherForecast />} />
+          <Route path="/weather" element={<Navigate to="/map?workspace=forecast" replace />} />
           <Route path="/agents" element={<Agents />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/analytics" element={<Analytics />} />

@@ -7,7 +7,6 @@ import {
   Settings,
   Workflow,
   MapPinned,
-  CloudSun,
 } from "lucide-react";
 
 import {
@@ -46,11 +45,6 @@ export default function AppLayout() {
       name: t("nav.map"),
       path: "/map",
       icon: MapPinned,
-    },
-    {
-      name: t("nav.weather"),
-      path: "/weather",
-      icon: CloudSun,
     },
     {
       name: t("nav.agents"),

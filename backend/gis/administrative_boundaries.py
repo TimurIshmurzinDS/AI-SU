@@ -39,11 +39,14 @@ def _read_publication(path_value: str, _mtime_ns: int, _size: int) -> dict[str, 
     if payload.get("type") != "FeatureCollection":
         raise BoundaryPublicationError("Administrative boundaries must be a FeatureCollection")
     metadata = dict(payload.get("metadata") or {})
-    if metadata.get("review_status") != "VALIDATED":
-        raise BoundaryPublicationError("Administrative boundary publication must be VALIDATED")
+    if metadata.get("review_status") not in {"VALIDATED", "SOURCE_PUBLISHED"}:
+        raise BoundaryPublicationError("Administrative boundary publication is not publishable")
     if metadata.get("crs") != "EPSG:4326":
         raise BoundaryPublicationError("Administrative boundary publication must use EPSG:4326")
-    if metadata.get("geometry_role") != "OFFICIAL_ADMINISTRATIVE_BOUNDARY":
+    if metadata.get("geometry_role") not in {
+        "OFFICIAL_ADMINISTRATIVE_BOUNDARY",
+        "CARTOGRAPHIC_ADMINISTRATIVE_BOUNDARY",
+    }:
         raise BoundaryPublicationError("Administrative geometry role is invalid")
     required = ("source_asset_id", "source_checksum", "source_url", "source_version")
     if any(not str(metadata.get(key) or "").strip() for key in required):

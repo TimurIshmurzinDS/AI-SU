@@ -85,6 +85,9 @@ def main() -> None:
         asset_root / "AI-For-Energy-parser" / "storage" / "bronze" / "derived" / "hydro_wave1": (
             SNAPSHOT / "runtime" / "AI-For-Energy-parser" / "storage" / "bronze" / "derived" / "hydro_wave1"
         ),
+        asset_root / "AI-For-Energy-parser" / "storage" / "bronze" / "derived" / "hydro_kazakhstan": (
+            SNAPSHOT / "runtime" / "AI-For-Energy-parser" / "storage" / "bronze" / "derived" / "hydro_kazakhstan"
+        ),
     }
     for source, target in runtime_sources.items():
         if not source.is_dir():
@@ -141,6 +144,12 @@ def main() -> None:
         "graphdb_license_in_private_bundle": graphdb_license_source.is_file(),
         "runtime_data_tree": "runtime/",
         "national_basin_boundaries": "gis/basin_boundaries.geojson",
+        "national_reference_hydrography": (
+            "runtime/AI-For-Energy-parser/storage/bronze/derived/hydro_kazakhstan"
+        ),
+        "national_hydropower_publication": (
+            "application image: backend/resources/kazakhstan-national-hydropower.geojson"
+        ),
         "container_launchers": ["up.ps1", "up.sh"],
     }
     snapshot["files"] = {

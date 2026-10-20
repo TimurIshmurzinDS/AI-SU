@@ -279,7 +279,7 @@ def register_forecast_commands(app: typer.Typer) -> None:
         from src.orchestration.forecast_sync import run_forecast_sync_plan
 
         result = run_forecast_sync_plan(
-            tuple(model) or ("gfs", "aifs"),
+            tuple(model) or ("gfs", "ifs", "aifs", "icon"),
             profile,
             apply=apply,
         )

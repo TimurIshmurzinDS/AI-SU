@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import math
+import os
 import threading
 import time
 from datetime import date, datetime
+from functools import lru_cache
+from pathlib import Path
 from typing import Any, Iterable
 
 from pyproj import CRS, Transformer
@@ -14,12 +18,13 @@ from shapely.ops import transform
 from shapely.strtree import STRtree
 from sqlalchemy import text
 
+from backend.gis import basin_boundaries
 from .service import engine as service_engine
 
 
 KAZAKHSTAN_BOUNDS = (46.0, 40.0, 88.0, 56.0)
 MAX_MAP_FEATURES = 5_000
-MAX_INDEX_FEATURES = 50_000
+MAX_INDEX_FEATURES = 100_000
 INDEX_TTL_SECONDS = 120.0
 _ALLOWED_CATEGORIES = {
     "river_reach",
@@ -35,6 +40,135 @@ _SPATIAL_INDEX_CACHE: dict[str, Any] = {
     "rows": (),
 }
 _REFERENCE_LOCK = threading.Lock()
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_NATIONAL_HYDROGRAPHY_ROOT = (
+    PROJECT_ROOT
+    / "AI-For-Energy-parser"
+    / "storage"
+    / "bronze"
+    / "derived"
+    / "hydro_kazakhstan"
+)
+
+
+def _official_basin_features() -> tuple[dict[str, Any], ...]:
+    publication = basin_boundaries.basin_boundaries_feature_collection()
+    return tuple(publication.get("features") or ())
+
+
+def _national_hydrography_root() -> Path:
+    configured = os.getenv("KZ_REFERENCE_HYDROGRAPHY_ROOT", "").strip()
+    return Path(configured) if configured else DEFAULT_NATIONAL_HYDROGRAPHY_ROOT
+
+
+def _national_signature(root: Path) -> tuple[tuple[str, int, int], ...]:
+    signature = []
+    for path in sorted(root.glob("*_kazakhstan_subset.geojson")):
+        manifest = path.with_suffix(".json")
+        if not manifest.is_file():
+            continue
+        path_stat = path.stat()
+        manifest_stat = manifest.stat()
+        signature.extend((
+            (path.name, path_stat.st_mtime_ns, path_stat.st_size),
+            (manifest.name, manifest_stat.st_mtime_ns, manifest_stat.st_size),
+        ))
+    return tuple(signature)
+
+
+def _source_feature_id(properties: dict[str, Any]) -> str:
+    for key in ("HYRIV_ID", "Hylak_id", "HYLAK_ID", "HYBAS_ID", "source_feature_id"):
+        value = properties.get(key)
+        if value not in (None, ""):
+            return str(value)
+    return ""
+
+
+def _feature_kind(source_name: str, properties: dict[str, Any]) -> str | None:
+    if source_name == "HydroRIVERS":
+        return "river_reach"
+    if source_name == "HydroLAKES":
+        return "reservoir_polygon" if int(properties.get("Lake_type") or 1) == 2 else "lake_polygon"
+    return None
+
+
+def _feature_name(source_name: str, properties: dict[str, Any]) -> str | None:
+    if source_name == "HydroLAKES":
+        value = str(properties.get("Lake_name") or "").strip()
+        return value if value and value != "-999" else None
+    return None
+
+
+@lru_cache(maxsize=4)
+def _read_national_reference_rows(
+    root_value: str,
+    _signature: tuple[tuple[str, int, int], ...],
+) -> tuple[dict[str, Any], ...]:
+    root = Path(root_value)
+    basin_features = _official_basin_features()
+    basin_geometries = [
+        (
+            str((feature.get("properties") or {}).get("basin_id") or "").upper(),
+            shape(feature.get("geometry")),
+        )
+        for feature in basin_features
+    ]
+    rows: list[dict[str, Any]] = []
+    for path in sorted(root.glob("*_kazakhstan_subset.geojson")):
+        manifest_path = path.with_suffix(".json")
+        if not manifest_path.is_file():
+            continue
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            source_name = str(manifest.get("source_name") or "")
+            if source_name not in {"HydroRIVERS", "HydroLAKES"}:
+                continue
+            collection = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        for feature in collection.get("features") or ():
+            properties = dict(feature.get("properties") or {})
+            source_id = _source_feature_id(properties)
+            feature_type = _feature_kind(source_name, properties)
+            if not source_id or not feature_type:
+                continue
+            try:
+                geometry = shape(feature.get("geometry"))
+            except (TypeError, ValueError):
+                continue
+            if geometry.is_empty or not geometry.is_valid:
+                continue
+            basin_ids = sorted(
+                basin_id
+                for basin_id, basin_geometry in basin_geometries
+                if basin_id and geometry.intersects(basin_geometry)
+            )
+            rows.append({
+                "reference_feature_id": f"national:{source_name.casefold()}:{source_id}",
+                "source_feature_id": source_id,
+                "feature_type": feature_type,
+                "feature_name": _feature_name(source_name, properties),
+                "geometry_json": feature.get("geometry"),
+                "geometry_crs": "EPSG:4326",
+                "publication_id": "kazakhstan-national-reference-hydrography",
+                "source_asset_id": str(manifest.get("source_asset_id") or ""),
+                "source_checksum": str(manifest.get("source_sha256") or ""),
+                "source_version": str(manifest.get("dataset_version") or ""),
+                "valid_from": None,
+                "valid_to": None,
+                "identity_status": "UNRESOLVED",
+                "basin_ids": basin_ids,
+                "canonical_entity_ids": [],
+                "source_properties": properties,
+            })
+    return tuple(rows)
+
+
+def _load_national_reference_rows() -> tuple[dict[str, Any], ...]:
+    root = _national_hydrography_root()
+    if not root.is_dir():
+        return ()
+    return _read_national_reference_rows(str(root.resolve()), _national_signature(root))
 
 
 def _json_value(value: Any) -> Any:
@@ -58,19 +192,44 @@ def _query_all(sql: str, params: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _load_reference_feature_rows() -> tuple[dict[str, Any], ...]:
-    rows = _query_all(
-        """
-        SELECT reference_feature_id, source_feature_id, feature_type,
-               feature_name, geometry_json, geometry_crs, publication_id,
-               source_asset_id, source_checksum, source_version,
-               valid_from, valid_to, identity_status,
-               basin_ids, canonical_entity_ids
-        FROM vw_kz_reference_hydrography
-        ORDER BY reference_feature_id
-        LIMIT :limit
-        """,
-        {"limit": MAX_INDEX_FEATURES},
-    )
+    try:
+        database_rows = _query_all(
+            """
+            SELECT reference_feature_id, source_feature_id, feature_type,
+                   feature_name, geometry_json, geometry_crs, publication_id,
+                   source_asset_id, source_checksum, source_version,
+                   valid_from, valid_to, identity_status,
+                   basin_ids, canonical_entity_ids
+            FROM vw_kz_reference_hydrography
+            ORDER BY reference_feature_id
+            LIMIT :limit
+            """,
+            {"limit": MAX_INDEX_FEATURES},
+        )
+    except Exception:
+        database_rows = []
+    national_rows = list(_load_national_reference_rows())
+    if national_rows:
+        database_identity = {
+            (str(row.get("source_asset_id") or ""), str(row.get("source_feature_id") or "")): row
+            for row in database_rows
+        }
+        rows = []
+        for row in national_rows:
+            linked = database_identity.get((
+                str(row.get("source_asset_id") or ""),
+                str(row.get("source_feature_id") or ""),
+            ))
+            if linked:
+                row = {
+                    **row,
+                    "feature_name": linked.get("feature_name") or row.get("feature_name"),
+                    "canonical_entity_ids": list(linked.get("canonical_entity_ids") or []),
+                    "identity_status": linked.get("identity_status") or row.get("identity_status"),
+                }
+            rows.append(row)
+    else:
+        rows = database_rows
     normalized: list[dict[str, Any]] = []
     for row in rows:
         geometry = row.get("geometry_json")
@@ -221,8 +380,56 @@ def _map_feature(row: dict[str, Any]) -> dict[str, Any]:
             "source_asset_id": row.get("source_asset_id"),
             "source_checksum": row.get("source_checksum"),
             "source_version": row.get("source_version"),
+            "hydrology": _hydrology_properties(row),
         },
     }
+
+
+def _hydrology_properties(row: dict[str, Any]) -> dict[str, Any]:
+    source = dict(row.get("source_properties") or {})
+    fields = {
+        "DIS_AV_CMS": "discharge_m3_s",
+        "LENGTH_KM": "reach_length_km",
+        "UPLAND_SKM": "upstream_area_km2",
+        "CATCH_SKM": "local_catchment_area_km2",
+        "ORD_STRA": "strahler_order",
+        "ORD_FLOW": "flow_order",
+        "NEXT_DOWN": "downstream_source_feature_id",
+        "Lake_area": "surface_area_km2",
+        "Vol_total": "volume_million_m3",
+        "Depth_avg": "average_depth_m",
+        "Dis_avg": "average_discharge_m3_s",
+        "Elevation": "elevation_m",
+        "Lake_type": "lake_type_code",
+    }
+    return {
+        target: source[key]
+        for key, target in fields.items()
+        if source.get(key) not in (None, "", -999, -999.0)
+    }
+
+
+def _importance(row: dict[str, Any]) -> float:
+    source = dict(row.get("source_properties") or {})
+    if _feature_type(row) == "river_reach":
+        return float(source.get("DIS_AV_CMS") or 0.0)
+    return float(source.get("Lake_area") or 0.0)
+
+
+def _overview_candidates(rows: list[dict[str, Any]], zoom: int) -> list[dict[str, Any]]:
+    if zoom >= 7:
+        return rows
+    river_threshold = {4: 2.0, 5: 0.5, 6: 0.1}.get(zoom, 0.0)
+    selected = [
+        row
+        for row in rows
+        if (
+            _feature_type(row) != "river_reach"
+            or not row.get("source_properties")
+            or _importance(row) >= river_threshold
+        )
+    ]
+    return selected or rows
 
 
 def map_features(
@@ -261,8 +468,9 @@ def map_features(
             continue
         matches.append(row)
 
-    matches.sort(key=lambda row: str(row["reference_feature_id"]))
-    selected = matches[: int(limit)]
+    renderable = _overview_candidates(matches, int(zoom))
+    renderable.sort(key=lambda row: (-_importance(row), str(row["reference_feature_id"])))
+    selected = renderable[: int(limit)]
     return {
         "type": "FeatureCollection",
         "features": [_map_feature(row) for row in selected],
@@ -280,6 +488,8 @@ def map_features(
             },
             "geometry_semantics": "INDIVIDUAL_REFERENCE_FEATURES",
             "source_geometry_unchanged": True,
+            "selection_strategy": "HYDROLOGIC_IMPORTANCE" if int(zoom) < 7 else "VIEWPORT_STABLE_ID",
+            "renderable_candidate_count": len(renderable),
         },
     }
 
@@ -356,6 +566,7 @@ def river_at_point(
         "source_feature_id": str(row.get("source_feature_id") or ""),
         "feature_name": row.get("feature_name"),
         "basin_ids": list(row.get("basin_ids") or []),
+        "hydrology": _hydrology_properties(row),
         "canonical_entity_id": canonical_entity_id,
         "canonical_entity_candidates": canonical_ids,
         "distance_m": round(distance, 3),

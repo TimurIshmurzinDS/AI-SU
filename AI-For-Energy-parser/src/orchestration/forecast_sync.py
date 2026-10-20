@@ -1,4 +1,4 @@
-"""Bounded, model-aware orchestration for official GFS and AIFS products."""
+"""Bounded, model-aware orchestration for official global forecast products."""
 
 from __future__ import annotations
 
@@ -14,36 +14,40 @@ from pathlib import Path
 from typing import Callable
 
 
-SUPPORTED_MODELS = ("gfs", "aifs")
+SUPPORTED_MODELS = ("gfs", "ifs", "aifs", "icon")
+
+_FULL_VARIABLES = (
+    "wind_10m", "precipitation_rate", "precipitation_accumulation",
+    "air_temperature_2m", "soil_temperature", "cloud_total",
+    "mean_sea_level_pressure", "relative_humidity", "snow_depth",
+)
+_AIFS_VARIABLES = (
+    "wind_10m", "precipitation_accumulation", "air_temperature_2m",
+    "cloud_total", "mean_sea_level_pressure", "relative_humidity",
+    "snow_depth", "cape",
+)
+_QUICK_VARIABLES = (
+    "wind_10m", "precipitation_accumulation", "air_temperature_2m",
+)
 
 _PROFILES = {
     "quick": {
-        "gfs": (72, ("wind_10m", "precipitation_accumulation", "air_temperature_2m")),
-        "aifs": (72, ("wind_10m", "precipitation_accumulation", "air_temperature_2m")),
+        "gfs": (72, _QUICK_VARIABLES),
+        "ifs": (72, _QUICK_VARIABLES),
+        "aifs": (72, _QUICK_VARIABLES),
+        "icon": (72, _QUICK_VARIABLES),
     },
     "operational": {
-        "gfs": (168, (
-            "wind_10m", "precipitation_rate", "precipitation_accumulation",
-            "air_temperature_2m", "cloud_total", "mean_sea_level_pressure",
-            "relative_humidity", "snow_depth", "cape",
-        )),
-        "aifs": (240, (
-            "wind_10m", "precipitation_accumulation", "air_temperature_2m",
-            "cloud_total", "mean_sea_level_pressure", "relative_humidity",
-            "snow_depth", "cape",
-        )),
+        "gfs": (168, _FULL_VARIABLES),
+        "ifs": (240, _FULL_VARIABLES),
+        "aifs": (240, _AIFS_VARIABLES),
+        "icon": (120, _FULL_VARIABLES),
     },
     "extended": {
-        "gfs": (384, (
-            "wind_10m", "precipitation_rate", "precipitation_accumulation",
-            "air_temperature_2m", "cloud_total", "mean_sea_level_pressure",
-            "relative_humidity", "snow_depth", "cape",
-        )),
-        "aifs": (360, (
-            "wind_10m", "precipitation_accumulation", "air_temperature_2m",
-            "cloud_total", "mean_sea_level_pressure", "relative_humidity",
-            "snow_depth", "cape",
-        )),
+        "gfs": (384, _FULL_VARIABLES),
+        "ifs": (360, _FULL_VARIABLES),
+        "aifs": (360, _AIFS_VARIABLES),
+        "icon": (180, _FULL_VARIABLES),
     },
 }
 
@@ -149,8 +153,8 @@ def run_forecast_sync_plan(
     )
     runner = executor or _execute
     for stage in build_forecast_sync_plan(models, profile, apply=apply):
-        # Provider failures are isolated: a delayed GFS cycle must not suppress
-        # an available AIFS cycle, and vice versa.
+        # Provider failures are isolated: one delayed provider cycle must not
+        # suppress the other independently available global models.
         result.stages.append(runner(stage))
     result.success = sum(stage.status == "SUCCESS" for stage in result.stages)
     result.failed = sum(stage.status == "FAILED" for stage in result.stages)

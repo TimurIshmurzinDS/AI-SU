@@ -27,3 +27,5 @@ def test_kazakhstan_map_mask_is_valid_and_covers_the_world_outside_country():
     assert country.bounds[0] < 47 and country.bounds[2] > 87
     assert country.bounds[1] < 41 and country.bounds[3] > 55
     assert country.intersection(outside).area < 1e-9
+    polygons = list(country.geoms) if country.geom_type == "MultiPolygon" else [country]
+    assert sum(len(polygon.interiors) for polygon in polygons) == 0

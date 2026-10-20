@@ -28,8 +28,35 @@ DEFAULT_BASIN_BOUNDARY = (
     WORKSPACE_ROOT / "qgis" / "data" / "generated" / "basin_boundary.geojson"
 )
 DEFAULT_COUNTRY_BOUNDARY = (
-    WORKSPACE_ROOT / "qgis" / "data" / "generated" / "kazakhstan_boundary.geojson"
+    WORKSPACE_ROOT / "frontend" / "public" / "data" / "kazakhstan-map-mask.geojson"
 )
+
+
+def _country_boundary(payload: dict) -> tuple[object, str]:
+    """Select the Kazakhstan polygon from either an admin file or display mask."""
+
+    features = list(payload.get("features") or [])
+    selected = [
+        feature
+        for feature in features
+        if (
+            (feature.get("properties") or {}).get("role") == "KAZAKHSTAN_BOUNDARY"
+            or (
+                (feature.get("properties") or {}).get("boundary_level") == "country"
+                and (feature.get("properties") or {}).get("country_code") == "KZ"
+            )
+        )
+    ]
+    selection = "KAZAKHSTAN_BOUNDARY"
+    if not selected and len(features) == 1:
+        selected = features
+        selection = "SINGLE_BOUNDARY_FEATURE"
+    if not selected:
+        raise ValueError("Kazakhstan country feature is missing from boundary publication")
+    boundary = unary_union([shape(feature["geometry"]) for feature in selected])
+    if boundary.is_empty or not boundary.is_valid:
+        raise ValueError("Validated Kazakhstan boundary is empty or invalid")
+    return boundary, selection
 
 
 def source_layer(asset) -> tuple[str, str, int | None]:
@@ -177,12 +204,7 @@ def extract_country_subset(
         raise FileNotFoundError(archive_path)
 
     boundary_document = json.loads(Path(boundary_path).read_text(encoding="utf-8"))
-    boundary = unary_union([
-        shape(feature["geometry"])
-        for feature in boundary_document.get("features", [])
-    ])
-    if boundary.is_empty or not boundary.is_valid:
-        raise ValueError("Validated Kazakhstan boundary is empty or invalid")
+    boundary, boundary_selection = _country_boundary(boundary_document)
 
     vsi_path = "/vsizip/" + archive_path.as_posix() + "/" + layer
     frame = pyogrio.read_dataframe(vsi_path, bbox=boundary.bounds)
@@ -226,6 +248,7 @@ def extract_country_subset(
         "geometry_validation": "shapely.make_valid_then_clip",
         "repaired_source_geometries": repaired_source_geometries,
         "boundary_source": str(Path(boundary_path)),
+        "boundary_selection": boundary_selection,
         "boundary_crs_filter": "EPSG:4326",
         "artifact_path": str(target.resolve()),
         "artifact_bytes": target.stat().st_size,

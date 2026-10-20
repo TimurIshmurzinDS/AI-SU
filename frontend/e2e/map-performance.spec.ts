@@ -52,6 +52,15 @@ async function mockMap(page: Page, options: { degraded?: boolean; large?: boolea
     if (path === "/api/analytics/map/reference-hydrography") {
       return route.fulfill({ json: { type: "FeatureCollection", features: [] } });
     }
+    if (path === "/api/analytics/map/features/v2") {
+      return route.fulfill({ json: { ok: true, data: {
+        type: "FeatureCollection", features: [], count: 0, matched_count: 0,
+        truncated: false, metadata: { query: {},
+          geometry_semantics: "INDIVIDUAL_REFERENCE_FEATURES",
+          source_geometry_unchanged: true, selection_strategy: "HYDROLOGIC_IMPORTANCE",
+          renderable_candidate_count: 0 },
+      } } });
+    }
     if (path === "/api/gis/qgis/status") return route.fulfill({ json: { ok: true, available: false, layers: [], error: "NOT_CONFIGURED" } });
     if (path === "/api/gis/qgis/basins") return route.fulfill({ json: {
       type: "FeatureCollection",
@@ -59,6 +68,9 @@ async function mockMap(page: Page, options: { degraded?: boolean; large?: boolea
         type: "Feature", id: basinId, properties: { basin_id: basinId, name: basinId },
         geometry: { type: "Polygon", coordinates: [[[48 + index * 4, 43], [51 + index * 4, 43], [51 + index * 4, 48], [48 + index * 4, 48], [48 + index * 4, 43]]] },
       })),
+    } });
+    if (path === "/api/gis/qgis/regions") return route.fulfill({ json: {
+      type: "FeatureCollection", features: [],
     } });
     if (path === "/api/gis/qgis/basin-boundary") return route.fulfill({ json: { type: "FeatureCollection", features: [] } });
     if (path === "/api/eo/products") return route.fulfill({ json: { schema_version: 1, title: "Satellite products", items: [], total: 0, read_only: true } });
@@ -128,6 +140,7 @@ test("reduced motion refuses timeline animation", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await mockMap(page);
   await page.goto("/map");
+  await page.getByTestId("map-preset-forecast").click();
   const play = page.getByRole("button", { name: "Запустить прогноз" });
   await expect(play).toBeVisible();
   await play.click();
