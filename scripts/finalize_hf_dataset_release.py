@@ -33,6 +33,10 @@ def main() -> None:
         "--asset-root", type=Path, default=ROOT,
         help="Repository containing private/generated runtime assets (defaults to source root)",
     )
+    parser.add_argument(
+        "--source-bundle", type=Path,
+        help="Optional source ZIP from the exact release revision",
+    )
     args = parser.parse_args()
     OUT = args.package.resolve()
     SNAPSHOT = OUT / "deployment_snapshot"
@@ -113,7 +117,11 @@ def main() -> None:
         graphdb_license_target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(graphdb_license_source, graphdb_license_target)
 
-    source_bundle = asset_root / "transfer" / "AI-For-Energy-source.zip"
+    source_bundle = (
+        args.source_bundle.resolve()
+        if args.source_bundle
+        else asset_root / "transfer" / "AI-For-Energy-source.zip"
+    )
     if source_bundle.is_file():
         shutil.copy2(source_bundle, OUT / source_bundle.name)
 
