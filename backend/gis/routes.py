@@ -7,6 +7,14 @@ from fastapi import APIRouter, HTTPException, Request, Response
 
 from . import qgis_service
 from .basin_boundary import basin_boundary_feature_collection
+from .basin_boundaries import (
+    BoundaryPublicationError,
+    basin_boundaries_feature_collection,
+)
+from .administrative_boundaries import (
+    kazakhstan_boundary_feature_collection,
+    region_boundaries_feature_collection,
+)
 
 
 router = APIRouter(prefix="/api/gis/qgis", tags=["GIS / QGIS"])
@@ -19,6 +27,37 @@ def basin_boundary() -> dict:
         return basin_boundary_feature_collection()
     except (OSError, ValueError):
         raise HTTPException(status_code=503, detail="Basin boundary is unavailable.") from None
+
+
+def _published_boundary(function, detail: str) -> dict:
+    try:
+        return function()
+    except (BoundaryPublicationError, OSError, ValueError):
+        raise HTTPException(status_code=503, detail=detail) from None
+
+
+@router.get("/basins")
+def basins() -> dict:
+    return _published_boundary(
+        basin_boundaries_feature_collection,
+        "Validated basin boundaries are unavailable.",
+    )
+
+
+@router.get("/regions")
+def regions() -> dict:
+    return _published_boundary(
+        region_boundaries_feature_collection,
+        "Validated regional boundaries are unavailable.",
+    )
+
+
+@router.get("/kazakhstan-boundary")
+def kazakhstan_boundary() -> dict:
+    return _published_boundary(
+        kazakhstan_boundary_feature_collection,
+        "Validated Kazakhstan boundary is unavailable.",
+    )
 
 
 @router.get("/status")
