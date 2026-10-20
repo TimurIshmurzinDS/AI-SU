@@ -45,6 +45,7 @@ import {
   mapWorkbenchReducer,
   selectedRun,
 } from "../features/map/state";
+import { selectRenderableFeatures, type ViewportBounds } from "../features/map/renderBudget";
 
 import "./Map.css";
 
@@ -259,6 +260,7 @@ export default function MapPage() {
   );
 
   const [features, setFeatures] = useState<MapFeature[]>([]);
+  const [viewportBounds, setViewportBounds] = useState<ViewportBounds>([46.5, 40.5, 87.5, 55.8]);
   const publishedSnapshot = useRef<string | null>(null);
   const [networkLinks, setNetworkLinks] = useState<MapNetworkLink[]>([]);
   const [relationInventory, setRelationInventory] = useState<MapEvidenceRelation[]>([]);
@@ -368,8 +370,9 @@ export default function MapPage() {
 
 
   useEffect(() => {
+    const controller = new AbortController();
     mapApi
-      .features()
+      .features(7000, controller.signal)
       .then((response) => {
         setFeatures(response.data?.features ?? []);
         setNetworkLinks(response.data?.network_links ?? []);
@@ -379,13 +382,15 @@ export default function MapPage() {
         }
       })
       .catch((cause) => {
+        if (controller.signal.aborted) return;
         setError(
           cause instanceof Error
             ? cause.message
             : copy.mapLoadError
         );
       })
-      .finally(() => setLoading(false));
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
   }, [copy.mapLoadError]);
 
   useEffect(() => {
@@ -652,11 +657,15 @@ export default function MapPage() {
   }, [selected, selectedEntityIri]);
 
   const visibleFeatures = useMemo(
-    () =>
-      features.filter((feature) =>
-        activeCategories.has(feature.category)
-      ),
+    () => features.filter((feature) => activeCategories.has(feature.category)),
     [features, activeCategories]
+  );
+  const renderableFeatures = useMemo(
+    () => selectRenderableFeatures(visibleFeatures, activeCategories, viewportBounds, {
+      maxPoints: 2_000,
+      selectedId,
+    }),
+    [visibleFeatures, activeCategories, viewportBounds, selectedId]
   );
 
   const searchResults = useMemo(() => {
@@ -726,7 +735,7 @@ export default function MapPage() {
       minZoom: 4,
       maxBounds: L.latLngBounds(KAZAKHSTAN_BOUNDS),
       maxBoundsViscosity: 1,
-    }).setView([44.5, 77.5], 6);
+    }).fitBounds(KAZAKHSTAN_BOUNDS, { animate: false });
 
     configurePane(map, BASEMAP_PANE, 200, "none");
     configurePane(map, QGIS_PANE, 300, "none");
@@ -774,6 +783,18 @@ export default function MapPage() {
       setCursorPositionV25("");
     });
 
+    const publishViewport = () => {
+      const bounds = map.getBounds();
+      setViewportBounds([
+        bounds.getWest(),
+        bounds.getSouth(),
+        bounds.getEast(),
+        bounds.getNorth(),
+      ]);
+    };
+    map.on("moveend", publishViewport);
+    publishViewport();
+
     const layer = L.layerGroup().addTo(map);
     const geometryLayer = L.layerGroup().addTo(map);
     let countryMaskLayer: L.GeoJSON | null = null;
@@ -816,6 +837,7 @@ export default function MapPage() {
 
     return () => {
       active = false;
+      map.off("moveend", publishViewport);
       countryMaskLayer?.remove();
       map.remove();
       mapRef.current = null;
@@ -1026,6 +1048,7 @@ export default function MapPage() {
     const map = mapRef.current;
     if (!map || !activeForecastRun || activeForecastVariable !== "wind_10m" || !activeForecastTime) return;
     const controller = new WindParticleLayer(map);
+    const requestController = new AbortController();
     controller.setReducedMotion(forecastState.reducedMotion);
     windLayerRef.current = controller;
     const bounds = map.getBounds();
@@ -1036,13 +1059,14 @@ export default function MapPage() {
       activeForecastTime,
       [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()],
       34,
+      requestController.signal,
     ).then((payload) => {
       if (!active) return;
       const vectors = Array.isArray(payload.vectors) ? payload.vectors as WindVector[] : [];
       controller.setField(vectors);
       controller.start();
     }).catch(() => {});
-    return () => { active = false; controller.destroy(); if (windLayerRef.current === controller) windLayerRef.current = null; };
+    return () => { active = false; requestController.abort(); controller.destroy(); if (windLayerRef.current === controller) windLayerRef.current = null; };
   }, [activeForecastRun, activeForecastTime, activeForecastVariable, forecastState.reducedMotion]);
 
   useEffect(() => {
@@ -1120,7 +1144,7 @@ export default function MapPage() {
     if (!map || !layer) return;
     layer.clearLayers();
 
-    for (const feature of visibleFeatures) {
+    for (const feature of renderableFeatures) {
       if (
         feature.geometry_role !== "PHYSICAL_GEOMETRY"
         || !feature.geometry
@@ -1168,7 +1192,7 @@ export default function MapPage() {
     return () => {
       layer.clearLayers();
     };
-  }, [focusFeature, visibleFeatures]);
+  }, [focusFeature, renderableFeatures]);
 
 
   useEffect(() => {
@@ -1179,9 +1203,7 @@ export default function MapPage() {
     layer.clearLayers();
     markersRef.current.clear();
 
-    const bounds: L.LatLngExpression[] = [];
-
-    for (const feature of visibleFeatures) {
+    for (const feature of renderableFeatures) {
       const select = (event: L.LeafletMouseEvent) => {
         L.DomEvent.stopPropagation(event);
         focusFeature(feature);
@@ -1217,16 +1239,8 @@ export default function MapPage() {
         .addTo(layer);
 
       markersRef.current.set(feature.id, marker);
-      bounds.push([feature.lat, feature.lon]);
     }
-
-    if (bounds.length && !selectedId) {
-      map.fitBounds(bounds as L.LatLngBoundsExpression, {
-        padding: [40, 40],
-        maxZoom: 9,
-      });
-    }
-  }, [focusFeature, visibleFeatures, selectedId, copy]);
+  }, [focusFeature, renderableFeatures, selectedId, copy]);
 
   useEffect(() => {
     if (!selected?.iri) return;

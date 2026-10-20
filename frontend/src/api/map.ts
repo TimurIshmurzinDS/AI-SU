@@ -176,9 +176,10 @@ export interface QgisStatus {
   error?: string | null;
 }
 
-async function request<T>(path: string): Promise<T> {
+async function request<T>(path: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, {
     credentials: "include",
+    signal,
   });
 
   if (response.status === 401) {
@@ -343,14 +344,16 @@ export const mapApi = {
   forecastTileUrl: (runId: string, variableId: string, validTime: string) =>
     `${API_URL}/api/weather/tiles/${encodeURIComponent(runId)}/${encodeURIComponent(variableId)}/${encodeURIComponent(validTime)}/{z}/{x}/{y}.png`,
   forecastVectors: (runId: string, variableId: string, validTime: string,
-    bbox: [number, number, number, number], density = 30) => request<Record<string, unknown>>(
-      `/api/weather/vectors/${encodeURIComponent(runId)}/${encodeURIComponent(variableId)}/${encodeURIComponent(validTime)}?bbox=${bbox.join(",")}&density=${density}`
+    bbox: [number, number, number, number], density = 30, signal?: AbortSignal) => request<Record<string, unknown>>(
+      `/api/weather/vectors/${encodeURIComponent(runId)}/${encodeURIComponent(variableId)}/${encodeURIComponent(validTime)}?bbox=${bbox.join(",")}&density=${density}`,
+      signal,
     ),
   eoPlan: (entity_iri: string, period: string) =>
     post<any>("/api/eo/plan", eoPlanPayload(entity_iri, period)),
-  features: (limit = 7000) =>
+  features: (limit = 7000, signal?: AbortSignal) =>
     request<any>(
-      `/api/analytics/map/features?limit=${limit}`
+      `/api/analytics/map/features?limit=${limit}`,
+      signal,
     ),
   referenceHydrography: () =>
     request<any>("/api/analytics/map/reference-hydrography"),
