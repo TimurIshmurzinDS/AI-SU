@@ -23,6 +23,10 @@ from backend.settings.routes import router as settings_router
 from backend.llm.routes import router as llm_router
 
 from backend.database.db import engine
+from backend.database.deployment_state import (
+    deployment_readiness,
+    optional_service_readiness,
+)
 from backend.analytics.routes import router as analytics_router
 from backend.analytics.service import engine as dwh_engine
 from backend.agent_hub.routes import router as agent_hub_router
@@ -144,8 +148,11 @@ def ready():
     checks: dict[str, bool] = {
         "app_database": False,
         "dwh_database": False,
+        **deployment_readiness(),
     }
     try:
+        if not checks["migrations"] or not checks["artifact_store"]:
+            raise RuntimeError("deployment bootstrap is incomplete")
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
         checks["app_database"] = True
@@ -164,6 +171,29 @@ def ready():
         ) from exc
 
     return {"status": "ready", "checks": checks, **runtime_build()}
+
+
+@app.get(
+    "/api/ready/full",
+    tags=["System"],
+)
+def ready_full():
+    """Report optional full-profile health without making core unavailable."""
+
+    import httpx
+
+    core = ready()
+
+    def probe(url: str) -> bool:
+        response = httpx.get(url, timeout=2.0)
+        return response.status_code < 500
+
+    optional = optional_service_readiness(probe)
+    return {
+        **core,
+        "status": "ready" if all(optional.values()) else "degraded",
+        "optional": optional,
+    }
 
 
 @app.get(

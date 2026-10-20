@@ -19,6 +19,10 @@ ENV PYTHONUNBUFFERED=1 \
 RUN groupadd --gid 10001 ai-su \
     && useradd --uid 10001 --gid ai-su --create-home --shell /usr/sbin/nologin ai-su
 
+RUN apt-get update \
+    && apt-get install --no-install-recommends -y postgresql-client \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 COPY requirements-all.txt backend/requirements.txt ./
 COPY AI-For-Energy-parser/requirements.txt /tmp/parser-requirements.txt

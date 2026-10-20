@@ -31,3 +31,11 @@ def test_entrypoint_has_signal_safe_explicit_modes():
         assert f'"{mode}")' in content
     assert "exec " in content
     assert "uvicorn backend.api:app" in content
+
+
+def test_core_and_optional_readiness_are_separate():
+    content = (ROOT / "backend" / "api.py").read_text(encoding="utf-8")
+    assert '"/api/ready"' in content
+    assert '"/api/ready/full"' in content
+    assert "deployment_readiness" in content
+    assert "optional_service_readiness" in content

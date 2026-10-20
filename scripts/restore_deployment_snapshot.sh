@@ -14,6 +14,7 @@ EOF
 }
 
 [[ $# -ge 1 ]] || { usage >&2; exit 2; }
+echo "WARNING: explicit restore replaces DWH contents and GraphDB statements; take a backup first." >&2
 snapshot_directory="$1"
 shift
 dwh_container="hydro-data-platform-dwh"

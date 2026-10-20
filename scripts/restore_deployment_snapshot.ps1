@@ -9,6 +9,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+Write-Warning "Explicit restore replaces DWH contents and GraphDB statements. Take a backup before continuing."
 $SnapshotDirectory = (Resolve-Path $SnapshotDirectory).Path
 $ManifestPath = Join-Path $SnapshotDirectory "ai-energy-deployment-snapshot.json"
 $DumpPath = Join-Path $SnapshotDirectory "hydro_dwh.dump"

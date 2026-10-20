@@ -9,6 +9,7 @@ x-app-environment: &app-environment
   AI_SU_DATA_ROOT: /var/lib/ai-su
   FORECAST_STORE_ROOT: /var/lib/ai-su/forecast
   AI_SU_MODEL_CACHE: /models
+  AI_SU_SNAPSHOT_ROOT: /snapshot
   JWT_SECRET_KEY: ${JWT_SECRET_KEY}
   CREDENTIAL_ENCRYPTION_KEY: ${CREDENTIAL_ENCRYPTION_KEY}
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -27,6 +28,10 @@ x-app-base: &app-base
     - ai_su_artifacts:/var/lib/ai-su
     - ai_su_tile_cache:/var/cache/ai-su
     - ai_su_models:/models
+    - type: bind
+      source: ${SNAPSHOT_ROOT:-./release/empty-snapshot}
+      target: /snapshot
+      read_only: true
   networks: [ai-su-internal]
 
 services:
@@ -126,6 +131,17 @@ services:
       timeout: 8s
       retries: 15
     networks: [ai-su-internal]
+
+  graph-init:
+    <<: *app-base
+    profiles: [full]
+    command: [bootstrap, --graph-only]
+    restart: "no"
+    depends_on:
+      dwh-init:
+        condition: service_completed_successfully
+      graphdb:
+        condition: service_healthy
 
   qgis-server:
     image: qgis/qgis-server:3.44.14-noble
