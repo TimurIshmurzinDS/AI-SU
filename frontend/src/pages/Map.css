@@ -928,6 +928,31 @@
   border-radius: 12px;
   background: rgba(15, 23, 42, .72);
 }
+.energy-map-basin-catalogue {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid rgba(103,232,249,.18);
+  border-radius: 9px;
+  background: rgba(255,255,255,.035);
+}
+.energy-map-basin-catalogue > div:first-child { display: flex; justify-content: space-between; gap: 8px; font-size: 10px; }
+.energy-map-basin-catalogue > div:first-child span { color: #94a3b8; }
+.energy-map-basin-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 5px; }
+.energy-map-basin-grid button {
+  min-height: 36px;
+  padding: 6px 7px;
+  border: 1px solid rgba(148,163,184,.16);
+  border-radius: 7px;
+  background: rgba(255,255,255,.04);
+  color: #cbd5e1;
+  font-size: 9px;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+.energy-map-basin-grid button:hover, .energy-map-basin-grid button.active { border-color: #f59e0b; color: #fff; background: rgba(245,158,11,.12); }
 .energy-map-qgis-status-row,
 .energy-map-qgis-identity,
 .energy-map-gis-layers-head {

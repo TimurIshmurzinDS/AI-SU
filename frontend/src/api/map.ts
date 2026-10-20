@@ -409,6 +409,14 @@ export const mapApi = {
 
   qgisStatus: () =>
     request<QgisStatus>("/api/gis/qgis/status"),
+  basinBoundaries: () =>
+    request<GeoJSON.FeatureCollection<GeoJSON.Polygon | GeoJSON.MultiPolygon, {
+      basin_id: string; name: string; aliases?: string[]; source_locator?: string;
+    }>>("/api/gis/qgis/basins"),
+  regionBoundaries: () =>
+    request<GeoJSON.FeatureCollection>("/api/gis/qgis/regions"),
+  kazakhstanBoundary: () =>
+    request<GeoJSON.FeatureCollection>("/api/gis/qgis/kazakhstan-boundary"),
   basinBoundary: () =>
     request<GeoJSON.FeatureCollection>("/api/gis/qgis/basin-boundary"),
 };

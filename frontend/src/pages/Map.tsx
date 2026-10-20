@@ -30,6 +30,7 @@ import {
 } from "../features/map/satelliteProducts";
 import { MapWorkbench } from "../features/map/MapWorkbench";
 import { MapToolbar } from "../features/map/MapToolbar";
+import { KAZAKHSTAN_BOUNDS } from "../features/map/mapBounds";
 
 import "./Map.css";
 
@@ -285,6 +286,8 @@ export default function MapPage() {
 
   const [basinBoundary, setBasinBoundary] =
     useState<GeoJSON.FeatureCollection | null>(null);
+  const [nationalBasins, setNationalBasins] = useState<GeoJSON.FeatureCollection | null>(null);
+  const [selectedBasinId, setSelectedBasinId] = useState<string | null>(null);
   const [basinBorderEnabled, setBasinBorderEnabled] = useState(true);
   const [basinBorderError, setBasinBorderError] = useState("");
   const [referenceHydrography, setReferenceHydrography] = useState<GeoJSON.FeatureCollection | null>(null);
@@ -444,6 +447,14 @@ export default function MapPage() {
       });
     return () => { active = false; };
   }, [copy.basinError]);
+
+  useEffect(() => {
+    let active = true;
+    mapApi.basinBoundaries()
+      .then((collection) => { if (active) setNationalBasins(collection); })
+      .catch(() => { if (active) setNationalBasins(null); });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -640,7 +651,7 @@ export default function MapPage() {
       zoomControl: false,
       preferCanvas: true,
       minZoom: 4,
-      maxBounds: L.latLngBounds([39.8, 45.0], [56.3, 88.5]),
+      maxBounds: L.latLngBounds(KAZAKHSTAN_BOUNDS),
       maxBoundsViscosity: 1,
     }).setView([44.5, 77.5], 6);
 
@@ -849,6 +860,32 @@ export default function MapPage() {
       halo.remove();
     };
   }, [basinBoundary, basinBorderEnabled]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !nationalBasins || !basinBorderEnabled) return;
+    const layer = L.geoJSON(nationalBasins, {
+      pane: BASIN_BORDER_PANE,
+      style: (feature) => ({
+        color: feature?.properties?.basin_id === selectedBasinId ? "#f59e0b" : "#67e8f9",
+        weight: feature?.properties?.basin_id === selectedBasinId ? 4 : 1.8,
+        opacity: 1,
+        fillColor: "#0891b2",
+        fillOpacity: feature?.properties?.basin_id === selectedBasinId ? .2 : .06,
+      }),
+      onEachFeature: (feature, featureLayer) => {
+        const properties = feature.properties ?? {};
+        featureLayer.bindTooltip(String(properties.name ?? properties.basin_id ?? "Бассейн"), { sticky: true });
+        featureLayer.on("click", (event) => {
+          L.DomEvent.stopPropagation(event);
+          setSelectedBasinId(String(properties.basin_id));
+          const bounds = (featureLayer as L.Polygon).getBounds();
+          if (bounds.isValid()) map.fitBounds(bounds.pad(.08), { maxZoom: 8 });
+        });
+      },
+    }).addTo(map);
+    return () => { layer.remove(); };
+  }, [basinBorderEnabled, nationalBasins, selectedBasinId]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1440,6 +1477,30 @@ export default function MapPage() {
                     : "HYBRID"}
               </b>
             </div>
+
+            <section className="energy-map-basin-catalogue" aria-label="Водохозяйственные бассейны Казахстана">
+              <div><strong>8 бассейнов</strong><span>{nationalBasins?.features.length ?? 0} доступно</span></div>
+              <div className="energy-map-basin-grid">
+                {(nationalBasins?.features ?? []).map((feature) => {
+                  const id = String(feature.properties?.basin_id ?? feature.id ?? "");
+                  return (
+                    <button
+                      type="button"
+                      key={id}
+                      className={selectedBasinId === id ? "active" : ""}
+                      onClick={() => {
+                        setSelectedBasinId(id);
+                        const layer = L.geoJSON(feature as GeoJSON.Feature);
+                        const bounds = layer.getBounds();
+                        if (mapRef.current && bounds.isValid()) mapRef.current.fitBounds(bounds.pad(.08), { maxZoom: 8 });
+                      }}
+                    >
+                      {String(feature.properties?.name ?? id.replaceAll("_", " "))}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
 
             <div className="energy-map-basemap-buttons">
               <button

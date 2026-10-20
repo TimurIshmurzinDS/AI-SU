@@ -2,6 +2,18 @@ import { expect, test } from "@playwright/test";
 
 
 const emptyCollection = { type: "FeatureCollection", features: [] };
+const basinIds = [
+  "ARAL_SYRDARYA", "BALKHASH_ALAKOL", "IRTYSH", "ISHIM",
+  "NURA_SARYSU", "TOBOL_TORGAI", "ZHAYIK_CASPIAN", "SHU_TALAS",
+];
+const basinCollection = {
+  type: "FeatureCollection",
+  features: basinIds.map((basinId, index) => ({
+    type: "Feature", id: basinId,
+    properties: { basin_id: basinId, name: basinId.replaceAll("_", " ") },
+    geometry: { type: "Polygon", coordinates: [[[48 + index * 4, 43], [51 + index * 4, 43], [51 + index * 4, 48], [48 + index * 4, 48], [48 + index * 4, 43]]] },
+  })),
+};
 
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/**", async (route) => {
@@ -23,6 +35,7 @@ test.beforeEach(async ({ page }) => {
       return route.fulfill({ json: { ok: true, available: false, layers: [], error: "NOT_CONFIGURED" } });
     }
     if (path === "/api/gis/qgis/basin-boundary") return route.fulfill({ json: emptyCollection });
+    if (path === "/api/gis/qgis/basins") return route.fulfill({ json: basinCollection });
     if (path === "/api/eo/products") {
       return route.fulfill({ json: { schema_version: 1, title: "Satellite products", items: [], total: 0, read_only: true } });
     }
@@ -41,6 +54,7 @@ test("balanced map shell keeps analyst terminology", async ({ page }) => {
   await expect(page.getByText("ENERGY MAP", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Debug / EO diagnostics", { exact: true })).toHaveCount(0);
   await expect(page.locator(".energy-map-canvas")).toBeVisible();
+  await expect(page.locator(".energy-map-basin-grid button")).toHaveCount(8);
   const columns = await page.locator(".energy-map-canvas").evaluate((node) => getComputedStyle(node).gridTemplateColumns);
   expect(columns).toMatch(/^330px /);
 });
