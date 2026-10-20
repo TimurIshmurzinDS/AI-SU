@@ -10,6 +10,8 @@ x-app-environment: &app-environment
   FORECAST_STORE_ROOT: /var/lib/ai-su/forecast
   AI_SU_MODEL_CACHE: /models
   AI_SU_SNAPSHOT_ROOT: /snapshot
+  KZ_BASIN_BOUNDARIES_PATH: /snapshot/gis/basin_boundaries.geojson
+  KZ_ADMIN_BOUNDARIES_PATH: /snapshot/gis/administrative_boundaries.geojson
   JWT_SECRET_KEY: ${JWT_SECRET_KEY}
   CREDENTIAL_ENCRYPTION_KEY: ${CREDENTIAL_ENCRYPTION_KEY}
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}

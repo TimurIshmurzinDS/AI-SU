@@ -26,6 +26,8 @@ REQUIRED_FILES = (
     "scripts/start_ai_su_local.sh",
     "scripts/smoke_ai_su_local.py",
     "scripts/smoke_forecast_sources.py",
+    "scripts/smoke_container_release.ps1",
+    "scripts/smoke_container_release.sh",
     "scripts/evaluate_water_analyst.py",
     "scripts/publish_hf_model.py",
     "scripts/start_platform_windows.ps1",
@@ -38,6 +40,7 @@ REQUIRED_FILES = (
     "docs/forecast_sources.md",
     "research/benchmarks/water_analyst_v1.jsonl",
     "frontend/package.json",
+    "tests/smoke/test_container_release.py",
 )
 REQUIRED_ENV_KEYS = (
     "APP_ENV",
@@ -125,6 +128,17 @@ def main() -> None:
     if benchmark_process.returncode or water_benchmark.get("status") != "PASS":
         failures.append("water analyst benchmark gate failed")
 
+    container_smoke = subprocess.run(
+        [sys.executable, str(ROOT / "tests" / "smoke" / "test_container_release.py"), "--dry-run"],
+        cwd=ROOT, text=True, capture_output=True,
+    )
+    try:
+        container_smoke_report = json.loads(container_smoke.stdout)
+    except json.JSONDecodeError:
+        container_smoke_report = {"status": "FAIL"}
+    if container_smoke.returncode or container_smoke_report.get("status") != "DRY_RUN":
+        failures.append("container smoke contract failed")
+
     report = {
         "status": "PASS" if not failures else "FAIL",
         "git_commit": git("rev-parse", "HEAD"),
@@ -135,6 +149,7 @@ def main() -> None:
         "env_ignored": ignored,
         "clean_required": args.require_clean,
         "water_analyst_benchmark": water_benchmark,
+        "container_smoke_contract": container_smoke_report,
         "failures": failures,
     }
     print(json.dumps(report, ensure_ascii=False, indent=2))
