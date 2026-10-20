@@ -159,6 +159,8 @@ def main() -> None:
         "start": {
             "windows": r".\start.ps1 -Profile core",
             "ubuntu": "./start.sh --profile core",
+            "windows_live_data": r".\start.ps1 -Profile core -LiveData",
+            "ubuntu_live_data": "./start.sh --profile core --live-data",
         },
     }
     (output / "bundle-manifest.json").write_text(

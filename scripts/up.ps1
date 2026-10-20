@@ -4,6 +4,7 @@ param(
     [string]$Profile = "core",
     [string]$EnvironmentFile = "",
     [string]$SnapshotPath = "",
+    [switch]$LiveData,
     [switch]$NoBuild,
     [switch]$Pull,
     [switch]$DryRun
@@ -74,6 +75,7 @@ if (-not $DryRun) {
 }
 
 $composeArguments = @("compose", "--project-directory", $ProjectRoot, "--env-file", $EnvironmentFile, "--profile", $Profile)
+if ($LiveData) { $composeArguments += @("--profile", "live-data") }
 $runningApp = ""
 if (-not $DryRun) {
     $runningApp = (& docker @composeArguments "ps" "--status" "running" "--quiet" "app" 2>$null | Select-Object -First 1)

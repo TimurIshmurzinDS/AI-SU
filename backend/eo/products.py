@@ -14,6 +14,9 @@ from sqlalchemy import text
 from backend.analytics.service import engine
 
 
+KAZAKHSTAN_BBOX = (46.0, 40.0, 88.0, 56.0)
+
+
 def _product_rows() -> list[dict[str, Any]]:
     database = engine()
     try:
@@ -60,6 +63,18 @@ def _read_active_fire_payload() -> tuple[dict[str, Any] | None, str]:
         geometry = feature.get("geometry") if isinstance(feature, dict) else None
         if not isinstance(geometry, dict) or geometry.get("type") not in {"Point", "MultiPoint"}:
             return None, "ACTIVE_FIRE_ARTIFACT_GEOMETRY_INVALID"
+        coordinates = geometry.get("coordinates")
+        points = [coordinates] if geometry.get("type") == "Point" else coordinates
+        if not isinstance(points, list) or any(
+            not isinstance(point, list)
+            or len(point) < 2
+            or not all(isinstance(value, (int, float)) for value in point[:2])
+            for point in points
+        ):
+            return None, "ACTIVE_FIRE_ARTIFACT_GEOMETRY_INVALID"
+        west, south, east, north = KAZAKHSTAN_BBOX
+        if any(not (west <= point[0] <= east and south <= point[1] <= north) for point in points):
+            return None, "ACTIVE_FIRE_ARTIFACT_OUTSIDE_KAZAKHSTAN"
     return payload, ""
 
 
@@ -351,7 +366,7 @@ def satellite_product_catalog(
             acquired = _date_value(fire_product["acquisition_datetime"])
             if not start_date or (acquired is not None and acquired >= start_date):
                 if not end_date or (acquired is not None and acquired <= end_date):
-                    if bbox is None or _intersects((46.4, 40.5, 87.4, 55.5), bbox):
+                    if bbox is None or _intersects(KAZAKHSTAN_BBOX, bbox):
                         items.append(fire_product)
     items.sort(key=lambda item: (item["acquisition_datetime"], item["product_id"]), reverse=True)
     return {

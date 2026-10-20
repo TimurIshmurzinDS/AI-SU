@@ -27,7 +27,7 @@ chmod +x scripts/*.sh
 ./scripts/up.sh --profile core
 ```
 
-`core` starts the application PostgreSQL database, hydrology DWH and AI-SU SPA/API. `full` additionally starts GraphDB, QGIS Server/gateway and forecast synchronization:
+`core` starts the application PostgreSQL database, hydrology DWH and AI-SU SPA/API. `full` additionally starts GraphDB and the QGIS Server/gateway:
 
 ```powershell
 .\scripts\up.ps1 -Profile full -SnapshotPath "D:\AI-SU data\deployment_snapshot"
@@ -38,6 +38,18 @@ chmod +x scripts/*.sh
 ```
 
 The full profile requires `GRAPHDB_LICENSE_PATH` to reference an authorized local licence. The snapshot directory must contain `ai-energy-deployment-snapshot.json`; every declared file is SHA-256 checked before a restore. Existing data is never replaced implicitly. An intentional replacement requires the explicit `bootstrap --restore` recovery flow after a backup.
+
+Forecast fields packaged in the snapshot remain readable offline. On a connected host, enable scheduled official GFS and ECMWF AIFS refresh as an explicit overlay on either application profile:
+
+```powershell
+.\scripts\up.ps1 -Profile core -LiveData
+```
+
+```bash
+./scripts/up.sh --profile core --live-data
+```
+
+The `live-data` overlay applies the configured model-specific horizon and storage quota. It is deliberately not part of `core` or `full`, so an offline deployment does not repeatedly call external providers.
 
 ## Readiness and degraded states
 

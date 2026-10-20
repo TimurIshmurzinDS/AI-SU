@@ -180,6 +180,24 @@ def test_active_fire_artifact_requires_explicit_provenance(monkeypatch, tmp_path
     assert availability["active_fire_observations"]["blockers"] == ["ACTIVE_FIRE_ARTIFACT_PROVENANCE_INVALID"]
 
 
+def test_active_fire_artifact_rejects_observations_outside_kazakhstan(monkeypatch, tmp_path):
+    payload = {
+        "type": "FeatureCollection",
+        "properties": {"provider": "provider", "collection": "collection",
+                       "acquisition_datetime": "2026-10-20T07:15:00Z", "source_url": "https://example.test"},
+        "features": [{"type": "Feature", "properties": {},
+                      "geometry": {"type": "Point", "coordinates": [10, 10]}}],
+    }
+    artifact = tmp_path / "active-fires.geojson"
+    artifact.write_text(__import__("json").dumps(payload), encoding="utf-8")
+    monkeypatch.setenv("ACTIVE_FIRE_GEOJSON_PATH", str(artifact))
+    monkeypatch.setattr(products, "_product_rows", lambda: [])
+
+    availability = {item["layer_id"]: item for item in products.satellite_product_catalog()["layer_availability"]}
+
+    assert availability["active_fire_observations"]["blockers"] == ["ACTIVE_FIRE_ARTIFACT_OUTSIDE_KAZAKHSTAN"]
+
+
 def test_product_routes_and_additive_view_are_present():
     root = Path(__file__).resolve().parents[2]
     routes = (root / "backend" / "eo" / "routes.py").read_text(encoding="utf-8")

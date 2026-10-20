@@ -124,5 +124,6 @@ test("published active-fire observations are selectable and rendered separately 
   await expect(observed).toBeEnabled();
   await observed.click();
   await expect(page.locator(".weather-fire-observation")).toHaveCount(1);
+  await expect(page.locator(".wind-particle-layer")).toHaveCount(0);
   await expect(page.locator(".weather-map-caption")).toContainText("NASA FIRMS");
 });

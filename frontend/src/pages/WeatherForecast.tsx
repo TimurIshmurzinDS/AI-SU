@@ -162,7 +162,7 @@ export default function WeatherForecast() {
     [activeFireAvailable, fireAvailability?.blockers, run],
   );
   const selectedTheme = themes.find((theme) => theme.id === activeTheme) ?? themes[0];
-  const tileUrl = run && validTime && variable && variable !== "wind_10m"
+  const tileUrl = !effectiveObservationLayer && run && validTime && variable && variable !== "wind_10m"
     ? mapApi.forecastTileUrl(run.run_id, variable, validTime)
     : null;
 
@@ -202,7 +202,7 @@ export default function WeatherForecast() {
   useEffect(() => {
     windRef.current?.destroy();
     windRef.current = null;
-    if (!map || !run || variable !== "wind_10m" || !validTime) return;
+    if (!map || !run || effectiveObservationLayer || variable !== "wind_10m" || !validTime) return;
     const controller = new WindParticleLayer(map);
     const request = new AbortController();
     controller.setReducedMotion(state.reducedMotion);
@@ -228,7 +228,7 @@ export default function WeatherForecast() {
       controller.destroy();
       if (windRef.current === controller) windRef.current = null;
     };
-  }, [map, run, state.reducedMotion, validTime, variable]);
+  }, [effectiveObservationLayer, map, run, state.reducedMotion, validTime, variable]);
 
   return (
     <section className="weather-forecast-page">

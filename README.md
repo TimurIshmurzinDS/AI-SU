@@ -20,7 +20,17 @@ Supported hosts are Windows 10/11 with Docker Desktop and Ubuntu 22.04/24.04 wit
 ./scripts/up.sh --profile core
 ```
 
-Use `full` to add GraphDB, QGIS and forecast synchronization; it requires an authorized GraphDB licence. The wrappers validate configuration and ports before mutation, build the application image, initialize or safely restore the stores, and wait for `http://127.0.0.1:8000/api/ready`. See [container deployment](docs/container_deployment.md) and [upgrade/recovery](docs/container_upgrade_and_recovery.md). Legacy host-level installers remain available for development and specialized GPU setups.
+Use `full` to add GraphDB and QGIS; it requires an authorized GraphDB licence. The wrappers validate configuration and ports before mutation, build the application image, initialize or safely restore the stores, and wait for `http://127.0.0.1:8000/api/ready`. See [container deployment](docs/container_deployment.md) and [upgrade/recovery](docs/container_upgrade_and_recovery.md). Legacy host-level installers remain available for development and specialized GPU setups.
+
+`core` and `full` start entirely from the packaged image and snapshot. Forecast data already present in the snapshot stays available offline. To refresh official GFS and ECMWF AIFS products on a connected host, add `-LiveData` on Windows or `--live-data` on Ubuntu; the scheduler applies model-specific horizons and storage quotas:
+
+```powershell
+.\scripts\up.ps1 -Profile core -LiveData
+```
+
+```bash
+./scripts/up.sh --profile core --live-data
+```
 
 ## Overview
 

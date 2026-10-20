@@ -21,6 +21,7 @@ def test_up_wrappers_validate_configuration_ports_and_prerequisites():
         assert "ai-energy-deployment-snapshot.json" in content
         assert "docker" in content and "compose" in content
         assert "core" in content and "full" in content
+        assert "live-data" in content
         assert "DryRun" in content or "dry-run" in content
         assert "port" in content.lower()
 
@@ -32,6 +33,15 @@ def test_wrappers_preserve_quoted_paths_and_wait_for_readiness():
     assert '"${compose_args[@]}"' in shell
     assert "/api/ready" in powershell
     assert "/api/ready" in shell
+
+
+def test_live_data_is_an_explicit_overlay_on_core_or_full_profile():
+    powershell = _text("up.ps1")
+    shell = _text("up.sh")
+    assert "[switch]$LiveData" in powershell
+    assert '$composeArguments += @("--profile", "live-data")' in powershell
+    assert "--live-data" in shell
+    assert 'compose_args+=(--profile live-data)' in shell
 
 
 def test_down_is_nondestructive_by_default():

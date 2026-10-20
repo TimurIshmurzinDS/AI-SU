@@ -8,15 +8,17 @@ snapshot_path=""
 no_build=0
 pull_images=0
 dry_run=0
+live_data=0
 
 usage() {
-  echo "Usage: ./scripts/up.sh [--profile core|full] [--env-file FILE] [--snapshot DIR] [--no-build] [--pull] [--dry-run]"
+  echo "Usage: ./scripts/up.sh [--profile core|full] [--live-data] [--env-file FILE] [--snapshot DIR] [--no-build] [--pull] [--dry-run]"
 }
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --profile) profile="$2"; shift 2 ;;
     --env-file) env_file="$2"; shift 2 ;;
     --snapshot) snapshot_path="$2"; shift 2 ;;
+    --live-data) live_data=1; shift ;;
     --no-build) no_build=1; shift ;;
     --pull) pull_images=1; shift ;;
     --dry-run) dry_run=1; shift ;;
@@ -52,6 +54,7 @@ fi
 command -v docker >/dev/null 2>&1 || { echo "Docker is required" >&2; exit 1; }
 (( dry_run == 1 )) || docker compose version >/dev/null
 compose_args=(docker compose --project-directory "$project_root" --env-file "$env_file" --profile "$profile")
+(( live_data == 0 )) || compose_args+=(--profile live-data)
 running_app=""
 if (( dry_run == 0 )); then
   running_app="$("${compose_args[@]}" ps --status running --quiet app 2>/dev/null | head -n 1)"

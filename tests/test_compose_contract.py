@@ -24,8 +24,10 @@ def test_core_services_have_health_ordering_and_restart_policy():
 def test_optional_services_and_named_volumes_are_explicit():
     data = compose()
     services = data["services"]
-    for name in ("graphdb", "graph-init", "qgis-server", "qgis-nginx", "forecast-sync"):
+    for name in ("graphdb", "graph-init", "qgis-server", "qgis-nginx"):
         assert "full" in services[name]["profiles"]
+    assert services["forecast-sync"]["profiles"] == ["live-data"]
+    assert services["forecast-sync"]["depends_on"]["dwh-init"]["condition"] == "service_completed_successfully"
     assert services["graphdb"]["volumes"]
     assert services["qgis-server"]["volumes"]
     for name, definition in data["volumes"].items():

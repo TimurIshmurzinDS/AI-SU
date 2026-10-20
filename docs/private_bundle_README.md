@@ -20,7 +20,9 @@ chmod +x start.sh
 ./start.sh --profile core
 ```
 
-Use `full` instead of `core` to add GraphDB, QGIS Server and forecast sync. The
+Use `full` instead of `core` to add GraphDB and QGIS Server. Add `-LiveData` on
+Windows or `--live-data` on Ubuntu to run scheduled GFS+AIFS synchronization;
+that mode needs internet access to the official provider endpoints. The
 launcher loads `ai-su-app.docker.tar`, extracts the versioned source, attaches
 `AI-Su-dataset/deployment_snapshot`, and starts without rebuilding the app image.
 Open `http://127.0.0.1:8000` after readiness succeeds.

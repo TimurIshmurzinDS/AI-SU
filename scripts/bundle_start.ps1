@@ -2,6 +2,7 @@
 param(
     [ValidateSet("core", "full")]
     [string]$Profile = "core",
+    [switch]$LiveData,
     [switch]$DryRun
 )
 
@@ -47,5 +48,5 @@ if ($Profile -eq "full") {
     $env:GRAPHDB_LICENSE_PATH = $license
 }
 
-& (Join-Path $ProjectRoot "scripts\up.ps1") -Profile $Profile -EnvironmentFile $EnvironmentFile -SnapshotPath $SnapshotPath -NoBuild -DryRun:$DryRun
+& (Join-Path $ProjectRoot "scripts\up.ps1") -Profile $Profile -LiveData:$LiveData -EnvironmentFile $EnvironmentFile -SnapshotPath $SnapshotPath -NoBuild -DryRun:$DryRun
 if ($LASTEXITCODE -ne 0) { throw "AI-SU startup failed." }

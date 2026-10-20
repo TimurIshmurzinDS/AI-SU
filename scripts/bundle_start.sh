@@ -4,11 +4,13 @@ set -Eeuo pipefail
 bundle_root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 profile="core"
 dry_run=0
+live_data=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --profile) profile="${2:-}"; shift 2 ;;
+    --live-data) live_data=1; shift ;;
     --dry-run) dry_run=1; shift ;;
-    *) echo "Usage: ./start.sh [--profile core|full] [--dry-run]" >&2; exit 2 ;;
+    *) echo "Usage: ./start.sh [--profile core|full] [--live-data] [--dry-run]" >&2; exit 2 ;;
   esac
 done
 [[ "$profile" == "core" || "$profile" == "full" ]] || { echo "Profile must be core or full" >&2; exit 2; }
@@ -43,5 +45,6 @@ if [[ "$profile" == "full" ]]; then
 fi
 
 launch_args=(--profile "$profile" --env-file "$env_file" --snapshot "$snapshot_path" --no-build)
+(( live_data == 0 )) || launch_args+=(--live-data)
 (( dry_run == 0 )) || launch_args+=(--dry-run)
 "$project_root/scripts/up.sh" "${launch_args[@]}"

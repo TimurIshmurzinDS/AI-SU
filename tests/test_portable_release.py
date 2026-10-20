@@ -60,6 +60,8 @@ def test_private_bundle_launchers_are_offline_and_one_command():
     assert "docker image load" in ubuntu
     assert "--no-build" in ubuntu
     assert "AI-Su-dataset" in ubuntu and "deployment_snapshot" in ubuntu
+    assert "-LiveData" in windows
+    assert "--live-data" in ubuntu
 
 
 def test_dry_run_does_not_depend_on_host_port_availability():

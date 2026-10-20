@@ -58,6 +58,10 @@ docker compose --profile full --profile live-data up -d
 
 `FORECAST_SYNC_INTERVAL_SECONDS`, `FORECAST_SYNC_PROFILE`, and `FORECAST_STORAGE_QUOTA_BYTES` are documented in `.env.container.example`. Official GFS and ECMWF Open Data access does not require a GitHub, Hugging Face, or provider token. The default core/full startup never downloads live grids.
 
+## Observed active fires
+
+Observed hotspots are not inferred from CAPE or the derived fire-weather index. To publish them, place a real provider-attributed GeoJSON FeatureCollection at the path configured by `ACTIVE_FIRE_GEOJSON_PATH` (the container default is `/var/lib/ai-su/observations/active-fires.geojson`). Collection metadata must contain `provider`, `collection`, `acquisition_datetime`, and `source_url`; features must be Point or MultiPoint observations inside the Kazakhstan extent. Invalid, unattributed, missing, or out-of-scope artifacts keep the layer disabled with an explicit blocker. The platform never generates placeholder fire points.
+
 ## Operational boundaries
 
 - Kazakhstan downloads are bounded by requested variables and the national bounding box where the provider supports server-side subsetting; otherwise the isolated provider adapter records that a local clip is required.
