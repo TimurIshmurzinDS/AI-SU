@@ -25,8 +25,13 @@ SOURCE_PLAN = (
     "gem-wiki",
     "kazhydromet",
     "kazhydromet-water",
+    "data-egov-water",
+    "kz-renewable-registry-hydro",
     "geonames-kazakhstan-hydro",
-    "ili-balkhash-hydrography",
+    "hydrolakes-kazakhstan",
+    "openstreetmap-kazakhstan-hydro",
+    "copernicus-kazakhstan",
+    "ili-balkhash-curated-topology",
 )
 
 
@@ -290,6 +295,25 @@ def build_plan(
         )
     )
 
+    national_command = [
+        py,
+        "-m",
+        "src.orchestration.registry_ingest",
+        "--from-date",
+        start.isoformat(),
+        "--to-date",
+        end.isoformat(),
+    ]
+    if apply:
+        national_command.append("--apply")
+    stages.append(
+        AllSourcesStage(
+            name="kazakhstan-water-national",
+            command=national_command,
+            source="national-water-registry",
+        )
+    )
+
     geonames_command = [py, "-m", "src.hydrography.geonames_kazakhstan"]
     ili_command = [py, "-m", "src.hydrography.ili_balkhash"]
     if apply:
@@ -305,7 +329,8 @@ def build_plan(
             AllSourcesStage(
                 name="ili-balkhash-topology",
                 command=ili_command,
-                source="ili-balkhash-hydrography",
+                source="ili-balkhash-curated-topology",
+                required=False,
             ),
         ]
     )

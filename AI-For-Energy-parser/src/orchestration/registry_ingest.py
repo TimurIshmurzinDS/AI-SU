@@ -52,7 +52,7 @@ def plan(*, apply: bool, start: date, end: date) -> list[Stage]:
             "src.orchestration.source_runtime", "finalize-kazhydromet",
             "--from-date", window[0], "--to-date", window[1],
         )),
-        Stage("kegoc", "publish-basin-hpp-generation", _module(
+        Stage("kegoc", "publish-national-hpp-generation", _module(
             "src.orchestration.source_runtime", "kegoc-generation",
         )),
         Stage("data-egov", "acquire", _cli("harvest-data-egov-water")),
@@ -87,6 +87,8 @@ def plan(*, apply: bool, start: date, end: date) -> list[Stage]:
         Stage("copernicus", "eo-ready", _module(
             "src.orchestration.source_runtime", "eo-check",
         )),
+        Stage("kz-renewable-registry-hydro", "local-export", [], required=False,
+              status="SKIPPED", blocker="LOCAL_EXPORT_REQUIRED"),
         Stage("global-dam-watch", "confirmed-blocker", [], required=False,
               status="SKIPPED", blocker="Interactive Google Form; no direct dataset URL"),
         Stage("nisvr", "excluded", [], required=False, status="SKIPPED",

@@ -15,31 +15,80 @@ from src.canonical.relations import (
 )
 from src.semantics.ids import relation_id
 from src.semantics.store import SemanticStore
+from src.scope.hydro_scope import is_kazakhstan_hydropower_row
 
 
 SOURCE_NAME = "kz-renewable-registry-hydro"
 SHEET_NAME = "ВИЭ+"
 
-TARGET_FULL_REGIONS = {
+KAZAKHSTAN_REGIONS = frozenset({
+    "Abay Region",
+    "Akmola Region",
+    "Aktobe Region",
     "Almaty Region",
+    "Atyrau Region",
+    "East Kazakhstan Region",
+    "Jambyl Region",
     "Jetisu Region",
-}
-
-JAMBYL_ALLOWED_DISTRICTS = {
-    "Shu District",
-    "Korday District",
-    "Moiynkum District",
-}
+    "Karaganda Region",
+    "Kostanay Region",
+    "Kyzylorda Region",
+    "Mangystau Region",
+    "North Kazakhstan Region",
+    "Pavlodar Region",
+    "Turkistan Region",
+    "Ulytau Region",
+    "West Kazakhstan Region",
+    "Almaty City",
+    "Astana City",
+    "Shymkent City",
+})
 
 REGION_ALIASES = {
+    "абайская область": "Abay Region",
+    "абай облысы": "Abay Region",
+    "акмолинская область": "Akmola Region",
+    "ақмола облысы": "Akmola Region",
+    "актюбинская область": "Aktobe Region",
+    "ақтөбе облысы": "Aktobe Region",
     "алматинская область": "Almaty Region",
     "алматы облысы": "Almaty Region",
+    "атырауская область": "Atyrau Region",
+    "атырау облысы": "Atyrau Region",
+    "восточно-казахстанская область": "East Kazakhstan Region",
+    "шығыс қазақстан облысы": "East Kazakhstan Region",
     "область жетысу": "Jetisu Region",
     "область жетісу": "Jetisu Region",
     "жетысуская область": "Jetisu Region",
     "жетісу облысы": "Jetisu Region",
     "жамбылская область": "Jambyl Region",
     "жамбыл облысы": "Jambyl Region",
+    "карагандыская область": "Karaganda Region",
+    "карагандинская область": "Karaganda Region",
+    "қарағанды облысы": "Karaganda Region",
+    "костанайская область": "Kostanay Region",
+    "қостанай облысы": "Kostanay Region",
+    "кызылординская область": "Kyzylorda Region",
+    "қызылорда облысы": "Kyzylorda Region",
+    "мангистауская область": "Mangystau Region",
+    "мангыстауская область": "Mangystau Region",
+    "маңғыстау облысы": "Mangystau Region",
+    "северо-казахстанская область": "North Kazakhstan Region",
+    "солтүстік қазақстан облысы": "North Kazakhstan Region",
+    "павлодарская область": "Pavlodar Region",
+    "павлодар облысы": "Pavlodar Region",
+    "туркестанская область": "Turkistan Region",
+    "түркістан облысы": "Turkistan Region",
+    "область улытау": "Ulytau Region",
+    "ұлытау облысы": "Ulytau Region",
+    "западно-казахстанская область": "West Kazakhstan Region",
+    "батыс қазақстан облысы": "West Kazakhstan Region",
+    "г. алматы": "Almaty City",
+    "город алматы": "Almaty City",
+    "г. астана": "Astana City",
+    "город астана": "Astana City",
+    "г. шымкент": "Shymkent City",
+    "город шымкент": "Shymkent City",
 }
 
 DISTRICT_ALIASES = {
@@ -135,26 +184,25 @@ def normalize_display_quotes(value: str) -> tuple[str, list[str]]:
 
 
 def is_scope_row(row: dict) -> bool:
-    if clean(row.get("Форма")).casefold() != "гэс":
+    country = next(
+        (
+            clean(row.get(key))
+            for key in ("Страна", "Country", "Country/area")
+            if clean(row.get(key))
+        ),
+        "Kazakhstan",
+    )
+    if not is_kazakhstan_hydropower_row({
+        "Country/area": country,
+        "Type": "hydropower" if clean(row.get("Форма")).casefold() == "гэс" else clean(row.get("Форма")),
+    }):
         return False
 
     region = normalize_region(
         row.get("Регион")
     )
 
-    if region in TARGET_FULL_REGIONS:
-        return True
-
-    if region == "Jambyl Region":
-        district = normalize_district(
-            row.get("Район")
-        )
-        return (
-            district
-            in JAMBYL_ALLOWED_DISTRICTS
-        )
-
-    return False
+    return region in KAZAKHSTAN_REGIONS
 
 
 def extract_emails(value) -> list[str]:
@@ -2177,7 +2225,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description=(
             "Import Kazakhstan renewable-energy registry "
-            "hydropower rows in strict Ili-Balkhash scope."
+            "hydropower rows across all Kazakhstan regions."
         )
     )
 
