@@ -27,6 +27,9 @@ WORKSPACE_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_BASIN_BOUNDARY = (
     WORKSPACE_ROOT / "qgis" / "data" / "generated" / "basin_boundary.geojson"
 )
+DEFAULT_COUNTRY_BOUNDARY = (
+    WORKSPACE_ROOT / "qgis" / "data" / "generated" / "kazakhstan_boundary.geojson"
+)
 
 
 def source_layer(asset) -> tuple[str, str, int | None]:
@@ -154,6 +157,81 @@ def extract_basin_subset(
     manifest_path.write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
     )
+    return manifest
+
+
+def extract_country_subset(
+    asset_id: str,
+    *,
+    boundary_path: str | Path = DEFAULT_COUNTRY_BOUNDARY,
+    output_root: Path | None = None,
+) -> dict:
+    """Clip one immutable HydroSHEDS archive to validated Kazakhstan geometry."""
+
+    asset = AssetCatalog().find_asset(asset_id)
+    if not asset.stored_path or not asset.sha256 or asset.detected_format.value != "zip":
+        raise ValueError("A registered Raw ZIP SourceAsset with checksum is required")
+    layer, feature_id_field, level = source_layer(asset)
+    archive_path = Path(asset.stored_path)
+    if not archive_path.is_file():
+        raise FileNotFoundError(archive_path)
+
+    boundary_document = json.loads(Path(boundary_path).read_text(encoding="utf-8"))
+    boundary = unary_union([
+        shape(feature["geometry"])
+        for feature in boundary_document.get("features", [])
+    ])
+    if boundary.is_empty or not boundary.is_valid:
+        raise ValueError("Validated Kazakhstan boundary is empty or invalid")
+
+    vsi_path = "/vsizip/" + archive_path.as_posix() + "/" + layer
+    frame = pyogrio.read_dataframe(vsi_path, bbox=boundary.bounds)
+    if frame.crs is None or frame.crs.to_epsg() != 4326:
+        raise ValueError("Expected source CRS EPSG:4326")
+    if feature_id_field not in frame.columns or frame[feature_id_field].duplicated().any():
+        raise ValueError("Missing or duplicate stable source feature IDs")
+
+    frame = frame[frame.geometry.notna() & ~frame.geometry.is_empty].copy()
+    invalid_source = ~frame.geometry.is_valid
+    repaired_source_geometries = int(invalid_source.sum())
+    if repaired_source_geometries:
+        frame.loc[invalid_source, "geometry"] = frame.loc[invalid_source, "geometry"].apply(make_valid)
+    selected = frame[frame.geometry.intersects(boundary)].copy()
+    selected["geometry"] = selected.geometry.intersection(boundary)
+    selected = selected[selected.geometry.notna() & ~selected.geometry.is_empty]
+    if not selected.geometry.is_valid.all():
+        raise ValueError("Kazakhstan subset contains invalid geometries after clipping")
+
+    root = output_root or settings.bronze_dir / "derived" / "hydro_kazakhstan"
+    root.mkdir(parents=True, exist_ok=True)
+    stem = f"{asset.asset_id}_kazakhstan_subset"
+    target = root / f"{stem}.geojson"
+    manifest_path = root / f"{stem}.json"
+    if target.exists() or manifest_path.exists():
+        raise FileExistsError(f"Derived subset already exists: {stem}")
+    pyogrio.write_dataframe(selected, target, driver="GeoJSON")
+    manifest = {
+        "source_asset_id": asset.asset_id,
+        "source_name": asset.source_name,
+        "source_sha256": asset.sha256,
+        "source_url": asset.source_url,
+        "dataset_version": (asset.metadata.get("discovery_metadata") or {}).get("dataset_version"),
+        "hydrobasins_level": level,
+        "feature_id_field": feature_id_field,
+        "feature_count_before_country_filter": len(frame),
+        "feature_count": len(selected),
+        "geometry_counts": selected.geometry.geom_type.value_counts().to_dict(),
+        "scope_status": "KAZAKHSTAN_BOUNDARY_INTERSECTION",
+        "spatial_predicate": "intersection",
+        "geometry_validation": "shapely.make_valid_then_clip",
+        "repaired_source_geometries": repaired_source_geometries,
+        "boundary_source": str(Path(boundary_path)),
+        "boundary_crs_filter": "EPSG:4326",
+        "artifact_path": str(target.resolve()),
+        "artifact_bytes": target.stat().st_size,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     return manifest
 
 

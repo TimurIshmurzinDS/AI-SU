@@ -7,7 +7,12 @@ import json
 from pathlib import Path
 
 from src.core.enums import SourceOrigin
-from src.hydrography.hydrosheds_ingest import extract_basin_subset, extract_working_subset
+from src.hydrography.hydrosheds_ingest import (
+    DEFAULT_COUNTRY_BOUNDARY,
+    extract_basin_subset,
+    extract_country_subset,
+    extract_working_subset,
+)
 from src.ingestion.service import IngestionService
 from src.sources.automatic.downloader import HTTPDownloader
 from src.storage.catalog import AssetCatalog
@@ -107,7 +112,12 @@ def _existing_asset():
     return max(assets, key=lambda item: item.retrieved_at) if assets else None
 
 
-def harvest(*, apply: bool) -> dict:
+def harvest(
+    *,
+    apply: bool,
+    output_root: Path | None = None,
+    country_boundary: Path = DEFAULT_COUNTRY_BOUNDARY,
+) -> dict:
     asset = _existing_asset()
     downloaded = False
     if asset is None:
@@ -134,11 +144,20 @@ def harvest(*, apply: bool) -> dict:
         )
         downloaded = True
 
+    subset_root = output_root or Path("storage/bronze/derived/hydro_wave1")
+    country_manifest = subset_root / f"{asset.asset_id}_kazakhstan_subset.json"
+    country_subset = None
+    if apply and country_boundary.is_file() and not country_manifest.exists():
+        country_subset = extract_country_subset(
+            asset.asset_id,
+            boundary_path=country_boundary,
+            output_root=subset_root,
+        )
+    elif country_manifest.exists():
+        country_subset = json.loads(country_manifest.read_text(encoding="utf-8"))
+
     subset = None
-    bbox_manifest = (
-        Path("storage/bronze/derived/hydro_wave1")
-        / f"{asset.asset_id}_bbox_subset.json"
-    )
+    bbox_manifest = subset_root / f"{asset.asset_id}_bbox_subset.json"
     basin_manifest = bbox_manifest.with_name(f"{asset.asset_id}_basin_subset.json")
     if apply and not bbox_manifest.exists():
         extract_working_subset(asset.asset_id)
@@ -151,12 +170,13 @@ def harvest(*, apply: bool) -> dict:
         "apply": apply,
         "source": SOURCE_NAME,
         "source_url": SOURCE_URL,
-        "status": "READY_EXACT_BASIN" if subset else "RAW_READY",
+        "status": "READY_KAZAKHSTAN" if country_subset else "READY_EXACT_BASIN" if subset else "RAW_READY",
         "downloaded": downloaded,
         "asset_id": asset.asset_id,
         "sha256": asset.sha256,
         "raw_bytes": asset.size_bytes,
         "subset": subset,
+        "country_subset": country_subset,
     }
 
 

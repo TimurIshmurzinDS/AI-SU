@@ -1,0 +1,19 @@
+{
+  "type": "FeatureCollection",
+  "metadata": {
+    "source_version": "Order No. 1-OD/2024-07-23",
+    "derivation_method": "OFFICIAL_TEXT_DERIVED_GEOMETRY",
+    "review_status": "VALIDATED",
+    "reviewers": ["fixture-reviewer-a", "fixture-reviewer-b"]
+  },
+  "features": [
+    {"type":"Feature","id":"ARAL_SYRDARYA","properties":{"basin_id":"ARAL_SYRDARYA","aliases":["Aral-Syr Darya","Арало-Сырдарьинский"],"source_locator":"appendix-1"},"geometry":{"type":"Polygon","coordinates":[[[58,42],[63,42],[63,46],[58,46],[58,42]]]}},
+    {"type":"Feature","id":"BALKHASH_ALAKOL","properties":{"basin_id":"BALKHASH_ALAKOL","aliases":["Balkhash-Alakol","Ili-Balkhash"],"source_locator":"appendix-2"},"geometry":{"type":"Polygon","coordinates":[[[74,42],[82,42],[82,48],[74,48],[74,42]]]}},
+    {"type":"Feature","id":"IRTYSH","properties":{"basin_id":"IRTYSH","aliases":["Irtysh","Ertis"],"source_locator":"appendix-3"},"geometry":{"type":"Polygon","coordinates":[[[77,48],[87,48],[87,52],[77,52],[77,48]]]}},
+    {"type":"Feature","id":"ISHIM","properties":{"basin_id":"ISHIM","aliases":["Ishim","Esil"],"source_locator":"appendix-4"},"geometry":{"type":"Polygon","coordinates":[[[67,50],[74,50],[74,55],[67,55],[67,50]]]}},
+    {"type":"Feature","id":"NURA_SARYSU","properties":{"basin_id":"NURA_SARYSU","aliases":["Nura-Sarysu","Нура-Сарысуский"],"source_locator":"appendix-6"},"geometry":{"type":"Polygon","coordinates":[[[66,45],[75,45],[75,50],[66,50],[66,45]]]}},
+    {"type":"Feature","id":"TOBOL_TORGAI","properties":{"basin_id":"TOBOL_TORGAI","aliases":["Tobol-Torgai","Тобол-Торгайский"],"source_locator":"appendix-7"},"geometry":{"type":"Polygon","coordinates":[[[59,48],[67,48],[67,55],[59,55],[59,48]]]}},
+    {"type":"Feature","id":"ZHAYIK_CASPIAN","properties":{"basin_id":"ZHAYIK_CASPIAN","aliases":["Zhaiyk-Caspian","Ural-Caspian"],"source_locator":"appendix-5"},"geometry":{"type":"Polygon","coordinates":[[[46,43],[58,43],[58,52],[46,52],[46,43]]]}},
+    {"type":"Feature","id":"SHU_TALAS","properties":{"basin_id":"SHU_TALAS","aliases":["Shu-Talas","Chu-Talas"],"source_locator":"appendix-8"},"geometry":{"type":"Polygon","coordinates":[[[63,40],[74,40],[74,45],[63,45],[63,40]]]}}
+  ]
+}
