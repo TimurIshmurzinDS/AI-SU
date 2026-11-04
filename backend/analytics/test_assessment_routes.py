@@ -24,6 +24,15 @@ def test_inventory_and_entity_preserve_evidence(monkeypatch):
     assert api.get('/assessment/entities/bad%20id').status_code == 400
 
 
+def test_inventory_scope_routes_to_exact_pilot_projection(monkeypatch):
+    api,routes=client()
+    monkeypatch.setattr(routes,'pilot_inventory',lambda:{'scope':'pilot','entities':[]})
+    monkeypatch.setattr(routes,'assessment_inventory',lambda:{'scope':'national','entities':[]})
+    assert api.get('/assessment/inventory?scope=ili-balkhash').json()['data']['scope']=='pilot'
+    assert api.get('/assessment/inventory').json()['data']['scope']=='national'
+    assert api.get('/assessment/inventory?scope=other').status_code==422
+
+
 def test_scenario_is_explicit_and_context_does_not_supply_missing_inputs(monkeypatch):
     api, routes = client()
     monkeypatch.setattr(routes, 'entity_evidence', lambda entity_id: {'status': 'ok', 'entity': {'entity_id': entity_id}})

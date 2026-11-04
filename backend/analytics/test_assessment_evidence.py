@@ -23,6 +23,8 @@ def db():
         'dim_parameter': 'parameter_id text,parameter_name text',
         'fact_provenance': 'canonical_fact_id text,asset_id text,source_id text,evidence_id text,metadata json',
         'dim_document': 'asset_id text,source_id text,original_filename text,source_url text,publication_date date,sha256 text',
+        'pilot_evidence_source':'source_id text,url text,retrieved_at text,sha256 text,local_path text,publisher text,document_title text,metadata_json json',
+        'fact_pilot_evidence':'evidence_id text,source_id text,entity_id text,metric text,value_numeric real,value_text text,unit text,period_start text,period_end text,reporting_year int,temporal_basis text,source_locator text,metadata_json json',
     }
     with engine.begin() as c:
         for table, columns in schemas.items():
@@ -156,3 +158,140 @@ def test_capacity_and_energy_have_separate_normalized_dimensions(db):
     assert scale['interpretation'] == 'NOT_PHYSICAL_UNIT_CONVERSION'
     assert scale['factor'] == 0.001
     assert records['capacity']['provenance'][0]['source_row'] == 2
+
+
+def test_curated_reconciliation_preserves_raw_and_blocks_conflicted_annual(db, tmp_path, monkeypatch):
+    import backend.analytics.assessment_evidence as module
+    path = tmp_path/'units.json'
+    path.write_text(json.dumps({'schema_version':'quarterly-unit-interpretation-v1',
+        'quarterly_records':[{'evidence_id':'fact_hydropower_generation_quarterly:hpp1:2024:1:registry',
+            'expected_value':3,'source_row':2,'source_sheet':'sheet',
+            'status':'CORROBORATED_ANNUAL_ROUNDING_NOT_SOURCE_DECLARED','candidate_unit':'million_kWh','candidate_mwh':3000}],
+        'annual_attribution_conflicts':[{'evidence_id':'fact_hydropower_generation_annual:hpp1:2024:KEGOC',
+            'expected_value':12,'source_row':7,'source_asset_id':'asset1','status':'ENTITY_ATTRIBUTION_CONFLICT',
+            'proposed_entity_id':'another-plant'}], 'source_record_crosswalk':[]}),encoding='utf-8')
+    monkeypatch.setattr(module,'INTERPRETATION_PATH',path)
+    result = entity_evidence('hpp1',engine=db)
+    records = {r['metric']:r for r in result['records']}
+    annual = records['generation_annual']
+    assert annual['value']==12 and annual['entity_id']=='hpp1'
+    assert annual['normalized_quantity']['value']==12000
+    assert annual['calculation_gate']['interpretation_eligible'] is False
+    assert 'ENTITY_ATTRIBUTION_CONFLICT' in annual['limitations']
+    quarterly = records['generation_quarterly']
+    assert quarterly['unit'] is None
+    assert quarterly['normalized_quantity']['value'] is None
+    assert quarterly['unit_reconciliation']['candidate_mwh']==3000
+    assert result['status']=='partial'
+
+
+def test_source_record_alias_does_not_merge_physical_identity(db,tmp_path,monkeypatch):
+    import backend.analytics.assessment_evidence as module
+    path=tmp_path/'units.json'
+    path.write_text(json.dumps({'schema_version':'quarterly-unit-interpretation-v1','quarterly_records':[],
+        'annual_attribution_conflicts':[],'source_record_crosswalk':[
+            {'alias_entity_id':'hpp-alias','canonical_entity_id':'hpp1',
+             'classification':'CONFIRMED_SAME_SOURCE_RECORD','equivalence_type':'SAME_SOURCE_REGISTRY_RECORD',
+             'evidence':{'capacity_consistent':True,'bin_verified_against_original':True,'source_row':2,
+                         'source_sheet':'sheet','source_name':'registry','original_workbook_sha256':'abc'}}]}),encoding='utf-8')
+    monkeypatch.setattr(module,'INTERPRETATION_PATH',path)
+    result=entity_evidence('hpp1',engine=db)
+    alias=next(r for r in result['relations'] if r['predicate']=='SAME_SOURCE_REGISTRY_RECORD')
+    assert alias['physical_entity_equivalence_asserted'] is False
+    assert alias['subject_id']=='hpp-alias' and alias['object_id']=='hpp1'
+    assert result['entity']['entity_id']=='hpp1'
+
+
+def test_reconciliation_stale_value_is_not_reused(db,tmp_path,monkeypatch):
+    import backend.analytics.assessment_evidence as module
+    path=tmp_path/'units.json'
+    path.write_text(json.dumps({'schema_version':'quarterly-unit-interpretation-v1','quarterly_records':[
+        {'evidence_id':'fact_hydropower_generation_quarterly:hpp1:2024:1:registry','expected_value':999,
+         'source_row':2,'source_sheet':'sheet','candidate_mwh':999000}],
+         'annual_attribution_conflicts':[],'source_record_crosswalk':[]}),encoding='utf-8')
+    monkeypatch.setattr(module,'INTERPRETATION_PATH',path)
+    result=entity_evidence('hpp1',engine=db)
+    record=next(r for r in result['records'] if r['metric']=='generation_quarterly')
+    assert record['unit_reconciliation']['status']=='INTERPRETATION_SNAPSHOT_MISMATCH'
+    assert 'candidate_mwh' not in record['unit_reconciliation']
+
+
+def test_pilot_source_chain_and_design_values_do_not_unlock_operations(db):
+    with db.begin() as c:
+        c.execute(text("INSERT INTO pilot_evidence_source VALUES ('pilot-source','https://example.test/design','2026-11-04','abc','private/local/path','Operator','Plant design','{}')"))
+        c.execute(text("INSERT INTO fact_pilot_evidence VALUES ('pilot-head','pilot-source','hpp1','design_head',50,NULL,'m',NULL,NULL,NULL,'DESIGN_PARAMETER','page 2','{}')"))
+        c.execute(text("INSERT INTO fact_pilot_evidence VALUES ('pilot-capacity','pilot-source','hpp1','installed_capacity',60000,NULL,'kW',NULL,NULL,NULL,'DESIGN_PARAMETER','page 3','{}')"))
+    result=entity_evidence('hpp1',engine=db)
+    record=next(r for r in result['records'] if r['evidence_id']=='pilot-capacity')
+    assert record['normalized_quantity']['value']==60
+    assert record['normalized_quantity']['unit']=='MW'
+    assert record['temporal_basis']=='DESIGN_PARAMETER'
+    source=next(s for s in result['sources'] if s['asset_id']=='pilot-source')
+    assert source['source_url']=='https://example.test/design'
+    assert 'local_path' not in source
+    assert {'MISSING_NET_HEAD','MISSING_TURBINE_FLOW'} <= {g['code'] for g in result['gaps']}
+    assert assessment_inventory(engine=db)['counts']['pilot_evidence_records']==2
+
+
+def test_optional_pilot_tables_unavailable_are_explicit_without_breaking_baseline(db):
+    with db.begin() as c:
+        c.execute(text('DROP TABLE fact_pilot_evidence'))
+    result=entity_evidence('hpp1',engine=db)
+    assert result['status']=='ok'
+    assert 'pilot_records' in result['coverage']['optional_unavailable_sections']
+    assert assessment_inventory(engine=db)['counts']['pilot_evidence_records'] is None
+
+
+def test_pilot_annual_observation_satisfies_presence_but_design_energy_does_not(db):
+    with db.begin() as c:
+        c.execute(text('DELETE FROM fact_hydropower_generation_annual'))
+        c.execute(text("INSERT INTO pilot_evidence_source VALUES ('p','https://example.test/report','2026-11-04','abc',NULL,'Operator','Report','{}')"))
+        c.execute(text("INSERT INTO fact_pilot_evidence VALUES ('energy','p','hpp1','generation_annual_mwh',1000,NULL,'MWh','2024-01-01','2024-12-31',2024,'OBSERVED_REPORT','annual table','{}')"))
+    result=entity_evidence('hpp1',engine=db)
+    assert 'NO_GENERATION_ANNUAL_RECORDS' not in {g['code'] for g in result['gaps']}
+    with db.begin() as c:
+        c.execute(text("UPDATE fact_pilot_evidence SET metric='design_mean_annual_energy_mwh',temporal_basis='DESIGN_PARAMETER'"))
+    assert 'NO_GENERATION_ANNUAL_RECORDS' in {g['code'] for g in entity_evidence('hpp1',engine=db)['gaps']}
+
+
+def test_reviewed_attribution_moves_interpretation_not_original_fact(db):
+    with db.begin() as c:
+        c.execute(text("INSERT INTO dim_entity VALUES ('hpp2','Second','hydropower_plant',NULL)"))
+        c.execute(text("INSERT INTO fact_hydropower_generation_annual VALUES ('hpp2',2024,20,'million_kWh','KEGOC','asset1','table1',8,'{}')"))
+        c.execute(text("""CREATE VIEW vw_reviewed_hydropower_generation_annual AS
+            SELECT CASE WHEN station_entity_id='hpp1' THEN 'hpp2' ELSE 'hpp1' END AS station_entity_id,
+            station_entity_id AS original_entity_id,year,generation_value,generation_unit,source_name,
+            source_asset_id,source_table_id,source_row,metadata,'correction-'||station_entity_id AS correction_id,
+            '{}' AS attribution_evidence FROM fact_hydropower_generation_annual"""))
+    result=entity_evidence('hpp1',engine=db)
+    annual=[r for r in result['records'] if r['metric']=='generation_annual']
+    assert len(annual)==1 and annual[0]['value']==20
+    assert annual[0]['entity_id']=='hpp1'
+    assert annual[0]['attribution_review']['original_entity_id']=='hpp2'
+    assert annual[0]['calculation_gate']['interpretation_eligible'] is True
+    assert result['superseded_records'][0]['value']==12
+    assert result['superseded_records'][0]['attribution_review']['corrected_entity_id']=='hpp2'
+    with db.connect() as c:
+        assert c.execute(text("SELECT generation_value FROM fact_hydropower_generation_annual WHERE station_entity_id='hpp1'")).scalar()==12
+
+def test_satellite_month_only_used_scene_derivation_and_no_paths(db):
+    from scripts.ingest_pilot_satellite_archive import SCHEMA
+    with db.begin() as c:
+        for sql in SCHEMA: c.execute(text(sql))
+        metadata={'archive_path':'C:/private','result_sha256':'result-hash',
+            'published_month':{'water_area_km2':12.5,'quality_flags':['CLOUD_LIMITED'],
+            'sources':[{'scene_id':'used','metadata_sha256':'scene-hash','selected_pixels':5}]}}
+        c.execute(text("INSERT INTO pilot_satellite_month VALUES ('job','2026-10','river1','delta','ILI_DELTA','2026-10-01','2026-10-31','COMPLETE','COMPUTED_UNVALIDATED',:m)"),{'m':json.dumps(metadata)})
+        for scene,used in [('used',True),('unused',False)]:
+            c.execute(text("INSERT INTO pilot_satellite_scene VALUES (:s,'Sentinel-2','2026-10-04','{}','https://example.test/scene')"),{'s':scene})
+            c.execute(text("INSERT INTO bridge_pilot_satellite_scene VALUES ('job','2026-10',:s,:u)"),{'s':scene,'u':used})
+    result=entity_evidence('river1',engine=db)
+    record=next(r for r in result['records'] if r['metric']=='satellite_water_area')
+    assert record['value']==12.5 and record['unit']=='km2'
+    assert record['metadata']['object_scope']=='ILI_DELTA'
+    assert record['calculation_gate']['interpretation_eligible'] is False
+    edges=[r for r in result['relations'] if r['predicate']=='DERIVED_FROM']
+    assert len(edges)==1 and edges[0]['object_id']=='satellite-scene:used'
+    assert 'C:/private' not in json.dumps(result)
+    assert not any(s['asset_id']=='satellite-scene:unused' for s in result['sources'])
+    assert not any(r['metric']=='satellite_water_area' for r in entity_evidence('hpp1',engine=db)['records'])

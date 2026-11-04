@@ -62,9 +62,17 @@ def build_graph(dossiers: list[dict]) -> dict:
                 edge(assertion, node('entity', relation['via_entity_id']), 'VIA_ENTITY')
             for dependency in relation.get('depends_on', []):
                 edge(assertion, f'relation:{dependency}', 'DEPENDS_ON')
-        for record in dossier.get('records', []):
+        superseded_ids={r['evidence_id'] for r in dossier.get('superseded_records',[])}
+        for record in dossier.get('records', [])+dossier.get('superseded_records',[]):
             observation = node('record', record['evidence_id'], metric=record['metric'])
-            edge(observation, node('entity', record['entity_id']), 'DESCRIBES_ENTITY')
+            superseded=record['evidence_id'] in superseded_ids
+            if superseded: nodes[observation]['attribution_superseded']=True
+            edge(observation, node('entity', record['entity_id']), 'ORIGINAL_ATTRIBUTION' if superseded else 'DESCRIBES_ENTITY')
+            review=record.get('attribution_review') or {}
+            if review.get('original_evidence_id') and not superseded:
+                edge(observation, f"record:{review['original_evidence_id']}", 'CORRECTS_ATTRIBUTION_OF')
+                for proof in (review.get('evidence') or {}).get('source_proof',[]):
+                    if proof.get('source_id'): edge(observation,f"asset:{proof['source_id']}",'ATTRIBUTION_SOURCE')
             for reference in record.get('provenance', []):
                 asset = reference.get('asset_id') or reference.get('source_asset_id')
                 if asset:

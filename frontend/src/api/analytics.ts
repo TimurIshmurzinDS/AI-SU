@@ -76,7 +76,7 @@ async function request<T>(
 
 export const analyticsApi = {
   assessmentInventory: (signal?: AbortSignal) =>
-    request<{ ok: boolean; data: any }>("/api/analytics/assessment/inventory", { signal }),
+    request<{ ok: boolean; data: any }>("/api/analytics/assessment/inventory?scope=ili-balkhash", { signal }),
   assessmentNormalization: (signal?: AbortSignal) =>
     request<{ ok: boolean; data: any }>("/api/analytics/assessment/normalization", { signal }),
   assessmentEntity: (entityId: string, signal?: AbortSignal) =>

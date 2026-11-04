@@ -2,7 +2,7 @@
 from __future__ import annotations
 import logging
 import re
-from typing import Any
+from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from backend.auth.dependencies import get_current_user
@@ -11,6 +11,7 @@ from .hydropower_assessment import assess_hydropower
 from .impact_assessment import assess_impacts
 from .energy_units import normalization_audit
 from .national_context import national_context
+from .pilot_service import pilot_inventory
 
 router = APIRouter(prefix='/assessment', tags=['assessment'], dependencies=[Depends(get_current_user)])
 logger = logging.getLogger(__name__)
@@ -43,8 +44,8 @@ def _dossier(entity_id: str):
     return result
 
 @router.get('/inventory')
-def inventory():
-    return {'ok': True, 'data': _call(assessment_inventory)}
+def inventory(scope: Literal['all','ili-balkhash'] = 'all'):
+    return {'ok': True, 'data': _call(pilot_inventory if scope=='ili-balkhash' else assessment_inventory)}
 
 @router.get('/entities/{entity_id}')
 def evidence(entity_id: str):
