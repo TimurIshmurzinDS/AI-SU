@@ -1,6 +1,7 @@
-import * as echarts from "echarts";
+﻿import * as echarts from "echarts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 
 import {
   analyticsApi,
@@ -11,8 +12,15 @@ import { domainPredicates, doubleClickMode, egoNetwork, placeNewNeighbors, selec
 import { attachNodeDragPersistence, enableFullCanvasGraphRoam } from "./graphRoam";
 import { graphCounter } from "./dataLakeCounters";
 import SatelliteImportPanel from "./SatelliteImportPanel";
+import { DataTable, DataTableBody, DataTableCell, DataTableHead, DataTableHeader, DataTableRow } from "../components/ui/DataTable";
 
 import "./EnergyDataLake.css";
+
+const DATASET_ACTION_COPY = {
+  ru: { explore: "Исследовать в аналитике", swipe: "Проведите по таблице, чтобы увидеть остальные столбцы." },
+  kk: { explore: "Аналитикада зерттеу", swipe: "Қалған бағандарды көру үшін кестені көлденең сырғытыңыз." },
+  en: { explore: "Explore in Analytics", swipe: "Swipe across the table to see more columns." },
+} as const;
 
 function formatValue(value: unknown) {
   if (value === null || value === undefined || value === "") return "—";
@@ -127,7 +135,7 @@ const LAKE_COPY = {
   ru: {
     title: "Каталог данных", description: "PostgreSQL DWH — каталог наборов данных, GraphDB — семантическая карта знаний.", tables: "Таблицы", views: "Представления", rowsDwh: "Строки DWH", rowsDwhHint: "Сумма строк физических таблиц DWH без учёта представлений", triples: "Триплеты",
     sourceRegistry: "Реестр источников", sources: "источников", loading: "Загрузка…", refreshSources: "Обновить источники", sourceScope: "Классификация охвата бассейна", scope: "охват", direct: "прямой", entityLinked: "через объект", national: "национальный", global: "глобальный", out: "вне охвата", unresolved: "не определён", last: "последняя попытка", never: "никогда", metricDetails: "Метрики", lifecycle: "жизненный цикл", raw: "сырьё", parsed: "разобрано", normalized: "нормализовано", canonical: "канонические объекты", created: "создано", linked: "связано", reference: "справочные", applicationEntities: "прикладные объекты", facts: "факты", observations: "наблюдения", specialized: "специализированные", relations: "связи", spatial: "геоданные", activeApplication: "активные прикладные",
-    postgresCatalog: "Каталог PostgreSQL", knowledgeGraph: "Граф знаний", satelliteData: "Спутниковые данные", datasets: "Наборы данных", searchCatalog: "Поиск по каталогу…", datasetRows: "строк", selectTable: "Выберите таблицу слева.", rows: "Строк", fields: "Поля", links: "Связи", structure: "Структура набора данных", structureHint: "Понятные названия и технические поля.", related: "Связанные наборы данных", relatedHint: "Переходы по внешним ключам и идентификаторам без графовой схемы.", noRelated: "Явных связей для этой таблицы не найдено.", inferred: "выведено", previewRows: "Показаны первые {{count}} строк.", horizontalHint: "По горизонтали: Shift + колёсико мыши или нижняя полоса прокрутки", previewSearch: "Поиск в предпросмотре…", previewAria: "Предпросмотр данных с горизонтальной прокруткой",
+    postgresCatalog: "Каталог PostgreSQL", knowledgeGraph: "Граф знаний", satelliteData: "Спутниковые данные", datasets: "Наборы данных", searchCatalog: "Поиск по каталогу…", datasetRows: "строк", selectTable: "Выберите таблицу в каталоге.", rows: "Строк", fields: "Поля", links: "Связи", structure: "Структура набора данных", structureHint: "Понятные названия и технические поля.", related: "Связанные наборы данных", relatedHint: "Переходы по внешним ключам и идентификаторам без графовой схемы.", noRelated: "Явных связей для этой таблицы не найдено.", inferred: "выведено", previewTitle: "Предпросмотр данных", previewRows: "Показаны первые {{count}} строк.", horizontalHint: "По горизонтали: Shift + колёсико мыши или нижняя полоса прокрутки", previewSearch: "Поиск в предпросмотре…", previewAria: "Предпросмотр данных с горизонтальной прокруткой",
     groups: { facts: "Факты", dimensions: "Справочники", bridges: "Связующие таблицы", views: "Представления", system: "Системные" },
     semanticMap: "Семантическая карта", semanticHint: "ГЭС, реки, регионы и организации в едином графе.", wholeGraph: "Весь граф", back: "Назад", classes: "Классы и типы", rebuild: "Перестроить граф", online: "GraphDB в сети", offline: "GraphDB недоступен", searchObject: "Поиск объекта…", searchAria: "Поиск объекта графа", objectType: "Тип объекта", allTypes: "Все типы", graphRelations: "Связи", graphHelpTitle: "Положение узлов служит только для визуального представления. Смысл имеют типы узлов и подтверждённые отношения.", graphHelp: "Один клик — сведения; двойной — раскрыть или свернуть связи. Перетаскивание двигает только выбранный узел. Положение узлов не означает расстояние или силу связи.", selectNodeRelations: "Выберите узел или найдите объект, чтобы открыть его связи.", showMore: "Показано {{count}} связей. Показать ещё", ontologyClass: "Класс онтологии", entity: "Сущность", selectNode: "Выберите узел графа, чтобы увидеть свойства и связи.", postgresObservations: "Наблюдения PostgreSQL", records: "записей", date: "Дата", parameter: "Параметр", value: "Значение", noObservations: "За последние три календарных года наблюдений нет.", incoming: "Входящие связи", ontologyTooltip: "Класс онтологии", instanceTooltip: "Экземпляр",
     updateError: "Не удалось обновить каталог Data Lake.", graphError: "GraphDB не ответил. PostgreSQL доступен.", searchError: "Поиск по графу недоступен.", tableError: "Не удалось открыть таблицу.", observationsError: "Не удалось загрузить наблюдения гидропоста.", graphDbError: "Ошибка GraphDB.", expandError: "Не удалось раскрыть связи.",
@@ -135,7 +143,7 @@ const LAKE_COPY = {
   kk: {
     title: "Деректер каталогы", description: "PostgreSQL DWH — деректер жиынтығының каталогы, GraphDB — білімнің семантикалық картасы.", tables: "Кестелер", views: "Көріністер", rowsDwh: "DWH жолдары", rowsDwhHint: "Көріністерді есептемегендегі DWH физикалық кестелерінің жол саны", triples: "Триплеттер",
     sourceRegistry: "Дереккөздер тізілімі", sources: "дереккөз", loading: "Жүктелуде…", refreshSources: "Дереккөздерді жаңарту", sourceScope: "Алапты қамту жіктемесі", scope: "қамту", direct: "тікелей", entityLinked: "нысан арқылы", national: "ұлттық", global: "ғаламдық", out: "қамтудан тыс", unresolved: "анықталмаған", last: "соңғы әрекет", never: "ешқашан", metricDetails: "Метрикалар", lifecycle: "өмірлік цикл", raw: "бастапқы", parsed: "талданған", normalized: "қалыпқа келтірілген", canonical: "канондық нысандар", created: "құрылған", linked: "байланысқан", reference: "анықтамалық", applicationEntities: "қолданбалы нысандар", facts: "фактілер", observations: "бақылаулар", specialized: "арнайы", relations: "байланыстар", spatial: "кеңістіктік деректер", activeApplication: "белсенді қолданбалы",
-    postgresCatalog: "PostgreSQL каталогы", knowledgeGraph: "Білім графы", satelliteData: "Спутниктік деректер", datasets: "Деректер жиынтықтары", searchCatalog: "Каталогтан іздеу…", datasetRows: "жол", selectTable: "Сол жақтан кестені таңдаңыз.", rows: "Жолдар", fields: "Өрістер", links: "Байланыстар", structure: "Деректер жиынтығының құрылымы", structureHint: "Түсінікті атаулар мен техникалық өрістер.", related: "Байланысты деректер жиынтықтары", relatedHint: "Граф схемасынсыз сыртқы кілттер мен идентификаторлар арқылы өту.", noRelated: "Бұл кесте үшін айқын байланыстар табылмады.", inferred: "шығарылған", previewRows: "Алғашқы {{count}} жол көрсетілді.", horizontalHint: "Көлденең жылжыту: Shift + тінтуір дөңгелегі немесе төменгі жолақ", previewSearch: "Алдын ала қараудан іздеу…", previewAria: "Көлденең жылжитын деректерді алдын ала қарау",
+    postgresCatalog: "PostgreSQL каталогы", knowledgeGraph: "Білім графы", satelliteData: "Спутниктік деректер", datasets: "Деректер жиынтықтары", searchCatalog: "Каталогтан іздеу…", datasetRows: "жол", selectTable: "Каталогтан кестені таңдаңыз.", rows: "Жолдар", fields: "Өрістер", links: "Байланыстар", structure: "Деректер жиынтығының құрылымы", structureHint: "Түсінікті атаулар мен техникалық өрістер.", related: "Байланысты деректер жиынтықтары", relatedHint: "Граф схемасынсыз сыртқы кілттер мен идентификаторлар арқылы өту.", noRelated: "Бұл кесте үшін айқын байланыстар табылмады.", inferred: "шығарылған", previewTitle: "Деректерді алдын ала қарау", previewRows: "Алғашқы {{count}} жол көрсетілді.", horizontalHint: "Көлденең жылжыту: Shift + тінтуір дөңгелегі немесе төменгі жолақ", previewSearch: "Алдын ала қараудан іздеу…", previewAria: "Көлденең жылжитын деректерді алдын ала қарау",
     groups: { facts: "Фактілер", dimensions: "Анықтамалықтар", bridges: "Байланыстырушы кестелер", views: "Көріністер", system: "Жүйелік" },
     semanticMap: "Семантикалық карта", semanticHint: "СЭС, өзендер, өңірлер мен ұйымдар бір графта.", wholeGraph: "Толық граф", back: "Артқа", classes: "Кластар мен түрлер", rebuild: "Графты қайта құру", online: "GraphDB желіде", offline: "GraphDB қолжетімсіз", searchObject: "Нысанды іздеу…", searchAria: "Граф нысанын іздеу", objectType: "Нысан түрі", allTypes: "Барлық түрлер", graphRelations: "Байланыстар", graphHelpTitle: "Түйіндердің орны тек көрнекі көрсетуге арналған. Мағынасы бар бөлігі — түйін түрлері мен расталған қатынастар.", graphHelp: "Бір рет басу — мәлімет; екі рет — байланыстарды ашу немесе жию. Сүйреу тек таңдалған түйінді жылжытады. Түйін орны қашықтықты немесе байланыс күшін білдірмейді.", selectNodeRelations: "Байланыстарын ашу үшін түйінді таңдаңыз немесе нысанды табыңыз.", showMore: "{{count}} байланыс көрсетілді. Тағы көрсету", ontologyClass: "Онтология класы", entity: "Мән", selectNode: "Қасиеттері мен байланыстарын көру үшін граф түйінін таңдаңыз.", postgresObservations: "PostgreSQL бақылаулары", records: "жазба", date: "Күні", parameter: "Параметр", value: "Мәні", noObservations: "Соңғы үш күнтізбелік жылда бақылаулар жоқ.", incoming: "Кіріс байланыстар", ontologyTooltip: "Онтология класы", instanceTooltip: "Дана",
     updateError: "Data Lake каталогын жаңарту мүмкін болмады.", graphError: "GraphDB жауап бермеді. PostgreSQL қолжетімді.", searchError: "Граф бойынша іздеу қолжетімсіз.", tableError: "Кестені ашу мүмкін болмады.", observationsError: "Гидробекет бақылауларын жүктеу мүмкін болмады.", graphDbError: "GraphDB қатесі.", expandError: "Байланыстарды ашу мүмкін болмады.",
@@ -143,7 +151,7 @@ const LAKE_COPY = {
   en: {
     title: "Data Catalog", description: "PostgreSQL DWH is the dataset catalog; GraphDB is the semantic knowledge map.", tables: "Tables", views: "Views", rowsDwh: "DWH rows", rowsDwhHint: "Total rows in physical DWH tables, excluding views", triples: "Triples",
     sourceRegistry: "Source registry", sources: "sources", loading: "Loading…", refreshSources: "Refresh sources", sourceScope: "Basin scope classification", scope: "scope", direct: "direct", entityLinked: "entity-linked", national: "national", global: "global", out: "out of scope", unresolved: "unresolved", last: "last attempt", never: "never", metricDetails: "Metric details", lifecycle: "lifecycle", raw: "raw", parsed: "parsed", normalized: "normalized", canonical: "canonical", created: "created", linked: "linked", reference: "reference", applicationEntities: "application entities", facts: "facts", observations: "observations", specialized: "specialized", relations: "relations", spatial: "spatial", activeApplication: "active application",
-    postgresCatalog: "PostgreSQL Catalog", knowledgeGraph: "Knowledge Graph", satelliteData: "Satellite data", datasets: "Datasets", searchCatalog: "Search catalog…", datasetRows: "rows", selectTable: "Select a table on the left.", rows: "Rows", fields: "Fields", links: "Relations", structure: "Dataset structure", structureHint: "Readable labels and technical field names.", related: "Related datasets", relatedHint: "Navigate through foreign keys and identifiers without a graph diagram.", noRelated: "No explicit relations were found for this table.", inferred: "inferred", previewRows: "First {{count}} rows.", horizontalHint: "Horizontal scroll: Shift + mouse wheel or the bottom scrollbar", previewSearch: "Search preview…", previewAria: "Horizontally scrollable data preview",
+    postgresCatalog: "PostgreSQL Catalog", knowledgeGraph: "Knowledge Graph", satelliteData: "Satellite data", datasets: "Datasets", searchCatalog: "Search catalog…", datasetRows: "rows", selectTable: "Select a table from the catalog.", rows: "Rows", fields: "Fields", links: "Relations", structure: "Dataset structure", structureHint: "Readable labels and technical field names.", related: "Related datasets", relatedHint: "Navigate through foreign keys and identifiers without a graph diagram.", noRelated: "No explicit relations were found for this table.", inferred: "inferred", previewTitle: "Data preview", previewRows: "First {{count}} rows.", horizontalHint: "Horizontal scroll: Shift + mouse wheel or the bottom scrollbar", previewSearch: "Search preview…", previewAria: "Horizontally scrollable data preview",
     groups: { facts: "Facts", dimensions: "Dimensions", bridges: "Bridge tables", views: "Views", system: "System" },
     semanticMap: "Semantic map", semanticHint: "Hydropower plants, rivers, regions, and organizations in one graph.", wholeGraph: "Whole graph", back: "Back", classes: "Classes and types", rebuild: "Rebuild graph", online: "GraphDB online", offline: "GraphDB offline", searchObject: "Search object…", searchAria: "Search graph object", objectType: "Object type", allTypes: "All types", graphRelations: "Relations", graphHelpTitle: "Node positions are only a visual aid. Node types and validated relations carry the meaning.", graphHelp: "Click for details; double-click to expand or collapse relations. Dragging moves only the selected node. Node position does not represent distance or relation strength.", selectNodeRelations: "Select a node or find an object to open its relations.", showMore: "{{count}} relations shown. Show more", ontologyClass: "Ontology class", entity: "Entity", selectNode: "Select a graph node to view its properties and relations.", postgresObservations: "PostgreSQL observations", records: "records", date: "Date", parameter: "Parameter", value: "Value", noObservations: "No observations are available for the last three calendar years.", incoming: "Incoming relations", ontologyTooltip: "Ontology class", instanceTooltip: "Instance",
     updateError: "Unable to refresh the Data Lake catalog.", graphError: "GraphDB did not respond. PostgreSQL is available.", searchError: "Graph search is unavailable.", tableError: "Unable to open the table.", observationsError: "Unable to load gauge observations.", graphDbError: "GraphDB error.", expandError: "Unable to expand relations.",
@@ -680,24 +688,23 @@ export default function EnergyDataLake() {
     <div className="lake-page">
       <header className="lake-header">
         <div>
-          <span className="lake-kicker">ENERGY DATA LAKE</span>
           <h1>{copy.title}</h1>
           <p>{copy.description}</p>
         </div>
 
         <div className="lake-header-stats">
-          <div><span>{copy.tables}</span><strong>{graphCounter(catalog?.table_count, catalogStatus)}</strong></div>
-          <div><span>{copy.views}</span><strong>{graphCounter(catalog?.view_count, catalogStatus)}</strong></div>
+          <div><span>{copy.tables}</span><strong>{graphCounter(catalog?.table_count, catalogStatus, language)}</strong></div>
+          <div><span>{copy.views}</span><strong>{graphCounter(catalog?.view_count, catalogStatus, language)}</strong></div>
           <div>
             <span title={copy.rowsDwhHint}>{copy.rowsDwh}</span>
-            <strong>{graphCounter(catalog?.total_rows, catalogStatus)}</strong>
+            <strong>{graphCounter(catalog?.total_rows, catalogStatus, language)}</strong>
           </div>
-          <div><span>Semantic</span><strong>{graphCounter(graphStats?.semantic_triples, graphStatsStatus)}</strong></div>
-          <div><span>Provenance</span><strong>{graphCounter(graphStats?.provenance_triples, graphStatsStatus)}</strong></div>
+          <div><span>Semantic</span><strong>{graphCounter(graphStats?.semantic_triples, graphStatsStatus, language)}</strong></div>
+          <div><span>Provenance</span><strong>{graphCounter(graphStats?.provenance_triples, graphStatsStatus, language)}</strong></div>
           <div>
             <span title="All named GraphDB graphs; Semantic and Provenance are shown separately">{copy.triples}</span>
             <strong>
-              {graphCounter(graphStats?.total_triples, graphStatsStatus)}
+              {graphCounter(graphStats?.total_triples, graphStatsStatus, language)}
             </strong>
           </div>
         </div>
@@ -828,12 +835,75 @@ export default function EnergyDataLake() {
                     </span>
                     <h2>{selectedMeta.label}</h2>
                     <p>{selectedMeta.name}</p>
+                    <Link className="dataset-explore-link" to={`/analytics?workbenchDataset=${encodeURIComponent(selectedMeta.name)}`}>
+                      {DATASET_ACTION_COPY[language].explore}
+                    </Link>
                   </div>
 
                   <div className="dataset-summary">
                     <div><span>{copy.rows}</span><strong>{formatValue(datasetRows?.total)}</strong></div>
                     <div><span>{copy.fields}</span><strong>{selectedMeta.columns.length}</strong></div>
                     <div><span>{copy.links}</span><strong>{relatedTables.length}</strong></div>
+                  </div>
+                </div>
+
+                <div className="dataset-section dataset-preview-section">
+                  <div className="section-heading preview-heading">
+                    <div>
+                      <strong>{copy.previewTitle}</strong>
+                      <span>
+                        {copy.previewRows.replace("{{count}}", String(datasetRows?.rows?.length ?? 0))}
+                      </span>
+                      <small className="dataset-scroll-hint">
+                        {copy.horizontalHint}
+                      </small>
+                      <small className="dataset-scroll-hint-mobile">{DATASET_ACTION_COPY[language].swipe}</small>
+                    </div>
+
+                    <input
+                      value={tableSearch}
+                      onChange={(event) => setTableSearch(event.target.value)}
+                      placeholder={copy.previewSearch}
+                    />
+                  </div>
+
+                  <div
+                    className="dataset-table-wrap"
+                    role="region"
+                    aria-label={copy.previewAria}
+                    tabIndex={0}
+                    onWheel={(event) => {
+                      if (!event.shiftKey || event.deltaY === 0) return;
+                      const scrollArea = event.currentTarget.querySelector<HTMLElement>(".hydro-table-scroll");
+                      if (!scrollArea || scrollArea.scrollWidth <= scrollArea.clientWidth) return;
+                      scrollArea.scrollLeft += event.deltaY;
+                      event.preventDefault();
+                    }}
+                  >
+                    <DataTable>
+                      <DataTableHeader>
+                        <DataTableRow>
+                          {selectedMeta.columns.map((column) => (
+                            <DataTableHead key={column.name}>
+                              <strong>{column.label}</strong>
+                              <small>{column.name}</small>
+                            </DataTableHead>
+                          ))}
+                        </DataTableRow>
+                      </DataTableHeader>
+
+                      <DataTableBody>
+                        {filteredRows.map((row: any, index: number) => (
+                          <DataTableRow key={index}>
+                            {selectedMeta.columns.map((column) => (
+                              <DataTableCell key={column.name}>
+                                {formatValue(row[column.name])}
+                              </DataTableCell>
+                            ))}
+                          </DataTableRow>
+                        ))}
+                      </DataTableBody>
+                    </DataTable>
                   </div>
                 </div>
 
@@ -893,7 +963,6 @@ export default function EnergyDataLake() {
                         key={`${item.name}-${index}`}
                         onClick={() => setSelectedDataset(item.name)}
                       >
-                        <span className="relation-arrow">→</span>
                         <div>
                           <strong>{item.label}</strong>
                           <span>{item.name}</span>
@@ -910,62 +979,7 @@ export default function EnergyDataLake() {
                   </div>
                 </div>
 
-                <div className="dataset-section">
-                  <div className="section-heading preview-heading">
-                    <div>
-                      <strong>Data Preview</strong>
-                      <span>
-                        {copy.previewRows.replace("{{count}}", String(datasetRows?.rows?.length ?? 0))}
-                      </span>
-                      <small className="dataset-scroll-hint">
-                        {copy.horizontalHint}
-                      </small>
-                    </div>
 
-                    <input
-                      value={tableSearch}
-                      onChange={(event) => setTableSearch(event.target.value)}
-                      placeholder={copy.previewSearch}
-                    />
-                  </div>
-
-                  <div
-                    className="dataset-table-wrap"
-                    role="region"
-                    aria-label={copy.previewAria}
-                    tabIndex={0}
-                    onWheel={(event) => {
-                      if (!event.shiftKey || event.deltaY === 0) return;
-                      event.currentTarget.scrollLeft += event.deltaY;
-                      event.preventDefault();
-                    }}
-                  >
-                    <table>
-                      <thead>
-                        <tr>
-                          {selectedMeta.columns.map((column) => (
-                            <th key={column.name}>
-                              <strong>{column.label}</strong>
-                              <small>{column.name}</small>
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-
-                      <tbody>
-                        {filteredRows.map((row: any, index: number) => (
-                          <tr key={index}>
-                            {selectedMeta.columns.map((column) => (
-                              <td key={column.name}>
-                                {formatValue(row[column.name])}
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
               </>
             )}
           </main>

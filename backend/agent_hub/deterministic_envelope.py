@@ -165,8 +165,9 @@ def assemble_external_response(
     *,
     resolver_entity_ids: Sequence[str] = (),
     maximum_evidence_refs: int = 5,
+    max_answer_words: int | None = 35,
 ) -> EnvelopeResult:
-    validated = validate_internal_response(dict(internal))
+    validated = validate_internal_response(dict(internal), max_answer_words=max_answer_words)
     checked = validate_evidence_refs(
         validated["evidence_refs"], aliases, maximum=maximum_evidence_refs
     )

@@ -34,12 +34,14 @@ const kk = {
     automationSection: "АВТОМАТТАНДЫРУ",
     dashboard: "Басқару панелі",
     dataLake: "Energy Data Lake",
+    reports: "Есептер",
     map: "Карта",
     weather: "Weather forecast",
     agents: "AI агенттері",
     analytics: "Аналитика",
     automation: "Автоматтандыру",
     settings: "Баптаулар",
+    about: "Жоба туралы",
   },
 
   topbar: {
@@ -69,14 +71,14 @@ const kk = {
 
   auth: {
     login: {
-      eyebrow: "ҰЛТТЫҚ ЭНЕРГЕТИКАЛЫҚ ИНТЕЛЛЕКТ",
+      eyebrow: "ГИДРОЛОГИЯ ЖӘНЕ ЭНЕРГЕТИКАЛЫҚ ТАЛДАУ",
       title:
-        "Энергетикаға арналған бірыңғай интеллектуалды платформа",
+        "Су ресурстарын талдаудың интеллектуалды платформасы",
       description:
-        "Energy Data Lake, салалық AI агенттері, интеллектуалды аналитика және шешім қабылдауды қолдау бір цифрлық ортада.",
+        "Гидрологиялық карталар, бақылаулар, болжамдар және энергетикалық деректер бір талдау кеңістігінде.",
       dataLakeTitle: "Energy Data Lake",
       dataLakeDescription:
-        "Энергетикалық деректердің бірыңғай кеңістігі",
+        "Су және энергетикалық деректердің бірыңғай кеңістігі",
       agentsTitle: "AI агенттері",
       agentsDescription:
         "Интеллектуалды талдау, автоматтандыру және ұсыныстар",
@@ -178,25 +180,29 @@ const kk = {
     saveError: "Профильді сақтау мүмкін болмады.",
 
     credentials: {
-      title: "AI Credentials",
+      loading: "Кілттер жүктелуде…",
+      loadError: "Кілттерді жүктеу мүмкін болмады.",
+      retry: "Қайта көру",
+
+      title: "API кілттері",
       description:
         "Anthropic Claude үшін шифрланған жеке API кілті.",
-      empty: "Credentials әлі бапталмаған.",
-      add: "Credential қосу",
+      empty: "API кілттері әлі қосылмаған.",
+      add: "Кілт қосу",
       provider: "Провайдер",
       name: "Атауы",
       namePlaceholder: "Claude Production",
-      secret: "API key / secret",
+      secret: "API кілті",
       secretPlaceholder: "sk-...",
-      save: "Credential сақтау",
+      save: "Кілтті сақтау",
       encrypting: "Шифрлануда...",
-      saved: "Credential шифрланып сақталды.",
-      deleted: "Credential жойылды.",
-      deleteConfirm: "Осы credential жойылсын ба?",
+      saved: "API кілті шифрланып сақталды.",
+      deleted: "API кілті жойылды.",
+      deleteConfirm: "Осы API кілті жойылсын ба?",
       required:
         "Провайдерді, атауды және API кілтті көрсету қажет.",
-      saveError: "Credential сақтау мүмкін болмады.",
-      deleteError: "Credential жою мүмкін болмады.",
+      saveError: "Кілтті сақтау мүмкін болмады.",
+      deleteError: "Кілтті жою мүмкін болмады.",
     },
     security: {
       title: "Қауіпсіздік",

@@ -331,14 +331,6 @@ export default function Login() {
           <div
             className="login-form-heading"
           >
-            <div
-              className="login-form-icon"
-            >
-              <LockKeyhole
-                size={21}
-              />
-            </div>
-
             <h2>
               {t(
                 "auth.login.formTitle"

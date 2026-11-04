@@ -8,14 +8,17 @@
   overflow: hidden;
 }
 
-.aw-shell {
+.aw-shell,
+.aw-drawer-backdrop {
   --aw-border: var(--app-border, rgba(127, 127, 127, 0.22));
   --aw-soft-border: var(--app-border-soft, rgba(127, 127, 127, 0.14));
   --aw-soft: var(--app-surface-soft, rgba(127, 127, 127, 0.055));
   --aw-soft-strong: var(--app-surface-strong, rgba(127, 127, 127, 0.10));
   --aw-accent: #4f7cff;
   --aw-danger: #d45252;
+}
 
+.aw-shell {
   width: 100%;
   height: 100%;
   min-width: 0;
@@ -681,6 +684,60 @@
 .aw-composer textarea:focus {
   border-color:
     rgba(79, 124, 255, 0.55);
+}
+
+.aw-prompt-examples {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin-bottom: 8px;
+}
+
+.aw-prompt-examples-label {
+  color: var(--aw-muted-strong, currentColor);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  opacity: 0.62;
+  text-transform: uppercase;
+}
+
+.aw-prompt-examples-list {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  padding-bottom: 2px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.aw-prompt-example {
+  flex: 0 0 auto;
+  max-width: min(250px, 72vw);
+  padding: 6px 10px;
+  overflow: hidden;
+  border: 1px solid rgba(14, 116, 144, 0.2);
+  border-radius: 999px;
+  background: rgba(14, 116, 144, 0.07);
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.aw-prompt-example:hover:not(:disabled),
+.aw-prompt-example:focus-visible {
+  border-color: rgba(14, 116, 144, 0.48);
+  background: rgba(14, 116, 144, 0.14);
+  outline: none;
+}
+
+.aw-prompt-example:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
 }
 
 .aw-composer-footer,
@@ -1493,10 +1550,10 @@ body:has(.aw-page) {
   gap: 3px;
   margin-bottom: 9px;
   padding: 9px 42px 9px 11px;
-  border: 1px solid rgba(14, 116, 144, 0.22);
+  border: 1px solid var(--app-border);
   border-radius: 9px;
-  background: rgba(236, 254, 255, 0.72);
-  color: #0f2940;
+  background: var(--app-surface-soft);
+  color: var(--app-text);
 }
 
 .aw-water-context span {
@@ -1505,7 +1562,7 @@ body:has(.aw-page) {
   align-items: baseline;
 }
 
-.aw-water-context small { color: #64748b; }
+.aw-water-context small { color: var(--app-muted); }
 
 .aw-water-context button {
   position: absolute;
@@ -1600,4 +1657,75 @@ body:has(.aw-page) {
   .aw-composer {
     padding: 7px !important;
   }
+}
+
+/* Scientific assistant workspace: clear separation of history, answer and evidence. */
+.aw-shell, .aw-drawer-backdrop { --aw-border: var(--border, #c9dce8); --aw-soft-border: var(--border-soft, #dbe7f0); --aw-soft: var(--surface-2, #f8fbff); --aw-soft-strong: var(--accent-soft, #e0f2fe); --aw-accent: var(--accent, #0284c7); }
+.aw-page { padding: 12px 15px !important; }
+.aw-shell { border-color: var(--border-soft, #dbe7f0); border-radius: 12px; background: var(--surface, #fff); box-shadow: 0 6px 28px rgba(7,89,133,.045); }
+.aw-threads, .aw-library { background: var(--surface-2, #f8fbff); }
+.aw-sidebar-header { min-height: 78px; padding: 16px; }
+.aw-eyebrow { color: var(--accent, #0284c7); font-size: 10px; font-weight: 800; letter-spacing: .13em; opacity: 1; }
+.aw-meta, .aw-muted { color: var(--text-muted, #64748b); opacity: 1; }
+.aw-new-chat { min-height: 44px; padding: 7px 10px; border-color: var(--action-border); background: var(--action-bg); color: var(--action-fg); font-size: 13px; font-weight: 700; }
+.aw-new-chat:hover:not(:disabled) { background: var(--action-hover); }
+.aw-thread-row { margin-bottom: 3px; border-radius: 7px; }
+.aw-thread-row:hover { background: var(--accent-soft, #e0f2fe); }
+.aw-thread-row.active { border-color: var(--border, #c9dce8); background: var(--surface, #fff); box-shadow: inset 3px 0 0 var(--accent, #0284c7); }
+.aw-thread-title { color: var(--text, #0f172a); }
+.aw-thread-meta { color: var(--text-muted, #64748b); opacity: 1; }
+.aw-thread-actions { opacity: 1; }
+.aw-chat { background: var(--surface, #fff); }
+.aw-chat-header { min-height: 78px; padding: 15px 22px; }
+.aw-chat-heading h1 { color: var(--text, #0f172a); font-size: 18px; letter-spacing: -.02em; }
+.aw-agent-tabs { border-color: var(--border-soft, #dbe7f0); background: var(--surface-2, #f8fbff); }
+.aw-agent-tab { min-height: 44px; color: var(--text-soft); opacity: 1; }
+.aw-agent-tab.active { background: var(--surface, #fff); color: var(--accent-hover, #0369a1); box-shadow: 0 1px 4px rgba(7,89,133,.1); }
+.aw-chat-scroll { padding: 20px clamp(16px, 2.8vw, 38px) 22px !important; }
+.aw-user-bubble { border-radius: 11px 11px 3px 11px; background: var(--accent-soft, #e0f2fe); color: var(--text, #0f172a); }
+.aw-report-message { border-color: var(--border-soft, #dbe7f0); border-radius: 10px; background: var(--surface, #fff); }
+.aw-report-list-item { border-color: var(--border-soft, #dbe7f0); border-radius: 8px; background: var(--surface, #fff); }
+.aw-report-list-item:hover { border-color: var(--accent, #0284c7); background: var(--accent-soft, #e0f2fe); }
+.aw-composer { padding: 12px 18px max(12px, env(safe-area-inset-bottom)) !important; border-top-color: var(--border-soft, #dbe7f0) !important; background: var(--surface, #fff) !important; box-shadow: 0 -7px 20px rgba(7,89,133,.035); }
+.aw-composer textarea { border-color: var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font-size: 14px; }
+.aw-composer textarea:focus { border-color: var(--accent, #0284c7); box-shadow: 0 0 0 3px var(--accent-soft, #e0f2fe); }
+.aw-primary-button { min-height: 44px; border: 1px solid var(--action-border); background: var(--action-bg); color: var(--action-fg); font-size: 14px; }
+.aw-primary-button:hover:not(:disabled) { background: var(--action-hover); }
+.aw-prompt-example { border-color: var(--border-soft, #dbe7f0); background: var(--surface-2, #f8fbff); color: var(--text-soft, #475569); }
+.aw-prompt-example:hover:not(:disabled), .aw-prompt-example:focus-visible { border-color: var(--accent, #0284c7); background: var(--accent-soft, #e0f2fe); color: var(--accent-hover, #0369a1); }
+.aw-shell :is(button, input, textarea, select, summary):focus-visible { outline: 2px solid var(--accent, #0284c7); outline-offset: 2px; }
+@media (max-width: 760px) { .aw-page { padding: 5px !important; } .aw-chat-scroll { padding: 13px 12px 18px !important; } .aw-chat-header { padding: 12px; } .aw-composer { padding: 9px 10px max(9px, env(safe-area-inset-bottom)) !important; } }
+
+/* A working desk for evidence-led conversations. */
+.aw-page { padding: 18px clamp(12px, 1.8vw, 30px) !important; }
+.aw-shell { border-radius: 8px; box-shadow: none; }
+.aw-threads, .aw-library { background: var(--surface); }
+.aw-sidebar-header, .aw-chat-header { min-height: 67px; }
+.aw-eyebrow { color: var(--text-muted); font-size: 10px; font-weight: 650; letter-spacing: .07em; }
+.aw-chat-heading h1 { font-size: 17px; font-weight: 680; }
+.aw-agent-tabs { border-radius: 6px; background: transparent; }
+.aw-agent-tab.active { border-color: var(--border); box-shadow: none; }
+.aw-composer { box-shadow: none; }
+.aw-composer textarea { background: var(--surface); }
+.aw-prompt-example { min-height: 40px; border-radius: 6px; background: transparent; color: var(--text-soft); font-size: 12px; }
+.aw-empty-chat { max-width: 550px; margin-inline: auto; }
+.aw-empty-title { color: var(--text); font-size: 18px; font-weight: 650; }
+.aw-report-list-item { border-radius: 5px; }
+@media (max-width: 760px) { .aw-page { padding: 12px 8px !important; } }
+
+/* Shared report viewer: centered reading surface for the library and agent workspace. */
+.aw-drawer-backdrop { align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; }
+.aw-drawer { width: min(1180px, 100%); height: auto; max-height: calc(100dvh - 48px); border: 1px solid var(--aw-border); border-radius: 8px; overflow: hidden; box-shadow: 0 24px 70px rgba(12, 25, 45, .2); }
+.aw-drawer-header { min-width: 0; padding: 18px 26px; }
+.aw-drawer-header > div { min-width: 0; }
+.aw-drawer-header h2 { overflow-wrap: anywhere; font-size: clamp(19px, 2vw, 25px); line-height: 1.25; }
+.aw-drawer-actions { padding: 10px 26px; }
+.aw-drawer-scroll { min-width: 0; overflow-x: auto; padding: 0 26px 32px; }
+@media (max-width: 700px) {
+  .aw-drawer-backdrop { padding: 8px; }
+  .aw-drawer { width: 100%; max-height: calc(100dvh - 16px); border-radius: 6px; }
+  .aw-drawer-header { gap: 12px; padding: 14px 16px; }
+  .aw-drawer-header h2 { font-size: 19px; }
+  .aw-drawer-actions { gap: 6px; padding: 9px 16px; }
+  .aw-drawer-scroll { padding: 0 16px 24px; }
 }

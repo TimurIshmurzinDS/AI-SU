@@ -58,6 +58,19 @@ def context() -> WaterToolContext:
     return WaterToolContext(user_id=7, tenant_id="minwater-kz")
 
 
+def test_surface_area_tool_supports_three_years_without_relaxing_gauge_window(monkeypatch, services):
+    from backend.eo import surface_area
+    monkeypatch.setattr(surface_area, "analyze_surface_area", lambda entity_id, start, end: {
+        "state": "NO_DATA", "series": [], "start": start, "end": end, "warnings": [],
+    })
+    result = execute_water_tool("analyze_surface_water_area", {
+        "canonical_entity_id": "ent_balkhash", "start": "2023-10-21", "end": "2026-10-21",
+    }, context=context(), services=services)
+    assert result["data"]["start"] == "2023-10-21"
+    assert result["evidence_kind"] == "SATELLITE_DERIVED"
+    assert result["blockers"] == ["SURFACE_AREA_TIME_SERIES_INCOMPLETE"]
+
+
 def test_profile_supports_canonical_and_reference_only_selection(services):
     canonical = execute_water_tool(
         "get_water_object_profile", {"canonical_entity_id": "river-ili"},
@@ -138,6 +151,8 @@ def test_satellite_and_comparison_preserve_provenance_and_noncausal_caveat(servi
 def test_registry_rejects_missing_auth_arbitrary_fields_and_unknown_tools(services):
     names = {schema["name"] for schema in water_tool_schemas()}
     assert names == {
+        "analyze_surface_water_area",
+        "get_assessment_evidence",
         "get_water_object_profile", "trace_water_flow", "get_water_observations",
         "get_weather_forecast", "get_satellite_products", "compare_water_evidence",
     }

@@ -123,6 +123,24 @@ def test_orphan_and_unvalidated_products_have_explicit_blockers(monkeypatch):
     ]
 
 
+def test_usable_unvalidated_water_product_is_preliminary_not_missing(monkeypatch):
+    monkeypatch.setattr(products, "_active_fire_product", lambda: None)
+    monkeypatch.setattr(
+        products,
+        "_product_rows",
+        lambda: [row(science="COMPUTED_UNVALIDATED")],
+    )
+
+    availability = {
+        item["layer_id"]: item
+        for item in products.satellite_product_catalog()["layer_availability"]
+    }["satellite_water_extent"]
+
+    assert availability["state"] == "PRELIMINARY"
+    assert availability["product_count"] == 1
+    assert availability["blockers"] == ["SCIENTIFIC_VALIDATION_INCOMPLETE"]
+
+
 def test_same_artifact_has_stable_product_id(monkeypatch):
     monkeypatch.setattr(products, "_active_fire_product", lambda: None)
     monkeypatch.setattr(products, "_product_rows", lambda: [row()])
@@ -132,6 +150,58 @@ def test_same_artifact_has_stable_product_id(monkeypatch):
 
     assert first["product_id"] == second["product_id"]
     assert products.satellite_product(first["product_id"])["artifact"]["artifact_id"] == "eo-artifact-1"
+
+
+def test_catalogue_collapses_observation_metrics_into_one_product_per_artifact(monkeypatch):
+    area = row()
+    area.update({"metric": "water_area_valid_aoi_km2", "value": 137.4, "unit": "km2"})
+    fraction = row()
+    fraction.update({"metric": "water_fraction_valid", "value": 0.68, "unit": "1"})
+    monkeypatch.setattr(products, "_active_fire_product", lambda: None)
+    monkeypatch.setattr(products, "_product_rows", lambda: [fraction, area])
+
+    result = products.satellite_product_catalog()
+
+    assert result["total"] == 1
+    observation = result["items"][0]["roles"]["surface_area_observation"]
+    assert observation["metric"] == "water_area_valid_aoi_km2"
+    assert observation["value"] == 137.4
+
+
+def test_product_rows_fall_back_to_base_tables_when_projection_view_is_missing(monkeypatch):
+    from sqlalchemy.exc import ProgrammingError
+
+    expected = row()
+
+    class Result:
+        def mappings(self):
+            return iter([expected])
+
+    class Connection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def execute(self, statement):
+            sql = str(statement)
+            if "vw_satellite_products" in sql:
+                raise ProgrammingError(sql, {}, Exception('relation "vw_satellite_products" does not exist'))
+            if "eo_derived_artifact" in sql:
+                return Result()
+            raise AssertionError(f"unexpected query: {sql}")
+
+    class Database:
+        def connect(self):
+            return Connection()
+
+        def dispose(self):
+            return None
+
+    monkeypatch.setattr(products, "engine", Database)
+
+    assert products._product_rows() == [expected]
 
 
 def test_real_local_active_fire_geojson_is_exposed_as_observation_product(monkeypatch, tmp_path):

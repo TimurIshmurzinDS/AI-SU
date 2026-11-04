@@ -1,6 +1,6 @@
 
 import * as echarts from "echarts";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
@@ -10,6 +10,12 @@ import {
   type AnalyticsDataset,
 } from "../api/analytics";
 import "./Analytics.css";
+import TabularWorkbench from "../features/analytics/TabularWorkbench";
+import AssessmentPanel from "../features/analytics/AssessmentPanel";
+import { createClientId } from "../features/analytics/clientId";
+import { datasetLabel, fieldLabel } from "../features/analytics/labels";
+import { DataTable, DataTableBody, DataTableCell, DataTableHead, DataTableHeader, DataTableRow } from "../components/ui/DataTable";
+import { Skeleton } from "../components/ui/Skeleton";
 
 type ChartType = "bar" | "line" | "area" | "scatter" | "pie" | "donut" | "table" | "kpi";
 type Aggregation = "sum" | "avg" | "min" | "max" | "count" | "count_distinct" | "none";
@@ -181,7 +187,7 @@ function makeVisual(datasets: AnalyticsDataset[], copy: EdaCopy): VisualState {
   const measure = measures[0];
 
   return {
-    id: crypto.randomUUID(),
+    id: createClientId(),
     title: ds?.label ?? copy.newVisual,
     dataset: ds?.name ?? "",
     chartType: "bar",
@@ -300,7 +306,11 @@ export default function Analytics() {
   const copy = EDA_COPY[language];
   const { user } = useAuth();
   const dashboardStorageKey = `eda_dashboard_visuals:${user?.id ?? "anonymous"}`;
-  const [datasets, setDatasets] = useState<AnalyticsDataset[]>([]);
+  const [catalogDatasets, setDatasets] = useState<AnalyticsDataset[]>([]);
+  const datasets = useMemo(() => catalogDatasets.map(dataset => ({ ...dataset,
+    label: datasetLabel(dataset.name, language, dataset.label),
+    columns: dataset.columns.map(column => ({ ...column, label: fieldLabel(column.name, language, column.label) })),
+  })), [catalogDatasets, language]);
   const [visuals, setVisuals] = useState<VisualState[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [overview, setOverview] = useState<any>(null);
@@ -342,7 +352,7 @@ export default function Analytics() {
           .find((item) => item.name === requestedDataset);
         if (requested) {
           const requestedVisual: VisualState = {
-            id: crypto.randomUUID(), title: requested.label, dataset: requested.name,
+            id: createClientId(), title: requested.label, dataset: requested.name,
             chartType: "line", xField: requested.columns.some((column) => column.name === "acquisition_datetime")
               ? "acquisition_datetime" : compatibleFields(requested).dimensions[0]?.name ?? "",
             yField: requested.columns.some((column) => column.name === "value")
@@ -485,7 +495,6 @@ export default function Analytics() {
     <div className="eda-dashboard-page">
       <header className="eda-page-header">
         <div>
-          <span>EXPLORATORY DATA ANALYSIS</span>
           <h1>EDA Dashboard</h1>
           <p>{copy.description}</p>
         </div>
@@ -497,7 +506,10 @@ export default function Analytics() {
         </div>
       </header>
 
+      <AssessmentPanel />
+
       {error && <div className="eda-error">{error}</div>}
+      <TabularWorkbench datasets={datasets} />
       {searchParams.get("dataset") === "vw_eo_water_observations" && (
         <div className="eda-error" role="status">{copy.eoWarning}</div>
       )}
@@ -539,7 +551,12 @@ export default function Analytics() {
               {v.error && <div className="eda-visual-error">{v.error}</div>}
 
               {v.loading ? (
-                <div className="eda-empty">{copy.querying}</div>
+                <div className="eda-visual-loading" role="status" aria-live="polite">
+                  <span>{copy.querying}</span>
+                  <Skeleton className="eda-visual-loading__headline" />
+                  <Skeleton className="eda-visual-loading__chart" />
+                  <Skeleton className="eda-visual-loading__foot" />
+                </div>
               ) : !v.result ? (
                 <div className="eda-empty">
                   <span>{CHARTS.find((x) => x.id === v.chartType)?.icon}</span>
@@ -548,22 +565,22 @@ export default function Analytics() {
                 </div>
               ) : v.chartType === "table" ? (
                 <div className="eda-table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
+                  <DataTable>
+                    <DataTableHeader>
+                      <DataTableRow>
                         {v.result.columns.map((col: string) => (
-                          <th key={col}>{v.result.labels?.[col] ?? col}</th>
+                          <DataTableHead key={col}>{v.result.labels?.[col] ?? col}</DataTableHead>
                         ))}
-                      </tr>
-                    </thead>
-                    <tbody>
+                      </DataTableRow>
+                    </DataTableHeader>
+                    <DataTableBody>
                       {v.result.rows.map((row: any, i: number) => (
-                        <tr key={i}>
-                          {v.result.columns.map((col: string) => <td key={col}>{fmt(row[col])}</td>)}
-                        </tr>
+                        <DataTableRow key={i}>
+                          {v.result.columns.map((col: string) => <DataTableCell key={col}>{fmt(row[col])}</DataTableCell>)}
+                        </DataTableRow>
                       ))}
-                    </tbody>
-                  </table>
+                    </DataTableBody>
+                  </DataTable>
                 </div>
               ) : v.chartType === "kpi" ? (
                 <div className="eda-kpi">

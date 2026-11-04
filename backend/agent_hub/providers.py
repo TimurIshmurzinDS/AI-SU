@@ -479,14 +479,14 @@ def provider_status() -> dict[str, Any]:
 
     ai_su = local_status()
     ai_su["planner_provider"] = "ai_su_local_semantic_research"
-    ai_su["claude_fallback_available"] = anthropic_configured
+    ai_su["claude_fallback_available"] = False
 
     return {
         "decision_agent": {
-            "provider": "anthropic",
-            "configured": anthropic_configured,
-            "model": anthropic_model or None,
-            "sdk_version": anthropic_sdk,
+            "provider": "ai_su_local",
+            "configured": bool(ai_su.get("configured")),
+            "model": ai_su.get("model"),
+            "sdk_version": None,
         },
         "data_digest_agent": {
             "provider": "anthropic",
@@ -495,18 +495,11 @@ def provider_status() -> dict[str, Any]:
             "sdk_version": anthropic_sdk,
         },
         "decision_models": {
-            "default": "claude",
+            "default": "ai_su_local",
             "options": [
                 {
-                    "id": "claude",
-                    "label": "Claude",
-                    "configured": anthropic_configured,
-                    "available": anthropic_configured,
-                    "model": anthropic_model or None,
-                },
-                {
                     "id": "ai_su_local",
-                    "label": "AI-Su Local",
+                    "label": "AI-SU Local",
                     **ai_su,
                 },
             ],

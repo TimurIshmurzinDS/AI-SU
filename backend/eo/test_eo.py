@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 from dataclasses import replace
+import json
 
 import httpx
 import numpy as np
 import pytest
 from pyproj import Geod
-from shapely.geometry import box, mapping
+from shapely.geometry import Point, box, mapping, shape
 
 from backend.agent_hub.adaptive_evidence import (
     AdaptiveCrossStorePlanner, EvidenceRequirementAnalyzer, EvidenceSufficiencyController,
@@ -60,6 +61,35 @@ def test_stac_normalization_ranking_and_bounded_search():
         }))
     with pytest.raises(ValueError):
         adapter.search_scenes(AOI, "2025-05-01", "2025-05-31", limit=100)
+
+
+def test_large_aoi_uses_conservative_candidate_search_then_exact_aoi_filter():
+    # A detailed circular AOI exceeds the STAC request-body limit. The corner
+    # candidate is inside its envelope but does not intersect the real AOI.
+    aoi = mapping(Point(77.0, 45.0).buffer(0.1, quad_segs=400))
+    outside = scene_item("envelope-only")
+    outside["geometry"] = mapping(box(76.9001, 44.9001, 76.9002, 44.9002))
+    outside["bbox"] = list(shape(outside["geometry"]).bounds)
+    inside = scene_item("true-intersection")
+    inside["geometry"] = mapping(box(76.999, 44.999, 77.001, 45.001))
+    inside["bbox"] = list(shape(inside["geometry"]).bounds)
+    requests = []
+
+    def handler(request):
+        requests.append(request)
+        return httpx.Response(200, json={"features": [outside, inside]})
+
+    adapter = CopernicusDataSpaceAdapter(
+        httpx.Client(transport=httpx.MockTransport(handler)), enabled=True
+    )
+    scenes = adapter.search_scenes(aoi, "2025-05-01", "2025-05-31", limit=1)
+
+    assert [scene.scene_id for scene in scenes] == ["true-intersection"]
+    request_body = json.loads(requests[0].content)
+    search_geometry = shape(request_body["intersects"])
+    assert search_geometry.covers(shape(aoi))
+    assert request_body["limit"] == 12
+    assert len(requests) == 1
 
 
 def test_sentinel_2c_and_2d_product_ids_supply_explicit_radiometry():

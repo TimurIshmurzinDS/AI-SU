@@ -36,6 +36,14 @@ If a tool returns relevant rows, use them. Do not return a generic fallback,
 Answer every part of a multi-part question. For ranking, comparison and time
 series questions, calculate from returned rows rather than guessing.
 
+For surface-water-area dynamics use analyze_surface_water_area. Treat prepared
+SURFACE_AREA_ANALYSES_JSON as authoritative deterministic evidence. Always state
+the exact AOI scope, observed/requested dates, missing months, processing and
+scientific quality. A representative lake sample is NOT full lake area. For Ile
+a bounded river corridor is NOT the full river/delta. Do not claim a three-year
+trend from two snapshots, a causal effect, or a change in water volume. Discuss
+same-month year-on-year comparisons separately from endpoint differences.
+
 The response must contain these sections in this order:
 
 # Ответ
@@ -134,6 +142,7 @@ def run_claude_research(
     runtime: Any,
     provider_factory=AnthropicDecisionProvider,
     water_context: dict[str, Any] | None = None,
+    surface_area_analyses: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     provider = provider_factory(
         model=getattr(runtime, "model", None),
@@ -173,6 +182,11 @@ def run_claude_research(
             "\n\nMAP_SELECTION_CONTEXT_JSON (validated identifiers only; use bounded tools to retrieve facts):\n"
             + json.dumps(water_context, ensure_ascii=False, separators=(",", ":"))
         )
+    if surface_area_analyses:
+        compact = [{**{key: item.get(key) for key in ("entity_id", "label", "start", "end", "state", "warnings", "methodology")},
+                    "series": [{key: series.get(key) for key in ("series_id", "scope", "summary", "monthly", "seasonal_comparisons")}
+                               for series in item.get("series") or []]} for item in surface_area_analyses]
+        context_instruction += "\n\nSURFACE_AREA_ANALYSES_JSON:\n" + json.dumps(compact, ensure_ascii=False)
     report, provider_meta = provider.generate(
         question=question,
         system_prompt=claude_synthesis_system(RESEARCH_TASK_PROMPT + context_instruction),
@@ -193,11 +207,16 @@ def run_claude_research(
     errors = [item for item in evidence if item["status"] == "ERROR"]
     useful = [item for item in successful if item.get("result_count") not in {0}]
     decision = "ANSWER" if useful and not errors else "PARTIAL"
+    if surface_area_analyses and any(item.get("state") != "COMPLETE" for item in surface_area_analyses):
+        decision = "PARTIAL"
+    saved_evidence = {"agentic_tools": evidence}
+    if surface_area_analyses:
+        saved_evidence["surface_area_analyses"] = surface_area_analyses
     return {
         "report": report,
         "decision_state": decision,
         "demand": {"question": question, "intent": "LLM_RESEARCH_AGENT"},
-        "evidence": {"agentic_tools": evidence},
+        "evidence": saved_evidence,
         "metadata": {
             "architecture": "bounded_llm_tool_loop",
             "max_tool_rounds": 5,

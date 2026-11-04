@@ -88,6 +88,9 @@ def main() -> None:
         asset_root / "AI-For-Energy-parser" / "storage" / "bronze" / "derived" / "hydro_kazakhstan": (
             SNAPSHOT / "runtime" / "AI-For-Energy-parser" / "storage" / "bronze" / "derived" / "hydro_kazakhstan"
         ),
+        asset_root / "AI-For-Energy-parser" / "storage" / "forecast": (
+            SNAPSHOT / "runtime" / "AI-For-Energy-parser" / "storage" / "forecast"
+        ),
     }
     for source, target in runtime_sources.items():
         if not source.is_dir():
@@ -149,6 +152,9 @@ def main() -> None:
         ),
         "national_hydropower_publication": (
             "application image: backend/resources/kazakhstan-national-hydropower.geojson"
+        ),
+        "forecast_seed": (
+            "runtime/AI-For-Energy-parser/storage/forecast"
         ),
         "container_launchers": ["up.ps1", "up.sh"],
     }

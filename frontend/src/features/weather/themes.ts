@@ -27,6 +27,28 @@ interface ThemeOptions {
   activeFireBlocker?: string;
 }
 
+export type WeatherLanguage = "ru" | "kk" | "en";
+
+function observationBlockerMessage(code?: string, language: WeatherLanguage = "ru") {
+  if (language === "en") {
+    if (code === "ACTIVE_FIRE_ARTIFACT_PROVENANCE_INVALID") return "The observation file did not pass source verification";
+    if (code === "ACTIVE_FIRE_ARTIFACT_OUTSIDE_KAZAKHSTAN") return "The published file contains no observations inside Kazakhstan";
+    return "Satellite active-fire observations have not been published yet";
+  }
+  if (language === "kk") {
+    if (code === "ACTIVE_FIRE_ARTIFACT_PROVENANCE_INVALID") return "Бақылау файлы дереккөз тексеруінен өтпеді";
+    if (code === "ACTIVE_FIRE_ARTIFACT_OUTSIDE_KAZAKHSTAN") return "Жарияланған файлда Қазақстан аумағындағы бақылаулар жоқ";
+    return "Белсенді өрт ошақтарының спутниктік бақылаулары әлі жарияланбаған";
+  }
+  if (code === "ACTIVE_FIRE_ARTIFACT_PROVENANCE_INVALID") {
+    return "Файл наблюдений не прошёл проверку источника";
+  }
+  if (code === "ACTIVE_FIRE_ARTIFACT_OUTSIDE_KAZAKHSTAN") {
+    return "В опубликованном файле нет наблюдений на территории Казахстана";
+  }
+  return "Спутниковые наблюдения активных пожаров пока не опубликованы";
+}
+
 type LayerSeed = Omit<WeatherLayer, "available" | "blocker">;
 
 const THEME_SEEDS: Array<Omit<WeatherTheme, "layers"> & { layers: LayerSeed[] }> = [
@@ -89,29 +111,101 @@ const THEME_SEEDS: Array<Omit<WeatherTheme, "layers"> & { layers: LayerSeed[] }>
   },
 ];
 
+type LocalizedText = { title: string; description: string };
+type WeatherTranslation = {
+  themes: Partial<Record<WeatherThemeId, LocalizedText>>;
+  layers: Record<string, LocalizedText>;
+  noRun: string;
+  unavailable: string;
+};
+
+const WEATHER_TRANSLATIONS: Record<"kk" | "en", WeatherTranslation> = {
+  en: {
+    themes: {
+      weather: { title: "Weather", description: "Atmosphere and hazardous conditions" },
+      soil: { title: "Soil", description: "Surface thermal conditions" },
+      fire: { title: "Fires", description: "Forecast risk and observations are shown separately" },
+      snow_ice: { title: "Snow and ice", description: "Snow storage and accumulation" },
+      hydrometeorology: { title: "Hydrometeorology", description: "Fields for water-balance and flood analysis" },
+    },
+    layers: {
+      wind_10m: { title: "Wind at 10 m", description: "Speed, direction and flow particles" },
+      precipitation_rate: { title: "Precipitation intensity", description: "Modelled precipitation intensity" },
+      precipitation_accumulation: { title: "Accumulated precipitation", description: "Precipitation total since model initialization" },
+      air_temperature_2m: { title: "Air temperature at 2 m", description: "Near-surface air temperature" },
+      relative_humidity: { title: "Relative humidity", description: "Humidity at the available level" },
+      cloud_total: { title: "Cloud cover", description: "Total cloud fraction" },
+      mean_sea_level_pressure: { title: "Pressure and cyclones", description: "Mean sea-level pressure" },
+      cape: { title: "Convective potential", description: "CAPE indicates convection risk, not a confirmed storm" },
+      lightning: { title: "Thunder and lightning", description: "Available only when the model publishes a lightning field" },
+      soil_temperature: { title: "Soil temperature", description: "Available soil-model levels" },
+      fire_weather_danger: { title: "Fire-weather danger", description: "Derived fire-weather index" },
+      active_fire_observations: { title: "Active fires", description: "Satellite observations, not a forecast" },
+      snow_depth: { title: "Snow depth", description: "Snow-cover height" },
+      snow_accumulation: { title: "Snow accumulation", description: "New-snow mass" },
+      hydro_precipitation: { title: "Catchment precipitation", description: "Model precipitation accumulation" },
+      hydro_snow: { title: "Snow storage", description: "Snow-cover state" },
+      hydro_soil: { title: "Soil temperature", description: "Freeze and infiltration context" },
+    },
+    noRun: "No forecast model run is available",
+    unavailable: "This field is not published in the selected model run",
+  },
+  kk: {
+    themes: {
+      weather: { title: "Ауа райы", description: "Атмосфера және қауіпті құбылыстар" },
+      soil: { title: "Топырақ", description: "Жер бетінің жылулық күйі" },
+      fire: { title: "Өрттер", description: "Болжамдық қауіп пен бақылаулар бөлек көрсетіледі" },
+      snow_ice: { title: "Қар мен мұз", description: "Қар қоры және жиналуы" },
+      hydrometeorology: { title: "Гидрометеорология", description: "Су балансы мен тасқын талдауына арналған өрістер" },
+    },
+    layers: {
+      wind_10m: { title: "10 м биіктіктегі жел", description: "Жылдамдық, бағыт және ағын бөлшектері" },
+      precipitation_rate: { title: "Жауын-шашын қарқындылығы", description: "Есептік жауын-шашын қарқындылығы" },
+      precipitation_accumulation: { title: "Жиналған жауын-шашын", description: "Модель іске қосылғаннан бергі жауын-шашын жиыны" },
+      air_temperature_2m: { title: "2 м биіктіктегі ауа температурасы", description: "Жер бетіне жақын ауа температурасы" },
+      relative_humidity: { title: "Салыстырмалы ылғалдылық", description: "Қолжетімді деңгейдегі ылғалдылық" },
+      cloud_total: { title: "Бұлттылық", description: "Жалпы бұлт жамылғысы" },
+      mean_sea_level_pressure: { title: "Қысым және циклондар", description: "Теңіз деңгейіндегі қысым" },
+      cape: { title: "Конвективтік әлеует", description: "CAPE конвекция қаупін көрсетеді, найзағай фактісі емес" },
+      lightning: { title: "Күн күркіреуі және найзағай", description: "Модель найзағай өрісін жариялағанда ғана қолжетімді" },
+      soil_temperature: { title: "Топырақ температурасы", description: "Топырақ моделінің қолжетімді қабаттары" },
+      fire_weather_danger: { title: "Өрт қаупі", description: "Өрт ауа райының туынды индексі" },
+      active_fire_observations: { title: "Белсенді өрт ошақтары", description: "Спутниктік бақылаулар, болжам емес" },
+      snow_depth: { title: "Қар қалыңдығы", description: "Қар жамылғысының биіктігі" },
+      snow_accumulation: { title: "Қардың жиналуы", description: "Жаңа қар массасы" },
+      hydro_precipitation: { title: "Су жинау алабына жауын-шашын", description: "Модель бойынша жауын-шашынның жиналуы" },
+      hydro_snow: { title: "Қар қоры", description: "Қар жамылғысының күйі" },
+      hydro_soil: { title: "Топырақ температурасы", description: "Қату және сіңу контексті" },
+    },
+    noRun: "Болжам моделінің қолжетімді іске қосылымы жоқ",
+    unavailable: "Бұл өріс таңдалған модель іске қосылымында жарияланбаған",
+  },
+};
+
 export function weatherThemesForRun(
   run: ForecastRunCapability | null,
   options: ThemeOptions = {},
+  language: WeatherLanguage = "ru",
 ): WeatherTheme[] {
   const variables = new Set(run?.variables ?? []);
+  const translation = language === "ru" ? null : WEATHER_TRANSLATIONS[language];
   return THEME_SEEDS.map((theme) => ({
     ...theme,
+    ...(translation?.themes[theme.id] ?? {}),
     layers: theme.layers.map((layer) => {
-      const available = Boolean(
-        run && (layer.id === "active_fire_observations"
-          ? options.activeFireObservations
-          : layer.variableId && variables.has(layer.variableId)),
-      );
+      const observation = layer.kind === "observation";
+      const available = observation
+        ? Boolean(options.activeFireObservations)
+        : Boolean(run && layer.variableId && variables.has(layer.variableId));
       let blocker: string | undefined;
-      if (!run) blocker = "Нет доступного запуска прогностической модели";
-      else if (layer.id === "active_fire_observations" && !available) {
-        blocker = options.activeFireBlocker
-          ? `Источник наблюдений недоступен (${options.activeFireBlocker})`
-          : "Нет опубликованного спутникового продукта активных пожаров";
+      if (observation && !available) {
+        blocker = observationBlockerMessage(options.activeFireBlocker, language);
+      } else if (!run) {
+        blocker = translation?.noRun ?? "Нет доступного запуска прогностической модели";
       } else if (!available) {
-        blocker = "Поле отсутствует в выбранном запуске модели";
+        blocker = translation?.unavailable ?? "Поле отсутствует в выбранном запуске модели";
       }
-      return { ...layer, available, blocker };
+      return { ...layer, ...(translation?.layers[layer.id] ?? {}), available, blocker };
     }),
   }));
 }

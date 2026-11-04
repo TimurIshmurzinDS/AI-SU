@@ -13,6 +13,8 @@ from backend.settings.routes import get_or_create_settings
 from . import service
 from . import map_service
 from . import hydro_service
+from . import explore as explore_service
+from .assessment_routes import router as assessment_router
 
 router = APIRouter(
     prefix="/api/analytics",
@@ -21,6 +23,7 @@ router = APIRouter(
 )
 
 logger = logging.getLogger(__name__)
+router.include_router(assessment_router)
 
 
 class DashboardVisual(BaseModel):
@@ -84,6 +87,11 @@ def rows(dataset: str, limit: int = Query(80, ge=1, le=500), offset: int = Query
 @router.post("/query")
 def query(payload: dict = Body(...)):
     return run(service.execute_query, payload)
+
+
+@router.post("/explore")
+def explore(payload: dict = Body(...)):
+    return run(explore_service.explore, payload)
 
 
 @router.get("/dashboard", response_model=DashboardLayoutResponse)
@@ -245,8 +253,10 @@ def river_at_point(
     lat: float = Query(..., ge=-90, le=90),
     lon: float = Query(..., ge=-180, le=180),
     max_distance_m: float = Query(1_500, ge=1, le=50_000),
+    reference_feature_id: str | None = Query(None, max_length=256),
 ):
-    return run(hydro_service.river_at_point, lat, lon, max_distance_m)
+    return run(hydro_service.river_at_point, lat, lon, max_distance_m,
+               reference_feature_id=reference_feature_id)
 
 
 @router.get("/hydro/entities/{entity_id}/profile")

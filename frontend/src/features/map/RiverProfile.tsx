@@ -1,11 +1,14 @@
+import { presentRiverProfile } from "./inspector";
+
 export function RiverProfile({ profile }: { profile: Record<string, unknown> }) {
+  const fields = presentRiverProfile(profile);
   return (
     <div className="river-profile">
-      <span>РЕЧНОЙ ОБЪЕКТ</span>
-      <h2>{String(profile.canonical_name ?? profile.name ?? "Река")}</h2>
+      <span>ВЫБРАННЫЙ ВОДНЫЙ ОБЪЕКТ</span>
+      <h2>{String(profile.canonical_name ?? profile.name ?? "Водный объект")}</h2>
       <dl>
-        {Object.entries(profile).slice(0, 10).map(([key, value]) => (
-          <div key={key}><dt>{key}</dt><dd>{String(value ?? "—")}</dd></div>
+        {fields.map((field) => (
+          <div key={field.key}><dt>{field.label}</dt><dd>{field.value}</dd></div>
         ))}
       </dl>
     </div>

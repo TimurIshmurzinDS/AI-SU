@@ -68,3 +68,52 @@ def test_down_is_nondestructive_by_default():
 def test_legacy_installers_offer_delegation_to_canonical_wrapper():
     assert "up.ps1" in _text("install_windows.ps1")
     assert "up.sh" in _text("install_ubuntu.sh")
+
+
+def test_launchers_preserve_explicit_registration_setting():
+    shell = _text("up.sh")
+    ubuntu = _text("install_ubuntu.sh")
+    windows = _text("install_windows.ps1")
+    assert 'export REGISTRATION_ENABLED="false"' not in shell
+    assert 'set_env_if_empty "$env_path" REGISTRATION_ENABLED true' in ubuntu
+    assert 'Set-EnvValueIfEmpty $envPath "REGISTRATION_ENABLED" "true"' in windows
+
+
+def test_local_compose_override_is_used_by_app_and_admin_provisioning():
+    shell = _text("up.sh")
+    deployer = _text("bundle_deploy_linux.sh")
+    assert 'compose.local.yml' in shell
+    assert 'compose.local.yml' in deployer
+    override = (ROOT / "compose.local.yml").read_text(encoding="utf-8")
+    assert "--edge-ip-version" in override and "--protocol, http2" in override
+    assert "graphdb.health.minimal.free.storage.warn=5" in override
+    assert "${SNAPSHOT_ROOT}/gis/qgis-data" in override
+
+
+def test_private_bundle_deployer_has_one_command_local_demo_and_gpu_bootstrap():
+    deployer = _text("bundle_deploy_linux.sh")
+    starter = _text("bundle_start.sh")
+
+    assert "--local-demo" in deployer
+    assert 'export AI_SU_PORT="8000"' in deployer
+    assert 'export FRONTEND_URL="http://localhost:8000"' in deployer
+    assert 'export CORS_ORIGINS="http://localhost:8000"' in deployer
+    assert 'export SESSION_COOKIE_SECURE="false"' in deployer
+    assert "https://nvidia.github.io/libnvidia-container/gpgkey" in deployer
+    assert "nvidia-container-toolkit.list" in deployer
+    assert "apt-get install -y --no-install-recommends nvidia-container-toolkit" in deployer
+    assert "nvidia-ctk runtime configure --runtime=docker" in deployer
+    assert "NVIDIA driver is unavailable" in deployer
+    assert "NVIDIA GPU / Container Toolkit is required for aisu-local" in starter
+    assert "Install or repair NVIDIA Container Toolkit" in starter
+    assert deployer.index('python3 "$bundle_root/verify.py"') < deployer.rindex(
+        "\nensure_nvidia_container_runtime\n"
+    )
+
+
+def test_up_shell_prefers_explicit_runtime_port_over_env_file_for_readiness():
+    shell = _text("up.sh")
+
+    assert "runtime_value()" in shell
+    assert 'value="$(runtime_value "$name")"' in shell
+    assert 'app_port="$(runtime_value AI_SU_PORT)"' in shell

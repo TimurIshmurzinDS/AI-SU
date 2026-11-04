@@ -13,7 +13,15 @@ from backend.database.deployment_state import (
     read_deployment_state,
     write_deployment_state,
 )
-from scripts.container_bootstrap import BootstrapError, bootstrap, bootstrap_graph
+from scripts.container_bootstrap import (
+    BootstrapError,
+    _national_hydropost_nquads,
+    _publish_bundled_national_hydroposts,
+    bootstrap,
+    bootstrap_graph,
+    seed_forecast_store,
+    seed_runtime_store,
+)
 
 
 def _snapshot(root: Path, content: bytes = b"portable-dwh") -> Path:
@@ -53,6 +61,71 @@ def _graph_snapshot(root: Path) -> Path:
     return root
 
 
+def test_seed_forecast_store_copies_once_without_overwriting_runtime(tmp_path):
+    snapshot = tmp_path / "snapshot"
+    source = (
+        snapshot / "runtime" / "AI-For-Energy-parser" / "storage" / "forecast"
+        / "products" / "gfs" / "tile.tif"
+    )
+    source.parent.mkdir(parents=True)
+    source.write_bytes(b"published-forecast")
+    state_root = tmp_path / "state"
+
+    first = seed_forecast_store(snapshot, state_root=state_root)
+    seeded = state_root / "forecast" / "products" / "gfs" / "tile.tif"
+    assert first == {"status": "SEEDED", "files": 1}
+    assert seeded.read_bytes() == b"published-forecast"
+
+    source.write_bytes(b"replacement-must-not-win")
+    second = seed_forecast_store(snapshot, state_root=state_root)
+    assert second == {"status": "PRESERVED_EXISTING", "files": 1}
+    assert seeded.read_bytes() == b"published-forecast"
+
+
+def test_runtime_seed_is_verified_resumable_and_preserves_existing_data(tmp_path):
+    snapshot = _snapshot(tmp_path / "snapshot")
+    contents = {
+        "AI-For-Energy-parser/storage/bronze/objects/aa/example/original.json": ("parser/bronze/objects/aa/example/original.json", b"raw source"),
+        "backend/data/processed/eo/scenes/scene.json": ("eo/scenes/scene.json", b"scene"),
+        "data/derived_gis/water.geojson": ("derived_gis/water.geojson", b"mask"),
+    }
+    manifest_path = snapshot / "ai-energy-deployment-snapshot.json"
+    manifest = json.loads(manifest_path.read_text())
+    for relative, (_target, payload) in contents.items():
+        source = snapshot / "runtime" / relative
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_bytes(payload)
+        manifest["files"]["runtime/" + relative] = {
+            "sha256": hashlib.sha256(payload).hexdigest(), "bytes": len(payload),
+        }
+    manifest_path.write_text(json.dumps(manifest))
+    state = tmp_path / "state"
+    first = seed_runtime_store(snapshot, state_root=state)
+    assert first["copied"] == 3
+    for target, payload in contents.values():
+        assert (state / target).read_bytes() == payload
+    (state / "eo/scenes/scene.json").write_bytes(b"new runtime version")
+    (state / "derived_gis/water.geojson").unlink()
+    resumed = seed_runtime_store(snapshot, state_root=state)
+    assert resumed["copied"] == 1
+    assert (state / "eo/scenes/scene.json").read_bytes() == b"new runtime version"
+    assert (state / "derived_gis/water.geojson").read_bytes() == b"mask"
+    (snapshot / "runtime/data/derived_gis/water.geojson").write_bytes(b"tampered")
+    with pytest.raises(BootstrapError, match="snapshot.*mismatch"):
+        seed_runtime_store(snapshot, state_root=tmp_path / "new-state")
+    assert not (tmp_path / "new-state/derived_gis/water.geojson").exists()
+
+
+def test_runtime_seed_requires_a_checksum_manifest(tmp_path):
+    snapshot = tmp_path / "unverified-snapshot"
+    source = snapshot / "runtime/backend/data/processed/eo/scenes/unverified.json"
+    source.parent.mkdir(parents=True)
+    source.write_text("{}")
+    with pytest.raises(BootstrapError, match="runtime seed requires a verified snapshot manifest"):
+        seed_runtime_store(snapshot, state_root=tmp_path / "state")
+    assert not (tmp_path / "state/eo/scenes/unverified.json").exists()
+
+
 def test_empty_start_initializes_schema_and_reports_degraded_without_snapshot(tmp_path):
     calls: list[str] = []
     report = bootstrap(
@@ -83,8 +156,62 @@ def test_snapshot_is_checksum_verified_and_second_run_is_noop(tmp_path):
     first = bootstrap(**kwargs)
     second = bootstrap(**kwargs)
     assert first.action == "restored_snapshot"
-    assert second.action == "noop"
-    assert calls == ["restore"]
+    assert second.action == "migrated_current"
+    assert calls == ["restore", "init"]
+
+
+def test_current_dwh_state_still_runs_idempotent_schema_migrations(tmp_path):
+    state_root = tmp_path / "state"
+    write_deployment_state(
+        state_root,
+        {"status": "ready", "schema_version": SCHEMA_VERSION, "snapshot_id": None},
+    )
+    calls: list[str] = []
+
+    report = bootstrap(
+        snapshot_root=None,
+        state_root=state_root,
+        initialize=lambda: calls.append("migrate"),
+        is_populated=lambda: True,
+    )
+
+    assert calls == ["migrate"]
+    assert report.action == "migrated_current"
+
+
+def test_bundled_national_hydroposts_are_published_idempotently(tmp_path):
+    publication = tmp_path / "national.geojson"
+    publication.write_text('{"type":"FeatureCollection","features":[]}', encoding="utf-8")
+    calls = []
+
+    result = _publish_bundled_national_hydroposts(
+        object(),
+        publication_path=publication,
+        importer=lambda path, config: calls.append((path, config)) or {"stations_upserted": 442},
+    )
+
+    assert result["stations_upserted"] == 442
+    assert calls == [(publication, calls[0][1])]
+
+
+def test_national_hydropost_publication_has_a_deterministic_knowledge_graph_projection(tmp_path):
+    publication = tmp_path / "national.geojson"
+    publication.write_text(json.dumps({
+        "type": "FeatureCollection",
+        "features": [{
+            "type": "Feature",
+            "id": "kazhydromet:station-1",
+            "geometry": {"type": "Point", "coordinates": [71.4, 51.1]},
+            "properties": {"name": "р. Есиль — г. Астана", "basin_id": "ISHIM"},
+        }],
+    }), encoding="utf-8")
+
+    rendered = _national_hydropost_nquads(publication)
+
+    assert "HydrologicalStation" in rendered
+    assert "р. Есиль — г. Астана" in rendered
+    assert "https://aiforenergy.kz/id/basin/ISHIM" in rendered
+    assert "https://aiforenergy.kz/graph/source/kazhydromet-national" in rendered
 
 
 def test_checksum_mismatch_stops_before_any_database_action(tmp_path):
@@ -264,3 +391,21 @@ def test_graph_without_snapshot_initializes_empty_repository_as_degraded(tmp_pat
     assert report.action == "initialized_empty_graph"
     assert report.degraded is True
     assert calls == ["init"]
+
+
+def test_current_graph_state_reapplies_additive_national_projection(tmp_path):
+    write_deployment_state(
+        tmp_path,
+        {"graph_status": "ready", "graph_snapshot_id": None},
+    )
+    calls: list[str] = []
+
+    report = bootstrap_graph(
+        None,
+        state_root=tmp_path,
+        initialize_graph=lambda: calls.append("publish"),
+        is_populated=lambda: True,
+    )
+
+    assert report.action == "migrated_current"
+    assert calls == ["publish"]

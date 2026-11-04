@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "project": {
+    "name": "ai-su-frontend",
+    "productType": "Hydrology and energy analytical platform",
+    "stack": [
+      "react",
+      "vite"
+    ]
+  },
+  "sources": {
+    "tokens": [
+      "src/components/hydrology-tokens.css"
+    ],
+    "components": [
+      "src/components/ui"
+    ],
+    "assets": [
+      "src/assets"
+    ],
+    "instructions": []
+  },
+  "design": {
+    "colorMode": "light and dark",
+    "colors": {
+      "background": "#F3F8FC",
+      "surface": "#FFFFFF",
+      "text": "#142D42",
+      "muted": "#526F84",
+      "accent": "#0876AD",
+      "border": "#CBDFEA"
+    },
+    "typography": {
+      "family": "Helvetica Neue, Helvetica, Arial, sans-serif",
+      "hierarchy": "left-aligned Swiss sans headings, readable 14-15px body and data labels"
+    },
+    "spacing": {
+      "density": "compact with grouped controls"
+    },
+    "radius": {
+      "panels": "4-6px",
+      "controls": "4-6px"
+    },
+    "shadows": {},
+    "motion": {},
+    "density": "compact"
+  },
+  "components": {
+    "installed": [
+      "DataTable",
+      "Skeleton"
+    ],
+    "preferredPrimitives": [
+      "DataTable",
+      "Skeleton"
+    ],
+    "patterns": [
+      "dataset index and record",
+      "tabular workbench",
+      "evidence-led chat"
+    ]
+  },
+  "constraints": {
+    "must": [
+      "Preserve real analytics, map, agent, and authentication behavior",
+      "Use hydrology-tokens.css for light and dark palettes",
+      "Keep dense scientific tables readable and horizontally scrollable"
+    ],
+    "avoid": [
+      "Decorative metric card grids",
+      "Oversized marketing headings inside workspaces",
+      "Fake data or placeholder science",
+      "Decorative photos or generated imagery",
+      "Warm paper, serif display, grain, and glow"
+    ]
+  },
+  "decisions": [
+    "2026-11-02: Refine toward a calm editorial analytical workspace with flat index rows, compact metadata, and blue reserved for active controls and evidence links.",
+    "2026-11-02: Swiss visual anchor selected for the next site pass: #FFFFFF/#F7F7F8, Helvetica Neue stack, #002FA7 accent, hairline grid and left-aligned asymmetry. User rejected decorative landscape images; ship no new imagery.",
+    "2026-11-02: User selected a pure neutral black and white interface in light and dark themes; retain meaningful scientific and warning colors.",
+    "2026-11-03: User requested soft light blue and coordinated navy dark themes close to the earlier backup. Restore the water palette with subtle refinements; preserve layout, typography and semantic scientific colors. Supersedes monochrome."
+  ],
+  "evidence": [
+    {
+      "fact": "components.installed",
+      "source": "src/components/ui"
+    },
+    {
+      "fact": "project.stack:react",
+      "source": "package.json"
+    },
+    {
+      "fact": "project.stack:vite",
+      "source": "package.json"
+    },
+    {
+      "fact": "design.tokens",
+      "source": "src/components/hydrology-tokens.css"
+    }
+  ],
+  "generatedAt": "2026-11-02T06:04:28.603Z"
+}

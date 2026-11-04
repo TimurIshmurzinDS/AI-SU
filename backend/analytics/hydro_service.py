@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import math
+import numbers
 import os
+import re
 import threading
 import time
 from collections import Counter, defaultdict, deque
@@ -26,7 +28,14 @@ from .service import engine as service_engine
 KAZAKHSTAN_BOUNDS = (46.0, 40.0, 88.0, 56.0)
 MAX_MAP_FEATURES = 5_000
 MAX_INDEX_FEATURES = 100_000
-INDEX_TTL_SECONDS = 120.0
+# Reference geometry and source-backed names are immutable within a deployed
+# release. Rebuilding 74k Shapely geometries every two minutes caused visible
+# request stalls; a one-hour refresh still permits controlled live reloads
+# while keeping normal map interaction hot. ``clear_reference_cache`` remains
+# available to ingestion/admin workflows that publish a new release in-place.
+INDEX_TTL_SECONDS = float(os.getenv("HYDRO_REFERENCE_CACHE_TTL_SECONDS", "3600"))
+ZOOM_RENDER_LIMITS = {4: 600, 5: 1_000, 6: 1_800, 7: 2_500, 8: 3_500, 9: 4_500}
+ZOOM_SIMPLIFICATION = {4: 0.015, 5: 0.008, 6: 0.004, 7: 0.002, 8: 0.001, 9: 0.0005, 10: 0.0002}
 _ALLOWED_CATEGORIES = {
     "river_reach",
     "lake_polygon",
@@ -54,6 +63,18 @@ DEFAULT_NATIONAL_HYDROGRAPHY_ROOT = (
     / "bronze"
     / "derived"
     / "hydro_kazakhstan"
+)
+NATIONAL_HYDROPOST_PUBLICATION = (
+    PROJECT_ROOT / "backend" / "resources" / "kazakhstan-national-hydroposts.geojson"
+)
+OSM_NAMED_HYDROGRAPHY_PUBLICATION = (
+    PROJECT_ROOT / "backend" / "resources" / "kazakhstan-osm-named-hydrography.geojson"
+)
+OSM_HYDRORIVERS_NAME_LINKS_PUBLICATION = (
+    PROJECT_ROOT / "backend" / "resources" / "kazakhstan-osm-hydrorivers-name-links.json"
+)
+OSM_HYDROLAKES_NAME_LINKS_PUBLICATION = (
+    PROJECT_ROOT / "backend" / "resources" / "kazakhstan-osm-hydrolakes-name-links.json"
 )
 
 
@@ -177,6 +198,318 @@ def _load_national_reference_rows() -> tuple[dict[str, Any], ...]:
     return _read_national_reference_rows(str(root.resolve()), _national_signature(root))
 
 
+@lru_cache(maxsize=2)
+def _published_monitoring_name_rows(
+    path_value: str,
+    _mtime_ns: int,
+    _size: int,
+) -> tuple[dict[str, Any], ...]:
+    payload = json.loads(Path(path_value).read_text(encoding="utf-8"))
+    rows = []
+    for feature in payload.get("features") or []:
+        geometry = feature.get("geometry") or {}
+        coordinates = geometry.get("coordinates") or []
+        properties = feature.get("properties") or {}
+        if geometry.get("type") != "Point" or len(coordinates) < 2:
+            continue
+        rows.append({
+            "name": properties.get("name"),
+            "lat": coordinates[1],
+            "lon": coordinates[0],
+            "basin_id": properties.get("basin_id"),
+        })
+    return tuple(rows)
+
+
+def _monitoring_name_rows() -> tuple[dict[str, Any], ...]:
+    try:
+        stat = NATIONAL_HYDROPOST_PUBLICATION.stat()
+        return _published_monitoring_name_rows(
+            str(NATIONAL_HYDROPOST_PUBLICATION.resolve()),
+            stat.st_mtime_ns,
+            stat.st_size,
+        )
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        return ()
+
+
+def _station_river_name(value: Any) -> str | None:
+    label = " ".join(str(value or "").strip().split())
+    match = re.match(r"^(?:р(?:ека)?\.?)\s*(.+)$", label, flags=re.IGNORECASE)
+    if not match:
+        return None
+    remainder = match.group(1).strip()
+    name = re.split(
+        r"\s*[—–-]\s*(?=(?:г|с|п|пос|аул|ст|рзд|ниже|выше)\.?(?:\s|$))",
+        remainder,
+        maxsplit=1,
+        flags=re.IGNORECASE,
+    )[0].strip(" ,.;–—-")
+    return name or None
+
+
+def _normalized_river_name(value: str) -> str:
+    return " ".join(value.casefold().replace("ё", "е").split())
+
+
+def _river_name_source(evidence: Any) -> str:
+    return {
+        "OPENSTREETMAP_GEOMETRY_MATCH": "OpenStreetMap + HydroRIVERS",
+        "KAZHYDROMET_STATION_SPATIAL_MATCH": "Kazhydromet + HydroRIVERS",
+        "HYDRORIVERS_MAIN_RIVER_SYSTEM_PROPAGATION": (
+            "HydroRIVERS network propagation from a source-linked name"
+        ),
+    }.get(str(evidence or ""), "HydroRIVERS")
+
+
+@lru_cache(maxsize=2)
+def _named_osm_features(
+    path_value: str,
+    _mtime_ns: int,
+    _size: int,
+) -> tuple[dict[str, Any], ...]:
+    payload = json.loads(Path(path_value).read_text(encoding="utf-8"))
+    metadata = payload.get("metadata") or {}
+    if (
+        payload.get("type") != "FeatureCollection"
+        or metadata.get("country_code") != "KZ"
+        or metadata.get("review_status") != "SOURCE_PUBLISHED"
+    ):
+        return ()
+    return tuple(payload.get("features") or ())
+
+
+def _load_named_osm_features() -> tuple[dict[str, Any], ...]:
+    try:
+        stat = OSM_NAMED_HYDROGRAPHY_PUBLICATION.stat()
+        return _named_osm_features(
+            str(OSM_NAMED_HYDROGRAPHY_PUBLICATION.resolve()),
+            stat.st_mtime_ns,
+            stat.st_size,
+        )
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        return ()
+
+
+@lru_cache(maxsize=2)
+def _published_osm_name_links(
+    path_value: str,
+    _mtime_ns: int,
+    _size: int,
+) -> dict[str, dict[str, str]]:
+    payload = json.loads(Path(path_value).read_text(encoding="utf-8"))
+    metadata = payload.get("metadata") or {}
+    links = payload.get("links") or {}
+    if (
+        payload.get("schema") != "ai-su-osm-hydrorivers-name-links/v1"
+        or metadata.get("review_status") != "SOURCE_PUBLISHED"
+        or not isinstance(links, dict)
+    ):
+        return {}
+    return {
+        str(source_id): {
+            "feature_name": str(link.get("feature_name") or "").strip(),
+            "name_source_feature_id": str(
+                link.get("name_source_feature_id") or ""
+            ).strip(),
+        }
+        for source_id, link in links.items()
+        if isinstance(link, dict) and str(link.get("feature_name") or "").strip()
+    }
+
+
+def _load_published_osm_name_links() -> dict[str, dict[str, str]]:
+    try:
+        stat = OSM_HYDRORIVERS_NAME_LINKS_PUBLICATION.stat()
+        return _published_osm_name_links(
+            str(OSM_HYDRORIVERS_NAME_LINKS_PUBLICATION.resolve()),
+            stat.st_mtime_ns,
+            stat.st_size,
+        )
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        return {}
+
+
+def _apply_published_osm_name_links(
+    rows: Iterable[dict[str, Any]],
+    links: dict[str, dict[str, str]],
+) -> list[dict[str, Any]]:
+    enriched = [dict(row) for row in rows]
+    for row in enriched:
+        if _feature_type(row) != "river_reach" or row.get("feature_name"):
+            continue
+        link = links.get(str(row.get("source_feature_id") or ""))
+        if not link:
+            continue
+        row.update({
+            "feature_name": link["feature_name"],
+            "name_status": "SOURCE_LINKED",
+            "name_evidence": "OPENSTREETMAP_GEOMETRY_MATCH",
+            "name_source_feature_id": link.get("name_source_feature_id"),
+        })
+    return enriched
+
+
+def _enrich_river_names_from_osm(
+    rows: Iterable[dict[str, Any]],
+    named_features: Iterable[dict[str, Any]],
+    *,
+    match_buffer_degrees: float = 0.004,
+) -> list[dict[str, Any]]:
+    """Attach OSM names only where source linework overlaps HydroRIVERS."""
+
+    enriched = [dict(row) for row in rows]
+    river_indexes = [
+        index for index, row in enumerate(enriched)
+        if _feature_type(row) == "river_reach"
+    ]
+    geometries = [_geometry(enriched[index]) for index in river_indexes]
+    if not geometries:
+        return enriched
+    tree = STRtree(geometries)
+    geometry_positions = {id(geometry): index for index, geometry in enumerate(geometries)}
+    assignments: dict[int, list[tuple[str, str]]] = defaultdict(list)
+    for feature in named_features:
+        properties = feature.get("properties") or {}
+        name = str(properties.get("name") or "").strip()
+        if not name:
+            continue
+        try:
+            named_geometry = shape(feature.get("geometry"))
+        except (TypeError, ValueError):
+            continue
+        if named_geometry.is_empty or named_geometry.geom_type not in {"LineString", "MultiLineString"}:
+            continue
+        match_geometry = named_geometry.buffer(match_buffer_degrees)
+        search_geometry = named_geometry.buffer(match_buffer_degrees * 2)
+        for result in tree.query(search_geometry):
+            if isinstance(result, numbers.Integral):
+                geometry_position = int(result)
+            else:
+                geometry_position = geometry_positions.get(id(result), -1)
+            if geometry_position < 0:
+                continue
+            reach = geometries[geometry_position]
+            if reach.is_empty or reach.length <= 0:
+                continue
+            overlap_fraction = reach.intersection(match_geometry).length / reach.length
+            if overlap_fraction < 0.25:
+                continue
+            row_index = river_indexes[geometry_position]
+            assignments[row_index].append((
+                name,
+                str(properties.get("osm_ref") or feature.get("id") or ""),
+            ))
+    for row_index, candidates in assignments.items():
+        if enriched[row_index].get("feature_name"):
+            continue
+        grouped: dict[str, list[tuple[str, str]]] = defaultdict(list)
+        for name, osm_ref in candidates:
+            grouped[_normalized_river_name(name)].append((name, osm_ref))
+        if len(grouped) != 1:
+            continue
+        selected = sorted(next(iter(grouped.values())), key=lambda item: (len(item[0]), item))[0]
+        enriched[row_index].update({
+            "feature_name": selected[0],
+            "name_status": "SOURCE_LINKED",
+            "name_evidence": "OPENSTREETMAP_GEOMETRY_MATCH",
+            "name_source_feature_id": selected[1],
+        })
+    return enriched
+
+
+def _enrich_river_names_from_monitoring(
+    rows: Iterable[dict[str, Any]],
+    stations: Iterable[dict[str, Any]],
+    *,
+    max_distance_degrees: float = 0.06,
+) -> list[dict[str, Any]]:
+    """Link official station river names without pretending proximity is identity.
+
+    A station first names only its nearest same-basin reach.  The name is then
+    propagated solely across an unambiguous HydroRIVERS ``MAIN_RIV`` system.
+    """
+
+    enriched = [dict(row) for row in rows]
+    river_indexes = [
+        index for index, row in enumerate(enriched)
+        if _feature_type(row) == "river_reach"
+    ]
+    geometries = [_geometry(enriched[index]) for index in river_indexes]
+    if not geometries:
+        return enriched
+    tree = STRtree(geometries)
+    geometry_positions = {id(geometry): index for index, geometry in enumerate(geometries)}
+    assignments: dict[int, list[str]] = defaultdict(list)
+
+    for station in stations:
+        river_name = _station_river_name(station.get("name"))
+        if not river_name:
+            continue
+        try:
+            point = Point(float(station["lon"]), float(station["lat"]))
+        except (KeyError, TypeError, ValueError):
+            continue
+        station_basin = str(station.get("basin_id") or "")
+        candidates = []
+        for result in tree.query(point.buffer(max_distance_degrees)):
+            if isinstance(result, numbers.Integral):
+                geometry_position = int(result)
+            else:
+                geometry_position = geometry_positions.get(id(result), -1)
+            if geometry_position < 0:
+                continue
+            row_index = river_indexes[geometry_position]
+            row = enriched[row_index]
+            if station_basin and station_basin not in set(row.get("basin_ids") or []):
+                continue
+            distance = geometries[geometry_position].distance(point)
+            if distance <= max_distance_degrees:
+                candidates.append((distance, str(row.get("reference_feature_id") or ""), row_index))
+        if not candidates:
+            continue
+        candidates.sort()
+        assignments[candidates[0][2]].append(river_name)
+
+    for row_index, names in assignments.items():
+        grouped: dict[str, list[str]] = defaultdict(list)
+        for name in names:
+            grouped[_normalized_river_name(name)].append(name)
+        if len(grouped) != 1:
+            continue
+        selected = sorted(next(iter(grouped.values())), key=lambda item: (len(item), item))[0]
+        if not enriched[row_index].get("feature_name"):
+            enriched[row_index].update({
+                "feature_name": selected,
+                "name_status": "SOURCE_LINKED",
+                "name_evidence": "KAZHYDROMET_STATION_SPATIAL_MATCH",
+            })
+
+    system_names: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
+    for row in enriched:
+        system_id = str((row.get("source_properties") or {}).get("MAIN_RIV") or "").strip()
+        name = str(row.get("feature_name") or "").strip()
+        if system_id and name:
+            system_names[system_id][_normalized_river_name(name)].append(name)
+    unambiguous_system_names = {
+        system_id: sorted(next(iter(names.values())), key=lambda item: (len(item), item))[0]
+        for system_id, names in system_names.items()
+        if len(names) == 1
+    }
+    for row in enriched:
+        if row.get("feature_name"):
+            continue
+        system_id = str((row.get("source_properties") or {}).get("MAIN_RIV") or "").strip()
+        name = unambiguous_system_names.get(system_id)
+        if name:
+            row.update({
+                "feature_name": name,
+                "name_status": "SOURCE_LINKED",
+                "name_evidence": "HYDRORIVERS_MAIN_RIVER_SYSTEM_PROPAGATION",
+            })
+    return enriched
+
+
 def _json_value(value: Any) -> Any:
     if isinstance(value, (date, datetime)):
         return value.isoformat()
@@ -195,6 +528,32 @@ def _query_all(sql: str, params: dict[str, Any]) -> list[dict[str, Any]]:
             ]
     finally:
         database.dispose()
+
+
+def _apply_published_waterbody_names(rows, links):
+    enriched = []
+    for row in rows:
+        link = links.get(str(row.get("source_feature_id") or ""))
+        if (link and _feature_type(row) in {"lake_polygon", "reservoir_polygon"}
+                and link.get("feature_name") and float(link.get("intersection_over_union", 0)) >= .5):
+            row = {**row, "feature_name": str(link["feature_name"]),
+                   "name_status": "SOURCE_LINKED", "name_evidence": "OPENSTREETMAP_POLYGON_OVERLAP",
+                   "name_source_feature_id": link.get("name_source_feature_id"),
+                   "name_source_url": link.get("source_url")}
+        enriched.append(row)
+    return enriched
+
+
+def _waterbody_name_links():
+    try:
+        publication = json.loads(OSM_HYDROLAKES_NAME_LINKS_PUBLICATION.read_text(encoding="utf-8"))
+        if (publication.get("schema") == "ai-su-osm-hydrolakes-name-links/v1"
+                and publication.get("metadata", {}).get("review_status") == "SOURCE_PUBLISHED"
+                and isinstance(publication.get("links"), dict)):
+            return publication["links"]
+    except (OSError, ValueError, TypeError):
+        pass
+    return {}
 
 
 def _load_reference_feature_rows() -> tuple[dict[str, Any], ...]:
@@ -248,7 +607,16 @@ def _load_reference_feature_rows() -> tuple[dict[str, Any], ...]:
         if parsed.is_empty or not parsed.is_valid:
             continue
         normalized.append({**row, "geometry_json": geometry, "_geometry": parsed})
-    return tuple(normalized)
+    published_name_links = _load_published_osm_name_links()
+    osm_enriched = (
+        _apply_published_osm_name_links(normalized, published_name_links)
+        if published_name_links
+        else _enrich_river_names_from_osm(normalized, _load_named_osm_features())
+    )
+    return tuple(_apply_published_waterbody_names(
+        _enrich_river_names_from_monitoring(osm_enriched, _monitoring_name_rows()),
+        _waterbody_name_links(),
+    ))
 
 
 def _reference_feature_rows() -> tuple[dict[str, Any], ...]:
@@ -272,6 +640,14 @@ def clear_reference_cache() -> None:
         _SEARCH_INDEX_CACHE.update(
             {"rows_identity": None, "row_count": -1, "entries": ()}
         )
+
+
+def warm_reference_index() -> dict[str, int]:
+    """Build immutable national geometry/search indexes before serving traffic."""
+    rows = _reference_feature_rows()
+    _spatial_candidates(box(*KAZAKHSTAN_BOUNDS))
+    search_entries = _search_entries()
+    return {"features": len(rows), "search_entries": len(search_entries)}
 
 
 def _spatial_candidates(query_geometry) -> list[dict[str, Any]]:
@@ -300,10 +676,20 @@ def _spatial_candidates(query_geometry) -> list[dict[str, Any]]:
 
 
 def map_catalog() -> dict[str, Any]:
+    rows = _reference_feature_rows()
+    feature_counts = Counter(_feature_type(row) for row in rows)
+    basin_counts = Counter(
+        str(basin_id)
+        for row in rows
+        for basin_id in (row.get("basin_ids") or [])
+    )
     return {
         "country_code": "KZ",
         "bounds": list(KAZAKHSTAN_BOUNDS),
         "max_feature_limit": MAX_MAP_FEATURES,
+        "total_features": len(rows),
+        "feature_counts": dict(sorted(feature_counts.items())),
+        "basin_counts": dict(sorted(basin_counts.items())),
         "layers": [
             {
                 "id": "river_reaches",
@@ -369,17 +755,28 @@ def _geometry(row: dict[str, Any]):
     return shape(row["geometry_json"])
 
 
-def _map_feature(row: dict[str, Any]) -> dict[str, Any]:
+def _map_feature(row: dict[str, Any], display_tolerance: float = 0.0) -> dict[str, Any]:
     canonical_ids = list(row.get("canonical_entity_ids") or [])
+    geometry = _geometry(row)
+    if display_tolerance > 0:
+        simplified = geometry.simplify(display_tolerance, preserve_topology=True)
+        if not simplified.is_empty and simplified.is_valid:
+            geometry = simplified
     return {
         "type": "Feature",
         "id": str(row["reference_feature_id"]),
-        "geometry": mapping(_geometry(row)),
+        "geometry": mapping(geometry),
         "properties": {
             "reference_feature_id": str(row["reference_feature_id"]),
             "source_feature_id": str(row.get("source_feature_id") or ""),
             "feature_type": _feature_type(row),
             "feature_name": row.get("feature_name"),
+            "name_status": row.get("name_status") or (
+                "SOURCE_NAMED" if row.get("feature_name") else "UNRESOLVED"
+            ),
+            "name_evidence": row.get("name_evidence"),
+            "name_source_feature_id": row.get("name_source_feature_id"),
+            "name_source_url": row.get("name_source_url"),
             "basin_ids": list(row.get("basin_ids") or []),
             "canonical_entity_ids": canonical_ids,
             "identity_status": row.get("identity_status") or (
@@ -404,6 +801,11 @@ def _hydrology_properties(row: dict[str, Any]) -> dict[str, Any]:
         "ORD_STRA": "strahler_order",
         "ORD_FLOW": "flow_order",
         "NEXT_DOWN": "downstream_source_feature_id",
+        "MAIN_RIV": "river_system_source_feature_id",
+        "DIST_DN_KM": "distance_to_outlet_km",
+        "DIST_UP_KM": "upstream_path_length_km",
+        "ORD_CLAS": "network_class",
+        "HYBAS_L12": "hydrobasins_level_12_id",
         "Lake_area": "surface_area_km2",
         "Vol_total": "volume_million_m3",
         "Depth_avg": "average_depth_m",
@@ -411,10 +813,98 @@ def _hydrology_properties(row: dict[str, Any]) -> dict[str, Any]:
         "Elevation": "elevation_m",
         "Lake_type": "lake_type_code",
     }
-    return {
+    hydrology = {
         target: source[key]
         for key, target in fields.items()
         if source.get(key) not in (None, "", -999, -999.0)
+    }
+    if "discharge_m3_s" in hydrology:
+        hydrology.update({
+            "discharge_temporal_basis": "LONG_TERM_AVERAGE",
+            "discharge_evidence_type": "MODEL_ESTIMATE",
+            "discharge_source_attribute": "HydroRIVERS.DIS_AV_CMS",
+            "discharge_is_turbine_flow": False,
+        })
+    if source.get("ENDORHEIC") not in (None, "", -999, -999.0):
+        hydrology["endorheic"] = bool(int(source["ENDORHEIC"]))
+    return hydrology
+
+
+def _reach_topology_node(row: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "reference_feature_id": str(row.get("reference_feature_id") or ""),
+        "source_feature_id": str(row.get("source_feature_id") or ""),
+        "feature_name": row.get("feature_name"),
+        "basin_ids": list(row.get("basin_ids") or []),
+        "hydrology": _hydrology_properties(row),
+    }
+
+
+def _reach_topology(row: dict[str, Any]) -> dict[str, Any]:
+    selected_source_id = str(row.get("source_feature_id") or "")
+    hydrology = _hydrology_properties(row)
+    downstream_source_id = str(hydrology.get("downstream_source_feature_id") or "")
+    river_rows = [
+        candidate for candidate in _reference_feature_rows()
+        if _feature_type(candidate) == "river_reach"
+    ]
+    by_source_id = {
+        str(candidate.get("source_feature_id") or ""): candidate
+        for candidate in river_rows
+    }
+    downstream_row = (
+        by_source_id.get(downstream_source_id)
+        if downstream_source_id and downstream_source_id != "0"
+        else None
+    )
+    upstream_rows = [
+        candidate
+        for candidate in river_rows
+        if str(_hydrology_properties(candidate).get("downstream_source_feature_id") or "")
+        == selected_source_id
+    ]
+    upstream_rows.sort(
+        key=lambda candidate: (
+            -float(_hydrology_properties(candidate).get("discharge_m3_s") or 0),
+            str(candidate.get("source_feature_id") or ""),
+        )
+    )
+    downstream_path: list[dict[str, Any]] = []
+    visited = {selected_source_id}
+    next_source_id = downstream_source_id
+    coverage_end = "NETWORK_TERMINUS" if not next_source_id or next_source_id == "0" else ""
+    next_outside_coverage: str | None = None
+    covered_length_km = 0.0
+    while next_source_id and next_source_id != "0" and len(downstream_path) < 500:
+        if next_source_id in visited:
+            coverage_end = "TOPOLOGY_LOOP"
+            break
+        next_row = by_source_id.get(next_source_id)
+        if next_row is None:
+            coverage_end = "SOURCE_CLIP_BOUNDARY"
+            next_outside_coverage = next_source_id
+            break
+        visited.add(next_source_id)
+        downstream_path.append(_reach_topology_node(next_row))
+        next_hydrology = _hydrology_properties(next_row)
+        covered_length_km += float(next_hydrology.get("reach_length_km") or 0.0)
+        next_source_id = str(next_hydrology.get("downstream_source_feature_id") or "")
+        if not next_source_id or next_source_id == "0":
+            coverage_end = "NETWORK_TERMINUS"
+            break
+    if len(downstream_path) >= 500 and next_source_id not in {"", "0"}:
+        coverage_end = "PATH_LIMIT"
+    return {
+        "river_system_source_feature_id": hydrology.get("river_system_source_feature_id"),
+        "downstream": _reach_topology_node(downstream_row) if downstream_row else None,
+        "downstream_path": downstream_path,
+        "covered_downstream_reach_count": len(downstream_path),
+        "covered_downstream_length_km": round(covered_length_km, 3),
+        "coverage_end": coverage_end,
+        "next_source_feature_id_outside_coverage": next_outside_coverage,
+        "upstream": [_reach_topology_node(candidate) for candidate in upstream_rows[:20]],
+        "upstream_count": len(upstream_rows),
+        "is_terminal": not downstream_source_id or downstream_source_id == "0",
     }
 
 
@@ -425,10 +915,32 @@ def _importance(row: dict[str, Any]) -> float:
     return float(source.get("Lake_area") or 0.0)
 
 
+_MAJOR_WATERBODY_SEARCH_ALIASES: dict[str, tuple[str, ...]] = {
+    "balkhash": ("Балхаш", "Балқаш"),
+    "alakol": ("Алаколь", "Алакол", "Алакөл"),
+    "zaysan": ("Зайсан",),
+    "markakol": ("Маркаколь", "Маркакол", "Марқакөл"),
+    "sasykkol": ("Сасыкколь", "Сасыккол", "Сасықкөл"),
+    "caspian sea": ("Каспийское море", "Каспий теңізі", "Каспий"),
+    "aral sea": ("Аральское море", "Арал теңізі", "Арал"),
+}
+
+
+def _search_name_aliases(value: Any) -> tuple[str, ...]:
+    normalized = " ".join(str(value or "").casefold().replace("'", "").split())
+    for canonical, aliases in _MAJOR_WATERBODY_SEARCH_ALIASES.items():
+        if normalized == canonical.replace("'", ""):
+            return aliases
+    return ()
+
+
 def _overview_candidates(rows: list[dict[str, Any]], zoom: int) -> list[dict[str, Any]]:
     if zoom >= 7:
         return rows
-    river_threshold = {4: 2.0, 5: 0.5, 6: 0.1}.get(zoom, 0.0)
+    # Keep the full source network searchable at every scale, but render only
+    # operationally legible main channels in the national overview. Minor
+    # tributaries progressively appear as the analyst zooms in.
+    river_threshold = {4: 10.0, 5: 3.0, 6: 0.5}.get(zoom, 0.0)
     selected = [
         row
         for row in rows
@@ -507,10 +1019,10 @@ def _search_entries() -> tuple[tuple[str, dict[str, Any]], ...]:
                     str(value)
                     for value in (
                         row.get("feature_name"),
+                        *_search_name_aliases(row.get("feature_name")),
                         row.get("source_feature_id"),
                         row.get("reference_feature_id"),
                         _feature_type(row),
-                        *(row.get("basin_ids") or ()),
                     )
                     if value not in (None, "")
                 ).casefold()
@@ -522,6 +1034,14 @@ def _search_entries() -> tuple[tuple[str, dict[str, Any]], ...]:
                 "entries": tuple(entries),
             })
         return _SEARCH_INDEX_CACHE["entries"]
+
+
+def _basin_filter_ids(value: str | None) -> set[str]:
+    return {
+        item.strip().upper()
+        for item in str(value or "").split(",")
+        if item.strip()
+    }
 
 
 def search_reference_features(
@@ -545,7 +1065,7 @@ def search_reference_features(
     unknown = normalized_categories - _ALLOWED_CATEGORIES
     if unknown:
         raise ValueError(f"Unsupported map categories: {', '.join(sorted(unknown))}")
-    normalized_basin = str(basin_id or "").strip().upper() or None
+    normalized_basins = _basin_filter_ids(basin_id)
 
     matches = []
     for searchable, row in _search_entries():
@@ -553,7 +1073,7 @@ def search_reference_features(
             continue
         if _feature_type(row) not in normalized_categories:
             continue
-        if normalized_basin and normalized_basin not in set(row.get("basin_ids") or []):
+        if normalized_basins and not normalized_basins.intersection(row.get("basin_ids") or []):
             continue
         matches.append(row)
 
@@ -571,7 +1091,8 @@ def search_reference_features(
         "metadata": {
             "query": normalized_query,
             "categories": sorted(normalized_categories),
-            "basin_id": normalized_basin,
+            "basin_id": next(iter(normalized_basins)) if len(normalized_basins) == 1 else None,
+            "basin_ids": sorted(normalized_basins),
             "index_scope": "FULL_NATIONAL_REFERENCE_HYDROGRAPHY",
             "stable_sort": "REFERENCE_FEATURE_ID_ASC",
         },
@@ -588,7 +1109,8 @@ def map_features(
     limit: int,
 ) -> dict[str, Any]:
     bounds = _validate_bbox(bbox)
-    if not 4 <= int(zoom) <= 18:
+    normalized_zoom = int(zoom)
+    if not 4 <= normalized_zoom <= 18:
         raise ValueError("zoom is outside 4..18")
     if not 1 <= int(limit) <= MAX_MAP_FEATURES:
         raise ValueError(f"limit is outside 1..{MAX_MAP_FEATURES}")
@@ -598,13 +1120,13 @@ def map_features(
     unknown = normalized_categories - _ALLOWED_CATEGORIES
     if unknown:
         raise ValueError(f"Unsupported map categories: {', '.join(sorted(unknown))}")
-    normalized_basin = str(basin_id or "").strip().upper() or None
+    normalized_basins = _basin_filter_ids(basin_id)
     normalized_region = str(region_id or "").strip() or None
     viewport = box(*bounds)
 
     scope_matches: list[dict[str, Any]] = []
     for row in _spatial_candidates(viewport):
-        if normalized_basin and normalized_basin not in set(row.get("basin_ids") or []):
+        if normalized_basins and not normalized_basins.intersection(row.get("basin_ids") or []):
             continue
         if normalized_region and normalized_region not in set(row.get("region_ids") or []):
             continue
@@ -617,33 +1139,40 @@ def map_features(
         if _feature_type(row) in normalized_categories
     ]
 
-    renderable = _overview_candidates(matches, int(zoom))
-    national_overview = int(zoom) < 7 and normalized_basin is None and normalized_region is None
+    renderable = _overview_candidates(matches, normalized_zoom)
+    requested_limit = int(limit)
+    effective_limit = min(requested_limit, ZOOM_RENDER_LIMITS.get(normalized_zoom, MAX_MAP_FEATURES))
+    display_tolerance = ZOOM_SIMPLIFICATION.get(normalized_zoom, 0.0)
+    national_overview = normalized_zoom < 7 and not normalized_basins and normalized_region is None
     if national_overview:
-        selected = _basin_balanced_selection(renderable, int(limit))
+        selected = _basin_balanced_selection(renderable, effective_limit)
     else:
         renderable.sort(key=lambda row: (-_importance(row), str(row["reference_feature_id"])))
-        selected = renderable[: int(limit)]
+        selected = renderable[:effective_limit]
     scope_counts = Counter(_feature_type(row) for row in scope_matches)
     matched_counts = Counter(_feature_type(row) for row in matches)
     rendered_counts = Counter(_feature_type(row) for row in selected)
     return {
         "type": "FeatureCollection",
-        "features": [_map_feature(row) for row in selected],
+        "features": [_map_feature(row, display_tolerance) for row in selected],
         "count": len(selected),
         "matched_count": len(matches),
         "truncated": len(matches) > len(selected),
         "metadata": {
             "query": {
                 "bbox": list(bounds),
-                "zoom": int(zoom),
+                "zoom": normalized_zoom,
                 "categories": sorted(normalized_categories),
-                "basin_id": normalized_basin,
+                "basin_id": next(iter(normalized_basins)) if len(normalized_basins) == 1 else None,
+                "basin_ids": sorted(normalized_basins),
                 "region_id": normalized_region,
-                "limit": int(limit),
+                "limit": effective_limit,
+                "requested_limit": requested_limit,
+                "effective_limit": effective_limit,
             },
             "geometry_semantics": "INDIVIDUAL_REFERENCE_FEATURES",
             "source_geometry_unchanged": True,
+            "display_simplification_tolerance_degrees": display_tolerance,
             "selection_strategy": (
                 "BASIN_BALANCED_HYDROLOGIC_IMPORTANCE"
                 if national_overview else
@@ -676,10 +1205,62 @@ def _metric_distance(geometry, *, lat: float, lon: float) -> float:
     return float(projected.distance(Point(0, 0)))
 
 
+def _nearby_monitoring_stations(
+    row: dict[str, Any], *, max_distance_m: float = 25_000, limit: int = 3,
+) -> list[dict[str, Any]]:
+    """Return source-published proximity candidates without claiming identity."""
+
+    # Local import avoids a module cycle: map_service also uses this module for
+    # national reference hydrography.
+    from .map_service import publication_station_features
+
+    basin_ids = {str(value) for value in (row.get("basin_ids") or [])}
+    river_geometry = _geometry(row)
+    candidates = []
+    for station in publication_station_features(5_000):
+        properties = {
+            str(item.get("key")): item.get("value")
+            for item in (station.get("properties") or [])
+            if isinstance(item, dict)
+        }
+        station_basin = str(properties.get("basin_id") or "")
+        if basin_ids and station_basin not in basin_ids:
+            continue
+        distance = _metric_distance(
+            river_geometry,
+            lat=float(station["lat"]),
+            lon=float(station["lon"]),
+        )
+        if distance > max_distance_m:
+            continue
+        candidates.append({
+            "entity_id": station.get("canonical_entity_id"),
+            "name": station.get("label"),
+            "lat": station.get("lat"),
+            "lon": station.get("lon"),
+            "basin_id": station_basin or None,
+            "distance_to_reach_m": round(distance, 1),
+            "relation": "NEAREST_MONITORING_STATION_CANDIDATE",
+            "evidence_type": "SPATIAL_PROXIMITY_SAME_BASIN",
+            "identity_confirmed": False,
+            "observation_date": properties.get("observation_date"),
+            "water_level_cm": properties.get("water_level_cm"),
+            "discharge_m3_s": properties.get("discharge_m3_s"),
+            "water_temperature_c": properties.get("water_temperature_c"),
+            "water_state_code": properties.get("water_state_code"),
+            "dangerous_level_cm": properties.get("dangerous_level_cm"),
+            "adverse_level_cm": properties.get("adverse_level_cm"),
+            "source_name": properties.get("source_name") or station.get("source"),
+        })
+    candidates.sort(key=lambda item: (item["distance_to_reach_m"], str(item["entity_id"])))
+    return candidates[:max(1, min(int(limit), 10))]
+
+
 def river_at_point(
     lat: float,
     lon: float,
     max_distance_m: float = 1_500,
+    reference_feature_id: str | None = None,
 ) -> dict[str, Any]:
     lat = float(lat)
     lon = float(lon)
@@ -698,6 +1279,8 @@ def river_at_point(
     candidates: list[tuple[float, str, dict[str, Any]]] = []
     for row in _spatial_candidates(search_bounds):
         if _feature_type(row) != "river_reach":
+            continue
+        if reference_feature_id is not None and str(row["reference_feature_id"]) != reference_feature_id:
             continue
         geometry = _geometry(row)
         if not geometry.intersects(search_bounds):
@@ -721,16 +1304,40 @@ def river_at_point(
     canonical_entity_id = canonical_ids[0] if len(canonical_ids) == 1 else None
     blockers: list[str] = []
     if not canonical_ids:
-        blockers.append("CANONICAL_RIVER_IDENTITY_UNRESOLVED")
+        blockers.append(
+            "CANONICAL_RIVER_ENTITY_UNRESOLVED"
+            if row.get("feature_name") and row.get("name_evidence")
+            else "CANONICAL_RIVER_IDENTITY_UNRESOLVED"
+        )
     elif len(canonical_ids) > 1:
         blockers.append("CANONICAL_RIVER_IDENTITY_AMBIGUOUS")
+    feature_name = str(row.get("feature_name") or "").strip() or None
+    nearby_stations = _nearby_monitoring_stations(row)
     return {
         "status": "OK" if not blockers else "PARTIAL",
         "reference_feature_id": reference_id,
         "source_feature_id": str(row.get("source_feature_id") or ""),
-        "feature_name": row.get("feature_name"),
+        "feature_name": feature_name,
         "basin_ids": list(row.get("basin_ids") or []),
         "hydrology": _hydrology_properties(row),
+        "reference_identity": {
+            "display_name": feature_name or "Unnamed watercourse",
+            "name_status": row.get("name_status") or (
+                "SOURCE_NAMED" if feature_name else "UNRESOLVED"
+            ),
+            **(
+                {"name_evidence": row.get("name_evidence")}
+                if row.get("name_evidence") else {}
+            ),
+            **(
+                {"name_source_feature_id": row.get("name_source_feature_id")}
+                if row.get("name_source_feature_id") else {}
+            ),
+            "source_name": _river_name_source(row.get("name_evidence")),
+            "source_feature_id": str(row.get("source_feature_id") or ""),
+        },
+        "topology": _reach_topology(row),
+        "nearby_monitoring_stations": nearby_stations,
         "canonical_entity_id": canonical_entity_id,
         "canonical_entity_candidates": canonical_ids,
         "distance_m": round(distance, 3),
@@ -834,25 +1441,59 @@ def hydro_entity_observations(
     try:
         rows = _query_all(
             """
+            WITH target_entity AS (
+                SELECT entity_id, entity_type
+                FROM dim_entity
+                WHERE entity_id = :entity_id
+            ),
+            target_stations AS (
+                SELECT :entity_id AS station_entity_id,
+                       'DIRECT_ENTITY' AS association_mode
+                UNION ALL
+                SELECT DISTINCT station_link.entity_id AS station_entity_id,
+                       'LINKED_STATION' AS association_mode
+                FROM target_entity target
+                JOIN bridge_hydro_feature_entity river_link
+                  ON river_link.entity_id = target.entity_id
+                JOIN bridge_hydro_feature_entity station_link
+                  ON station_link.reference_feature_id = river_link.reference_feature_id
+                WHERE target.entity_type <> 'hydrological_station'
+                  AND station_link.entity_id <> :entity_id
+            )
             SELECT observation.canonical_fact_id,
                    station.entity_id AS station_entity_id,
                    station.canonical_name AS station_name,
                    parameter.parameter_name, observation.observation_date,
                    observation.value_numeric, observation.value_text, observation.unit,
-                   relation.relation, relation.evidence_type AS relation_evidence_type
-            FROM bridge_hydro_feature_entity river_link
-            JOIN bridge_hydro_feature_entity station_link
-              ON station_link.reference_feature_id = river_link.reference_feature_id
-            JOIN dim_entity station ON station.entity_id = station_link.entity_id
+                   CASE WHEN target.association_mode = 'DIRECT_ENTITY'
+                        THEN 'DIRECT_ENTITY_OBSERVATION'
+                        ELSE relation.relation END AS relation,
+                   CASE WHEN target.association_mode = 'DIRECT_ENTITY'
+                        THEN 'SOURCE_PUBLISHED'
+                        ELSE relation.evidence_type END AS relation_evidence_type,
+                   target.association_mode
+            FROM target_stations target
+            JOIN dim_entity station ON station.entity_id = target.station_entity_id
             JOIN fact_observation observation ON observation.entity_id = station.entity_id
             JOIN dim_parameter parameter ON parameter.parameter_id = observation.parameter_id
             LEFT JOIN bridge_hydro_feature_entity relation
-              ON relation.reference_feature_id = station_link.reference_feature_id
+              ON target.association_mode = 'LINKED_STATION'
              AND relation.entity_id = station.entity_id
-            WHERE river_link.entity_id = :entity_id
-              AND (:parameter IS NULL OR parameter.parameter_name = :parameter)
-              AND (:start IS NULL OR observation.observation_date >= CAST(:start AS DATE))
-              AND (:end IS NULL OR observation.observation_date <= CAST(:end AS DATE))
+            WHERE (CAST(:parameter AS TEXT) IS NULL OR parameter.parameter_name = :parameter)
+              AND (CAST(:start AS DATE) IS NULL OR observation.observation_date >= CAST(:start AS DATE))
+              AND (CAST(:end AS DATE) IS NULL OR observation.observation_date <= CAST(:end AS DATE))
+              AND (
+                  observation.observation_date IS NOT NULL
+                  OR NOT EXISTS (
+                      SELECT 1
+                      FROM fact_observation dated
+                      WHERE dated.entity_id = observation.entity_id
+                        AND dated.parameter_id = observation.parameter_id
+                        AND dated.observation_date IS NOT NULL
+                        AND dated.canonical_metadata ->> 'source_feature_id'
+                            IS NOT DISTINCT FROM observation.canonical_metadata ->> 'source_feature_id'
+                  )
+              )
             ORDER BY observation.observation_date DESC, observation.canonical_fact_id
             LIMIT :limit
             """,
@@ -875,22 +1516,35 @@ def hydro_entity_observations(
                 "river_wide_claim": False,
             },
         }
-    observations = [
-        {
+    observations = []
+    association_modes = set()
+    for item in rows:
+        row = dict(item)
+        association_modes.add(str(row.get("association_mode") or "LINKED_STATION"))
+        relation = row.pop("relation", None)
+        observations.append({
             **row,
-            "station_relation": row.pop("relation", None) or "RELATED_GAUGE",
+            "parameter": row.get("parameter_name"),
+            "value": row.get("value_numeric") if row.get("value_numeric") is not None else row.get("value_text"),
+            "observed_at": row.get("observation_date"),
+            "station_relation": relation or "RELATED_GAUGE",
             "measurement_scope": "STATION_OBSERVATION",
             "applies_to_entire_river": False,
-        }
-        for row in (dict(item) for item in rows)
-    ]
+        })
+    association = (
+        "DIRECT_ENTITY_OBSERVATION"
+        if association_modes == {"DIRECT_ENTITY"}
+        else "INDIRECT_GAUGE_RELATION"
+        if association_modes <= {"LINKED_STATION"}
+        else "DIRECT_AND_LINKED_STATION_OBSERVATIONS"
+    )
     return {
         "status": "OK" if observations else "PARTIAL",
         "entity_id": entity_id,
         "observations": observations,
         "blockers": [] if observations else ["NO_LINKED_STATION_OBSERVATIONS"],
         "metadata": {
-            "association": "INDIRECT_GAUGE_RELATION",
+            "association": association,
             "limit": 5_000,
             "river_wide_claim": False,
         },

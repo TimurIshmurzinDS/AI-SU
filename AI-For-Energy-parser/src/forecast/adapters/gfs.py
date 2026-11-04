@@ -27,6 +27,10 @@ _GFS_FIELDS = {
     "snow_depth": ("SNOD", "lev_surface", "m", "surface"),
     "cape": ("CAPE", "lev_surface", "J kg-1", "surface"),
 }
+_UNDEFINED_AT_ANALYSIS = frozenset({
+    "precipitation_accumulation",
+    "snow_accumulation",
+})
 
 
 class GfsAdapter(OfficialForecastAdapter):
@@ -108,6 +112,11 @@ class GfsAdapter(OfficialForecastAdapter):
             filename = path.rsplit("/", 1)[-1]
             directory = "/" + path.rsplit("/", 1)[0]
             for variable_id in variables:
+                # The GFS f000 analysis has no accumulated interval yet. NOMADS
+                # returns an empty 200 response for these filters, so it is not
+                # a valid forecast asset and must not be advertised or cached.
+                if lead == 0 and variable_id in _UNDEFINED_AT_ANALYSIS:
+                    continue
                 field, level_filter, units, level = _GFS_FIELDS.get(
                     variable_id,
                     (variable_id.upper(), "lev_surface", self._model_variables()[variable_id].units, self._model_variables()[variable_id].levels[0]),

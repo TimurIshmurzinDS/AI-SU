@@ -1,10 +1,9 @@
-﻿import {
+import {
   Bot,
   Building2,
   Check,
   KeyRound,
   LoaderCircle,
-  Mail,
   Pencil,
   Phone,
   Plus,
@@ -18,6 +17,7 @@
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from "react";
 
@@ -47,9 +47,13 @@ import {
   useAuth,
 } from "../auth/AuthContext";
 
+import "./Profile.css";
+
 
 export default function Profile() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const i18nRef = useRef(i18n);
+  i18nRef.current = i18n;
 
   const {
     refreshUser,
@@ -84,6 +88,13 @@ export default function Profile() {
     success,
     setSuccess,
   ] = useState("");
+
+  const [credentialLoading, setCredentialLoading] = useState(true);
+  const [credentialLoadError, setCredentialLoadError] = useState("");
+  const [credentialError, setCredentialError] = useState("");
+  const [credentialSuccess, setCredentialSuccess] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [passwordSuccess, setPasswordSuccess] = useState("");
 
   const [
     editMode,
@@ -161,53 +172,39 @@ export default function Profile() {
   ] = useState(false);
 
 
-  const loadAccountData =
-    useCallback(async () => {
-      setLoading(true);
-      setError("");
+  const loadAccountData = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const profileData = await getProfile();
+      setProfile(profileData);
+      setFullName(profileData.full_name ?? "");
+      setOrganization(profileData.organization ?? "");
+      setPosition(profileData.position ?? "");
+      setPhone(profileData.phone ?? "");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : i18nRef.current.t("profile.loadError"));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-      try {
-        const [
-          profileData,
-          credentialData,
-        ] = await Promise.all([
-          getProfile(),
-          getCredentials(),
-        ]);
-
-        setProfile(profileData);
-        setCredentials(credentialData);
-
-        setFullName(
-          profileData.full_name ?? ""
-        );
-
-        setOrganization(
-          profileData.organization ?? ""
-        );
-
-        setPosition(
-          profileData.position ?? ""
-        );
-
-        setPhone(
-          profileData.phone ?? ""
-        );
-      } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Failed to load account data"
-        );
-      } finally {
-        setLoading(false);
-      }
-    }, []);
-
+  const loadCredentialData = useCallback(async () => {
+    setCredentialLoading(true);
+    setCredentialLoadError("");
+    try {
+      setCredentials(await getCredentials());
+    } catch (err) {
+      setCredentialLoadError(err instanceof Error ? err.message : i18nRef.current.t("profile.credentials.loadError"));
+    } finally {
+      setCredentialLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     void loadAccountData();
-  }, [loadAccountData]);
+    void loadCredentialData();
+  }, [loadAccountData, loadCredentialData]);
 
 
   async function handleSaveProfile(
@@ -241,13 +238,13 @@ export default function Profile() {
       await refreshUser();
 
       setSuccess(
-        "Profile saved successfully."
+        t("profile.saveSuccess")
       );
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Failed to save profile"
+          : t("profile.saveError")
       );
     } finally {
       setSaving(false);
@@ -265,7 +262,7 @@ export default function Profile() {
       !credentialName.trim() ||
       !credentialSecret.trim()
     ) {
-      setError(
+      setCredentialError(
         t("profile.credentials.required")
       );
 
@@ -273,8 +270,8 @@ export default function Profile() {
     }
 
     setCredentialSaving(true);
-    setError("");
-    setSuccess("");
+    setCredentialError("");
+    setCredentialSuccess("");
 
     try {
       const credential =
@@ -300,11 +297,11 @@ export default function Profile() {
       setCredentialSecret("");
       setShowCredentialForm(false);
 
-      setSuccess(
+      setCredentialSuccess(
         t("profile.credentials.saved")
       );
     } catch (err) {
-      setError(
+      setCredentialError(
         err instanceof Error
           ? err.message
           : t("profile.credentials.saveError")
@@ -316,6 +313,7 @@ export default function Profile() {
 
 
   function resetPasswordForm() {
+    setPasswordError("");
     setCurrentPassword("");
     setNewPassword("");
     setConfirmPassword("");
@@ -327,25 +325,25 @@ export default function Profile() {
     event: FormEvent<HTMLFormElement>
   ) {
     event.preventDefault();
-    setError("");
-    setSuccess("");
+    setPasswordError("");
+    setPasswordSuccess("");
 
     if (newPassword.length < 12) {
-      setError(
+      setPasswordError(
         t("profile.security.tooShort")
       );
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setError(
+      setPasswordError(
         t("profile.security.mismatch")
       );
       return;
     }
 
     if (currentPassword === newPassword) {
-      setError(
+      setPasswordError(
         t("profile.security.same")
       );
       return;
@@ -360,11 +358,11 @@ export default function Profile() {
       );
 
       resetPasswordForm();
-      setSuccess(
+      setPasswordSuccess(
         t("profile.security.changed")
       );
     } catch (err) {
-      setError(
+      setPasswordError(
         err instanceof Error
           ? err.message
           : t("profile.security.changeError")
@@ -387,8 +385,8 @@ export default function Profile() {
       return;
     }
 
-    setError("");
-    setSuccess("");
+    setCredentialError("");
+    setCredentialSuccess("");
 
     try {
       await deleteCredential(
@@ -403,14 +401,14 @@ export default function Profile() {
           )
       );
 
-      setSuccess(
-        "Credential deleted."
+      setCredentialSuccess(
+        t("profile.credentials.deleted")
       );
     } catch (err) {
-      setError(
+      setCredentialError(
         err instanceof Error
           ? err.message
-          : "Failed to delete credential"
+          : t("profile.credentials.deleteError")
       );
     }
   }
@@ -438,6 +436,7 @@ export default function Profile() {
     );
 
     setEditMode(false);
+    setError("");
   }
 
 
@@ -455,14 +454,17 @@ export default function Profile() {
   }
 
 
+  if (!profile) {
+    const language = (i18n.resolvedLanguage || i18n.language || "ru").slice(0, 2);
+    const retry = language === "kk" ? "Қайта көру" : language === "en" ? "Try again" : "Повторить";
+    return <div className="hydro-profile-page"><div className="profile-load-error" role="alert"><p>{error}</p><button type="button" className="secondary-button" onClick={() => void loadAccountData()}>{retry}</button></div></div>;
+  }
+
+  const initials = profile.full_name?.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toLocaleUpperCase() || profile.email.charAt(0).toLocaleUpperCase();
   return (
-    <div>
+    <div className="hydro-profile-page">
       <div className="page-heading">
         <div>
-          <div className="page-eyebrow">
-            {t("profile.eyebrow")}
-          </div>
-
           <h1>
             {t("profile.title")}
           </h1>
@@ -474,46 +476,20 @@ export default function Profile() {
       </div>
 
 
-      {error && (
-        <div className="login-error">
-          {error}
-        </div>
-      )}
-
-      {success && (
-        <div
-          style={{
-            marginBottom: 16,
-            padding: 12,
-            borderRadius: 8,
-            border:
-              "1px solid var(--border)",
-            color: "var(--accent)",
-            background:
-              "var(--accent-soft)",
-            fontSize: 10,
-          }}
-        >
-          <Check
-            size={14}
-            style={{
-              verticalAlign: "middle",
-              marginRight: 6,
-            }}
-          />
-
-          {success}
-        </div>
-      )}
-
-
       <div className="profile-layout">
+        <nav className="profile-section-nav" aria-label={t("profile.title")}>
+          <a href="#profile-details"><UserRound size={18} />{t("profile.title")}</a>
+          <a href="#profile-security"><ShieldCheck size={18} />{t("profile.security.title")}</a>
+          <a href="#profile-credentials"><KeyRound size={18} />{t("profile.credentials.title")}</a>
+        </nav>
 
         {/* ===================================================
             PROFILE DATA
             =================================================== */}
 
-        <section className="panel profile-main-card">
+        <section className="panel profile-main-card" id="profile-details">
+          {error && <div className="profile-feedback profile-feedback-error" role="alert">{error}</div>}
+          {success && <div className="profile-feedback profile-success" role="status"><Check size={15} />{success}</div>}
 
           <div
             className="profile-section-header"
@@ -522,7 +498,7 @@ export default function Profile() {
               <div
                 className="profile-avatar-large"
               >
-                <UserRound size={28} />
+                <span aria-hidden="true">{initials}</span>
               </div>
 
               <div>
@@ -578,21 +554,6 @@ export default function Profile() {
               <div
                 className="profile-info-item"
               >
-                <Mail size={17} />
-
-                <div>
-                  <span>{t("profile.email")}</span>
-
-                  <strong>
-                    {profile?.email || "—"}
-                  </strong>
-                </div>
-              </div>
-
-
-              <div
-                className="profile-info-item"
-              >
                 <Building2 size={17} />
 
                 <div>
@@ -603,22 +564,6 @@ export default function Profile() {
                   <strong>
                     {profile?.organization ||
                       t("common.notSpecified")}
-                  </strong>
-                </div>
-              </div>
-
-
-              <div
-                className="profile-info-item"
-              >
-                <ShieldCheck size={17} />
-
-                <div>
-                  <span>{t("profile.role")}</span>
-
-                  <strong>
-                    {profile?.role ||
-                      "user"}
                   </strong>
                 </div>
               </div>
@@ -675,10 +620,7 @@ export default function Profile() {
           ) : (
             <form
               onSubmit={handleSaveProfile}
-              style={{
-                display: "grid",
-                gap: 14,
-              }}
+              className="profile-edit-form"
             >
               <label>
                 <span>
@@ -809,7 +751,8 @@ export default function Profile() {
 
 
           <div
-            className="profile-section-header"
+            className="profile-section-header profile-security-header"
+            id="profile-security"
           >
             <div>
               <h2>
@@ -826,8 +769,8 @@ export default function Profile() {
                 type="button"
                 className="secondary-button"
                 onClick={() => {
-                  setError("");
-                  setSuccess("");
+                  setPasswordError("");
+                  setPasswordSuccess("");
                   setShowPasswordForm(true);
                 }}
               >
@@ -840,6 +783,8 @@ export default function Profile() {
           </div>
 
 
+          {passwordError && <div className="profile-feedback profile-feedback-error" role="alert">{passwordError}</div>}
+          {passwordSuccess && <div className="profile-feedback profile-success" role="status"><Check size={15} />{passwordSuccess}</div>}
           {showPasswordForm && (
             <form
               onSubmit={handleChangePassword}
@@ -966,6 +911,7 @@ export default function Profile() {
 
         <section
           className="panel profile-section-card"
+          id="profile-credentials"
         >
           <div
             className="profile-section-header"
@@ -980,11 +926,14 @@ export default function Profile() {
               </p>
             </div>
 
-            <KeyRound size={20} />
           </div>
 
 
-          {credentials.length === 0 && (
+          {credentialLoading && <div className="profile-feedback" role="status">{t("profile.credentials.loading")}</div>}
+          {credentialLoadError && <div className="profile-feedback profile-feedback-error" role="alert">{credentialLoadError} <button type="button" className="secondary-button" onClick={() => void loadCredentialData()}>{t("profile.credentials.retry")}</button></div>}
+          {credentialError && <div className="profile-feedback profile-feedback-error" role="alert">{credentialError}</div>}
+          {credentialSuccess && <div className="profile-feedback profile-success" role="status"><Check size={15} />{credentialSuccess}</div>}
+          {!credentialLoading && !credentialLoadError && credentials.length === 0 && (
             <div
               className="integration-description"
               style={{
@@ -996,7 +945,7 @@ export default function Profile() {
           )}
 
 
-          {credentials.map(
+          {!credentialLoading && !credentialLoadError && credentials.map(
             (credential) => (
               <div
                 className="credential-card"
@@ -1024,7 +973,8 @@ export default function Profile() {
 
                 <button
                   type="button"
-                  className="secondary-button"
+                  className="secondary-button credential-delete"
+                  aria-label={`${t("common.delete")} ${credential.name}`}
                   onClick={() =>
                     void handleDeleteCredential(
                       credential.id
@@ -1038,7 +988,7 @@ export default function Profile() {
           )}
 
 
-          {!showCredentialForm ? (
+          {!credentialLoading && !credentialLoadError && (!showCredentialForm ? (
             <button
               type="button"
               className="add-credential-button"
@@ -1177,13 +1127,14 @@ export default function Profile() {
                     setCredentialSecret(
                       ""
                     );
+                    setCredentialError("");
                   }}
                 >
                   {t("common.cancel")}
                 </button>
               </div>
             </form>
-          )}
+          ))}
 
         </section>
 

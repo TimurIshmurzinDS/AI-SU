@@ -80,6 +80,46 @@ def test_unknown_research_tool_is_rejected():
         research_agent._execute_tool("mutate_database", {}, user_id=1)
 
 
+def test_prepared_surface_area_analysis_reaches_synthesis():
+    analysis = {"kind": "surface_area_analysis", "entity_id": "ent_balkhash", "state": "PARTIAL",
+                "series": [], "warnings": ["TEMPORAL_COVERAGE_INCOMPLETE"]}
+
+    class AreaProvider:
+        def __init__(self, **kwargs):
+            pass
+
+        def generate(self, *, question, system_prompt, tool_runner):
+            assert "ent_balkhash" in system_prompt
+            assert "TEMPORAL_COVERAGE_INCOMPLETE" in system_prompt
+            return "# Ответ\n\nНедостаточно данных за три года.", {}
+
+    result = research_agent.run_claude_research("площадь Балхаша за 3 года", user_id=7,
+        runtime=SimpleNamespace(), provider_factory=AreaProvider, surface_area_analyses=[analysis])
+    assert result["decision_state"] == "PARTIAL"
+    assert result["evidence"]["surface_area_analyses"][0]["state"] == "PARTIAL"
+
+
+def test_local_area_report_persists_interactive_attachment_without_invented_model_numbers(monkeypatch):
+    analysis = {"kind": "surface_area_analysis", "entity_id": "ent_balkhash", "label": "Балхаш",
+                "state": "NO_DATA", "start": "2023-10-21", "end": "2026-10-21", "series": [], "warnings": []}
+    monkeypatch.setattr(decision, "prepare_surface_area_attachments", lambda *args: [analysis])
+
+    class Pipeline:
+        def __init__(self, **kwargs):
+            self.runtime = SimpleNamespace(model="aisu-local", provider="ai_su_local")
+
+        def run(self, *args):
+            raise AssertionError("An empty area series must not produce model-generated measurements")
+
+    monkeypatch.setattr(decision, "DecisionPipeline", Pipeline)
+    monkeypatch.setattr(decision, "insert_report", lambda **kwargs: kwargs)
+    report = decision.create_decision_report(question="площадь Балхаша за 3 года", user_id=1, synthesis_provider="ai_su_local")
+    assert report["content_json"]["attachments"] == [analysis]
+    assert report["content_json"]["decision_state"] == "PARTIAL"
+    assert "2023-10-21" in report["content_markdown"]
+    assert report["provider"] == "dwh"
+
+
 def test_tool_result_serialization_is_bounded_and_valid_json():
     import json
 

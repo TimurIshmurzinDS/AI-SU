@@ -28,18 +28,37 @@ AI_SU_CONTRACT_VERSION = "v0.3.0"
 AI_SU_MODEL_REPOSITORY = "TimurIshmurzinDS/AI-Su-model-8b"
 AI_SU_MODEL_REVISION = "9a6b22ba349a84627fa415be24245bb917f7a6e6"
 AI_SU_EVALUATION_CONTRACT = "2ea1ea0"
+LOCAL_ANALYSIS_PROMPT_VERSION = "grounded-decision-analysis/v3"
+LOCAL_ANALYSIS_MAX_WORDS = 180
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 SYSTEM_PROMPT = (
-    "You synthesize Ile-Balkhash platform evidence. Return one JSON object only. "
-    "Use only supplied facts; missing is not zero. Never infer identity. Decisions: "
-    "SATISFIED, INSUFFICIENT, CONFLICTING, NOT_APPLICABLE. Cite only supplied E aliases."
+    "You are AI-SU, an evidence-grounded water-resources decision analyst for Kazakhstan, "
+    "not a database record printer. Answer in the language of the user's question and preserve correct "
+    "water-object names. Return one complete JSON object only, with keys decision, answer, "
+    "evidence_refs, unsupported_claims in that order. Start with the direct conclusion that answers "
+    "the exact question. Then explain the quantitative dynamics using only supplied observations and "
+    "backend computations: object, territory, comparable period, unit, start and end values, absolute "
+    "and percentage change, extrema and trend when they are present. State actual temporal and spatial "
+    "coverage, provenance, data quality and validation status. Separate observed facts, deterministic "
+    "computations, interpretation and limitations. End with the practical monitoring meaning and the "
+    "specific evidence needed for a stronger conclusion. Write 3-5 compact connected paragraphs for an "
+    "analytical request; answer a simple factual question briefly. Do not turn the answer into a row list, "
+    "field catalogue, SQL result, checklist, or sequence of IDs and isolated values. Never invent a number, "
+    "trend, cause, forecast, threshold, full coverage or validation. Association is not causation. Keep "
+    "surface area, water level, volume, discharge, inflow, release and energy generation distinct. Missing "
+    "is not zero; a truncated sample is not the full population; compare only equivalent periods. For earth "
+    "observation evidence, mention valid coverage, cloud limits, method and scientific status when supplied. "
+    "If evidence is insufficient, still give the strongest bounded supported conclusion, then identify the "
+    "exact gap and next calculation or observation required. Decisions: SATISFIED, INSUFFICIENT, CONFLICTING, "
+    "NOT_APPLICABLE. Cite only supplied E aliases in evidence_refs. Put unsupported conclusions and gaps in "
+    "unsupported_claims. No markdown outside JSON, no hidden reasoning and no opaque identifiers."
 )
 
 
 def _compact_local_value(value: Any, *, depth: int = 0) -> Any:
-    """Keep production prompts inside the frozen 896-token input boundary."""
+    """Bound production evidence for the serving input budget, not the training word cap."""
     if isinstance(value, str):
         return value[:240]
     if value is None or isinstance(value, (bool, int, float)):
@@ -55,10 +74,10 @@ def _compact_local_value(value: Any, *, depth: int = 0) -> Any:
     if isinstance(value, (list, tuple)):
         result = [
             _compact_local_value(child, depth=depth + 1)
-            for child in list(value)[:3]
+            for child in list(value)[:12]
         ]
-        if len(value) > 3:
-            result.append({"truncated_items": len(value) - 3})
+        if len(value) > 12:
+            result.append({"truncated_items": len(value) - 12})
         return result
     return str(value)[:600]
 
@@ -71,7 +90,7 @@ def _compact_evidence_value(value: Any) -> Any:
     if not isinstance(rows, list):
         return _compact_local_value(value)
     compact_rows = []
-    for row in rows[:2]:
+    for row in rows[:12]:
         if isinstance(row, dict):
             compact_rows.append({
                 str(key): _compact_local_value(child)
@@ -212,54 +231,72 @@ def deterministic_fallback_report(
     *,
     failure: str,
 ) -> str:
-    """Expose retrieved human-readable facts when local JSON synthesis fails."""
-    del question
+    """Return a bounded analytical narrative when local JSON synthesis fails."""
     items = ((evidence.get("adaptive_evidence") or {}).get("evidence_items") or [])
-    facts: list[str] = []
     row_total = 0
-    blocked_keys = ("id", "iri", "uuid", "hash", "checksum", "subject", "predicate", "graph")
     for item in items:
         value = item.get("value") if isinstance(item, dict) else None
         rows = value.get("rows") if isinstance(value, dict) else None
-        if not isinstance(rows, list):
-            continue
-        row_total += int(value.get("row_count") or len(rows))
-        for row in rows:
-            if not isinstance(row, dict):
-                continue
-            visible = []
-            for key, child in row.items():
-                lowered = str(key).casefold()
-                if any(token in lowered for token in blocked_keys) or child in (None, "", []):
-                    continue
-                rendered = str(child)
-                if contains_opaque_identifier(rendered):
-                    continue
-                visible.append(f"{key}: {rendered[:120]}")
-                if len(visible) == 6:
-                    break
-            if visible:
-                fact = "- " + "; ".join(visible) + "."
-                if fact not in facts:
-                    facts.append(fact)
-            if len(facts) == 12:
-                break
-        if len(facts) == 12:
-            break
-    factual = "\n".join(facts) if facts else (
-        "Backend извлёк evidence, но в нём нет безопасных человекочитаемых полей, "
-        "которые можно вывести без искажения."
-    )
+        if isinstance(rows, list):
+            row_total += int(value.get("row_count") or len(rows))
+
+    def number(value: Any, *, suffix: str = "") -> str | None:
+        if isinstance(value, bool) or value is None:
+            return None
+        try:
+            numeric = float(value)
+        except (TypeError, ValueError):
+            return None
+        rendered = f"{abs(numeric):.6g}".replace(".", ",")
+        sign = "−" if numeric < 0 else "+" if numeric > 0 else ""
+        return f"{sign}{rendered}{suffix}"
+
+    calculations = ((evidence.get("adaptive_evidence") or {}).get("computations") or [])
+    change: dict[str, Any] | None = next((
+        item for item in calculations
+        if isinstance(item, dict) and item.get("change_km2") is not None
+    ), None)
+    question_text = str(question or "").casefold()
+    metric = "площади водной поверхности" if any(
+        token in question_text for token in ("площад", "водн", "area", "surface")
+    ) else "показателя"
+    if change is not None:
+        absolute = number(change.get("change_km2"), suffix=" км²")
+        percent = number(change.get("change_percent"), suffix="%")
+        period_from = str(change.get("from") or "начала сопоставимого периода")
+        period_to = str(change.get("to") or "конца сопоставимого периода")
+        direction = "снижение" if float(change["change_km2"]) < 0 else (
+            "увеличение" if float(change["change_km2"]) > 0 else "отсутствие изменения"
+        )
+        comparison = absolute or "изменение без опубликованного числового значения"
+        if percent:
+            comparison += f" ({percent})"
+        analysis = (
+            f"Детерминированный расчёт за сопоставимый период {period_from} — {period_to} "
+            f"показывает изменение {metric} {comparison}. Это подтверждает {direction} рассчитанного "
+            "показателя на указанном интервале, но само по себе не устанавливает причину изменения."
+        )
+    elif row_total:
+        analysis = (
+            f"Backend подтвердил {row_total} наблюдений, относящихся к запросу, но в evidence нет "
+            "готового детерминированного сравнения сопоставимых периодов. Поэтому наличие данных "
+            "подтверждено, а численный тренд и его практический масштаб без дополнительного расчёта не установлены."
+        )
+    else:
+        analysis = (
+            "Переданный пакет evidence не содержит наблюдений или вычислений, достаточных для предметного "
+            "аналитического вывода. Отсутствующие значения не интерпретировались как нулевые."
+        )
     sufficiency = (
-        "Backend классифицировал evidence как достаточный в заявленных границах."
+        "Backend классифицировал evidence как достаточный только в явно указанных границах данных."
         if decision == DecisionState.ANSWER else
-        "Evidence частично отвечает на запрос; недостающие обязательные элементы не заменялись предположениями."
+        "Вывод частичный: недостающие периоды, показатели или элементы покрытия не заменялись предположениями."
     )
     return (
-        f"# Фактический ответ\n\nИзвлечено {row_total} строк evidence. Доступные факты:\n\n{factual}\n\n"
+        f"# Аналитический вывод\n\n{analysis}\n\n"
         f"# Технические детали\n\n## Достаточность\n\n{sufficiency}\n\n"
         f"## Ограничение синтеза\n\nЛокальная модель не сформировала валидный JSON-ответ "
-        f"({failure}); поэтому backend показал извлечённые факты без генеративных дополнений."
+        f"({failure}); поэтому backend сформировал этот ограниченный вывод только из проверяемых вычислений и покрытия."
     )
 
 
@@ -338,7 +375,7 @@ class AiSuEvidenceSynthesizer:
             headers=headers,
             json={
                 "messages": messages,
-                "max_new_tokens": 128,
+                "max_new_tokens": 512,
                 "do_sample": False,
                 "enable_thinking": False,
                 "contract_version": AI_SU_CONTRACT_VERSION,
@@ -402,6 +439,7 @@ class AiSuEvidenceSynthesizer:
             "contract": view.get("contract"),
             "evidence_items": compact_items,
             "coverage": coverage,
+            "computations": view.get("computations") or [],
             "has_conflicts": bool(view.get("conflicts")),
         })
         messages = [
@@ -412,15 +450,18 @@ class AiSuEvidenceSynthesizer:
                     f"Question: {question}\nEvidence mode: E_QLORA_EVIDENCE_PIPELINE\n"
                     f"Evidence:\n{json.dumps(view, ensure_ascii=False, default=str)}\n"
                     "Return keys decision, answer, evidence_refs, unsupported_claims only. "
-                    "Use only E aliases. Give the fullest factual answer, <=65 words; put gaps in "
-                    "unsupported_claims. Never emit IDs, UUIDs, hashes, tools, stores or reasoning."
+                    "Use only E aliases for evidence_refs. Explain the supported conclusion and its "
+                    "meaning in connected prose, not a record list. Use supplied calculations, periods "
+                    "and units; do not manufacture missing comparisons. Keep answer under 180 words, "
+                    "usually 80-120; simple factual questions may be shorter. Put gaps in unsupported_claims. "
+                    "Never emit IDs, UUIDs, hashes, tools, stores or hidden reasoning."
                 ),
             },
         ]
         raw, service_meta = self._invoke(messages)
         retry_used = False
         try:
-            internal = parse_internal_response(raw)
+            internal = parse_internal_response(raw, max_answer_words=LOCAL_ANALYSIS_MAX_WORDS)
         except (ValueError, json.JSONDecodeError):
             retry_used = True
             retry_messages = [dict(item) for item in messages]
@@ -430,9 +471,9 @@ class AiSuEvidenceSynthesizer:
                 "unsupported_claims. No markdown or extra text."
             )
             raw, service_meta = self._invoke(retry_messages)
-            internal = parse_internal_response(raw)
+            internal = parse_internal_response(raw, max_answer_words=LOCAL_ANALYSIS_MAX_WORDS)
 
-        envelope = assemble_external_response(internal, aliases)
+        envelope = assemble_external_response(internal, aliases, max_answer_words=LOCAL_ANALYSIS_MAX_WORDS)
         if envelope.violations:
             raise ValueError("AI_SU_LOCAL_EVIDENCE_ALIAS_VIOLATION")
         if re.fullmatch(r"\s*E\d+(?:\s*[,;]\s*E\d+)*\s*", str(envelope.response["answer"]), re.I):
@@ -461,6 +502,7 @@ class AiSuEvidenceSynthesizer:
             "model_revision": AI_SU_MODEL_REVISION,
             "contract_version": AI_SU_CONTRACT_VERSION,
             "evaluation_contract": AI_SU_EVALUATION_CONTRACT,
+            "prompt_version": LOCAL_ANALYSIS_PROMPT_VERSION,
             "schema_retry_used": retry_used,
             "model_decision": model_decision,
             "authoritative_decision": authoritative,

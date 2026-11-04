@@ -142,7 +142,11 @@ def test_apply_is_restart_safe_and_publishes_manifest_product(tmp_path, monkeypa
     monkeypatch.setattr(cli_forecast, "_adapter_for", lambda _model: adapter)
     monkeypatch.setattr(cli_forecast, "upsert_forecast_manifest", lambda value: manifests.append(value))
     monkeypatch.setattr(cli_forecast, "publish_forecast_artifact", lambda value: artifacts.append(value))
-    monkeypatch.setattr(cli_forecast, "_process_asset", _artifact)
+    monkeypatch.setattr(
+        cli_forecast,
+        "_process_asset",
+        lambda asset, _raw, output_root: _artifact(asset, output_root),
+    )
     monkeypatch.setenv("FORECAST_STORE_ROOT", str(tmp_path))
 
     first = cli_forecast.sync_forecast_run("gfs", variables=("air_temperature_2m",), apply=True)
@@ -155,6 +159,33 @@ def test_apply_is_restart_safe_and_publishes_manifest_product(tmp_path, monkeypa
     assert len(manifests) == 2
     assert len(artifacts) == 2
     assert not list(tmp_path.rglob("*.part"))
+
+
+def test_apply_processes_the_exact_deduplicated_provider_file(tmp_path, monkeypatch):
+    adapter = FakeAdapter()
+    processed_paths = []
+    monkeypatch.setattr(cli_forecast, "_adapter_for", lambda _model: adapter)
+    monkeypatch.setattr(cli_forecast, "upsert_forecast_manifest", lambda _value: None)
+    monkeypatch.setattr(cli_forecast, "publish_forecast_artifact", lambda _value: None)
+    monkeypatch.setenv("FORECAST_STORE_ROOT", str(tmp_path))
+
+    def process(asset, raw_path, output_root):
+        processed_paths.append(Path(raw_path))
+        assert Path(raw_path).is_file()
+        return _artifact(asset, output_root)
+
+    monkeypatch.setattr(cli_forecast, "_process_asset", process)
+
+    cli_forecast.sync_forecast_run(
+        "gfs", variables=("air_temperature_2m",), apply=True,
+    )
+
+    assert processed_paths == [cli_forecast._raw_path(
+        tmp_path,
+        adapter.discover_assets(
+            adapter.runs[1], ("air_temperature_2m",), cli_forecast.KAZAKHSTAN_BBOX,
+        )[0],
+    )]
 
 
 def test_same_provider_grib_is_downloaded_once_for_multiple_aifs_fields(tmp_path, monkeypatch):
@@ -181,7 +212,11 @@ def test_same_provider_grib_is_downloaded_once_for_multiple_aifs_fields(tmp_path
     monkeypatch.setattr(cli_forecast, "_adapter_for", lambda _model: adapter)
     monkeypatch.setattr(cli_forecast, "upsert_forecast_manifest", lambda _value: None)
     monkeypatch.setattr(cli_forecast, "publish_forecast_artifact", lambda _value: None)
-    monkeypatch.setattr(cli_forecast, "_process_asset", _artifact)
+    monkeypatch.setattr(
+        cli_forecast,
+        "_process_asset",
+        lambda asset, _raw, output_root: _artifact(asset, output_root),
+    )
     monkeypatch.setenv("FORECAST_STORE_ROOT", str(tmp_path))
 
     result = cli_forecast.sync_forecast_run(

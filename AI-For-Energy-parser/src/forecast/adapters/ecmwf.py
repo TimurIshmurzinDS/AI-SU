@@ -36,6 +36,17 @@ _ECMWF_SHORT_NAMES = {
 }
 
 
+def _directory_entry_path(directory: str, href: str) -> str:
+    """Return a path relative to the ECMWF ``/forecasts/`` root."""
+    path = href.split("?", 1)[0].split("#", 1)[0].replace("\\", "/")
+    path = path.removeprefix("https://data.ecmwf.int/")
+    path = path.lstrip("/")
+    path = path.removeprefix("forecasts/")
+    if re.match(r"^\d{8}/\d{2}z/", path):
+        return path
+    return f"{directory}{path}"
+
+
 class EcmwfOpenDataAdapter(OfficialForecastAdapter):
     index_url = "https://data.ecmwf.int/forecasts/"
     mirror_root = "https://storage.googleapis.com/ecmwf-open-data/"
@@ -79,7 +90,10 @@ class EcmwfOpenDataAdapter(OfficialForecastAdapter):
                     r'href=["\']([^"\']+?-(\d+)h-oper-fc\.grib2)["\']', page, re.I
                 )
                 if filenames:
-                    paths.extend(directory + filename for filename, _lead in filenames)
+                    paths.extend(
+                        _directory_entry_path(directory, filename)
+                        for filename, _lead in filenames
+                    )
                     break
         if not paths:
             for candidate in sorted(set(candidates), reverse=True)[:6]:

@@ -3,6 +3,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -94,8 +95,15 @@ def test_manifest_upsert_is_idempotent_and_preserves_exact_leads(monkeypatch) ->
     assert [connection.commits for connection in connections] == [1, 1]
     sql = "\n".join(call[0] for call in connections[0].cursor_instance.calls)
     assert "ON CONFLICT" in sql
+    model_call = next(call for call in connections[0].cursor_instance.calls if "dim_forecast_model" in call[0])
+    assert model_call[1][4] == [0, 6, 12, 18]
+    variable_calls = [call for call in connections[0].cursor_instance.calls if "dim_forecast_variable" in call[0]]
+    assert variable_calls
+    assert all(isinstance(call[1][5], list) for call in variable_calls)
     run_call = next(call for call in connections[0].cursor_instance.calls if "fact_forecast_run" in call[0])
-    assert (0, 1, 3) in run_call[1]
+    assert [0, 1, 3] in run_call[1]
+    assert ["air_temperature_2m", "wind_10m"] in run_call[1]
+    assert [2] in run_call[1]
     assert "partial" in run_call[1]
 
 
@@ -130,6 +138,9 @@ def test_artifact_publication_enforces_store_root_and_provenance(tmp_path, monke
         level="2_m_above_ground",
         source_url="https://nomads.ncep.noaa.gov/gfs.grib2",
         source_units="K",
+        extent=(44.0, 40.0, 88.0, 56.0),
+        statistics=(("minimum", -21.5), ("maximum", 18.25)),
+        metadata=(("provider", "NOAA NOMADS"),),
     )
     connection = RecordingConnection()
 
@@ -146,6 +157,9 @@ def test_artifact_publication_enforces_store_root_and_provenance(tmp_path, monke
     assert artifact.sha256 in params
     assert artifact.source_units in params
     assert artifact.source_url in params
+    assert json.loads(params[-3]) == [44.0, 40.0, 88.0, 56.0]
+    assert json.loads(params[-2]) == {"minimum": -21.5, "maximum": 18.25}
+    assert json.loads(params[-1]) == {"provider": "NOAA NOMADS"}
 
     outside = replace(artifact, uri=str(tmp_path / "outside.tif"))
     with pytest.raises(ValueError, match="forecast store"):

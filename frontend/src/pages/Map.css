@@ -2,6 +2,38 @@
   padding: 22px;
 }
 
+.energy-map-selection-mode {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.energy-map-selection-mode > span { margin-right: 4px; }
+
+.energy-map-selection-mode button {
+  min-height: 36px;
+  padding: 7px 12px;
+  border: 1px solid #b5cdce;
+  border-radius: 8px;
+  background: #f4faf9;
+  color: #234b53;
+  cursor: pointer;
+  font: inherit;
+}
+
+.energy-map-selection-mode button[aria-pressed="true"] {
+  border-color: #0f766e;
+  background: #0f766e;
+  color: #fff;
+}
+
+.energy-map-selection-mode button:focus-visible {
+  outline: 2px solid #0891b2;
+  outline-offset: 2px;
+}
+
 .energy-map-header {
   display: flex;
   justify-content: space-between;
@@ -338,19 +370,118 @@
 }
 
 .energy-object-meta span {
-  font-size: 7px;
-  opacity: .45;
+  font-size: 10px;
+  opacity: .58;
 }
 
 .energy-object-meta strong {
   margin-top: 2px;
   overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+.energy-station-summary {
+  margin: 2px 0 16px;
+  padding: 13px;
+  border: 1px solid color-mix(in srgb, var(--energy-map-accent, #0f8ca1) 28%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--energy-map-accent, #0f8ca1) 7%, var(--bg-secondary, #fff));
+}
+
+.energy-station-summary.is-adverse { border-color: rgba(217, 119, 6, .38); }
+.energy-station-summary.is-dangerous { border-color: rgba(220, 38, 38, .45); }
+
+.energy-station-summary__head,
+.energy-station-summary__metrics {
+  display: grid;
+  gap: 8px;
+}
+
+.energy-station-summary__head {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+
+.energy-station-summary__head span,
+.energy-station-summary__head strong,
+.energy-station-summary__metrics span,
+.energy-station-summary__metrics strong {
+  display: block;
+}
+
+.energy-station-summary__head span,
+.energy-station-summary__metrics span {
+  color: var(--text-secondary, #526570);
+  font-size: 10px;
+}
+
+.energy-station-summary__head strong {
+  margin-top: 3px;
+  font-size: 13px;
+}
+
+.energy-station-summary__head > b {
+  max-width: 126px;
+  padding: 5px 7px;
+  border-radius: 999px;
+  background: rgba(15, 140, 161, .1);
+  color: #0a6776;
+  font-size: 9px;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.energy-station-summary__metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 12px;
+}
+
+.energy-station-summary__metrics > div {
+  min-width: 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .58);
+}
+
+.energy-station-summary__metrics strong {
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.energy-station-summary p {
+  margin: 11px 0 3px;
+  font-size: 11px;
+}
+
+.energy-station-summary__provenance {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  margin: 10px 0 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(15, 140, 161, .16);
+  color: var(--text-secondary, #526570);
+  font-size: 10px;
+}
+
+.energy-station-summary__provenance a {
+  color: var(--energy-map-accent, #0f8ca1);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.energy-station-summary__provenance a:hover {
+  text-decoration: underline;
+}
+
+.energy-station-summary > small {
+  color: var(--text-secondary, #526570);
   font-size: 9px;
 }
 
 .energy-object-section-title {
   margin: 13px 0 7px;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: .06em;
@@ -364,7 +495,7 @@
 .energy-object-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .energy-object-table th,
@@ -386,18 +517,24 @@
 }
 
 .energy-object-table th strong {
-  font-size: 8px;
+  font-size: 11px;
 }
 
 .energy-object-table th small {
   margin-top: 2px;
-  font-size: 6px;
+  font-size: 8px;
   opacity: .38;
 }
 
 .energy-object-table td {
   overflow-wrap: anywhere;
-  font-size: 8px;
+  font-size: 11px;
+}
+
+.energy-object-table td a {
+  color: #08798b;
+  font-weight: 700;
+  text-decoration: none;
 }
 
 .energy-object-links {
@@ -934,20 +1071,58 @@
 }
 .energy-map-basin-catalogue > div:first-child { display: flex; justify-content: space-between; gap: 8px; font-size: 10px; }
 .energy-map-basin-catalogue > div:first-child span { color: #94a3b8; }
-.energy-map-basin-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 5px; }
-.energy-map-basin-grid button {
-  min-height: 36px;
-  padding: 6px 7px;
-  border: 1px solid rgba(148,163,184,.16);
+.energy-map-basin-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.energy-map-basin-actions button {
+  min-height: 30px;
+  border: 1px solid rgba(148,163,184,.18);
   border-radius: 7px;
   background: rgba(255,255,255,.04);
   color: #cbd5e1;
   font-size: 9px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.energy-map-basin-actions button:disabled { opacity: .42; cursor: default; }
+.energy-map-basin-actions button.active { border-color: rgba(34,211,238,.45); background: rgba(14,116,144,.18); color: #fff; }
+.energy-map-basin-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 5px; }
+.energy-map-basin-option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  border: 1px solid rgba(148,163,184,.16);
+  border-radius: 7px;
+  background: rgba(255,255,255,.04);
+  color: #cbd5e1;
+  overflow: hidden;
+}
+.energy-map-basin-option.active { border-color: rgba(34,211,238,.4); background: rgba(14,116,144,.14); color: #fff; }
+.energy-map-basin-option label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 38px;
+  padding: 6px 7px;
+  font-size: 9px;
+  font-weight: 700;
   line-height: 1.25;
   text-align: left;
   cursor: pointer;
 }
-.energy-map-basin-grid button:hover, .energy-map-basin-grid button.active { border-color: #f59e0b; color: #fff; background: rgba(245,158,11,.12); }
+.energy-map-basin-option label span { min-width: 0; }
+.energy-map-basin-option input { flex: none; margin: 0; accent-color: #0891b2; }
+.energy-map-basin-option > button {
+  padding: 0 7px;
+  border: 0;
+  border-left: 1px solid rgba(148,163,184,.14);
+  background: transparent;
+  color: currentColor;
+  font-size: 8px;
+  font-weight: 750;
+  cursor: pointer;
+  opacity: .64;
+}
+.energy-map-basin-option > button:hover { background: rgba(255,255,255,.08); opacity: 1; }
 .energy-map-qgis-status-row,
 .energy-map-qgis-identity,
 .energy-map-gis-layers-head {
@@ -1182,6 +1357,9 @@
 .satellite-products__availability small { grid-column: 1 / -1; color: #a98c8c; font-size: 7.5px; }
 .satellite-products__availability .is-available span i { background: #22c55e; }
 .satellite-products__availability .is-available b { color: #86efac; }
+.satellite-products__availability .is-preliminary span i { background: #f59e0b; }
+.satellite-products__availability .is-preliminary b { color: #fbbf24; }
+.satellite-products__availability .is-preliminary small { color: #fcd34d; }
 .satellite-products__notice {
   margin: 0;
   padding: 9px 10px;
@@ -1236,8 +1414,11 @@
 .map-workbench { max-width: none; }
 .map-workbench__header { margin-bottom: 10px; }
 .map-workbench__toolbar {
-  grid-template-columns: minmax(180px, 220px) minmax(320px, 680px);
+  grid-template-columns: max-content minmax(150px, 180px) minmax(280px, 680px);
   justify-content: space-between;
+}
+@media (max-width: 1100px) {
+  .map-workbench__toolbar { grid-template-columns: 1fr; }
 }
 .energy-map-workspace {
   grid-template-columns: minmax(0, 1fr);
@@ -1499,6 +1680,13 @@
 }
 .ai-su-basin-boundary { transition: fill-opacity .16s ease, stroke-width .16s ease; }
 .ai-su-region-boundary { vector-effect: non-scaling-stroke; }
+.energy-map-page .leaflet-interactive:focus {
+  /* Leaflet puts keyboard focus on the SVG path after a click. Chromium's
+     default focus ring follows the SVG viewport and looks like a random
+     black rectangle. The selected feature already has a visible real-shape
+     contour, so suppress only that misleading rectangular browser ring. */
+  outline: none;
+}
 
 .ai-su-flow-arrow-wrap,
 .ai-su-flow-origin-wrap { border: 0 !important; background: transparent !important; }
@@ -1590,6 +1778,40 @@
   --map-country-outline: #0f766e;
 }
 
+.energy-map-nearby-popup { color: #17383f; font-size: 12px; }
+.energy-map-nearby-popup p { margin: 0 0 10px; }
+.energy-map-nearby-popup button { padding: 8px 10px; border: 1px solid #91bdc1; border-radius: 7px; background: #edf7f7; color: #185b63; cursor: pointer; }
+
+/* Workspace controls follow the application theme; map layers keep their own colors. */
+.energy-map-workspace,
+:root[data-theme="dark"] .energy-map-workspace {
+  --text: var(--app-text);
+  --text-primary: var(--app-text);
+  --text-secondary: var(--app-muted);
+  --text-muted: var(--app-muted);
+  --surface: var(--app-surface);
+  --surface-2: var(--app-surface-soft);
+  color: var(--app-text);
+  background: var(--app-page-bg);
+}
+.energy-map-page { background: transparent; color: var(--app-text); }
+.energy-map-page .energy-map-header h1 { color: var(--app-text); }
+.energy-map-page .energy-map-type-filter { color: var(--app-muted); }
+.energy-map-page .energy-map-header input,
+.energy-map-page .energy-map-header select { background: var(--app-input); color: var(--app-text); }
+.energy-map-workspace input,
+.energy-map-workspace select { background: #f8fbfa !important; color: #17383f !important; color-scheme: light; }
+.energy-map-page .energy-object-panel,
+:root[data-theme="dark"] .energy-map-page .energy-object-panel { background: #f7faf8; color: #17383f; }
+.energy-map-page .river-profile dd { color: #17383f; }
+.energy-map-page .object-inspector h3 { color: #355b67; }
+.energy-map-page .river-profile dt { color: #526e76; }
+.energy-map-page .ask-ai-su { background: #edf7f7; color: #17383f; }
+.energy-map-page .ask-ai-su strong { color: #17383f; }
+.energy-map-page .energy-map-type-filter { color: #31545d; }
+.energy-map-page .map-weather-tools .forecast-controls { background: #edf5f4; color: #17383f; border-color: #bdd2d2; }
+.energy-map-page .map-weather-tools .forecast-controls select { background: #f9fcfb; color: #17383f; border-color: #adc7c8; }
+
 :root[data-theme="dark"] .energy-map-page {
   --map-outside-fill: #eef3f2;
   --map-country-outline: #0f766e;
@@ -1616,7 +1838,7 @@
 :root[data-theme="light"] .energy-map-layer-panel-head strong,
 :root[data-theme="light"] .operational-layer-rail__groups details[open] > summary,
 :root[data-theme="light"] .operational-layer-rail__groups label.is-active,
-:root[data-theme="light"] .energy-map-basin-grid button.active {
+:root[data-theme="light"] .energy-map-basin-option.active {
   color: #102f3a;
 }
 
@@ -1642,7 +1864,8 @@
 :root[data-theme="light"] .operational-layer-rail__groups label.is-active,
 :root[data-theme="light"] .energy-map-advanced-sources,
 :root[data-theme="light"] .energy-map-basin-catalogue,
-:root[data-theme="light"] .energy-map-basin-grid button {
+:root[data-theme="light"] .energy-map-basin-actions button,
+:root[data-theme="light"] .energy-map-basin-option {
   border-color: rgba(51, 78, 88, .14);
   background: rgba(224, 234, 235, .42);
   color: #294852;
@@ -1650,7 +1873,8 @@
 
 :root[data-theme="light"] .energy-map-presets button[aria-pressed="true"],
 :root[data-theme="light"] .operational-layer-rail__groups label.is-active,
-:root[data-theme="light"] .energy-map-basin-grid button.active {
+:root[data-theme="light"] .energy-map-basin-actions button.active,
+:root[data-theme="light"] .energy-map-basin-option.active {
   border-color: rgba(8, 127, 140, .42);
   background: rgba(14, 148, 160, .1);
 }
@@ -1740,15 +1964,16 @@
   background: color-mix(in srgb, var(--weather-theme) 9%, transparent);
   color: #f1f5f6;
 }
-.map-weather-tools .forecast-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 11px; border-top: 1px solid rgba(148,163,184,.13); }
+.map-weather-tools .forecast-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding-top: 11px; border-top: 1px solid rgba(148,163,184,.13); }
 .map-weather-tools .forecast-controls__head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
 .map-weather-tools .forecast-controls__head span { display: block; color: #67a9b5; font-size: 8px; font-weight: 800; letter-spacing: .1em; }
 .map-weather-tools .forecast-controls__head strong { display: block; margin-top: 2px; color: #e5edf0; font-size: 11px; }
 .map-weather-tools .forecast-controls__head > b { color: #84aeb5; font-size: 8px; font-weight: 700; }
-.map-weather-tools .forecast-controls label { display: grid; gap: 4px; color: #7f939d; font-size: 8px; font-weight: 700; text-transform: uppercase; }
+.map-weather-tools .forecast-controls label { display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; gap: 8px; color: #7f939d; font-size: 8px; font-weight: 700; text-transform: uppercase; }
 .map-weather-tools .forecast-controls label:nth-of-type(3) { grid-column: 1 / -1; }
 .map-weather-tools .forecast-controls select {
   min-width: 0;
+  width: 100%;
   height: 34px;
   padding: 0 8px;
   border: 1px solid rgba(148,163,184,.18);
@@ -1816,9 +2041,10 @@
   z-index: 705;
   right: 20px;
   top: 64px;
+  bottom: auto;
   display: grid;
   gap: 5px;
-  width: 210px;
+  width: min(420px, calc(100% - 40px));
   padding: 10px 11px;
   border: 1px solid rgba(61, 89, 99, .22);
   border-radius: 9px;
@@ -1832,6 +2058,23 @@
 .energy-map-canvas > .forecast-legend span,
 .energy-map-canvas > .forecast-legend small { color: #678089; font-size: 8px; }
 .energy-map-canvas > .forecast-legend > i { display: block; height: 8px; border-radius: 4px; }
+.energy-map-canvas > .forecast-legend > p { margin: 1px 0 0; color: #5d747b; font-size: 8px; line-height: 1.35; }
+.energy-map-canvas > .forecast-legend > .forecast-legend__ticks { position: relative; height: 24px; margin: 0 8px; }
+.energy-map-canvas > .forecast-legend .forecast-legend__ticks > span { position: absolute; top: 0; transform: translateX(-50%); color: #294852; font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.energy-map-canvas > .forecast-legend .forecast-legend__ticks > span::before { content: ""; display: block; width: 1px; height: 5px; margin: 0 auto 3px; background: #789399; }
+.energy-map-canvas > .forecast-legend .forecast-legend__modes { justify-content: flex-start; }
+.forecast-legend__modes button { padding: 5px 9px; border: 1px solid #adc5c9; border-radius: 6px; background: #f5fafa; color: #31565e; font-size: 10px; cursor: pointer; }
+.forecast-legend__modes button[aria-pressed="true"] { border-color: #0f8b91; background: #d9eef0; color: #075e65; }
+.energy-map-canvas > .forecast-legend .forecast-legend__status {
+  justify-self: start;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: rgba(15, 118, 110, .1);
+  color: #0f625d;
+  font-size: 8px;
+}
+.energy-map-canvas > .forecast-legend .forecast-legend__status.is-loading { background: rgba(2, 132, 199, .1); color: #075985; }
+.energy-map-canvas > .forecast-legend .forecast-legend__status.is-error { background: rgba(185, 28, 28, .1); color: #991b1b; }
 
 .energy-region-analysis { display: grid; gap: 14px; padding: 6px; }
 .energy-region-analysis__kicker { color: #0f766e; font-size: 9px; font-weight: 800; letter-spacing: .12em; }
@@ -1899,7 +2142,7 @@
   .map-weather-tools__themes button:last-child { grid-column: auto; }
   .energy-map-canvas > .forecast-timeline { right: 12px; bottom: 12px; left: 12px; grid-template-columns: auto 1fr; }
   .energy-map-canvas > .forecast-timeline time { grid-column: 1 / -1; text-align: right; }
-  .energy-map-canvas > .forecast-legend { top: 106px; right: 12px; width: 180px; }
+  .energy-map-canvas > .forecast-legend { top: 106px; right: 12px; width: min(420px, calc(100% - 24px)); }
 }
 
 /* The operational map is intentionally light in both application themes. */
@@ -2105,14 +2348,16 @@
   color: #17383f;
 }
 
-.energy-map-page .energy-map-basin-grid button {
+.energy-map-page .energy-map-basin-actions button,
+.energy-map-page .energy-map-basin-option {
   border-color: transparent;
   background: rgba(255, 255, 255, .54);
   color: #315158;
 }
 
-.energy-map-page .energy-map-basin-grid button:hover,
-.energy-map-page .energy-map-basin-grid button.active {
+.energy-map-page .energy-map-basin-actions button:hover:not(:disabled),
+.energy-map-page .energy-map-basin-actions button.active,
+.energy-map-page .energy-map-basin-option.active {
   border-color: rgba(15, 118, 110, .34);
   background: rgba(15, 118, 110, .11);
   color: #103c3b;
@@ -2144,6 +2389,35 @@
 .energy-map-object-browser__head strong { font-size: 11px; }
 .energy-map-object-browser__head small,
 .energy-map-object-browser__head > b { color: #536d72; font-size: 9px; }
+
+.energy-map-object-kinds {
+  display: flex;
+  gap: 5px;
+  padding-bottom: 2px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.energy-map-object-kinds button {
+  flex: none;
+  min-height: 30px;
+  padding: 0 9px;
+  border: 1px solid rgba(48, 78, 82, .16);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, .62);
+  color: #456269;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.energy-map-object-kinds button:hover,
+.energy-map-object-kinds button.active {
+  border-color: rgba(15, 118, 110, .36);
+  background: rgba(15, 118, 110, .11);
+  color: #0f4f4b;
+}
 
 .energy-map-object-browser > input {
   width: 100%;
@@ -2254,6 +2528,20 @@
   color: #17383f;
 }
 
+.energy-map-page .map-weather-tools > header > div strong,
+.energy-map-page .map-weather-tools .forecast-controls__head strong,
+.energy-map-page .map-weather-tools__themes button strong,
+.energy-map-page .map-weather-tools__layers button strong {
+  color: #17383f;
+}
+
+.energy-map-page .map-weather-tools > header > div span,
+.energy-map-page .map-weather-tools .forecast-controls__head span,
+.energy-map-page .map-weather-tools .forecast-controls__head > b,
+.energy-map-page .map-weather-tools__switch {
+  color: #3e6a72;
+}
+
 .energy-map-page .map-weather-tools__themes button,
 .energy-map-page .map-weather-tools__layers > button,
 .energy-map-page .satellite-products__list button,
@@ -2301,6 +2589,40 @@
   color-scheme: light;
 }
 
+.energy-map-page .map-weather-tools .forecast-controls select {
+  min-height: 36px;
+  border-color: rgba(35, 74, 82, .24);
+  background: #ffffff;
+  color: #17383f;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.energy-map-page .map-weather-tools .forecast-controls label {
+  color: #48676d;
+  font-size: 9px;
+}
+
+.energy-map-page .energy-map-canvas > .forecast-legend,
+:root[data-theme="dark"] .energy-map-page .energy-map-canvas > .forecast-legend {
+  bottom: auto;
+  min-height: 0;
+  border-color: rgba(48, 78, 82, .22);
+  background: rgba(249, 252, 251, .96);
+  color: #17383f;
+  box-shadow: 0 8px 24px rgba(42, 68, 72, .13);
+}
+
+:root[data-theme="dark"] .energy-map-page .energy-map-canvas > .forecast-legend span,
+:root[data-theme="dark"] .energy-map-page .energy-map-canvas > .forecast-legend small {
+  color: #587177;
+}
+
+.energy-map-page .satellite-products__availability .is-preliminary b,
+.energy-map-page .satellite-products__availability .is-preliminary small {
+  color: #9a5b08;
+}
+
 .energy-map-page .satellite-products__notice {
   background: rgba(255, 255, 255, .56);
   color: #36565c;
@@ -2310,3 +2632,98 @@
   background: #f8e9e7;
   color: #8b3530;
 }
+
+/* Hydrology GIS workspace: map stays the stage, controls remain legible. */
+.map-workbench.energy-map-page { max-width: 1880px; margin: 0 auto; padding: clamp(16px, 2vw, 32px); color: var(--text, #0f172a); }
+.map-workbench__header { align-items: flex-start; margin-bottom: 20px; }
+.map-workbench__eyebrow { display: block; margin-bottom: 6px; color: var(--accent, #0284c7); font-size: 10px; font-weight: 800; letter-spacing: .18em; }
+.map-workbench__header h1 { color: var(--text, #0f172a); font-size: clamp(27px, 2.35vw, 38px); letter-spacing: -.04em; }
+.map-workbench__header p { margin-top: 6px; color: var(--text-soft, #475569); font-size: 13px; }
+.map-workbench__header dl { gap: 0; overflow: hidden; border: 1px solid var(--border-soft, #dbe7f0); border-radius: 11px; background: var(--surface, #fff); }
+.map-workbench__header dl > div { min-width: 118px; padding: 11px 15px; border: 0; border-right: 1px solid var(--border-soft, #dbe7f0); border-radius: 0; background: transparent; }
+.map-workbench__header dl > div:last-child { border-right: 0; }
+.map-workbench__header dt { color: var(--text-muted, #64748b); font-size: 10px; font-weight: 650; }
+.map-workbench__header dd { margin-top: 5px; color: var(--text, #0f172a); font-size: 18px; font-variant-numeric: tabular-nums; }
+.map-workbench__header dl small { color: var(--text-muted, #64748b); font-size: 9px; }
+.map-workbench__toolbar { gap: 12px; margin-bottom: 12px; }
+.energy-map-search > input, .energy-map-object-browser > input { min-height: 40px; border-color: var(--border, #c9dce8); background: var(--surface, #fff); color: var(--text, #0f172a); font-size: 12px; }
+.energy-map-search > input:focus-visible, .energy-map-object-browser > input:focus-visible { outline: 2px solid var(--accent, #0284c7); outline-offset: 1px; }
+.energy-map-search-results { border-color: var(--border-soft, #dbe7f0); background: var(--surface, #fff); box-shadow: 0 14px 32px rgba(7, 89, 133, .14); }
+.energy-map-search-results > button { min-height: 42px; border-color: var(--border-soft, #dbe7f0); }
+.energy-map-search-results > button:hover { background: var(--accent-soft, #e0f2fe); }
+.energy-map-search-results strong { font-size: 11px; }
+.energy-map-search-results span { color: var(--text-muted, #64748b); font-size: 9px; opacity: 1; }
+.energy-map-workspace { height: min(830px, calc(100vh - 234px)); min-height: 600px; border-color: var(--border, #c9dce8); border-radius: 12px; box-shadow: 0 8px 30px rgba(7, 89, 133, .06); }
+.energy-map-canvas { background: #dceaf0; }
+.energy-object-panel { padding: 18px; border-color: var(--border-soft, #dbe7f0); background: var(--surface, #fff); }
+.energy-object-head h2 { font-size: 20px; letter-spacing: -.025em; }
+.energy-object-section-title { color: var(--text-soft, #475569); letter-spacing: .09em; }
+.energy-map-page .energy-map-gis-controls { border-color: var(--border, #c9dce8) !important; border-radius: 11px; background: rgba(255,255,255,.97) !important; color: var(--text, #0f172a) !important; box-shadow: 0 12px 34px rgba(7, 89, 133, .13) !important; backdrop-filter: none; }
+.energy-map-page .energy-map-gis-controls, .energy-map-page .energy-map-gis-controls button, .energy-map-page .energy-map-gis-controls summary, .energy-map-page .energy-map-gis-controls label, .energy-map-page .energy-map-gis-controls select, .energy-map-page .energy-map-gis-controls input { color: var(--text, #0f172a); }
+.energy-map-page .energy-map-gis-title strong, .energy-map-page .energy-map-layer-panel-head strong, .energy-map-page .operational-layer-rail__header strong { color: var(--text, #0f172a); }
+.energy-map-page .energy-map-gis-title > b { border-color: var(--border-soft, #dbe7f0); background: var(--accent-soft, #e0f2fe); color: var(--accent-hover, #0369a1); }
+.energy-map-page .energy-map-layer-panel-head div > span, .energy-map-page .energy-map-presets > div:first-child small { color: var(--accent, #0284c7); }
+.energy-map-page .energy-map-presets button[aria-pressed="true"], .energy-map-page .energy-map-basemap-buttons > button.active, .energy-map-page .energy-map-basin-option.active { border-color: var(--accent, #0284c7); background: var(--accent-soft, #e0f2fe); color: var(--accent-hover, #0369a1); }
+.energy-map-page .energy-map-object-kinds button.active { border-color: var(--accent, #0284c7); background: var(--accent-soft, #e0f2fe); color: var(--accent-hover, #0369a1); }
+.energy-map-page .energy-map-object-table > button.active { background: var(--accent-soft, #e0f2fe); box-shadow: inset 3px 0 0 var(--accent, #0284c7); }
+.energy-map-page .energy-map-view-actions button { border-color: var(--border, #c9dce8); border-radius: 9px !important; background: var(--surface, #fff); color: var(--accent-hover, #0369a1); }
+.energy-map-page .energy-map-view-actions button:hover:not(:disabled) { border-color: var(--accent, #0284c7); background: var(--accent-soft, #e0f2fe); color: var(--accent-hover, #0369a1); }
+.energy-map-page :is(button, input, select, summary):focus-visible { outline: 2px solid var(--accent, #0284c7); outline-offset: 2px; }
+@media (max-width: 1120px) { .map-workbench__header { flex-direction: column; } .map-workbench__header dl { width: 100%; } .map-workbench__header dl > div { flex: 1; } .energy-map-workspace { height: min(760px, calc(100vh - 260px)); } }
+@media (max-width: 680px) { .map-workbench.energy-map-page { padding: 14px; } .map-workbench__header dl { overflow-x: auto; } .map-workbench__header dl > div { min-width: 95px; } .energy-map-workspace { min-height: 560px; } }
+/* Shared analytical controls; map layers and their colors remain untouched. */
+.energy-map-page .energy-map-selection-mode button { border-color: var(--border); background: var(--surface); color: var(--text); }
+.energy-map-page .energy-map-selection-mode button[aria-pressed="true"] { border-color: var(--action-border); background: var(--accent-soft); color: var(--text); }
+.energy-map-page .energy-map-gis-controls button, .energy-map-page .energy-map-gis-controls select, .energy-map-page .energy-map-gis-controls input { accent-color: var(--accent); }
+.energy-map-page .energy-map-gis-controls summary, .energy-map-page .energy-map-gis-controls label { line-height: 1.4; }
+@media (max-width:680px) { .map-workbench.energy-map-page { padding: 0; } .energy-map-page .energy-map-selection-mode { gap: 6px; } .energy-map-page .energy-map-selection-mode button { min-height: 40px; } }
+/* Map reading hierarchy: keep controls compact without microtype. */
+.map-workbench__header h1 { font-size: clamp(26px, 2vw, 32px); }
+.map-workbench__header dt { font-size: 11px; }
+.map-workbench__header dl small { font-size: 10px; line-height: 1.3; }
+.energy-map-page .energy-map-gis-title strong { font-size: 14px; }
+.energy-map-page .energy-map-presets button { font-size: 11px; }
+.energy-map-page .energy-map-basin-option label,
+.energy-map-page .energy-map-basin-actions button { font-size: 10px; }
+.energy-map-page .energy-map-object-browser__head strong { font-size: 12px; }
+@media (max-width: 620px) {
+  .map-workbench__header { margin-bottom: 12px; }
+  .map-workbench__header h1 { font-size: 23px; }
+  .map-workbench__header p { margin-top: 3px; font-size: 12px; line-height: 1.35; }
+  .map-workbench__header dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 10px; }
+  .map-workbench__header dl > div { min-width: 0; padding: 8px 6px; }
+  .map-workbench__header dt { font-size: 9px; overflow-wrap: anywhere; }
+  .map-workbench__header dd { margin-top: 3px; font-size: 15px; }
+  .map-workbench__header dl small { font-size: 8px; line-height: 1.2; }
+  .map-workbench__toolbar { gap: 6px; margin-bottom: 8px; }
+  .ai-su-basin-label:not(.is-selected) { visibility: hidden; }
+  .ai-su-basin-label.is-selected { width: 90px; margin-left: 30px; font-size: 9px; letter-spacing: 0; }
+}
+
+/* Neutral controls; only the street basemap tiles are desaturated. */
+.energy-map-page .leaflet-energy-basemap-pane img[src*=".tile.openstreetmap.org/"] { filter: grayscale(1); }
+.energy-map-page .energy-map-canvas { background: var(--surface-3); }
+.energy-map-page .energy-map-gis-controls, :root[data-theme="dark"] .energy-map-page .energy-map-gis-controls { background: var(--surface) !important; border-color: var(--border) !important; color: var(--text) !important; box-shadow: none !important; }
+.energy-map-page .energy-map-selection-mode button[aria-pressed="true"], .energy-map-page .energy-map-basemap-buttons > button.active, .energy-map-page .energy-map-basin-option.active, .energy-map-page .energy-map-object-kinds button.active, .energy-map-page .energy-map-presets button[aria-pressed="true"] { background: var(--accent-soft) !important; color: var(--text) !important; border-color: var(--action-border) !important; }
+.energy-map-page .energy-map-view-actions button { background: var(--surface) !important; color: var(--text) !important; border-color: var(--border) !important; }
+.energy-map-page .energy-map-view-actions button:hover:not(:disabled) { background: var(--action-hover) !important; }
+.energy-map-page .energy-map-search-results { box-shadow: none; }
+
+/* The map rail previously assumed light surfaces, including in dark mode. */
+.energy-map-page :is(.energy-map-gis-controls, .energy-map-object-browser, .energy-map-basin-catalogue, .energy-object-panel) { background: var(--surface) !important; color: var(--text) !important; border-color: var(--border) !important; }
+.energy-map-page :is(.energy-map-layer-panel-head strong, .operational-layer-rail__header strong, .energy-map-gis-title strong, .energy-map-object-browser__head strong, .energy-object-head h2, .object-inspector h3, .river-profile h2, .river-profile dd) { color: var(--text) !important; }
+.energy-map-page :is(.energy-map-presets > div:first-child span, .operational-layer-rail__header small, .energy-map-gis-title span, .energy-map-basin-catalogue > div:first-child span, .energy-map-object-browser__head small, .energy-map-object-browser__head > b, .operational-layer-rail__groups summary small, .operational-layer-rail__groups label small, .operational-layer-rail__groups label > b, .river-profile dt) { color: var(--text-muted) !important; opacity: 1; }
+.energy-map-page :is(.energy-map-layer-panel-head button, .energy-map-presets button, .energy-map-basin-actions button, .energy-map-basin-option, .energy-map-object-kinds button) { background: var(--surface-2); color: var(--text) !important; border-color: var(--border); }
+.energy-map-page :is(.operational-layer-rail__groups summary, .operational-layer-rail__tools > summary, .operational-layer-rail__groups label, .energy-map-object-table > button) { color: var(--text) !important; }
+.energy-map-page :is(.operational-layer-rail__groups summary::before, .operational-layer-rail__tools > summary::before) { color: var(--text-muted) !important; }
+.energy-map-page .operational-layer-rail__groups label.is-active { background: var(--accent-soft); color: var(--text) !important; }
+.energy-map-page .energy-map-workspace :is(input:not([type="checkbox"]):not([type="range"]), select) { background: var(--surface) !important; color: var(--text) !important; border-color: var(--border) !important; color-scheme: normal; }
+.energy-map-page :is(.energy-map-advanced-sources, .map-weather-tools, .satellite-products, .energy-map-qgis-panel) { background: var(--surface-2) !important; color: var(--text) !important; border-color: var(--border) !important; }
+.energy-map-page :is(.energy-map-basemap-buttons > button, .map-weather-tools__themes button, .map-weather-tools__layers > button, .satellite-products__list button, .satellite-products__availability > div, .satellite-products__details, .satellite-products__comparison) { background: var(--surface) !important; color: var(--text) !important; border-color: var(--border) !important; }
+.energy-map-page :is(.energy-map-basemap-buttons > button.active, .map-weather-tools__themes button.active, .map-weather-tools__layers > button.active, .satellite-products__list button.is-active) { background: var(--accent-soft) !important; color: var(--text) !important; }
+.energy-map-page :is(.energy-map-advanced-sources > summary, .map-weather-tools > header > div strong, .map-weather-tools .forecast-controls__head strong, .map-weather-tools__themes button strong, .map-weather-tools__layers button strong, .satellite-products__comparison strong) { color: var(--text) !important; }
+.energy-map-page :is(.energy-map-object-table > button small, .energy-map-object-table > p, .energy-map-basemap-buttons small, .energy-map-advanced-sources > summary small, .map-weather-tools > header > div span, .map-weather-tools__themes button small, .map-weather-tools__layers small, .satellite-products__list small, .satellite-products__details small, .satellite-products__comparison small) { color: var(--text-muted) !important; }
+:root[data-theme="dark"] .energy-map-page .energy-map-gis-controls { background: var(--surface) !important; color: var(--text) !important; border-color: var(--border) !important; }
+:root[data-theme="dark"] .energy-map-page :is(.energy-map-gis-title strong, .energy-map-layer-panel-head strong, .operational-layer-rail__header strong, .operational-layer-rail__groups label strong, .energy-map-basemap-buttons > button.active, .energy-map-presets button[aria-pressed="true"], .energy-map-basin-option.active, .energy-map-basin-option.active label) { color: var(--text) !important; }
+:root[data-theme="dark"] .energy-map-page :is(.operational-layer-rail__groups label small, .energy-map-basemap-buttons small, .energy-map-basin-option small) { color: var(--text-muted) !important; opacity: 1 !important; }
+:root[data-theme="dark"] .energy-map-page :is(.energy-map-basemap-buttons > button.active, .energy-map-presets button[aria-pressed="true"], .energy-map-basin-option.active) { background: var(--accent-soft) !important; border-color: var(--action-border) !important; }

@@ -1,7 +1,27 @@
 from datetime import date
 
-from src.sources.connectors.kazhydromet_water import KazhydrometWaterConnector
+from src.sources.connectors.kazhydromet_water import ECOLOGY_REGIONS, KazhydrometWaterConnector
 from src.sources.models import DiscoveredResource
+
+
+def test_ecology_all_region_mode_covers_every_national_bulletin_group():
+    assert set(ECOLOGY_REGIONS) >= {
+        "akmola_astana", "aktobe", "almaty_jetisu", "atyrau",
+        "east_kazakhstan_abai", "karaganda_ulytau", "kostanay",
+        "kyzylorda", "mangystau", "north_kazakhstan", "pavlodar",
+        "shymkent_turkistan", "west_kazakhstan", "zhambyl",
+    }
+    covered = {
+        region
+        for group in ECOLOGY_REGIONS.values()
+        for region in group["covered_regions"]
+    }
+    assert covered >= {
+        "akmola", "aktobe", "almaty", "atyrau", "abai",
+        "east_kazakhstan", "zhambyl", "west_kazakhstan", "karaganda",
+        "kostanay", "kyzylorda", "mangystau", "jetisu", "ulytau",
+        "pavlodar", "north_kazakhstan", "turkistan",
+    }
 
 
 def test_ecology_parser_filters_region_and_builds_month_period():

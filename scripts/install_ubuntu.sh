@@ -204,7 +204,7 @@ if (( include_local_model == 1 )); then
 fi
 if (( production == 1 )); then
   set_env_value "$env_path" APP_ENV production
-  set_env_value "$env_path" REGISTRATION_ENABLED false
+  set_env_if_empty "$env_path" REGISTRATION_ENABLED true
   set_env_value "$env_path" SESSION_COOKIE_SECURE true
 fi
 

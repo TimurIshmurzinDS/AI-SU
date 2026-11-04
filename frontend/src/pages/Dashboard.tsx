@@ -1,9 +1,10 @@
-import { ArrowRight } from "lucide-react";
+import { Bot, ChartNoAxesCombined, Database, FileText, Info, MapPinned, Workflow } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import { analyticsApi } from "../api/analytics";
+import RecentActivity from "../features/navigation/RecentActivity";
 import "./Dashboard.css";
 
 type Copy = {
@@ -21,6 +22,8 @@ type Copy = {
   connection: string;
   online: string;
   offline: string;
+  loading: string;
+  partial: string;
   modulesTitle: string;
   modulesText: string;
   analytics: string;
@@ -38,27 +41,33 @@ type Copy = {
   liveData: string;
   geography: string;
   system: string;
+  aboutTitle: string;
+  aboutText: string;
+  reportsTitle: string;
+  reportsText: string;
 };
 
 const COPY: Record<"ru" | "kk" | "en", Copy> = {
   ru: {
     index: "Операционный контур / 01",
     eyebrow: "Гидроэнергетическая платформа Казахстана",
-    title: "Вода становится энергией. Данные — решением.",
+    title: "Обзор платформы",
     subtitle:
-      "Единая рабочая среда для гидрологии, энергетической аналитики, пространственных данных и проверяемых решений.",
+      "Гидрологические данные, карта и аналитика Казахстана.",
     primary: "Открыть аналитику",
     secondary: "Перейти к карте",
     statusTitle: "Состояние данных",
-    statusText: "Короткий срез подключённого слоя без декоративных метрик.",
+    statusText: "Доступность и объём подключённых данных.",
     datasets: "Наборы данных",
     entities: "Сущности графа",
     relations: "Связи графа",
     connection: "Контур данных",
     online: "в сети",
-    offline: "нет ответа",
+    offline: "Нет подключения",
+    loading: "Загрузка…",
+    partial: "Часть данных недоступна",
     modulesTitle: "Рабочие модули",
-    modulesText: "Шесть инструментов для исследования, проверки и принятия решений.",
+    modulesText: "Данные, расчёты и отчёты.",
     analytics: "Аналитика",
     analyticsText: "Сравнение показателей, графики и исследование данных.",
     lake: "Energy Data Lake",
@@ -74,25 +83,31 @@ const COPY: Record<"ru" | "kk" | "en", Copy> = {
     liveData: "Данные в реальном контексте",
     geography: "Казахстан / водно-энергетический контур",
     system: "AI-Su / Decision infrastructure",
+    aboutTitle: "О проекте",
+    aboutText: "AI-Su — исследовательская и прикладная платформа для работы с данными о водных ресурсах и энергетике Казахстана.",
+    reportsTitle: "Отчёты",
+    reportsText: "Сохранённые результаты анализа и доступные ссылки на источники.",
   },
   kk: {
     index: "Операциялық контур / 01",
     eyebrow: "Қазақстанның гидроэнергетикалық платформасы",
-    title: "Су энергияға айналады. Дерек — шешімге.",
+    title: "Платформаға шолу",
     subtitle:
-      "Гидрология, энергетикалық аналитика, кеңістіктік деректер және тексерілетін шешімдерге арналған бірыңғай жұмыс ортасы.",
+      "Қазақстанның гидрологиялық деректері, картасы мен талдауы.",
     primary: "Аналитиканы ашу",
     secondary: "Картаға өту",
     statusTitle: "Деректер күйі",
-    statusText: "Қосылған деректер қабатының қысқа әрі нақты көрінісі.",
+    statusText: "Қосылған деректердің қолжетімділігі мен көлемі.",
     datasets: "Деректер жиынтығы",
     entities: "Граф нысандары",
     relations: "Граф байланыстары",
     connection: "Деректер контуры",
     online: "желіде",
-    offline: "жауап жоқ",
+    offline: "Байланыс жоқ",
+    loading: "Жүктелуде…",
+    partial: "Кейбір деректер қолжетімсіз",
     modulesTitle: "Жұмыс модульдері",
-    modulesText: "Зерттеу, тексеру және шешім қабылдауға арналған алты құрал.",
+    modulesText: "Деректер, есептеулер мен есептер.",
     analytics: "Аналитика",
     analyticsText: "Көрсеткіштерді салыстыру, графиктер және деректерді зерттеу.",
     lake: "Energy Data Lake",
@@ -108,25 +123,31 @@ const COPY: Record<"ru" | "kk" | "en", Copy> = {
     liveData: "Деректер нақты контексте",
     geography: "Қазақстан / су-энергетикалық контур",
     system: "AI-Su / Decision infrastructure",
+    aboutTitle: "Жоба туралы",
+    aboutText: "AI-Su — Қазақстанның су ресурстары мен энергетикасы туралы деректермен жұмыс істеуге арналған зерттеу және қолданбалы платформа.",
+    reportsTitle: "Есептер",
+    reportsText: "Сақталған талдау нәтижелері және қолжетімді дереккөз сілтемелері.",
   },
   en: {
     index: "Operational layer / 01",
     eyebrow: "Hydropower intelligence for Kazakhstan",
-    title: "Water becomes power. Data becomes a decision.",
+    title: "Platform overview",
     subtitle:
-      "One working environment for hydrology, energy analytics, spatial data and evidence-grounded decisions.",
+      "Hydrological data, maps and analysis for Kazakhstan.",
     primary: "Open analytics",
     secondary: "View the map",
     statusTitle: "Data status",
-    statusText: "A concise view of the connected layer, without decorative metrics.",
+    statusText: "Availability and size of connected data.",
     datasets: "Datasets",
     entities: "Graph entities",
     relations: "Graph relations",
     connection: "Data layer",
     online: "online",
-    offline: "no response",
+    offline: "No connection",
+    loading: "Loading…",
+    partial: "Some data unavailable",
     modulesTitle: "Working modules",
-    modulesText: "Six tools for research, verification and decision-making.",
+    modulesText: "Data, analysis and reports.",
     analytics: "Analytics",
     analyticsText: "Metric comparison, charts and structured data exploration.",
     lake: "Energy Data Lake",
@@ -142,6 +163,10 @@ const COPY: Record<"ru" | "kk" | "en", Copy> = {
     liveData: "Data in operational context",
     geography: "Kazakhstan / water-energy system",
     system: "AI-Su / Decision infrastructure",
+    aboutTitle: "About the project",
+    aboutText: "AI-Su is a research and applied platform for working with data on water resources and energy in Kazakhstan.",
+    reportsTitle: "Reports",
+    reportsText: "Saved analysis results and available source links.",
   },
 };
 
@@ -149,6 +174,7 @@ function metric(payload: unknown, names: string[]): number | null {
   if (payload == null || typeof payload !== "object") return null;
 
   const object = payload as Record<string, unknown>;
+  if (object.available === false || object.status === "UNAVAILABLE") return null;
   for (const name of names) {
     const value = object[name];
     if (typeof value === "number" && Number.isFinite(value)) return value;
@@ -174,7 +200,8 @@ export default function Dashboard() {
 
   const [catalog, setCatalog] = useState<unknown>(null);
   const [graph, setGraph] = useState<unknown>(null);
-  const [online, setOnline] = useState(false);
+  const [availability, setAvailability] = useState<"online" | "partial" | "offline">("offline");
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -188,7 +215,14 @@ export default function Dashboard() {
         if (results[1].status === "fulfilled") {
           setGraph(unwrapDashboardAnalytics(results[1].value));
         }
-        setOnline(results.some((item) => item.status === "fulfilled"));
+        const catalogData = results[0].status === "fulfilled" ? unwrapDashboardAnalytics(results[0].value) : null;
+        const graphData = results[1].status === "fulfilled" ? unwrapDashboardAnalytics(results[1].value) : null;
+        const catalogReady = results[0].status === "fulfilled" && results[0].value?.ok !== false &&
+          !!catalogData && typeof catalogData === "object" && Array.isArray((catalogData as { datasets?: unknown }).datasets);
+        const graphReady = results[1].status === "fulfilled" && results[1].value?.ok !== false &&
+          !!graphData && typeof graphData === "object" && (graphData as { available?: boolean }).available === true;
+        setAvailability(catalogReady && graphReady ? "online" : catalogReady || graphReady ? "partial" : "offline");
+        setLoading(false);
       },
     );
 
@@ -211,12 +245,13 @@ export default function Dashboard() {
   );
 
   const modules = [
-    { to: "/analytics", title: copy.analytics, text: copy.analyticsText, code: "ANL" },
-    { to: "/data-lake", title: copy.lake, text: copy.lakeText, code: "DLK" },
-    { to: "/agents", title: copy.agents, text: copy.agentsText, code: "AGT" },
-    { to: "/automation", title: copy.automation, text: copy.automationText, code: "AUT" },
-    { to: "/map", title: copy.map, text: copy.mapText, code: "MAP" },
-    { to: "/data-lake", title: copy.reliability, text: copy.reliabilityText, code: "PRV" },
+    { to: "/map", title: copy.map, text: copy.mapText, icon: MapPinned },
+    { to: "/analytics", title: copy.analytics, text: copy.analyticsText, icon: ChartNoAxesCombined },
+    { to: "/data-lake", title: copy.lake, text: copy.lakeText, icon: Database },
+    { to: "/agents", title: copy.agents, text: copy.agentsText, icon: Bot },
+    { to: "/reports", title: copy.reportsTitle, text: copy.reportsText, icon: FileText },
+    { to: "/automation", title: copy.automation, text: copy.automationText, icon: Workflow },
+    { to: "/about", title: copy.aboutTitle, text: copy.aboutText, icon: Info },
   ];
 
   const stats = [
@@ -227,112 +262,38 @@ export default function Dashboard() {
 
   return (
     <div className="dashboard-page-v2">
-      <header className="dashboard-intro-v2">
-        <div className="dashboard-intro-bar-v2">
-          <span>{copy.index}</span>
-          <span>AI-SU / DASHBOARD</span>
-        </div>
-
-        <div className="dashboard-intro-grid-v2">
-          <div className="dashboard-intro-copy-v2">
-            <p className="dashboard-eyebrow-v2">{copy.eyebrow}</p>
-            <h1>{copy.title}</h1>
-            <p className="dashboard-lead-v2">{copy.subtitle}</p>
-
-            <div className="dashboard-actions-v2">
-              <Link className="dashboard-button-v2 dashboard-button-primary-v2" to="/analytics">
-                {copy.primary}
-                <ArrowRight size={16} />
-              </Link>
-              <Link className="dashboard-button-v2 dashboard-button-secondary-v2" to="/map">
-                {copy.secondary}
-              </Link>
-            </div>
-          </div>
-
-          <aside className="dashboard-context-v2" aria-label={copy.liveData}>
-            <div className="dashboard-context-status-v2">
-              <span className={online ? "is-online" : ""} />
-              <div>
-                <strong>{online ? copy.online : copy.offline}</strong>
-                <small>{copy.connection}</small>
-              </div>
-            </div>
-
-            <div className="dashboard-context-row-v2">
-              <span className="dashboard-context-code-v2">GEO</span>
-              <div>
-                <strong>{copy.liveData}</strong>
-                <span>{copy.geography}</span>
-              </div>
-            </div>
-
-            <div className="dashboard-context-row-v2">
-              <span className="dashboard-context-code-v2">SYS</span>
-              <div>
-                <strong>Water / Power / Data</strong>
-                <span>{copy.system}</span>
-              </div>
-            </div>
-          </aside>
+      <header className="dashboard-header">
+        <div className="dashboard-header-copy"><h1>{copy.title}</h1><p>{copy.subtitle}</p></div>
+        <div className="dashboard-header-actions">
+          <Link to="/analytics" className="dashboard-primary-action">{copy.primary}</Link>
+          <Link to="/map" className="dashboard-secondary-action">{copy.secondary}</Link>
         </div>
       </header>
 
-      <section className="dashboard-section-v2" aria-labelledby="data-status-title">
-        <div className="dashboard-section-heading-v2">
-          <span className="dashboard-section-index-v2">02</span>
-          <div>
-            <h2 id="data-status-title">{copy.statusTitle}</h2>
-            <p>{copy.statusText}</p>
+      <div className="dashboard-summary-layout">
+        <section className="dashboard-overview" aria-labelledby="data-status-title">
+          <div className="dashboard-section-heading"><div><h2 id="data-status-title">{copy.statusTitle}</h2><p>{copy.statusText}</p></div>
+            <span className={`dashboard-connection ${availability === "online" && !loading ? "is-online" : ""}`} role="status"><i />{loading ? copy.loading : availability === "online" ? copy.online : availability === "partial" ? copy.partial : copy.offline}</span>
           </div>
-        </div>
-
-        <div className="dashboard-stats-v2">
-          {stats.map((stat) => (
-            <article key={stat.label} className="dashboard-stat-v2">
-              <span>{stat.label}</span>
-              <strong>{stat.value ?? "—"}</strong>
-            </article>
-          ))}
-          <article className="dashboard-stat-v2 dashboard-connection-v2">
-            <span>{copy.connection}</span>
-            <strong>
-              <i className={online ? "is-online" : ""} />
-              {online ? copy.online : copy.offline}
-            </strong>
-          </article>
-        </div>
-      </section>
-
-      <section className="dashboard-section-v2" aria-labelledby="modules-title">
-        <div className="dashboard-section-heading-v2">
-          <span className="dashboard-section-index-v2">03</span>
-          <div>
-            <h2 id="modules-title">{copy.modulesTitle}</h2>
-            <p>{copy.modulesText}</p>
+          <div className="dashboard-stats-v2">
+            {stats.map((stat) => <div key={stat.label} className="dashboard-stat-v2"><span>{stat.label}</span><strong>{stat.value == null ? "\u2014" : stat.value.toLocaleString(lang)}</strong></div>)}
           </div>
-        </div>
+        </section>
+      </div>
 
+      <section className="dashboard-workspaces" aria-labelledby="modules-title">
+        <div className="dashboard-section-heading"><div><h2 id="modules-title">{copy.modulesTitle}</h2><p>{copy.modulesText}</p></div></div>
         <div className="dashboard-modules-v2">
-          {modules.map((module, index) => {
-            return (
-              <Link to={module.to} className="dashboard-module-v2" key={`${module.code}-${module.title}`}>
-                <div className="dashboard-module-meta-v2">
-                  <span>{String(index + 1).padStart(2, "0")}</span>
-                  <span>{module.code}</span>
-                </div>
-                <div className="dashboard-module-main-v2">
-                  <div>
-                    <h3>{module.title}</h3>
-                    <p>{module.text}</p>
-                  </div>
-                </div>
-                <ArrowRight className="dashboard-module-arrow-v2" size={18} />
-              </Link>
-            );
-          })}
+          {modules.map((module) => { const Icon = module.icon; return (
+            <Link to={module.to} className="dashboard-module-v2" key={module.title}>
+              <span className="dashboard-module-icon"><Icon size={19} aria-hidden="true" /></span>
+              <div><h3>{module.title}</h3><p>{module.text}</p></div>
+            </Link>
+          ); })}
         </div>
       </section>
+
+      <RecentActivity />
     </div>
   );
 }

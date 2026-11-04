@@ -61,7 +61,7 @@ class DecisionRequest(BaseModel):
     model_provider: Literal[
         "claude",
         "ai_su_local",
-    ] = "claude"
+    ] = "ai_su_local"
     water_context: WaterAgentContext | None = None
 
 

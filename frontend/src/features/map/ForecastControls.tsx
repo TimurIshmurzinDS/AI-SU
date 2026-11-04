@@ -1,7 +1,9 @@
 import type { Dispatch } from "react";
+import { useTranslation } from "react-i18next";
 
-import { selectedRun } from "./state";
+import { availableValidTimes, selectedRun } from "./state";
 import type { MapWorkbenchAction, MapWorkbenchState } from "./types";
+import { forecastAvailability } from "./forecastPresentation";
 
 const VARIABLE_LABELS: Record<string, string> = {
   wind_10m: "Ветер на 10 м",
@@ -19,36 +21,65 @@ const VARIABLE_LABELS: Record<string, string> = {
   cyclone_candidates: "Расчётные зоны циклонов",
 };
 
+const LOCALIZED_VARIABLE_LABELS: Record<"kk" | "en", Record<string, string>> = {
+  en: {
+    wind_10m: "Wind at 10 m", air_temperature_2m: "Air temperature at 2 m",
+    soil_temperature: "Soil temperature", precipitation_rate: "Precipitation intensity",
+    precipitation_accumulation: "Accumulated precipitation", mean_sea_level_pressure: "Pressure and cyclones",
+    lightning: "Lightning", cape: "Convective potential (CAPE)", cloud_total: "Total cloud cover",
+    cloud_low: "Low cloud cover", cloud_mid: "Mid-level cloud cover", cloud_high: "High cloud cover",
+    cyclone_candidates: "Modelled cyclone zones",
+  },
+  kk: {
+    wind_10m: "10 м биіктіктегі жел", air_temperature_2m: "2 м биіктіктегі ауа температурасы",
+    soil_temperature: "Топырақ температурасы", precipitation_rate: "Жауын-шашын қарқындылығы",
+    precipitation_accumulation: "Жиналған жауын-шашын", mean_sea_level_pressure: "Қысым және циклондар",
+    lightning: "Найзағай", cape: "Конвективтік әлеует (CAPE)", cloud_total: "Жалпы бұлттылық",
+    cloud_low: "Төмен бұлттылық", cloud_mid: "Орта бұлттылық", cloud_high: "Жоғары бұлттылық",
+    cyclone_candidates: "Циклондардың есептік аймақтары",
+  },
+};
+
 export function ForecastControls({ state, dispatch }: {
   state: MapWorkbenchState;
   dispatch: Dispatch<MapWorkbenchAction>;
 }) {
+  const { i18n } = useTranslation();
+  const language = i18n.resolvedLanguage === "kk" ? "kk" : i18n.resolvedLanguage === "en" ? "en" : "ru";
+  const locale = language === "kk" ? "kk-KZ" : language === "en" ? "en-GB" : "ru-RU";
+  const copy = {
+    ru: { unavailable: "Прогностические модели пока недоступны.", aria: "Модель прогноза", eyebrow: "ПРОГНОЗ", title: "Погодные модели", model: "Модель", run: "Запуск", runAria: "Запуск прогноза", sync: "Ожидается синхронизация", layer: "Слой", layerAria: "Слой прогноза", noRun: "Нет опубликованного запуска", horizon: "Горизонт", steps: "Сроков слоя", partial: "Неполный запуск: отсутствуют сроки", hour: "ч." },
+    kk: { unavailable: "Болжам модельдері әзірше қолжетімсіз.", aria: "Болжам моделі", eyebrow: "БОЛЖАМ", title: "Ауа райы модельдері", model: "Модель", run: "Іске қосылым", runAria: "Болжам іске қосылымы", sync: "Синхрондау күтілуде", layer: "Қабат", layerAria: "Болжам қабаты", noRun: "Жарияланған іске қосылым жоқ", horizon: "Көкжиек", steps: "Қабат мерзімдері", partial: "Толық емес іске қосылым: мерзімдер жоқ", hour: "сағ." },
+    en: { unavailable: "Forecast models are not available yet.", aria: "Forecast model", eyebrow: "FORECAST", title: "Weather models", model: "Model", run: "Run", runAria: "Forecast run", sync: "Waiting for synchronization", layer: "Layer", layerAria: "Forecast layer", noRun: "No published run", horizon: "Horizon", steps: "Layer steps", partial: "Partial run: missing lead times", hour: "h" },
+  }[language];
   const model = state.capabilities?.models.find((item) => item.model_id === state.forecast.selectedModelId);
   const run = selectedRun(state);
-  if (!state.capabilities?.models.length) return <p className="forecast-unavailable">Прогностические модели пока недоступны.</p>;
-  const maxLead = run?.lead_hours.length ? Math.max(...run.lead_hours) : 0;
+  const validTimes = availableValidTimes(state);
+  if (!state.capabilities?.models.length) return <p className="forecast-unavailable">{copy.unavailable}</p>;
   const configuredLead = model?.configured_max_lead_hours ?? 0;
+  const availability = forecastAvailability(run, configuredLead, language);
+  const variableLabels = language === "ru" ? VARIABLE_LABELS : LOCALIZED_VARIABLE_LABELS[language];
   return (
-    <section className="forecast-controls" aria-label="Модель прогноза">
-      <div className="forecast-controls__head"><div><span>ПРОГНОЗ</span><strong>Погодные модели</strong></div><b>{run?.status ?? "—"}</b></div>
-      <label>Модель<select aria-label="Модель прогноза" value={model?.model_id ?? ""} onChange={(event) => dispatch({ type: "SET_MODEL", modelId: event.target.value })}>
+    <section className="forecast-controls" aria-label={copy.aria}>
+      <div className="forecast-controls__head"><div><span>{copy.eyebrow}</span><strong>{copy.title}</strong></div><b>{availability.badge}</b></div>
+      <label>{copy.model}<select aria-label={copy.aria} value={model?.model_id ?? ""} onChange={(event) => dispatch({ type: "SET_MODEL", modelId: event.target.value })}>
         {state.capabilities.models.map((item) => <option key={item.model_id} value={item.model_id}>{item.label}</option>)}
       </select></label>
-      <label>Запуск<select aria-label="Запуск прогноза" value={run?.run_id ?? ""} onChange={(event) => dispatch({ type: "SET_RUN", runId: event.target.value })}>
-        {!run && <option value="">Ожидается синхронизация</option>}
-        {(model?.runs ?? []).map((item) => <option key={item.run_id} value={item.run_id}>{new Date(item.run_time).toLocaleString("ru-RU", { timeZone: "UTC" })} UTC</option>)}
+      <label>{copy.run}<select aria-label={copy.runAria} value={run?.run_id ?? ""} disabled={!model?.runs.length} onChange={(event) => dispatch({ type: "SET_RUN", runId: event.target.value })}>
+        {!run && <option value="">{copy.sync}</option>}
+        {(model?.runs ?? []).map((item) => <option key={item.run_id} value={item.run_id}>{new Date(item.run_time).toLocaleString(locale, { timeZone: "UTC" })} UTC</option>)}
       </select></label>
-      <label>Слой<select aria-label="Слой прогноза" value={state.forecast.selectedVariableId ?? ""} onChange={(event) => dispatch({ type: "SET_VARIABLE", variableId: event.target.value })}>
-        {!run && <option value="">Нет опубликованного запуска</option>}
-        {(run?.variables ?? []).map((variable) => <option key={variable} value={variable}>{VARIABLE_LABELS[variable] ?? variable}</option>)}
+      <label>{copy.layer}<select aria-label={copy.layerAria} value={state.forecast.selectedVariableId ?? ""} disabled={!run} onChange={(event) => dispatch({ type: "SET_VARIABLE", variableId: event.target.value })}>
+        {!run && <option value="">{copy.noRun}</option>}
+        {(run?.variables ?? []).map((variable) => <option key={variable} value={variable}>{variableLabels[variable] ?? variable}</option>)}
       </select></label>
-      <div className="forecast-controls__facts"><span>Горизонт <b>+{maxLead || configuredLead} ч</b></span><span>Шагов <b>{run?.valid_times.length ?? 0}</b></span></div>
+      <div className="forecast-controls__facts"><span>{copy.horizon} <b>{availability.horizon}</b></span><span>{copy.steps} <b>{validTimes.length}</b></span></div>
       {!run && (
         <small className="forecast-sync-pending" data-testid="forecast-sync-pending">
-          Модель зарегистрирована до +{configuredLead} ч. Запустите профиль live-data, чтобы загрузить фактические сроки и слои.
+          {availability.detail}
         </small>
       )}
-      {!!run?.gaps.length && <small>Неполный запуск: отсутствуют сроки {run.gaps.map((lead) => `+${lead}`).join(", ")} ч.</small>}
+      {!!run?.gaps.length && <small>{copy.partial} {run.gaps.map((lead) => `+${lead}`).join(", ")} {copy.hour}</small>}
     </section>
   );
 }

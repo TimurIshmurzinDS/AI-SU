@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 import type { OperationalLayerGroup, OperationalLayerId } from "./operationalLayers";
 
@@ -8,13 +9,21 @@ export function OperationalLayerRail({ groups, onToggle, children, toolsOpen = f
   children?: ReactNode;
   toolsOpen?: boolean;
 }) {
+  const { i18n } = useTranslation();
+  const language = i18n.resolvedLanguage === "kk" ? "kk" : i18n.resolvedLanguage === "en" ? "en" : "ru";
+  const locale = language === "kk" ? "kk-KZ" : language === "en" ? "en-GB" : "ru-RU";
+  const copy = {
+    ru: { aria: "Операционные слои карты", title: "Слои карты", active: "активно · подтверждённые данные", tools: "Источники и параметры", toolsDetail: "WMS · спутник · прогноз" },
+    kk: { aria: "Картаның операциялық қабаттары", title: "Карта қабаттары", active: "белсенді · расталған деректер", tools: "Дереккөздер мен параметрлер", toolsDetail: "WMS · спутник · болжам" },
+    en: { aria: "Operational map layers", title: "Map layers", active: "active · source-backed data", tools: "Sources and parameters", toolsDetail: "WMS · satellite · forecast" },
+  }[language];
   const enabledCount = groups.flatMap((group) => group.layers).filter((layer) => layer.enabled).length;
 
   return (
-    <aside className="operational-layer-rail" aria-label="Операционные слои карты">
+    <aside className="operational-layer-rail" aria-label={copy.aria}>
       <header className="operational-layer-rail__header">
         <span aria-hidden="true" />
-        <div><strong>Слои карты</strong><small>{enabledCount} активно · подтверждённые данные</small></div>
+        <div><strong>{copy.title}</strong><small>{enabledCount} {copy.active}</small></div>
       </header>
       <div className="operational-layer-rail__groups">
         {groups.map((group) => (
@@ -43,7 +52,7 @@ export function OperationalLayerRail({ groups, onToggle, children, toolsOpen = f
                     <strong>{layer.title}</strong>
                     <small>{layer.available ? layer.description : layer.blocker}</small>
                   </span>
-                  <b>{layer.count || "—"}</b>
+                  <b>{layer.count.toLocaleString(locale)}</b>
                 </label>
               ))}
             </div>
@@ -52,7 +61,7 @@ export function OperationalLayerRail({ groups, onToggle, children, toolsOpen = f
       </div>
       {children && (
         <details className="operational-layer-rail__tools" open={toolsOpen || undefined}>
-          <summary><span>Источники и параметры</span><small>WMS · спутник · прогноз</small></summary>
+          <summary><span>{copy.tools}</span><small>{copy.toolsDetail}</small></summary>
           <div className="operational-layer-rail__modules">{children}</div>
         </details>
       )}

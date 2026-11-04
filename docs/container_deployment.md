@@ -8,6 +8,7 @@ Canonical launchers: `scripts/up.ps1` on Windows and `scripts/up.sh` on Ubuntu.
 
 - Windows 10/11 with current Docker Desktop using Linux containers and Compose v2.
 - Ubuntu 22.04/24.04 with Docker Engine and the Compose v2 plugin.
+- The private-bundle `deploy-linux.sh` launcher also accepts Ubuntu 25.10; for a non-root launch, Docker Engine and Compose v2 must already be installed and accessible to that user.
 - At least 16 GB RAM and 30 GB free space for source builds; private snapshots, forecast grids, EO artifacts and local model weights require additional capacity.
 
 ## First start
@@ -77,7 +78,7 @@ For the transferred private bundle, use the equivalent one-command launcher:
 ./start.sh --profile core --cloudflare
 ```
 
-The launcher sets the production host, CORS, frontend URL, secure-cookie and registration settings for `aisu.space`. The token is supplied to the pinned `cloudflare/cloudflared` container through its documented `TUNNEL_TOKEN` environment variable and is not placed on its command line. Do not commit or print the token; anyone who has it can run the tunnel.
+The Linux launcher sets the production host, CORS, frontend URL and secure-cookie settings for `aisu.space`. Registration is read from `.env` and is not silently overridden: set `REGISTRATION_ENABLED=false` to keep sign-up closed. When present, `compose.local.yml` is layered on the main Compose file by the Linux launchers; it pins the tunnel to IPv4/HTTP/2, configures GraphDB storage thresholds and exposes snapshot QGIS data read-only. The token is supplied to the pinned `cloudflare/cloudflared` container through its documented `TUNNEL_TOKEN` environment variable and is not placed on its command line. Do not commit or print the token; anyone who has it can run the tunnel.
 
 Leave Cloudflare SSL/TLS mode on **Automatic** unless the zone has a separately validated reason to pin a mode. The tunnel route intentionally uses internal HTTP (`http://app:8000`) while visitors receive HTTPS at Cloudflare's edge. Enable **Always Use HTTPS** after the hostname is healthy. Do not expose host port 8000 publicly to make the tunnel work.
 

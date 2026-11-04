@@ -1,0 +1,17 @@
+.automation-page-v2 { max-width: 1200px !important; margin: 0 auto; padding: 4px 0 40px; color: var(--text) !important; }
+.automation-title-v2 { font-family: inherit !important; font-size: clamp(28px, 2.5vw, 36px) !important; letter-spacing: -.035em !important; }
+.automation-description-v2 { max-width: 72ch; margin: 8px 0 25px !important; color: var(--text-soft) !important; font-size: 14px !important; line-height: 1.55; opacity: 1 !important; }
+.automation-grid-v2 { gap: 16px !important; }
+.automation-grid-v2 > section, .automation-runs-v2 { border: 1px solid var(--border-soft) !important; border-radius: 6px !important; background: var(--surface) !important; box-shadow: none; }
+.automation-grid-v2 > section { padding: 21px !important; }
+.automation-grid-v2 h2, .automation-grid-v2 h3, .automation-runs-v2 h3 { color: var(--text, #0f172a); letter-spacing: -.02em; }
+.automation-page-v2 label { color: var(--text-soft, #475569); font-weight: 600; }
+.automation-page-v2 :is(input, select, textarea) { border-color: var(--border, #c9dce8) !important; background: var(--surface, #fff) !important; color: var(--text, #0f172a) !important; }
+.automation-page-v2 input[type="checkbox"] { accent-color: var(--accent, #0284c7); }
+.automation-runs-v2 { padding: 18px !important; }
+.automation-runs-table-v2 th { color: var(--text-soft, #475569); background: var(--surface-2, #f8fbff); font-weight: 750; }
+.automation-runs-table-v2 td { font-variant-numeric: tabular-nums; }
+.automation-runs-table-v2 tbody tr:hover { background: var(--surface-3); }
+.automation-page-v2 :is(button, input, select, textarea):focus-visible { outline: 2px solid var(--accent, #0284c7); outline-offset: 2px; }
+@media (max-width: 1000px) { .automation-grid-v2 { grid-template-columns: 1fr !important; } }
+@media (max-width: 600px) { .automation-page-v2 { padding: 0 0 30px; } .automation-grid-v2 > section { padding: 16px !important; } }

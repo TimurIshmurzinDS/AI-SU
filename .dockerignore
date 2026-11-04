@@ -26,7 +26,9 @@ release
 release/staging
 docs
 tests
-data
+data/**
+!data/assessment_context/
+!data/assessment_context/**
 graphdb
 mapshape
 qgis
@@ -43,3 +45,5 @@ transfer
 **/.test-tmp
 **/.tmp*
 .worktrees
+backend/resources/kazakhstan-osm-named-hydrography.geojson
+backend/data/processed/eo

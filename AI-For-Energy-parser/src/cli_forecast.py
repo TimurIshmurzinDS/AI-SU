@@ -100,8 +100,18 @@ def _select_run(
     return selected, newer_partial
 
 
-def _process_asset(asset: ForecastAsset, output_root: Path) -> ForecastArtifact:
-    raw = output_root / "raw" / asset.model_id / asset.run_id / f"{asset.asset_id}.grib2"
+def _process_asset(
+    asset: ForecastAsset,
+    raw: Path,
+    output_root: Path,
+) -> ForecastArtifact:
+    """Build a product from the exact provider file acquired for ``asset``.
+
+    Provider files are deduplicated by source URL because IFS/AIFS publish
+    several fields in one GRIB. Reconstructing an asset-id filename here used
+    to point at a file that had never been downloaded.
+    """
+
     dataset = open_normalized_grid(raw, asset)
     product_root = output_root / "products"
     if asset.variable_id.startswith("wind"):
@@ -200,7 +210,7 @@ def sync_forecast_run(
                     raw.unlink(missing_ok=True)
                     sidecar.unlink(missing_ok=True)
                 raise RuntimeError("forecast storage quota exceeded")
-            artifact = _process_asset(asset, root)
+            artifact = _process_asset(asset, raw, root)
             publish_forecast_artifact(artifact)
             result["published_artifacts"] += 1
     return result

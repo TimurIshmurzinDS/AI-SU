@@ -10,25 +10,134 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import text
+from sqlalchemy.exc import ProgrammingError
 
 from backend.analytics.service import engine
 
 
 KAZAKHSTAN_BBOX = (46.0, 40.0, 88.0, 56.0)
 
+_SATELLITE_PRODUCTS_FALLBACK_SQL = """
+SELECT
+    artifact.derived_artifact_id,
+    artifact.artifact_type,
+    artifact.storage_uri AS artifact_storage_uri,
+    artifact.checksum_sha256 AS artifact_checksum_sha256,
+    artifact.provenance AS artifact_provenance,
+    run.processing_run_id,
+    run.method_version,
+    run.parameters_hash,
+    run.quality_status,
+    run.blocker_code,
+    run.provenance AS run_provenance,
+    run.canonical_entity_id,
+    entity.entity_id,
+    entity.canonical_name,
+    entity.status AS entity_status,
+    run.aoi_spatial_id,
+    run.aoi_checksum,
+    scene.scene_id,
+    scene.provider,
+    scene.collection,
+    scene.acquisition_datetime,
+    scene.spatial_extent,
+    scene.cloud_cover_scene_percent,
+    scene.source_asset_id,
+    scene.source_url,
+    observation.observation_id,
+    observation.metric,
+    observation.value,
+    observation.unit,
+    observation.measurement_scope,
+    observation.scene_coverage_fraction,
+    observation.valid_coverage_fraction,
+    observation.scientific_validation_status,
+    observation.definition,
+    observation.denominator
+FROM eo_derived_artifact artifact
+JOIN eo_processing_run run
+  ON run.processing_run_id = artifact.processing_run_id
+JOIN eo_scene scene ON scene.scene_id = run.scene_id
+LEFT JOIN fact_eo_observation observation
+  ON observation.derived_artifact_id = artifact.derived_artifact_id
+ AND observation.processing_run_id = run.processing_run_id
+LEFT JOIN dim_entity entity
+  ON entity.entity_id = regexp_replace(run.canonical_entity_id, '^.*/', '')
+ORDER BY scene.acquisition_datetime DESC, artifact.derived_artifact_id, observation.metric
+"""
+
+
+def _missing_projection_view(exc: ProgrammingError) -> bool:
+    message = str(getattr(exc, "orig", exc)).casefold()
+    return "vw_satellite_products" in message and (
+        "does not exist" in message or "undefinedtable" in message
+    )
+
 
 def _product_rows() -> list[dict[str, Any]]:
     database = engine()
     try:
+        try:
+            with database.connect() as connection:
+                return [
+                    dict(row)
+                    for row in connection.execute(
+                        text("SELECT * FROM vw_satellite_products ORDER BY acquisition_datetime DESC")
+                    ).mappings()
+                ]
+        except ProgrammingError as exc:
+            if not _missing_projection_view(exc):
+                raise
+        # Older private DWH snapshots can contain all source tables while
+        # missing only the additive projection view. Read the same relation
+        # directly so existing satellite products remain usable, and let the
+        # next idempotent bootstrap create the view.
         with database.connect() as connection:
             return [
                 dict(row)
                 for row in connection.execute(
-                    text("SELECT * FROM vw_satellite_products ORDER BY acquisition_datetime DESC")
+                    text(_SATELLITE_PRODUCTS_FALLBACK_SQL)
                 ).mappings()
             ]
     finally:
         database.dispose()
+
+
+def _distinct_product_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    metric_priority = {
+        "water_area_valid_aoi_km2": 0,
+        "surface_water_area": 0,
+        "water_fraction_valid": 1,
+        "ndwi_mean": 2,
+        "valid_coverage_fraction": 3,
+        "scene_coverage_fraction": 4,
+    }
+    selected: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        artifact_id = str(row.get("derived_artifact_id") or "")
+        if not artifact_id:
+            continue
+        current = selected.get(artifact_id)
+        candidate_key = (
+            metric_priority.get(str(row.get("metric") or ""), 99),
+            str(row.get("metric") or ""),
+            str(row.get("observation_id") or ""),
+        )
+        current_key = (
+            metric_priority.get(str(current.get("metric") or ""), 99),
+            str(current.get("metric") or ""),
+            str(current.get("observation_id") or ""),
+        ) if current else None
+        if current is None or candidate_key < current_key:
+            selected[artifact_id] = row
+    return sorted(
+        selected.values(),
+        key=lambda row: (
+            str(row.get("acquisition_datetime") or ""),
+            str(row.get("derived_artifact_id") or ""),
+        ),
+        reverse=True,
+    )
 
 
 def _stable_product_id(artifact_id: str) -> str:
@@ -304,10 +413,20 @@ def _layer_availability(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     )
     result: list[dict[str, Any]] = []
     for layer_id, product_type, default_blocker in definitions:
-        products = [item for item in items if item["product_type"] == product_type and not item["blockers"]]
+        candidates = [item for item in items if item["product_type"] == product_type]
+        validated = [item for item in candidates if not item["blockers"]]
+        preliminary = [
+            item for item in candidates
+            if item["quality"].get("processing") == "USABLE"
+            and set(item["blockers"]) == {"SCIENTIFIC_VALIDATION_INCOMPLETE"}
+        ]
+        products = validated or preliminary
         products.sort(key=lambda item: (item["acquisition_datetime"], item["product_id"]), reverse=True)
         blocker = ""
-        if not products:
+        state = "AVAILABLE" if validated else "PRELIMINARY" if preliminary else "BLOCKED"
+        if state == "PRELIMINARY":
+            blocker = "SCIENTIFIC_VALIDATION_INCOMPLETE"
+        elif not products:
             if product_type == "SATELLITE_ACTIVE_FIRE":
                 _, blocker = _read_active_fire_payload()
             blocker = blocker or default_blocker
@@ -318,10 +437,10 @@ def _layer_availability(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         })
         result.append({
             "layer_id": layer_id,
-            "state": "AVAILABLE" if products else "BLOCKED",
+            "state": state,
             "product_count": len(products),
             "latest_acquisition_datetime": latest["acquisition_datetime"] if latest else None,
-            "blockers": [] if products else [blocker],
+            "blockers": [] if state == "AVAILABLE" else [blocker],
             "quality": latest["quality"] if latest else None,
             "provenance": [
                 {"provider": provider or None, "collection": collection or None}
@@ -345,7 +464,7 @@ def satellite_product_catalog(
         raise ValueError("INVALID_SATELLITE_DATE_RANGE")
     wanted_entity = _entity_id(entity_id)
     items: list[dict[str, Any]] = []
-    for raw in _product_rows():
+    for raw in _distinct_product_rows(_product_rows()):
         if raw.get("quality_status") != "USABLE":
             continue
         product = _product(raw)
@@ -382,7 +501,7 @@ def satellite_product_catalog(
 def satellite_product(product_id: str) -> dict[str, Any]:
     if not product_id.startswith("sat_") or len(product_id) != 28:
         raise ValueError("INVALID_SATELLITE_PRODUCT_ID")
-    for raw in _product_rows():
+    for raw in _distinct_product_rows(_product_rows()):
         candidate = _product(raw)
         if candidate["product_id"] == product_id:
             candidate.pop("_bbox", None)

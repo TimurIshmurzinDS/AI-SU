@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Adjudicated open-water pilot label (blank templates are not valid labels)",
+  "type": "object",
+  "required": ["sample_id", "reference_label", "source_id", "reference_date", "reviewer", "confidence", "interpretation_method"],
+  "properties": {
+    "sample_id": {"type": "string", "minLength": 1},
+    "reference_label": {"enum": ["WATER", "DRY", "ICE", "VEGETATED_WATER", "AMBIGUOUS", "UNAVAILABLE"]},
+    "source_id": {"type": "string", "minLength": 1},
+    "reference_date": {"type": "string", "format": "date"},
+    "reviewer": {"type": "string", "minLength": 1},
+    "confidence": {"enum": ["HIGH", "LOW", "UNRESOLVED"]},
+    "interpretation_method": {"const": "INDEPENDENT_BLIND_INTERPRETATION"},
+    "notes": {"type": "string"}
+  }
+}

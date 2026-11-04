@@ -13,6 +13,8 @@
     "test:e2e:map": "playwright test e2e/map-workbench.spec.ts e2e/map-performance.spec.ts",
     "test:e2e:weather": "playwright test e2e/weather-forecast.spec.ts",
     "test:e2e:satellite": "playwright test e2e/satellite-import-v1.acceptance.spec.ts",
+    "test:surface-area": "node --experimental-strip-types --test src/features/surfaceArea/*.test.mjs",
+    "test:e2e:surface-area": "playwright test e2e/surface-area-analysis.spec.ts",
     "lint": "oxlint",
     "preview": "vite preview"
   },

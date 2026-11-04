@@ -15,12 +15,14 @@ import { useSearchParams } from "react-router-dom";
 import {
   QGIS_WMS_PROXY_URL,
   mapApi,
+  type HydroMapCatalog,
   type HydroMapFeatureCollection,
   type HydroSearchFeatureCollection,
   type MapFeature,
   type MapEvidenceRelation,
   type MapNetworkLink,
   type QgisPublishedLayer,
+  type RiverAtPointResponse,
   type SatelliteComparison,
 } from "../api/map";
 import { canonicalEntityId } from "./eoSelection";
@@ -39,10 +41,15 @@ import {
   WORLD_MAP_BOUNDS,
 } from "../features/map/mapBounds";
 import { ObjectInspector } from "../features/map/ObjectInspector";
-import type { InspectorBundle } from "../features/map/inspector";
+import { stationPresentation } from "../features/map/stationPresentation";
+import {
+  buildReferenceReachInspector,
+  buildReferenceWaterbodyInspector,
+  type InspectorBundle,
+} from "../features/map/inspector";
 import { ForecastTimeline } from "../features/map/ForecastTimeline";
 import { ForecastLegend } from "../features/map/ForecastLegend";
-import { ForecastRasterLayer } from "../features/map/ForecastRasterLayer";
+import { ForecastRasterLayer, type ForecastRasterStatus } from "../features/map/ForecastRasterLayer";
 import { WindParticleLayer, type WindVector } from "../features/map/WindParticleLayer";
 import { WeatherToolbox } from "../features/map/WeatherToolbox";
 import type { WeatherThemeId } from "../features/weather/themes";
@@ -52,12 +59,14 @@ import {
   buildOperationalLayerGroups,
   type OperationalLayerId,
 } from "../features/map/operationalLayers";
-import { basinVisual } from "../features/map/basinVisuals";
+import { BASIN_IDS, basinVisual } from "../features/map/basinVisuals";
+import { basinFilterQuery, toggleBasin } from "../features/map/basinSelection";
 import {
   semanticFeatureSymbol,
   semanticSymbolHtml,
 } from "../features/map/semanticSymbols";
 import { buildWaterAgentContext } from "../features/map/agentContext";
+import { findReferenceRiverAtPoint, findReferenceWaterbodyAtPoint } from "../features/map/hydroHitTesting";
 import {
   createMapWorkbenchState,
   effectiveSelectionTime,
@@ -69,6 +78,11 @@ import {
   selectRenderableFeatures,
   type ViewportBounds,
 } from "../features/map/renderBudget";
+import { hydroObjectBrowserMetrics } from "../features/map/hydroObjectBrowser";
+import {
+  applicationCatalogueResults,
+  featureMatchesBasins,
+} from "../features/map/objectCatalogue";
 
 import "./Map.css";
 
@@ -79,6 +93,7 @@ type BasemapModeV25 =
 
 type OperationalMapPresetId = "water" | "hpp" | "monitoring" | "satellite" | "forecast";
 type MapPresetId = OperationalMapPresetId | "custom";
+type CatalogueKind = "all" | "hpp" | "station" | "river" | "waterbody";
 
 const BASEMAP_PANE = "energy-basemap";
 const COUNTRY_MASK_PANE = "energy-country-mask";
@@ -163,6 +178,7 @@ const CATEGORY_META: Record<
 const MAP_COPY = {
   ru: {
     title: "Карта энергетических и гидрологических объектов", description: "ГЭС, гидропосты, водохранилища, реки, озёра и другие объекты с подтверждёнными координатами из DWH или GraphDB.", objects: "Объекты", gauges: "Гидропосты", evidenceRelations: "Подтверждённые связи", graphWarning: "Карта DWH доступна, но слой GraphDB вернул предупреждение:", objectType: "Тип объекта", allTypes: "Все типы", search: "Найти ГЭС, гидропост, реку, регион или ID объекта…", aoiAvailable: "доступна проверка AOI", noIri: "нет канонического IRI",
+    hydrography: "Гидрография", hydrographyDetail: "реки, озёра и водохранилища", hppDetail: "национальный каталог", gaugeDetail: "национальная сеть Казгидромета", basins: "Бассейны", basinsDetail: "водохозяйственные",
     interactive: "Интерактивные объекты", selectedCount: "Выбрано {{selected}} из {{total}}", all: "Все", clearAll: "Снять все", semanticNote: "Семантические слои подтверждены данными. Привязка определяет только точность отрисовки и не устанавливает идентичность. Линии не являются физической инфраструктурой.", hiddenRelations: "Не отображено: {{count}} · показать причины", basinBorder: "Граница Иле–Балхашского бассейна", referenceHydro: "Полная референсная гидрография", showBasin: "Показать бассейн целиком",
     viewControls: "Управление видом карты", allObjects: "Все объекты", allObjectsTitle: "Показать все видимые объекты", basin: "Бассейн", basinTitle: "Показать Иле–Балхашский бассейн", exitFullscreen: "Выйти из полноэкранного режима", enterFullscreen: "Развернуть карту на весь экран", collapse: "Свернуть", fullscreen: "Во весь экран", basemap: "Картографическая основа", street: "Схема", satellite: "Спутник", hybrid: "Гибрид", imageryLabels: "Снимки + подписи",
     qgisChecking: "Проверка сервера…", qgisAvailable: "QGIS Server доступен", qgisUnavailable: "QGIS Server недоступен", selectGisLayer: "Выберите хотя бы один опубликованный GIS-слой", toggleOverlay: "Включить или выключить слой QGIS WMS", layers: "слоёв", qgisLayers: "Слои QGIS", configure: "настроить", noPublishedLayers: "Опубликованные слои не найдены.",
@@ -174,6 +190,7 @@ const MAP_COPY = {
   },
   kk: {
     title: "Энергетикалық және гидрологиялық нысандар картасы", description: "DWH немесе GraphDB жүйесінде расталған координаттары бар СЭС, гидробекеттер, су қоймалары, өзендер, көлдер және басқа нысандар.", objects: "Нысандар", gauges: "Гидробекеттер", evidenceRelations: "Расталған байланыстар", graphWarning: "DWH картасы қолжетімді, бірақ GraphDB қабаты ескерту қайтарды:", objectType: "Нысан түрі", allTypes: "Барлық түрлер", search: "СЭС, гидробекет, өзен, өңір немесе нысан ID іздеу…", aoiAvailable: "AOI тексеруге болады", noIri: "канондық IRI жоқ",
+    hydrography: "Гидрография", hydrographyDetail: "өзендер, көлдер және су қоймалары", hppDetail: "ұлттық каталог", gaugeDetail: "Қазгидрометтің ұлттық желісі", basins: "Алаптар", basinsDetail: "су шаруашылығы",
     interactive: "Интерактивті нысандар", selectedCount: "{{total}} нысанның {{selected}}-і таңдалды", all: "Барлығы", clearAll: "Барлығын алып тастау", semanticNote: "Семантикалық қабаттар деректермен расталған. Байлау тек сызу дәлдігін анықтайды және сәйкестікті белгілемейді. Сызықтар физикалық инфрақұрылым емес.", hiddenRelations: "Көрсетілмеді: {{count}} · себептерін ашу", basinBorder: "Іле–Балқаш алабының шекарасы", referenceHydro: "Толық анықтамалық гидрография", showBasin: "Алапты толық көрсету",
     viewControls: "Карта көрінісін басқару", allObjects: "Барлық нысандар", allObjectsTitle: "Көрінетін барлық нысанды көрсету", basin: "Алап", basinTitle: "Іле–Балқаш алабын көрсету", exitFullscreen: "Толық экраннан шығу", enterFullscreen: "Картаны толық экранға ашу", collapse: "Жию", fullscreen: "Толық экран", basemap: "Картографиялық негіз", street: "Сұлба", satellite: "Спутник", hybrid: "Аралас", imageryLabels: "Суреттер + жазулар",
     qgisChecking: "Сервер тексерілуде…", qgisAvailable: "QGIS Server қолжетімді", qgisUnavailable: "QGIS Server қолжетімсіз", selectGisLayer: "Кемінде бір жарияланған GIS қабатын таңдаңыз", toggleOverlay: "QGIS WMS қабатын қосу немесе өшіру", layers: "қабат", qgisLayers: "QGIS қабаттары", configure: "баптау", noPublishedLayers: "Жарияланған қабаттар табылмады.",
@@ -185,6 +202,7 @@ const MAP_COPY = {
   },
   en: {
     title: "Energy and Hydrology Map", description: "Hydropower plants, gauges, reservoirs, rivers, lakes, and other objects with validated coordinates in DWH or GraphDB.", objects: "Objects", gauges: "Gauges", evidenceRelations: "Validated relations", graphWarning: "The DWH map is available, but the GraphDB layer returned a warning:", objectType: "Object type", allTypes: "All types", search: "Find a plant, gauge, river, region, or object ID…", aoiAvailable: "AOI check available", noIri: "no canonical IRI",
+    hydrography: "Hydrography", hydrographyDetail: "rivers, lakes, and reservoirs", hppDetail: "national catalogue", gaugeDetail: "Kazhydromet national network", basins: "Basins", basinsDetail: "water-management",
     interactive: "Interactive objects", selectedCount: "{{selected}} of {{total}} selected", all: "All", clearAll: "Clear all", semanticNote: "Semantic overlays are evidence-backed. Snapping controls rendering precision only and does not establish identity. Lines do not represent physical infrastructure.", hiddenRelations: "Not shown: {{count}} · show reasons", basinBorder: "Ile–Balkhash basin boundary", referenceHydro: "Complete reference hydrography", showBasin: "Show entire basin",
     viewControls: "Map view controls", allObjects: "All objects", allObjectsTitle: "Show all visible objects", basin: "Basin", basinTitle: "Show the Ile–Balkhash basin", exitFullscreen: "Exit fullscreen", enterFullscreen: "Open map fullscreen", collapse: "Collapse", fullscreen: "Fullscreen", basemap: "Basemap", street: "Street", satellite: "Satellite", hybrid: "Hybrid", imageryLabels: "Imagery + labels",
     qgisChecking: "Checking server…", qgisAvailable: "QGIS Server is available", qgisUnavailable: "QGIS Server is unavailable", selectGisLayer: "Select at least one published GIS layer", toggleOverlay: "Enable or disable the QGIS WMS overlay", layers: "layers", qgisLayers: "QGIS layers", configure: "configure", noPublishedLayers: "No published layers found.",
@@ -197,6 +215,65 @@ const MAP_COPY = {
 } as const;
 
 type MapCopy = (typeof MAP_COPY)[keyof typeof MAP_COPY];
+
+const PROPERTY_LABELS = {
+  ru: {
+    name: "Название", station_type: "Тип поста", basin_id: "Бассейн",
+    observation_date: "Дата публикации показателей",
+    observation_date_semantics: "Статус даты",
+    dangerous_level_cm: "Опасный уровень", adverse_level_cm: "Неблагоприятный уровень",
+    water_level_cm: "Уровень воды", discharge_m3_s: "Расход воды",
+    water_temperature_c: "Температура воды", water_state_code: "Код состояния воды",
+    has_current_measurement: "Показатели опубликованы", source_name: "Источник",
+    source_url: "Исходная публикация",
+  },
+  kk: {
+    name: "Атауы", station_type: "Бекет түрі", basin_id: "Алап",
+    observation_date: "Көрсеткіштер жарияланған күн",
+    observation_date_semantics: "Күн мәртебесі",
+    dangerous_level_cm: "Қауіпті деңгей", adverse_level_cm: "Қолайсыз деңгей",
+    water_level_cm: "Су деңгейі", discharge_m3_s: "Су шығыны",
+    water_temperature_c: "Су температурасы", water_state_code: "Су күйінің коды",
+    has_current_measurement: "Көрсеткіштер жарияланды", source_name: "Дереккөз",
+    source_url: "Бастапқы жарияланым",
+  },
+  en: {
+    name: "Name", station_type: "Gauge type", basin_id: "Basin",
+    observation_date: "Indicator publication date", observation_date_semantics: "Date status",
+    dangerous_level_cm: "Danger level", adverse_level_cm: "Adverse level",
+    water_level_cm: "Water level", discharge_m3_s: "Discharge",
+    water_temperature_c: "Water temperature", water_state_code: "Water-state code",
+    has_current_measurement: "Indicators published", source_name: "Source",
+    source_url: "Source publication",
+  },
+} as const;
+
+function propertyLabel(language: keyof typeof PROPERTY_LABELS, key: string, fallback: string) {
+  return PROPERTY_LABELS[language][key as keyof typeof PROPERTY_LABELS.ru] ?? fallback;
+}
+
+function propertyValue(language: keyof typeof PROPERTY_LABELS, key: string, value: unknown) {
+  if (key === "basin_id" && typeof value === "string") return basinVisual(value, true, language).label;
+  if (key === "observation_date_semantics" && value === "PUBLICATION_RETRIEVAL_DATE") {
+    return language === "kk" ? "Ресми жарияланымды алу күні"
+      : language === "en" ? "Official publication retrieval date"
+        : "Дата получения официальной публикации";
+  }
+  if (key === "station_type" && value === "hydrological_station") {
+    return language === "kk" ? "Гидрологиялық бекет"
+      : language === "en" ? "Hydrological gauge" : "Гидрологический пост";
+  }
+  if (key === "has_current_measurement") {
+    return value
+      ? (language === "kk" ? "Иә" : language === "en" ? "Yes" : "Да")
+      : (language === "kk" ? "Жоқ" : language === "en" ? "No" : "Нет");
+  }
+  const rendered = fmt(value);
+  if (["water_level_cm", "dangerous_level_cm", "adverse_level_cm"].includes(key) && rendered !== "—") return `${rendered} см`;
+  if (key === "discharge_m3_s" && rendered !== "—") return `${rendered} м³/с`;
+  if (key === "water_temperature_c" && rendered !== "—") return `${rendered} °C`;
+  return rendered;
+}
 
 function categoryLabel(category: string, copy: MapCopy) {
   return copy.categories[category as keyof typeof copy.categories] ?? copy.categories.other;
@@ -302,6 +379,7 @@ export default function MapPage() {
   const physicalLayerRef = useRef<L.GeoJSON | null>(null);
   const basinBoundsRef = useRef<L.LatLngBounds | null>(null);
   const windLayerRef = useRef<WindParticleLayer | null>(null);
+  const riverResolutionSequence = useRef(0);
   const [forecastState, forecastDispatch] = useReducer(
     mapWorkbenchReducer,
     undefined,
@@ -329,15 +407,10 @@ export default function MapPage() {
   const [riverInspectorLoading, setRiverInspectorLoading] = useState(false);
   const [riverInspectorError, setRiverInspectorError] = useState("");
   const [riverInspectorBlockers, setRiverInspectorBlockers] = useState<string[]>([]);
-  const [riverMapSelection, setRiverMapSelection] = useState<{
-    reference_feature_id?: string | null;
-    source_feature_id?: string;
-    canonical_entity_id?: string | null;
-    feature_name?: string | null;
-    basin_ids?: string[];
-    distance_m?: number | null;
-    hydrology?: Record<string, unknown>;
-  } | null>(null);
+  const [selectedEntityBundle, setSelectedEntityBundle] = useState<InspectorBundle | null>(null);
+  const [selectedEntityLoading, setSelectedEntityLoading] = useState(false);
+  const [selectedEntityError, setSelectedEntityError] = useState("");
+  const [riverMapSelection, setRiverMapSelection] = useState<RiverAtPointResponse | null>(null);
 
   const [query, setQuery] = useState("");
   const [objectTypeFilter, setObjectTypeFilter] = useState("");
@@ -371,8 +444,11 @@ export default function MapPage() {
 
   const [nationalBasins, setNationalBasins] = useState<GeoJSON.FeatureCollection | null>(null);
   const [regionBoundaries, setRegionBoundaries] = useState<GeoJSON.FeatureCollection | null>(null);
-  const [selectedBasinId, setSelectedBasinId] = useState<string | null>(null);
+  const [selectedBasinIds, setSelectedBasinIds] = useState<Set<string>>(
+    () => new Set(BASIN_IDS),
+  );
   const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null);
+  const [selectionMode, setSelectionMode] = useState<"objects" | "territories">("objects");
   const [basinBorderEnabled, setBasinBorderEnabled] = useState(true);
   const [basinLabelsEnabled, setBasinLabelsEnabled] = useState(true);
   const [regionBoundariesEnabled, setRegionBoundariesEnabled] = useState(true);
@@ -380,12 +456,16 @@ export default function MapPage() {
   const [basinReloadKey, setBasinReloadKey] = useState(0);
   const [regionReloadKey, setRegionReloadKey] = useState(0);
   const [referenceHydrography, setReferenceHydrography] = useState<HydroMapFeatureCollection | null>(null);
+  const [hydroCatalog, setHydroCatalog] = useState<HydroMapCatalog | null>(null);
+  const [hydroCatalogLoading, setHydroCatalogLoading] = useState(true);
+  const [hydroCatalogError, setHydroCatalogError] = useState(false);
   const [referenceHydroReloadKey, setReferenceHydroReloadKey] = useState(0);
   const [hydroSearchResult, setHydroSearchResult] = useState<HydroSearchFeatureCollection | null>(null);
   const [referenceRiverEnabled, setReferenceRiverEnabled] = useState(true);
   const [referenceWaterbodyEnabled, setReferenceWaterbodyEnabled] = useState(true);
   const referenceHydroEnabled = referenceRiverEnabled || referenceWaterbodyEnabled;
   const [hydroObjectQuery, setHydroObjectQuery] = useState("");
+  const [catalogueKind, setCatalogueKind] = useState<CatalogueKind>("all");
   const [selectedReferenceId, setSelectedReferenceId] = useState<string | null>(null);
   const [mapFullscreen, setMapFullscreen] = useState(false);
   const [mobileLayersOpen, setMobileLayersOpen] = useState(false);
@@ -398,6 +478,9 @@ export default function MapPage() {
     return searchParams.get("satellite_product") || searchParams.get("eo_artifact") ? "custom" : "water";
   });
   const [forecastLayerEnabled, setForecastLayerEnabled] = useState(initialForecastWorkspace);
+  const [forecastRasterStatus, setForecastRasterStatus] = useState<ForecastRasterStatus>("idle");
+  const [forecastWindStatus, setForecastWindStatus] = useState<ForecastRasterStatus>("idle");
+  const [windFieldEnabled, setWindFieldEnabled] = useState(true);
   const [activeWeatherTheme, setActiveWeatherTheme] = useState<WeatherThemeId>("weather");
   const [activeObservationLayer, setActiveObservationLayer] = useState<string | null>(null);
   const [weatherObservationError, setWeatherObservationError] = useState("");
@@ -424,6 +507,10 @@ export default function MapPage() {
       searchParams.get("satellite_product") ?? searchParams.get("eo_artifact"),
     ),
   );
+  const selectedBasinQuery = basinFilterQuery(selectedBasinIds, BASIN_IDS);
+  const focusedBasinId = selectedBasinIds.size === 1
+    ? [...selectedBasinIds][0]
+    : null;
   const activatableSatelliteProducts = useMemo(
     () => satelliteCatalogue
       ? activatableSatelliteLayers(satelliteCatalogue).map((layer) => layer.product)
@@ -602,6 +689,21 @@ export default function MapPage() {
 
   useEffect(() => {
     let active = true;
+    setHydroCatalogLoading(true);
+    setHydroCatalogError(false);
+    mapApi.hydroCatalog()
+      .then((response) => {
+        if (active) setHydroCatalog(response.data);
+      })
+      .catch(() => {
+        if (active) setHydroCatalogError(true);
+      })
+      .finally(() => { if (active) setHydroCatalogLoading(false); });
+    return () => { active = false; };
+  }, [referenceHydroReloadKey]);
+
+  useEffect(() => {
+    let active = true;
     mapApi.basinBoundaries()
       .then((collection) => {
         if (!active) return;
@@ -625,43 +727,45 @@ export default function MapPage() {
   }, [regionReloadKey]);
 
   useEffect(() => {
-    if (!referenceHydroEnabled) return;
+    if (!referenceHydroEnabled || selectedBasinQuery === null) {
+      setReferenceHydrography(null);
+      return;
+    }
     const controller = new AbortController();
     let active = true;
-    const timer = window.setTimeout(() => {
-      mapApi.hydroFeatures({
-        bbox: viewportBounds,
-        zoom: mapZoom,
-        categories: [
-          ...(referenceRiverEnabled ? ["river_reach"] : []),
-          ...(referenceWaterbodyEnabled ? ["lake_polygon", "reservoir_polygon"] : []),
-        ],
-        basinId: selectedBasinId ?? undefined,
-        limit: 5_000,
-      }, controller.signal)
-        .then((response) => {
-          if (active) setReferenceHydrography(response.data);
-        })
-        .catch(() => {
-          if (!active || controller.signal.aborted) return;
-          setReferenceHydrography(null);
-        });
-    }, 160);
+    mapApi.hydroFeatures({
+      bbox: viewportBounds,
+      zoom: mapZoom,
+      categories: [
+        ...(referenceRiverEnabled ? ["river_reach"] : []),
+        ...(referenceWaterbodyEnabled ? ["lake_polygon", "reservoir_polygon"] : []),
+      ],
+      basinId: selectedBasinQuery,
+      limit: 5_000,
+    }, controller.signal)
+      .then((response) => {
+        if (active) setReferenceHydrography(response.data);
+      })
+      .catch(() => {
+        // Keep the previous frame while a new viewport request fails. Removing
+        // it produces a visible flash and makes wheel zoom feel asynchronous.
+      });
     return () => {
       active = false;
       controller.abort();
-      window.clearTimeout(timer);
     };
   }, [copy.mapLoadError, mapZoom, referenceHydroEnabled, referenceHydroReloadKey,
-    referenceRiverEnabled, referenceWaterbodyEnabled, selectedBasinId, viewportBounds]);
+    referenceRiverEnabled, referenceWaterbodyEnabled, selectedBasinQuery, viewportBounds]);
 
   useEffect(() => {
     const controller = new AbortController();
     const categories = [
-      ...(referenceRiverEnabled ? ["river_reach"] : []),
-      ...(referenceWaterbodyEnabled ? ["lake_polygon", "reservoir_polygon"] : []),
+      ...(referenceRiverEnabled && (catalogueKind === "all" || catalogueKind === "river")
+        ? ["river_reach"] : []),
+      ...(referenceWaterbodyEnabled && (catalogueKind === "all" || catalogueKind === "waterbody")
+        ? ["lake_polygon", "reservoir_polygon"] : []),
     ];
-    if (!categories.length) {
+    if (!categories.length || selectedBasinQuery === null) {
       setHydroSearchResult(null);
       return () => controller.abort();
     }
@@ -669,7 +773,7 @@ export default function MapPage() {
       mapApi.hydroSearch({
         q: hydroObjectQuery.trim(),
         categories,
-        basinId: selectedBasinId ?? undefined,
+        basinId: selectedBasinQuery,
         limit: 80,
       }, controller.signal)
         .then((response) => setHydroSearchResult(response.data))
@@ -682,7 +786,7 @@ export default function MapPage() {
       window.clearTimeout(timer);
     };
   }, [hydroObjectQuery, referenceHydroReloadKey, referenceRiverEnabled,
-    referenceWaterbodyEnabled, selectedBasinId]);
+    referenceWaterbodyEnabled, selectedBasinQuery, catalogueKind]);
 
   const selected = useMemo(
     () => features.find((feature) => feature.id === selectedId) ?? null,
@@ -709,7 +813,36 @@ export default function MapPage() {
       ? `https://aiforenergy.kz/id/entity/${selectedCanonicalId}`
       : null);
 
-  const resolveRiverAtPoint = useCallback(async (lat: number, lon: number) => {
+  useEffect(() => {
+    let active = true;
+    setSelectedEntityBundle(null);
+    setSelectedEntityError("");
+    if (!selected || !selectedCanonicalId) {
+      setSelectedEntityLoading(false);
+      return () => { active = false; };
+    }
+    setSelectedEntityLoading(true);
+    Promise.all([
+      mapApi.hydroEntityProfile<Record<string, unknown>>(selectedCanonicalId),
+      mapApi.hydroEntityNetwork<Record<string, unknown>>(selectedCanonicalId),
+      mapApi.hydroEntityObservations<Record<string, unknown>>(selectedCanonicalId),
+    ]).then(([profile, network, observations]) => {
+      if (!active) return;
+      setSelectedEntityBundle({
+        profile: profile.data,
+        network: network.data,
+        observations: observations.data,
+      });
+    }).catch((cause) => {
+      if (active) setSelectedEntityError(cause instanceof Error ? cause.message : String(cause));
+    }).finally(() => {
+      if (active) setSelectedEntityLoading(false);
+    });
+    return () => { active = false; };
+  }, [selected, selectedCanonicalId]);
+
+  const resolveRiverAtPoint = useCallback(async (lat: number, lon: number, referenceFeatureId?: string) => {
+    const sequence = ++riverResolutionSequence.current;
     setRiverInspectorLoading(true);
     setRiverInspectorError("");
     setRiverInspectorBlockers([]);
@@ -719,45 +852,16 @@ export default function MapPage() {
     setSelectedRegionId(null);
     setRiverMapSelection(null);
     try {
-      const resolved = (await mapApi.riverAtPoint(lat, lon)).data;
+      const resolved = (await mapApi.riverAtPoint(lat, lon, referenceFeatureId ? 50_000 : 1_500, referenceFeatureId)).data;
+      if (sequence !== riverResolutionSequence.current) return;
+      if (!resolved.reference_feature_id) {
+        setRiverInspectorError("В выбранной точке водоток не найден.");
+        return;
+      }
       setRiverMapSelection(resolved);
       const entityId = resolved.canonical_entity_id;
       if (!entityId) {
-        const referenceId = resolved.reference_feature_id ?? resolved.source_feature_id ?? "source-river-reach";
-        const downstreamId = resolved.hydrology?.downstream_source_feature_id;
-        setRiverInspector({
-          profile: {
-            entity_id: referenceId,
-            status: "PARTIAL",
-            blockers: resolved.blockers,
-            profile: {
-              canonical_name: resolved.feature_name ?? `HydroRIVERS ${resolved.source_feature_id ?? ""}`.trim(),
-              entity_type: "river_reach",
-              source_feature_id: resolved.source_feature_id,
-              basin_ids: resolved.basin_ids ?? [],
-              distance_to_click_m: resolved.distance_m,
-              ...(resolved.hydrology ?? {}),
-            },
-          },
-          observations: {
-            entity_id: referenceId,
-            status: "PARTIAL",
-            blockers: ["NO_CANONICAL_GAUGE_LINK_FOR_SOURCE_REACH"],
-            observations: [],
-          },
-          network: {
-            entity_id: referenceId,
-            status: downstreamId ? "PARTIAL" : "NOT_FOUND",
-            blockers: downstreamId ? [] : ["NO_DOWNSTREAM_SOURCE_REACH"],
-            relations: downstreamId ? [{
-              relation_type: "FLOWS_INTO",
-              source_feature_id: resolved.source_feature_id,
-              target_source_feature_id: downstreamId,
-              evidence_type: "DIRECT",
-              evidence_method: "HYDRORIVERS_NEXT_DOWN",
-            }] : [],
-          },
-        });
+        setRiverInspector(buildReferenceReachInspector(resolved));
         setRiverInspectorBlockers([]);
         return;
       }
@@ -766,16 +870,37 @@ export default function MapPage() {
         mapApi.hydroEntityNetwork<Record<string, unknown>>(entityId),
         mapApi.hydroEntityObservations<Record<string, unknown>>(entityId),
       ]);
+      if (sequence !== riverResolutionSequence.current) return;
       setRiverInspector({
         profile: profile.data,
         network: network.data,
         observations: observations.data,
       });
     } catch (cause) {
-      setRiverInspectorError(cause instanceof Error ? cause.message : String(cause));
+      if (sequence === riverResolutionSequence.current) setRiverInspectorError(cause instanceof Error ? cause.message : String(cause));
     } finally {
-      setRiverInspectorLoading(false);
+      if (sequence === riverResolutionSequence.current) setRiverInspectorLoading(false);
     }
+  }, []);
+
+  const selectReferenceWaterbody = useCallback((
+    properties: HydroMapFeatureCollection["features"][number]["properties"],
+  ) => {
+    if (properties.feature_type !== "lake_polygon"
+      && properties.feature_type !== "reservoir_polygon") return;
+    riverResolutionSequence.current += 1;
+    setSelectedReferenceId(String(properties.reference_feature_id));
+    setSelectedId(null);
+    setSelectedRelationId(null);
+    setSelectedRegionId(null);
+    setRiverMapSelection(null);
+    setRiverInspectorLoading(false);
+    setRiverInspectorError("");
+    setRiverInspectorBlockers([]);
+    setRiverInspector(buildReferenceWaterbodyInspector({
+      ...properties,
+      feature_type: properties.feature_type,
+    }));
   }, []);
 
   useEffect(() => {
@@ -785,7 +910,17 @@ export default function MapPage() {
     setSatelliteCatalogue(null);
     setSatelliteComparison(null);
     const entityId = selectedCanonicalId ?? undefined;
-    mapApi.satelliteProducts(entityId).then((catalogue) => {
+    const loadCatalogue = async () => {
+      try {
+        const scoped = await mapApi.satelliteProducts(entityId);
+        if (Array.isArray(scoped?.items) && (scoped.items.length > 0 || !entityId)) return scoped;
+      } catch {
+        // A selected object must not make the national satellite catalogue
+        // disappear. Retry the independently published operational catalogue.
+      }
+      return mapApi.satelliteProducts();
+    };
+    loadCatalogue().then((catalogue) => {
       if (!active) return;
       if (!Array.isArray(catalogue?.items)) {
         throw new Error("INVALID_SATELLITE_PRODUCT_CATALOGUE");
@@ -876,9 +1011,17 @@ export default function MapPage() {
     return () => { active = false; physicalLayerRef.current?.remove(); physicalLayerRef.current = null; };
   }, [selected, selectedEntityIri]);
 
+  const basinScopedFeatures = useMemo(
+    () => features.filter((feature) => featureMatchesBasins(
+      feature,
+      selectedBasinIds,
+      BASIN_IDS.length,
+    )),
+    [features, selectedBasinIds],
+  );
   const visibleFeatures = useMemo(
-    () => features.filter((feature) => activeCategories.has(feature.category)),
-    [features, activeCategories]
+    () => basinScopedFeatures.filter((feature) => activeCategories.has(feature.category)),
+    [basinScopedFeatures, activeCategories]
   );
   const renderableFeatures = useMemo(
     () => selectRenderableFeatures(visibleFeatures, activeCategories, viewportBounds, {
@@ -899,11 +1042,11 @@ export default function MapPage() {
     const q = query.trim().toLowerCase();
     if (!q) return [];
 
-    return features
+    return basinScopedFeatures
       .filter((feature) => (!objectTypeFilter || feature.type.toLowerCase() === objectTypeFilter.toLowerCase())
         && searchText(feature).includes(q))
       .slice(0, 20);
-  }, [query, features, objectTypeFilter]);
+  }, [query, basinScopedFeatures, objectTypeFilter]);
 
   const selectedQgisLayerNames = useMemo(
     () => qgisLayers
@@ -958,6 +1101,9 @@ export default function MapPage() {
     const map = L.map(mapContainerRef.current, {
       zoomControl: false,
       preferCanvas: true,
+      zoomAnimation: false,
+      fadeAnimation: false,
+      markerZoomAnimation: false,
       minZoom: 2,
       maxBounds: L.latLngBounds(WORLD_MAP_BOUNDS),
       maxBoundsViscosity: .82,
@@ -1014,15 +1160,17 @@ export default function MapPage() {
 
     const publishViewport = () => {
       const bounds = map.getBounds();
-      setViewportBounds([
+      const nextBounds: ViewportBounds = [
         bounds.getWest(),
         bounds.getSouth(),
         bounds.getEast(),
         bounds.getNorth(),
-      ]);
-      setMapZoom(map.getZoom());
+      ];
+      setViewportBounds((current) => current.every((value, index) =>
+        Math.abs(value - nextBounds[index]) < 0.00001) ? current : nextBounds);
+      setMapZoom((current) => current === map.getZoom() ? current : map.getZoom());
     };
-    map.on("moveend zoomend", publishViewport);
+    map.on("moveend", publishViewport);
     publishViewport();
 
     const layer = L.layerGroup().addTo(map);
@@ -1076,7 +1224,7 @@ export default function MapPage() {
 
     return () => {
       active = false;
-      map.off("moveend zoomend", publishViewport);
+      map.off("moveend", publishViewport);
       countryMaskLayer?.remove();
       countryMaskRenderer.remove();
       map.remove();
@@ -1175,15 +1323,22 @@ export default function MapPage() {
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !nationalBasins || !basinBorderEnabled) return;
+    if (!map || !nationalBasins || !basinBorderEnabled || selectedBasinIds.size === 0) return;
+    const visibleBasins: GeoJSON.FeatureCollection = {
+      ...nationalBasins,
+      features: nationalBasins.features.filter((feature) => {
+        const id = String(feature.properties?.basin_id ?? feature.id ?? "");
+        return selectedBasinIds.has(id);
+      }),
+    };
     const renderer = L.svg({ padding: 0.25, pane: BASIN_BORDER_PANE }).addTo(map);
-    const layer = L.geoJSON(nationalBasins, {
+    const layer = L.geoJSON(visibleBasins, {
       pane: BASIN_BORDER_PANE,
-      interactive: true,
+      interactive: selectionMode === "territories",
       bubblingMouseEvents: false,
       style: (feature) => {
         const id = String(feature?.properties?.basin_id ?? "");
-        const visual = basinVisual(id, id === selectedBasinId);
+        const visual = basinVisual(id, selectedBasinIds.size < BASIN_IDS.length, language);
         return {
           renderer,
           className: `ai-su-basin-boundary basin-${id.toLowerCase().replaceAll("_", "-")}`,
@@ -1191,19 +1346,20 @@ export default function MapPage() {
           weight: visual.weight,
           opacity: visual.opacity,
           fillColor: visual.fillColor,
-          fillOpacity: visual.fillOpacity,
+          fillOpacity: forecastLayerEnabled ? 0 : visual.fillOpacity,
         };
       },
       onEachFeature: (feature, featureLayer) => {
         const properties = feature.properties ?? {};
         const id = String(properties.basin_id ?? "");
-        const visual = basinVisual(id, id === selectedBasinId);
+        const visual = basinVisual(id, selectedBasinIds.size < BASIN_IDS.length, language);
         const bounds = (featureLayer as L.Polygon).getBounds();
         featureLayer.bindTooltip(visual.label, { sticky: true, pane: APP_TOOLTIPS_PANE });
         featureLayer.on("click", (event) => {
+          if (selectionMode !== "territories") return;
           L.DomEvent.stopPropagation(event);
           setSelectedRegionId(null);
-          setSelectedBasinId(id);
+          setSelectedBasinIds(new Set([id]));
           if (bounds.isValid()) map.fitBounds(bounds.pad(.08), { maxZoom: 8 });
         });
       },
@@ -1214,7 +1370,7 @@ export default function MapPage() {
       layer.remove();
       renderer.remove();
     };
-  }, [basinBorderEnabled, nationalBasins, selectedBasinId]);
+  }, [basinBorderEnabled, forecastLayerEnabled, language, nationalBasins, selectedBasinIds, selectionMode]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1222,16 +1378,17 @@ export default function MapPage() {
     const labels = L.layerGroup().addTo(map);
     for (const feature of nationalBasins.features) {
       const id = String(feature.properties?.basin_id ?? feature.id ?? "");
+      if (!selectedBasinIds.has(id)) continue;
       const center = projectedBasinCenter(map, feature);
       if (!id || !center) continue;
-      const visual = basinVisual(id, id === selectedBasinId);
+      const visual = basinVisual(id, selectedBasinIds.size < BASIN_IDS.length, language);
       L.marker(center, {
         pane: BASIN_LABEL_PANE,
         interactive: false,
         keyboard: false,
         icon: L.divIcon({
           className: "ai-su-basin-label-wrap",
-          html: `<span class="ai-su-basin-label${id === selectedBasinId ? " is-selected" : ""}" data-basin-id="${id}" style="--basin-color:${visual.color}">${visual.shortLabel}</span>`,
+          html: `<span class="ai-su-basin-label${selectedBasinIds.size < BASIN_IDS.length ? " is-selected" : ""}" data-basin-id="${id}" style="--basin-color:${visual.color}">${visual.shortLabel}</span>`,
           iconSize: [150, 32],
           iconAnchor: [75, 16],
         }),
@@ -1241,7 +1398,7 @@ export default function MapPage() {
     return () => {
       labels.remove();
     };
-  }, [basinLabelsEnabled, mapZoom, nationalBasins, selectedBasinId]);
+  }, [basinLabelsEnabled, language, mapZoom, nationalBasins, selectedBasinIds]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1249,7 +1406,7 @@ export default function MapPage() {
     const renderer = L.svg({ padding: 0.25, pane: REGION_BORDER_PANE }).addTo(map);
     const layer = L.geoJSON(regionBoundaries, {
       pane: REGION_BORDER_PANE,
-      interactive: true,
+      interactive: selectionMode === "territories",
       bubblingMouseEvents: false,
       style: (feature) => {
         const id = String(feature?.id ?? feature?.properties?.region_id ?? "");
@@ -1273,6 +1430,7 @@ export default function MapPage() {
         const bounds = (featureLayer as L.Polygon).getBounds();
         featureLayer.bindTooltip(name, { sticky: true, pane: APP_TOOLTIPS_PANE });
         featureLayer.on("click", (event) => {
+          if (selectionMode !== "territories") return;
           L.DomEvent.stopPropagation(event);
           setSelectedRegionId(id);
           setSelectedId(null);
@@ -1289,7 +1447,7 @@ export default function MapPage() {
       layer.remove();
       renderer.remove();
     };
-  }, [regionBoundaries, regionBoundariesEnabled, selectedRegionId]);
+  }, [regionBoundaries, regionBoundariesEnabled, selectedRegionId, selectionMode]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1321,26 +1479,72 @@ export default function MapPage() {
         };
       },
       onEachFeature: (feature, featureLayer) => {
-        if (feature?.properties?.feature_type !== "river_reach") return;
         featureLayer.on("click", (event: L.LeafletMouseEvent) => {
           L.DomEvent.stopPropagation(event);
-          void resolveRiverAtPoint(event.latlng.lat, event.latlng.lng);
+          if (feature?.properties?.feature_type === "river_reach") {
+            void resolveRiverAtPoint(event.latlng.lat, event.latlng.lng, String(feature.properties.reference_feature_id));
+          } else if (feature?.properties?.feature_type === "lake_polygon"
+            || feature?.properties?.feature_type === "reservoir_polygon") {
+            selectReferenceWaterbody(feature.properties);
+          }
         });
       },
     }).addTo(map);
     return () => { layer.remove(); renderer.remove(); };
   }, [referenceHydroEnabled, referenceHydrography, referenceRiverEnabled,
-    referenceWaterbodyEnabled, resolveRiverAtPoint]);
+    referenceWaterbodyEnabled, resolveRiverAtPoint, selectReferenceWaterbody]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     const handle = (event: L.LeafletMouseEvent) => {
-      void resolveRiverAtPoint(event.latlng.lat, event.latlng.lng);
+      if (selectionMode !== "objects") return;
+      const waterbody = findReferenceWaterbodyAtPoint(
+        referenceWaterbodyEnabled ? referenceHydrography?.features ?? [] : [],
+        event.latlng.lat,
+        event.latlng.lng,
+      );
+      if (waterbody) {
+        selectReferenceWaterbody(waterbody.properties);
+        return;
+      }
+      const river = findReferenceRiverAtPoint(
+        referenceRiverEnabled ? referenceHydrography?.features ?? [] : [],
+        event.latlng.lat, event.latlng.lng,
+        (lat, lon) => map.latLngToContainerPoint([lat, lon]),
+      );
+      if (river) {
+        void resolveRiverAtPoint(event.latlng.lat, event.latlng.lng, String(river.properties.reference_feature_id));
+        return;
+      }
+      riverResolutionSequence.current += 1;
+      setRiverInspector(null);
+      setRiverMapSelection(null);
+      setRiverInspectorLoading(false);
+      setRiverInspectorError("");
+      setRiverInspectorBlockers([]);
+      setSelectedId(null);
+      setSelectedRelationId(null);
+      setSelectedReferenceId(null);
+      const popup = document.createElement("div");
+      popup.className = "energy-map-nearby-popup";
+      const message = document.createElement("p");
+      message.textContent = language === "kk" ? "Бұл нүктеде көрінетін су нысаны жоқ."
+        : language === "en" ? "No visible water object at this point." : "В этой точке нет видимого водного объекта.";
+      popup.append(message);
+      const nearby = document.createElement("button");
+      nearby.type = "button";
+      nearby.textContent = language === "kk" ? "Жақын су ағынын іздеу (1,5 км)"
+        : language === "en" ? "Find nearest watercourse (1.5 km)" : "Найти ближайший водоток (до 1,5 км)";
+      nearby.onclick = () => { map.closePopup(); void resolveRiverAtPoint(event.latlng.lat, event.latlng.lng); };
+      popup.append(nearby);
+      L.DomEvent.disableClickPropagation(popup);
+      L.DomEvent.disableScrollPropagation(popup);
+      L.popup().setLatLng(event.latlng).setContent(popup).openOn(map);
     };
     map.on("click", handle);
     return () => { map.off("click", handle); };
-  }, [resolveRiverAtPoint]);
+  }, [language, referenceHydrography, referenceRiverEnabled, referenceWaterbodyEnabled, resolveRiverAtPoint, selectReferenceWaterbody, selectionMode]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1391,9 +1595,15 @@ export default function MapPage() {
   const activeForecastRun = selectedRun(forecastState);
   const activeForecastTime = effectiveSelectionTime(forecastState);
   const activeForecastVariable = forecastState.forecast.selectedVariableId;
+
+  useEffect(() => {
+    if (forecastLayerEnabled && forecastState.capabilities && !activeForecastRun && !activeObservationLayer) {
+      setForecastLayerEnabled(false);
+    }
+  }, [activeForecastRun, activeObservationLayer, forecastLayerEnabled, forecastState.capabilities]);
   const forecastTileUrl = forecastLayerEnabled && !activeObservationLayer
     && activeForecastRun && activeForecastVariable && activeForecastTime
-    && activeForecastVariable !== "wind_10m"
+    && (activeForecastVariable !== "wind_10m" || windFieldEnabled)
     ? mapApi.forecastTileUrl(activeForecastRun.run_id, activeForecastVariable, activeForecastTime)
     : null;
   const waterAgentContext = useMemo(() => {
@@ -1411,7 +1621,7 @@ export default function MapPage() {
     } : null;
     return buildWaterAgentContext({
       selection: mapSelection,
-      basinId: selectedBasinId ?? riverMapSelection?.basin_ids?.[0],
+      basinId: focusedBasinId ?? riverMapSelection?.basin_ids?.[0],
       forecast: activeForecastRun && activeForecastVariable && activeForecastTime ? {
         modelId: forecastState.forecast.selectedModelId,
         runId: activeForecastRun.run_id,
@@ -1432,7 +1642,7 @@ export default function MapPage() {
   }, [activeForecastRun, activeForecastTime, activeForecastVariable, basinBorderEnabled, basinLabelsEnabled,
     forecastState.forecast.selectedModelId, referenceRiverEnabled, referenceWaterbodyEnabled,
     riverMapSelection, selected,
-    selectedBasinId, selectedCanonicalId, selectedQgisLayerNames, selectedSatelliteProduct]);
+    focusedBasinId, selectedCanonicalId, selectedQgisLayerNames, selectedSatelliteProduct]);
 
   useEffect(() => {
     windLayerRef.current?.destroy();
@@ -1442,6 +1652,7 @@ export default function MapPage() {
         || activeForecastVariable !== "wind_10m" || !activeForecastTime) return;
     const controller = new WindParticleLayer(map);
     const requestController = new AbortController();
+    setForecastWindStatus("loading");
     controller.setReducedMotion(forecastState.reducedMotion);
     windLayerRef.current = controller;
     const bounds = map.getBounds();
@@ -1458,10 +1669,11 @@ export default function MapPage() {
       const vectors = Array.isArray(payload.vectors) ? payload.vectors as WindVector[] : [];
       controller.setField(vectors);
       controller.start();
-    }).catch(() => {});
+      setForecastWindStatus(vectors.length ? "ready" : "error");
+    }).catch(() => { if (active) setForecastWindStatus("error"); });
     return () => { active = false; requestController.abort(); controller.destroy(); if (windLayerRef.current === controller) windLayerRef.current = null; };
   }, [activeForecastRun, activeForecastTime, activeForecastVariable, activeObservationLayer,
-    forecastLayerEnabled, forecastState.reducedMotion]);
+    forecastLayerEnabled, forecastState.reducedMotion, viewportBounds]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1725,7 +1937,6 @@ export default function MapPage() {
     if (preset === "satellite" && !satellitePresetProduct) return;
     setMapPreset(preset);
     setBasinBorderEnabled(true);
-    setSelectedBasinId(null);
     setRegionBoundariesEnabled(true);
 
     if (preset === "forecast") {
@@ -1735,7 +1946,7 @@ export default function MapPage() {
       setNetworkLinksEnabled(false);
       setSatelliteLayerEnabled(false);
       setSelectedSatelliteProduct(null);
-      setForecastLayerEnabled(true);
+      setForecastLayerEnabled(Boolean(activeForecastRun || activeObservationLayer));
       return;
     }
 
@@ -1845,8 +2056,15 @@ export default function MapPage() {
       mapRef.current.fitBounds(bounds.pad(.22), { animate: true, maxZoom: 11 });
     }
     if (feature.properties.feature_type === "river_reach" && bounds.isValid()) {
+      const geometry = feature.geometry;
+      const anchor = geometry.type === "LineString" ? geometry.coordinates[0]
+        : geometry.type === "MultiLineString" ? geometry.coordinates[0]?.[0] : null;
       const center = bounds.getCenter();
-      void resolveRiverAtPoint(center.lat, center.lng);
+      void resolveRiverAtPoint(anchor ? Number(anchor[1]) : center.lat,
+        anchor ? Number(anchor[0]) : center.lng, id);
+    } else if (feature.properties.feature_type === "lake_polygon"
+      || feature.properties.feature_type === "reservoir_polygon") {
+      selectReferenceWaterbody(feature.properties);
     }
   }
 
@@ -1868,8 +2086,8 @@ export default function MapPage() {
     if (!selected) return [];
 
     const base = selected.properties.map((property) => ({
-      label: property.label,
-      value: property.value,
+      label: propertyLabel(language, property.key, property.label),
+      value: propertyValue(language, property.key, property.value),
       technical: property.key,
     }));
 
@@ -1898,16 +2116,20 @@ export default function MapPage() {
     }
 
     return base;
-  }, [selected, graphDetails]);
+  }, [selected, graphDetails, language]);
+  const selectedStationSummary = useMemo(
+    () => selected?.category === "station" ? stationPresentation(selected.properties) : null,
+    [selected],
+  );
 
   const categoryCounts = useMemo(() => {
     const result: Record<string, number> = {};
-    for (const feature of features) {
+    for (const feature of basinScopedFeatures) {
       result[feature.category] =
         (result[feature.category] ?? 0) + 1;
     }
     return result;
-  }, [features]);
+  }, [basinScopedFeatures]);
   const referenceHydroCounts = useMemo(
     () => referenceHydrography?.metadata?.scope_counts ?? {},
     [referenceHydrography],
@@ -1918,6 +2140,9 @@ export default function MapPage() {
     + (referenceHydroCounts.reservoir_polygon ?? 0)
   ) || referenceHydrography?.matched_count || 0;
   const referenceObjectBrowser = useMemo(() => {
+    if (catalogueKind === "hpp" || catalogueKind === "station") {
+      return { total: 0, items: [] };
+    }
     if (hydroSearchResult) {
       return { total: hydroSearchResult.total, items: hydroSearchResult.features };
     }
@@ -1931,10 +2156,31 @@ export default function MapPage() {
         properties.feature_type,
         ...(properties.basin_ids ?? []),
       ].filter(Boolean).join(" ").toLocaleLowerCase("ru-RU");
-      return !query || searchable.includes(query);
+      const categoryMatch = catalogueKind === "all"
+        || (catalogueKind === "river" && properties.feature_type === "river_reach")
+        || (catalogueKind === "waterbody" && properties.feature_type !== "river_reach");
+      return categoryMatch && (!query || searchable.includes(query));
     });
     return { total: matches.length, items: matches.slice(0, 80) };
-  }, [hydroObjectQuery, hydroSearchResult, referenceHydrography]);
+  }, [catalogueKind, hydroObjectQuery, hydroSearchResult, referenceHydrography]);
+  const applicationObjectBrowser = useMemo(
+    () => applicationCatalogueResults(
+      features,
+      hydroObjectQuery,
+      selectedBasinIds,
+      BASIN_IDS.length,
+      catalogueKind === "all"
+        ? new Set()
+        : new Set(catalogueKind === "waterbody" ? ["lake", "reservoir"] : [catalogueKind]),
+    ),
+    [catalogueKind, features, hydroObjectQuery, selectedBasinIds],
+  );
+  const referenceObjectMetrics = hydroObjectBrowserMetrics({
+    mapCount: referenceHydrography?.count ?? 0,
+    scopeCount: referenceHydroCoverageCount,
+    searchTotal: referenceObjectBrowser.total,
+    rowCount: referenceObjectBrowser.items.length,
+  });
   const selectedRegionSummary = useMemo(() => {
     if (!selectedRegion) return null;
     const bounds = L.geoJSON(selectedRegion as GeoJSON.Feature).getBounds();
@@ -1981,37 +2227,43 @@ export default function MapPage() {
       referenceHydroCounts,
       enabled,
       available: {
-        basins: true,
-        basin_labels: true,
-        regions: true,
-        // These are controllable product layers, not capability flags. Keeping
-        // them enabled lets an analyst toggle the layer and retrigger a fetch
-        // after a transient national API failure.
-        reference_rivers: true,
-        reference_waterbodies: true,
-        satellite_products: true,
+        basins: (nationalBasins?.features.length ?? 0) === BASIN_IDS.length,
+        basin_labels: (nationalBasins?.features.length ?? 0) === BASIN_IDS.length,
+        regions: (regionBoundaries?.features.length ?? 0) > 0,
+        reference_rivers: (referenceHydroCounts.river_reach ?? 0) > 0,
+        reference_waterbodies: ((referenceHydroCounts.lake_polygon ?? 0)
+          + (referenceHydroCounts.reservoir_polygon ?? 0)) > 0,
+        satellite_products: activatableSatelliteProducts.length > 0,
         relations: networkLinks.length > 0,
         observations: (categoryCounts.station ?? 0) > 0,
       },
       blockers: {
-        basins: basinBorderError || "Границы бассейнов не загружены",
-        basin_labels: basinBorderError || "Названия бассейнов не загружены",
-        regions: "Границы областей не загружены",
-        reference_rivers: "Национальная сеть рек не загружена",
-        reference_waterbodies: "Национальные озёра и водохранилища не загружены",
-        satellite_products: satelliteError || "Нет спутниковых продуктов для выбранной даты",
-        relations: "Нет подтверждённых связей для текущего набора данных",
-        observations: "Нет станций с доступными измерениями",
+        ...(basinBorderError ? { basins: basinBorderError, basin_labels: basinBorderError } : {}),
+        ...(satelliteError ? { satellite_products: satelliteError } : {}),
       },
-      relationCount: visibleNetworkLinks.length,
+      relationCount: networkLinks.length,
       satelliteCount: activatableSatelliteProducts.length,
-    });
+    }, language);
   }, [activeCategories, basinBorderEnabled, basinLabelsEnabled, basinBorderError, categoryCounts, nationalBasins,
     networkLinks.length, networkLinksEnabled, referenceHydroCounts,
     referenceRiverEnabled, referenceWaterbodyEnabled,
     regionBoundaries, regionBoundariesEnabled, satelliteError,
     activatableSatelliteProducts.length,
-    satelliteLayerEnabled, visibleNetworkLinks.length]);
+    satelliteLayerEnabled, visibleNetworkLinks.length, language]);
+
+  const fitSelectedBasins = useCallback((basinIds: ReadonlySet<string>) => {
+    if (!mapRef.current || !nationalBasins || basinIds.size === 0) return;
+    const selectedFeatures = nationalBasins.features.filter((feature) => {
+      const id = String(feature.properties?.basin_id ?? feature.id ?? "");
+      return basinIds.has(id);
+    });
+    if (!selectedFeatures.length) return;
+    const bounds = L.geoJSON({
+      type: "FeatureCollection",
+      features: selectedFeatures,
+    } as GeoJSON.FeatureCollection).getBounds();
+    if (bounds.isValid()) mapRef.current.fitBounds(bounds.pad(.06), { maxZoom: 8 });
+  }, [nationalBasins]);
 
   const qgisMasterDisabled =
     qgisLoading
@@ -2025,19 +2277,75 @@ export default function MapPage() {
       : selectedQgisLayerNames.length === 0
         ? copy.selectGisLayer
         : copy.toggleOverlay;
+  const stationUi = language === "kk" ? {
+    title: "Гидробекет бойынша жиынтық", published: "Ресми дерек жарияланды",
+    unavailable: "Ағымдағы көрсеткіштер жарияланбаған", level: "Су деңгейі",
+    discharge: "Су шығыны", temperature: "Су температурасы", normal: "Жарияланған шектерде",
+    adverse: "Қолайсыз деңгейге жетті", dangerous: "Қауіпті деңгейге жетті",
+    unknown: "Шекті бағалау үшін дерек жеткіліксіз", margin: "Қауіпті деңгейге дейін",
+    exceeded: "Қауіпті деңгейден жоғары", method: "AI-SU пайызы: деңгей / қауіпті шек. Бұл болжам емес.",
+  } : language === "en" ? {
+    title: "Gauge summary", published: "Official indicators published",
+    unavailable: "Current indicators are not published", level: "Water level",
+    discharge: "Discharge", temperature: "Water temperature", normal: "Within published thresholds",
+    adverse: "Adverse threshold reached", dangerous: "Danger threshold reached",
+    unknown: "Insufficient data for threshold assessment", margin: "Margin to danger level",
+    exceeded: "Above danger level", method: "AI-SU percentage = level / danger threshold. This is not a forecast.",
+  } : {
+    title: "Сводка по гидропосту", published: "Официальные показатели опубликованы",
+    unavailable: "Текущие показатели не опубликованы", level: "Уровень воды",
+    discharge: "Расход воды", temperature: "Температура воды", normal: "В пределах опубликованных порогов",
+    adverse: "Достигнут неблагоприятный уровень", dangerous: "Достигнут опасный уровень",
+    unknown: "Недостаточно данных для оценки порогов", margin: "До опасного уровня",
+    exceeded: "Выше опасного уровня", method: "Процент AI-SU = уровень / опасный порог. Это не прогноз.",
+  };
+  const stationEvidenceUi = language === "kk"
+    ? { date: "Бақылау күні", source: "Дереккөз", openSource: "Жарияланымды ашу" }
+    : language === "en"
+      ? { date: "Observation date", source: "Source", openSource: "Open publication" }
+      : { date: "Дата наблюдения", source: "Источник", openSource: "Открыть публикацию" };
 
   return (
     <MapWorkbench counts={[
       {
-        label: "Гидрография",
-        value: referenceHydroCoverageCount || features.length,
+        label: copy.hydrography,
+        value: hydroCatalog?.total_features ?? (hydroCatalogLoading ? "…" : "—"),
+        detail: copy.hydrographyDetail,
       },
-      { label: "ГЭС", value: categoryCounts.hpp ?? 0 },
-      { label: copy.gauges, value: categoryCounts.station ?? 0 },
-      { label: copy.evidenceRelations, value: visibleNetworkLinks.length },
+      {
+        label: copy.categories.hpp,
+        value: features.filter((feature) => feature.category === "hpp").length,
+        detail: copy.hppDetail,
+      },
+      {
+        label: copy.gauges,
+        value: features.filter((feature) => (
+          feature.dataset === "kazhydromet_national_hydroposts"
+          || feature.publication_dataset === "kazhydromet_national_hydroposts"
+        )).length,
+        detail: copy.gaugeDetail,
+      },
+      {
+        label: copy.basins,
+        value: nationalBasins?.features.length ?? 0,
+        detail: copy.basinsDetail,
+      },
     ]}>
 
       {basinBorderError && <div className="energy-map-warning">{basinBorderError}</div>}
+
+      {hydroCatalogError && (
+        <div className="energy-map-warning" role="alert">
+          <span>{language === "kk"
+            ? "Өзендер мен көлдер каталогын жүктеу мүмкін болмады. Сервермен байланысты тексеріп, қайталаңыз."
+            : language === "en"
+              ? "The river and lake catalogue could not be loaded. Check the server connection and retry."
+              : "Не удалось загрузить каталог рек и озёр. Проверьте соединение с сервером и повторите загрузку."}</span>
+          <button type="button" onClick={() => setReferenceHydroReloadKey((value) => value + 1)}>
+            {language === "kk" ? "Қайталау" : language === "en" ? "Retry" : "Повторить"}
+          </button>
+        </div>
+      )}
 
       {catalogUnavailable && (
         <div className="energy-map-warning" role="status">
@@ -2058,6 +2366,18 @@ export default function MapPage() {
       )}
 
       <MapToolbar>
+        <div className="energy-map-selection-mode" role="group"
+          aria-label={language === "kk" ? "Картада таңдау" : language === "en" ? "Map selection" : "Выбор на карте"}>
+          <span>{language === "kk" ? "Таңдау" : language === "en" ? "Select" : "Выбирать"}</span>
+          <button type="button" data-testid="map-select-objects" aria-pressed={selectionMode === "objects"}
+            onClick={() => { setSelectionMode("objects"); setSelectedRegionId(null); mapRef.current?.closePopup(); }}>
+            {language === "kk" ? "Нысандар" : language === "en" ? "Objects" : "Объекты"}
+          </button>
+          <button type="button" data-testid="map-select-territories" aria-pressed={selectionMode === "territories"}
+            onClick={() => { setSelectionMode("territories"); mapRef.current?.closePopup(); }}>
+            {language === "kk" ? "Аумақтар" : language === "en" ? "Territories" : "Территории"}
+          </button>
+        </div>
         <label className="energy-map-type-filter">{copy.objectType}
           <select value={objectTypeFilter} onChange={(event) => setObjectTypeFilter(event.target.value)}>
             <option value="">{copy.allTypes}</option>
@@ -2305,56 +2625,113 @@ export default function MapPage() {
               </div>
             </section>
             <section className="energy-map-basin-catalogue" aria-label="Водохозяйственные бассейны Казахстана">
-              <div><strong>Бассейны</strong><span>{nationalBasins?.features.length ?? 0} из 8 доступно</span></div>
-              <div className="energy-map-basin-grid">
+              <div>
+                <strong>Бассейны</strong>
+                <span>{selectedBasinIds.size} из {BASIN_IDS.length} выбрано</span>
+              </div>
+              <div className="energy-map-basin-actions">
                 <button
                   type="button"
                   data-testid="all-basins-button"
-                  className={selectedBasinId === null ? "active" : ""}
+                  className={selectedBasinIds.size === BASIN_IDS.length ? "active" : ""}
                   onClick={() => {
-                    setSelectedBasinId(null);
-                    const bounds = basinBoundsRef.current
-                      ?? (nationalBasins ? L.geoJSON(nationalBasins).getBounds() : null);
-                    if (mapRef.current && bounds?.isValid()) {
-                      mapRef.current.fitBounds(bounds.pad(.04), { maxZoom: 7 });
-                    }
+                    const all = new Set(BASIN_IDS);
+                    setSelectedBasinIds(all);
+                    fitSelectedBasins(all);
                   }}
                 >
-                  Весь Казахстан
+                  Выбрать все
                 </button>
+                <button
+                  type="button"
+                  disabled={selectedBasinIds.size === 0}
+                  onClick={() => setSelectedBasinIds(new Set())}
+                >
+                  Скрыть все
+                </button>
+              </div>
+              <div className="energy-map-basin-grid">
                 {(nationalBasins?.features ?? []).map((feature) => {
                   const id = String(feature.properties?.basin_id ?? feature.id ?? "");
+                  const selected = selectedBasinIds.has(id);
                   return (
-                    <button
-                      type="button"
-                      key={id}
-                      className={selectedBasinId === id ? "active" : ""}
-                      onClick={() => {
-                        setSelectedBasinId(id);
-                        const layer = L.geoJSON(feature as GeoJSON.Feature);
-                        const bounds = layer.getBounds();
-                        if (mapRef.current && bounds.isValid()) mapRef.current.fitBounds(bounds.pad(.08), { maxZoom: 8 });
-                      }}
-                    >
-                      {String(feature.properties?.name ?? id.replaceAll("_", " "))}
-                    </button>
+                    <div key={id} className={`energy-map-basin-option ${selected ? "active" : ""}`}>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          onChange={() => setSelectedBasinIds((current) => toggleBasin(current, id))}
+                        />
+                        <span>{basinVisual(id, selected, language).label}</span>
+                      </label>
+                      <button
+                        type="button"
+                        aria-label={`${language === "kk" ? "Тек осы алапты көрсету" : language === "en" ? "Show only basin" : "Показать только бассейн"} ${basinVisual(id, true, language).label}`}
+                        onClick={() => {
+                          const only = new Set([id]);
+                          setSelectedBasinIds(only);
+                          fitSelectedBasins(only);
+                        }}
+                      >
+                        Только
+                      </button>
+                    </div>
                   );
                 })}
               </div>
             </section>
             <section className="energy-map-object-browser" data-testid="hydro-object-browser">
               <div className="energy-map-object-browser__head">
-                <div><strong>Объекты в текущем окне</strong><small>{referenceObjectBrowser.total} найдено · до 80 строк</small></div>
-                <b>{referenceHydrography?.count ?? 0} / {referenceHydroCoverageCount}</b>
+                <div>
+                  <strong>Поиск объектов карты</strong>
+                  <small>
+                    {(referenceObjectMetrics.catalogueTotal + basinScopedFeatures.length).toLocaleString("ru-RU")} в выбранных бассейнах
+                    {hydroObjectQuery.trim() ? ` · найдено ${applicationObjectBrowser.length + referenceObjectBrowser.items.length}` : ""}
+                  </small>
+                </div>
+                <b title="Отрисовано в текущем окне">На карте {referenceObjectMetrics.visibleOnMap.toLocaleString("ru-RU")}</b>
+              </div>
+              <div className="energy-map-object-kinds" aria-label="Тип объектов в каталоге">
+                {([
+                  ["all", "Все"],
+                  ["river", "Реки"],
+                  ["waterbody", "Озёра и водохранилища"],
+                  ["hpp", "ГЭС"],
+                  ["station", "Гидропосты"],
+                ] as const).map(([id, label]) => (
+                  <button
+                    type="button"
+                    key={id}
+                    className={catalogueKind === id ? "active" : ""}
+                    aria-pressed={catalogueKind === id}
+                    onClick={() => setCatalogueKind(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
               <input
                 type="search"
-                aria-label="Поиск отдельного водного объекта"
-                placeholder="Название, ID или бассейн…"
+                aria-label="Поиск объекта карты"
+                placeholder="Название, тип (ГЭС, пост, озеро), ID…"
                 value={hydroObjectQuery}
                 onChange={(event) => setHydroObjectQuery(event.target.value)}
               />
-              <div className="energy-map-object-table" role="table" aria-label="Водные объекты">
+              <div className="energy-map-object-table" role="table" aria-label="Объекты карты">
+                {applicationObjectBrowser.map((feature) => (
+                  <button
+                    type="button"
+                    role="row"
+                    key={feature.id}
+                    className={selectedId === feature.id ? "active" : ""}
+                    aria-label={`${feature.label}, ${categoryLabel(feature.category, copy)}`}
+                    onClick={() => focusFeature(feature)}
+                    onDoubleClick={() => focusFeature(feature)}
+                  >
+                    <span role="cell"><strong>{feature.label}</strong><small>{feature.dataset_label}</small></span>
+                    <span role="cell"><b>{categoryLabel(feature.category, copy)}</b><small>Открыть карточку</small></span>
+                  </button>
+                ))}
                 {referenceObjectBrowser.items.map((feature) => {
                   const properties = feature.properties;
                   const id = String(feature.id ?? properties.reference_feature_id);
@@ -2370,13 +2747,14 @@ export default function MapPage() {
                       className={selectedReferenceId === id ? "active" : ""}
                       aria-label={`${label}, ${kind}, ${(properties.basin_ids ?? []).join(", ")}`}
                       onClick={() => focusReferenceObject(feature)}
+                      onDoubleClick={() => focusReferenceObject(feature)}
                     >
                       <span role="cell"><strong>{label}</strong><small>{properties.source_feature_id}</small></span>
-                      <span role="cell"><b>{kind}</b><small>{(properties.basin_ids ?? []).join(", ") || "Без бассейна"}</small></span>
+                      <span role="cell"><b>{kind}</b><small>{(properties.basin_ids ?? []).map((basinId) => basinVisual(basinId, false, language).label).join(", ") || (language === "kk" ? "Алап анықталмаған" : language === "en" ? "Basin not identified" : "Бассейн не определён")}</small></span>
                     </button>
                   );
                 })}
-                {!referenceObjectBrowser.items.length && <p>Объекты по запросу не найдены.</p>}
+                {!applicationObjectBrowser.length && !referenceObjectBrowser.items.length && <p>Объекты по запросу не найдены.</p>}
               </div>
             </section>
             <OperationalLayerRail
@@ -2578,14 +2956,13 @@ export default function MapPage() {
               activeObservationLayer={activeObservationLayer}
               error={weatherObservationError}
               onEnabledChange={(enabled) => {
+                if (enabled && !activeForecastRun && !activeObservationLayer) return;
                 setMapPreset(enabled ? "forecast" : "custom");
                 setForecastLayerEnabled(enabled);
                 if (!enabled) setActiveObservationLayer(null);
               }}
               onThemeChange={(theme) => {
                 setActiveWeatherTheme(theme);
-                setMapPreset("forecast");
-                setForecastLayerEnabled(true);
               }}
               onObservationLayerChange={setActiveObservationLayer}
             />
@@ -2603,11 +2980,16 @@ export default function MapPage() {
             </div>
           )}
           <div ref={mapContainerRef} className="leaflet-map" />
-          <ForecastRasterLayer map={mapRef.current} url={forecastTileUrl} />
-          {forecastLayerEnabled && !activeObservationLayer && (
-            <ForecastLegend variableId={activeForecastVariable} />
+          <ForecastRasterLayer map={mapRef.current} url={forecastTileUrl} onStatusChange={setForecastRasterStatus} />
+          {forecastLayerEnabled && !activeObservationLayer && activeForecastRun && activeForecastVariable && activeForecastTime && (
+            <ForecastLegend
+              variableId={activeForecastVariable}
+              status={activeForecastVariable === "wind_10m" && !windFieldEnabled ? forecastWindStatus : forecastRasterStatus}
+              windFieldEnabled={windFieldEnabled}
+              onWindFieldChange={setWindFieldEnabled}
+            />
           )}
-          {forecastLayerEnabled && (
+          {forecastLayerEnabled && !activeObservationLayer && activeForecastRun && activeForecastTime && (
             <ForecastTimeline state={forecastState} dispatch={forecastDispatch} />
           )}
         </main>
@@ -2719,6 +3101,33 @@ export default function MapPage() {
                 </div>
               </div>
 
+              {selectedStationSummary && (
+                <section className={`energy-station-summary is-${selectedStationSummary.status}`}>
+                  <div className="energy-station-summary__head">
+                    <div><span>{stationUi.title}</span><strong>{stationUi[selectedStationSummary.status]}</strong></div>
+                    <b>{selectedStationSummary.hasMeasurement ? stationUi.published : stationUi.unavailable}</b>
+                  </div>
+                  <div className="energy-station-summary__metrics">
+                    <div><span>{stationUi.level}</span><strong>{selectedStationSummary.levelCm === null ? "—" : `${fmt(selectedStationSummary.levelCm)} см`}</strong></div>
+                    <div><span>{stationUi.discharge}</span><strong>{selectedStationSummary.dischargeM3s === null ? "—" : `${fmt(selectedStationSummary.dischargeM3s)} м³/с`}</strong></div>
+                    <div><span>{stationUi.temperature}</span><strong>{selectedStationSummary.temperatureC === null ? "—" : `${fmt(selectedStationSummary.temperatureC)} °C`}</strong></div>
+                  </div>
+                  {selectedStationSummary.marginToDangerCm !== null && (
+                    <p><strong>{selectedStationSummary.marginToDangerCm >= 0 ? stationUi.margin : stationUi.exceeded}:</strong> {fmt(Math.abs(selectedStationSummary.marginToDangerCm))} см
+                      {selectedStationSummary.dangerUtilizationPercent !== null && ` · ${fmt(selectedStationSummary.dangerUtilizationPercent)}%`}
+                    </p>
+                  )}
+                  <div className="energy-station-summary__provenance">
+                    <span><b>{stationEvidenceUi.date}:</b> {selectedStationSummary.observationDate ?? "—"}</span>
+                    <span><b>{stationEvidenceUi.source}:</b> {selectedStationSummary.sourceName ?? "—"}</span>
+                    {selectedStationSummary.sourceUrl && (
+                      <a href={selectedStationSummary.sourceUrl} target="_blank" rel="noreferrer">{stationEvidenceUi.openSource} ↗</a>
+                    )}
+                  </div>
+                  <small>{stationUi.method}</small>
+                </section>
+              )}
+
               <div className="energy-object-section-title">
                 {copy.objectInfo}
               </div>
@@ -2730,14 +3139,26 @@ export default function MapPage() {
                       <tr key={`${property.technical}-${index}`}>
                         <th>
                           <strong>{property.label}</strong>
-                          <small>{property.technical}</small>
                         </th>
-                        <td>{fmt(property.value)}</td>
+                        <td>{property.technical === "source_url" && typeof property.value === "string"
+                          ? <a href={property.value} target="_blank" rel="noreferrer">{property.label} ↗</a>
+                          : String(property.value)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
+
+              {(selectedEntityLoading || selectedEntityBundle || selectedEntityError) && (
+                <div className="energy-object-live-data">
+                  <div className="energy-object-section-title">DWH · измерения и связи</div>
+                  <ObjectInspector
+                    bundle={selectedEntityBundle}
+                    loading={selectedEntityLoading}
+                    error={selectedEntityError}
+                  />
+                </div>
+              )}
 
               {!!graphDetails?.incoming?.length && (
                 <>

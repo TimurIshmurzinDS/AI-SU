@@ -1,4 +1,6 @@
 
+import type { ExploreResult, ExploreSpec } from "../features/analytics/types";
+
 const API_URL = (
   (import.meta.env.VITE_API_URL as string | undefined)?.trim()
   || ""
@@ -73,6 +75,24 @@ async function request<T>(
 }
 
 export const analyticsApi = {
+  assessmentInventory: (signal?: AbortSignal) =>
+    request<{ ok: boolean; data: any }>("/api/analytics/assessment/inventory", { signal }),
+  assessmentNormalization: (signal?: AbortSignal) =>
+    request<{ ok: boolean; data: any }>("/api/analytics/assessment/normalization", { signal }),
+  assessmentEntity: (entityId: string, signal?: AbortSignal) =>
+    request<{ ok: boolean; data: any }>(`/api/analytics/assessment/entities/${encodeURIComponent(entityId)}`, { signal }),
+  assessHydropower: (payload: { entity_id?: string; inputs: Record<string, unknown> }, signal?: AbortSignal) =>
+    request<{ ok: boolean; data: any }>("/api/analytics/assessment/hydropower", {
+      method: "POST", body: JSON.stringify(payload), signal,
+    }),
+  assessImpacts: (payload: { entity_id?: string; inputs: Record<string, unknown> }, signal?: AbortSignal) =>
+    request<{ ok: boolean; data: any }>("/api/analytics/assessment/impacts", {
+      method: "POST", body: JSON.stringify(payload), signal,
+    }),
+  explore: (payload: ExploreSpec, signal?: AbortSignal) =>
+    request<{ ok: boolean; data: ExploreResult }>("/api/analytics/explore", {
+      method: "POST", body: JSON.stringify(payload), signal,
+    }),
   sources: () => request<{sources: Array<{source_id: string; name: string; category: string;
     status: string; enabled: boolean; asset_count: number; record_count: number | null;
     parsed_records: number; normalized_records: number; basin_records: number; canonical_entities: number;

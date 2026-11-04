@@ -14,11 +14,12 @@ function boundedOpacity(value: number) {
 function firstForecastSelection(capabilities: ForecastCapabilities | null) {
   const model = capabilities?.models[0] ?? null;
   const run = model?.runs[0] ?? null;
+  const selectedVariableId = run?.variables[0] ?? null;
   return {
     selectedModelId: model?.model_id ?? null,
     selectedRunId: run?.run_id ?? null,
-    selectedVariableId: run?.variables[0] ?? null,
-    requestedTime: run?.valid_times[0] ?? null,
+    selectedVariableId,
+    requestedTime: validTimesForVariable(run, selectedVariableId)[0] ?? null,
   };
 }
 
@@ -48,8 +49,19 @@ export function selectedRun(state: MapWorkbenchState): ForecastRunCapability | n
   return model?.runs.find((run) => run.run_id === state.forecast.selectedRunId) ?? null;
 }
 
+function validTimesForVariable(
+  run: ForecastRunCapability | null | undefined,
+  variableId: string | null,
+): string[] {
+  if (!run) return [];
+  if (variableId && run.variable_valid_times?.[variableId]?.length) {
+    return [...run.variable_valid_times[variableId]];
+  }
+  return [...run.valid_times];
+}
+
 export function availableValidTimes(state: MapWorkbenchState): string[] {
-  return [...(selectedRun(state)?.valid_times ?? [])];
+  return validTimesForVariable(selectedRun(state), state.forecast.selectedVariableId);
 }
 
 function nearestTime(validTimes: string[], requested: string | null) {
@@ -78,18 +90,21 @@ function selectModel(state: MapWorkbenchState, modelId: string): MapWorkbenchSta
   const run = model.runs.find(
     (candidate) => candidate.run_id === state.forecast.selectedRunId,
   ) ?? model.runs[0] ?? null;
-  const requestedTime = nearestTime(run?.valid_times ?? [], state.forecast.requestedTime);
+  const selectedVariableId = run
+    ? (run.variables.includes(state.forecast.selectedVariableId ?? "")
+      ? state.forecast.selectedVariableId
+      : run.variables[0] ?? state.forecast.selectedVariableId)
+    : state.forecast.selectedVariableId;
+  const requestedTime = nearestTime(
+    validTimesForVariable(run, selectedVariableId), state.forecast.requestedTime,
+  );
   return {
     ...state,
     timelinePlaying: false,
     forecast: {
       selectedModelId: model.model_id,
       selectedRunId: run?.run_id ?? null,
-      selectedVariableId: run
-        ? (run.variables.includes(state.forecast.selectedVariableId ?? "")
-          ? state.forecast.selectedVariableId
-          : run.variables[0] ?? state.forecast.selectedVariableId)
-        : state.forecast.selectedVariableId,
+      selectedVariableId,
       requestedTime,
     },
   };
@@ -153,16 +168,26 @@ export function mapWorkbenchReducer(
     );
     const run = model?.runs.find((candidate) => candidate.run_id === action.runId);
     if (!run) return state;
+    const selectedVariableId = run.variables.includes(state.forecast.selectedVariableId ?? "")
+      ? state.forecast.selectedVariableId : run.variables[0] ?? null;
     return { ...state, timelinePlaying: false, forecast: {
       ...state.forecast,
       selectedRunId: run.run_id,
-      selectedVariableId: run.variables.includes(state.forecast.selectedVariableId ?? "")
-        ? state.forecast.selectedVariableId : run.variables[0] ?? null,
-      requestedTime: nearestTime(run.valid_times, state.forecast.requestedTime),
+      selectedVariableId,
+      requestedTime: nearestTime(
+        validTimesForVariable(run, selectedVariableId), state.forecast.requestedTime,
+      ),
     } };
   }
   if (action.type === "SET_VARIABLE") {
-    return { ...state, forecast: { ...state.forecast, selectedVariableId: action.variableId } };
+    const run = selectedRun(state);
+    return { ...state, forecast: {
+      ...state.forecast,
+      selectedVariableId: action.variableId,
+      requestedTime: nearestTime(
+        validTimesForVariable(run, action.variableId), state.forecast.requestedTime,
+      ),
+    } };
   }
   if (action.type === "SET_TIME") {
     return { ...state, forecast: {

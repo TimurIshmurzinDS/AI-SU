@@ -1,0 +1,12 @@
+services:
+  cloudflared:
+    command: [tunnel, --no-autoupdate, --edge-ip-version, "4", run, --protocol, http2]
+  graphdb:
+    environment:
+      GDB_JAVA_OPTS: "-Dgraphdb.health.minimal.free.storage.warn=5 -Dgraphdb.health.minimal.free.storage.error=3 -Dgraphdb.health.minimal.free.storage.fatal=2"
+  qgis-server:
+    volumes:
+      - type: bind
+        source: ${SNAPSHOT_ROOT}/gis/qgis-data
+        target: /data/data/generated
+        read_only: true

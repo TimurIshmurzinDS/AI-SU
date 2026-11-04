@@ -1,0 +1,30 @@
+.hydro-page-fallback {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 32px;
+  background: var(--bg, #f8fbff);
+}
+
+.hydro-page-fallback__frame { width: min(640px, 100%); }
+.hydro-page-fallback__title { width: 46%; height: 30px; margin-bottom: 14px; }
+.hydro-page-fallback__subtitle { width: 69%; height: 14px; margin-bottom: 30px; }
+.hydro-page-fallback__panel {
+  display: grid;
+  gap: 15px;
+  padding: 24px;
+  border: 1px solid var(--border-soft, #dbe7f0);
+  border-radius: 14px;
+  background: var(--surface, #fff);
+}
+.hydro-page-fallback__row { height: 17px; }
+.hydro-page-fallback__row:nth-child(2) { width: 85%; }
+.hydro-page-fallback__row:nth-child(3) { width: 62%; }
+.hydro-page-fallback__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}

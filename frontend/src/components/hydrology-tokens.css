@@ -1,0 +1,32 @@
+/* Shared water intelligence palette. Existing variable names remain the interface. */
+html:root, html:root[data-theme="light"] {
+  --bg: #f3f8fc; --surface: #fff; --surface-2: #f3f8fc; --surface-3: #e5f1fa;
+  --border: #cbdfea; --border-soft: #e0ebf3;
+  --text: #142d42; --text-soft: #35546b; --text-muted: #526f84; --text-subtle: #607c90;
+  --accent: #0876ad; --accent-hover: #075b88; --accent-soft: #e5f1fa; --accent-soft-strong: #cbdfea; --on-accent: #fff;
+  --info: #0876ad; --info-soft: #e5f1fa;
+  --action-bg: #e0f2fe; --action-hover: #cce9fb; --action-fg: #075b88; --action-border: #add5ed;
+  --app-page-bg: var(--bg); --app-surface: var(--surface); --app-surface-soft: var(--surface-2);
+  --app-text: var(--text); --app-muted: var(--text-muted); --app-border: var(--border);
+  --app-input: var(--surface); --app-surface-strong: var(--surface-3);
+  --app-border-soft: var(--border-soft); --app-link: var(--accent);
+  --energy-page: var(--bg); --energy-page-deep: var(--bg); --energy-surface: var(--surface); --energy-surface-solid: var(--surface);
+  --energy-ink: var(--text); --energy-muted: var(--text-muted); --energy-border: var(--border); --energy-navy: var(--accent); --energy-blue: var(--accent);
+  --shadow: none;
+}
+html:root[data-theme="dark"] {
+  --bg: #0c1926; --surface: #132a3b; --surface-2: #193448; --surface-3: #214358;
+  --border: #31556c; --border-soft: #264459;
+  --text: #edf6fc; --text-soft: #ccdfeb; --text-muted: #a6c1d2; --text-subtle: #91afc2;
+  --accent: #72c9f5; --accent-hover: #9ddcff; --accent-soft: #214358; --accent-soft-strong: #31556c; --on-accent: #0c1926;
+  --info: #72c9f5; --info-soft: #214358;
+  --action-bg: #214358; --action-hover: #31556c; --action-fg: #b9e5ff; --action-border: #39647f;
+  --app-page-bg: var(--bg); --app-surface: var(--surface); --app-surface-soft: var(--surface-2);
+  --app-text: var(--text); --app-muted: var(--text-muted); --app-border: var(--border);
+  --app-input: var(--surface); --app-surface-strong: var(--surface-3);
+  --app-border-soft: var(--border-soft); --app-link: var(--accent);
+  --energy-page: var(--bg); --energy-page-deep: var(--bg); --energy-surface: var(--surface); --energy-surface-solid: var(--surface);
+  --energy-ink: var(--text); --energy-muted: var(--text-muted); --energy-border: var(--border); --energy-navy: var(--accent); --energy-blue: var(--accent);
+}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }

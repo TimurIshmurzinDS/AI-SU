@@ -55,12 +55,21 @@ def _source_manifest(asset_id: str, manifests: Path) -> dict:
             continue
         if document.get("asset_id") == asset_id:
             source_path = Path(document.get("stored_path") or "")
+            checksum = str(document.get("sha256") or "")
+            if not source_path.is_file() and re.fullmatch(r"[0-9a-f]{64}", checksum):
+                # Historic Windows/Linux paths remain provenance, while the
+                # content-addressed object travels with the active Bronze store.
+                object_dir = manifests.parent / "objects" / checksum[:2] / checksum
+                source_path = next(
+                    (candidate for candidate in sorted(object_dir.glob("original.*"))
+                     if candidate.is_file()), source_path,
+                )
             if not source_path.is_file() or not document.get("sha256"):
                 raise ValueError("SOURCE_ASSET_CHECKSUM_MISMATCH")
             stat = source_path.stat()
             if _file_checksum(str(source_path), stat.st_mtime_ns, stat.st_size) != document["sha256"]:
                 raise ValueError("SOURCE_ASSET_CHECKSUM_MISMATCH")
-            return document
+            return {**document, "stored_path": str(source_path.resolve())}
     raise ValueError("SOURCE_ASSET_NOT_FOUND")
 
 

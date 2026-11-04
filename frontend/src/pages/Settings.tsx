@@ -338,10 +338,6 @@ export default function Settings() {
     <div className="settings-page-v14">
       <div className="page-heading settings-heading-v14">
         <div>
-          <div className="page-eyebrow">
-            {t("settings.eyebrow")}
-          </div>
-
           <h1>
             {t("settings.title")}
           </h1>

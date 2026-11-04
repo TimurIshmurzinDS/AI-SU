@@ -1,0 +1,9 @@
+﻿.recent-activity { margin-top: 36px; border-top: 1px solid var(--border); padding-top: 20px; }
+.recent-activity__heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.recent-activity__heading h2 { margin: 0; font-size: 17px; line-height: 1.3; }
+.recent-activity__heading button { min-height: 44px; padding: 8px 0 8px 12px; border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: 13px; cursor: pointer; }
+.recent-activity__heading button:hover { color: var(--accent); }
+.recent-activity ul { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 10px 0 0; padding: 0; list-style: none; }
+.recent-activity a { display: inline-flex; align-items: center; min-height: 40px; color: var(--accent); font-size: 13px; font-weight: 600; text-decoration: none; }
+.recent-activity a:hover { text-decoration: underline; }
+.recent-activity :is(a,button):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }

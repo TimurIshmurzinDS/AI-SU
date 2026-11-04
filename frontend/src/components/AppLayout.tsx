@@ -1,8 +1,11 @@
+import { useEffect, useRef, useState } from "react";
 import {
-  Activity,
   Bot,
   ChartNoAxesCombined,
   Database,
+  Droplets,
+  FileText,
+  Info,
   LayoutDashboard,
   Settings,
   Workflow,
@@ -18,16 +21,29 @@ import {
   useTranslation,
 } from "react-i18next";
 
+import { RecentActivityTracker } from "../features/navigation/RecentActivity";
 import ThemeToggle from "./ThemeToggle";
 import UserMenu from "./UserMenu";
 import LanguageSwitcher from "./LanguageSwitcher";
 
 
-import "./AppLayout.v19.css";
+
 export default function AppLayout() {
   const {
     t,
+    i18n,
   } = useTranslation();
+  const sidebarRef = useRef<HTMLElement>(null);
+  const [hasMoreNavigation, setHasMoreNavigation] = useState(false);
+  useEffect(() => {
+    const sidebar = sidebarRef.current;
+    if (!sidebar) return;
+    const update = () => setHasMoreNavigation(sidebar.scrollWidth - sidebar.clientWidth - sidebar.scrollLeft > 2);
+    update();
+    sidebar.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => { sidebar.removeEventListener("scroll", update); window.removeEventListener("resize", update); };
+  }, [i18n.resolvedLanguage]);
 
 
   const mainNavigation = [
@@ -52,6 +68,11 @@ export default function AppLayout() {
       icon: Bot,
     },
     {
+      name: t("nav.reports"),
+      path: "/reports",
+      icon: FileText,
+    },
+    {
       name: t("nav.analytics"),
       path: "/analytics",
       icon: ChartNoAxesCombined,
@@ -68,12 +89,15 @@ export default function AppLayout() {
   ];
 
 
+
   return (
     <div className="app">
+      <RecentActivityTracker />
 
-      <aside className="sidebar">
+      <aside ref={sidebarRef} className={`sidebar${hasMoreNavigation ? " has-overflow-right" : ""}`}>
 
         <div className="brand">
+          <span className="brand-mark" aria-hidden="true"><Droplets size={21} /></span>
           <div>
             <div className="brand-title">
               AI-SU
@@ -91,7 +115,7 @@ export default function AppLayout() {
         </div>
 
 
-        <nav className="navigation">
+        <nav className="navigation" aria-label={t("nav.platform")}>
           {mainNavigation.map(
             (item) => {
               const Icon = item.icon;
@@ -130,7 +154,7 @@ export default function AppLayout() {
             )}
           </div>
 
-          <nav className="navigation">
+          <nav className="navigation" aria-label={t("nav.automationSection")}>
             {automationNavigation.map(
               (item) => {
                 const Icon =
@@ -167,6 +191,14 @@ export default function AppLayout() {
         <div className="sidebar-footer">
 
           <NavLink
+            to="/about"
+            className={({ isActive }) => `nav-item sidebar-settings ${isActive ? "nav-item-active" : ""}`}
+          >
+            <Info size={19} />
+            <span>{t("nav.about")}</span>
+          </NavLink>
+
+          <NavLink
             to="/settings"
             className={({
               isActive,
@@ -186,31 +218,6 @@ export default function AppLayout() {
           </NavLink>
 
 
-          <div className="system-status">
-
-            <div className="status-icon">
-              <Activity size={17} />
-            </div>
-
-            <div>
-              <div
-                className="system-status-title"
-              >
-                {t(
-                  "topbar.systemOperational"
-                )}
-              </div>
-
-              <div
-                className="system-status-subtitle"
-              >
-                {t(
-                  "topbar.allServicesAvailable"
-                )}
-              </div>
-            </div>
-
-          </div>
 
         </div>
 
@@ -220,18 +227,7 @@ export default function AppLayout() {
       <main className="main">
 
         <header className="topbar">
-          <div className="topbar-context">
-            <span>AI-SU / KZ</span>
-            <strong>{t("topbar.product")}</strong>
-          </div>
-
           <div className="topbar-actions">
-
-            <div className="sync-status">
-              <span className="online-dot" />
-
-              {t("topbar.synced")}
-            </div>
 
             <LanguageSwitcher compact />
 

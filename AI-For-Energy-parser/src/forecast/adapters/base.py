@@ -51,7 +51,7 @@ class OfficialForecastAdapter:
         self,
         *,
         transport: Transport | None = None,
-        timeout_seconds: float = 20.0,
+        timeout_seconds: float = 60.0,
         retries: int = 2,
         max_concurrency: int = 4,
     ) -> None:
@@ -90,13 +90,22 @@ class OfficialForecastAdapter:
         if conditional and url in self._etag_by_url:
             headers["If-None-Match"] = self._etag_by_url[url]
         last: TransportResponse | None = None
+        last_transport_error: httpx.TransportError | None = None
         for _attempt in range(self.retries + 1):
-            response = self._transport("GET", url, headers)
+            try:
+                response = self._transport("GET", url, headers)
+            except httpx.TransportError as exc:
+                last_transport_error = exc
+                continue
             last = response
             if response.status_code == 304 and url in self._body_by_url:
                 return TransportResponse(200, self._body_by_url[url], response.headers)
             if response.status_code < 500:
                 break
+        if last is None and last_transport_error is not None:
+            raise RuntimeError(
+                "forecast source request failed after bounded retries"
+            ) from last_transport_error
         assert last is not None
         if last.status_code != 200:
             raise RuntimeError(f"forecast source returned HTTP {last.status_code}")
@@ -140,6 +149,8 @@ class OfficialForecastAdapter:
             raise ValueError(f"asset does not belong to {self.model_id}")
         self._assert_allowed_url(asset.source_url)
         response = self._request(asset.source_url)
+        if not response.content:
+            raise RuntimeError(f"forecast source returned an empty payload for {asset.asset_id}")
         digest = hashlib.sha256(response.content).hexdigest()
         if asset.checksum and digest.lower() != asset.checksum.lower():
             raise ValueError(f"checksum mismatch for {asset.asset_id}")

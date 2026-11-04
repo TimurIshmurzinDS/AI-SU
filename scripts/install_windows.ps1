@@ -203,7 +203,7 @@ if ($IncludeLocalModel) {
 }
 if ($Production) {
     Set-EnvValue $envPath "APP_ENV" "production"
-    Set-EnvValue $envPath "REGISTRATION_ENABLED" "false"
+    Set-EnvValueIfEmpty $envPath "REGISTRATION_ENABLED" "true"
     Set-EnvValue $envPath "SESSION_COOKIE_SECURE" "true"
 }
 

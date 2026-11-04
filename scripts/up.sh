@@ -10,6 +10,7 @@ pull_images=0
 dry_run=0
 live_data=0
 cloudflare=0
+local_ai=0
 public_domain="aisu.space"
 
 usage() {
@@ -21,6 +22,7 @@ while [[ $# -gt 0 ]]; do
     --env-file) env_file="$2"; shift 2 ;;
     --snapshot) snapshot_path="$2"; shift 2 ;;
     --live-data) live_data=1; shift ;;
+    --local-ai) local_ai=1; shift ;;
     --cloudflare) cloudflare=1; shift ;;
     --domain) public_domain="$2"; shift 2 ;;
     --no-build) no_build=1; shift ;;
@@ -37,6 +39,14 @@ env_file="$(cd "$(dirname "$env_file")" && pwd -P)/$(basename "$env_file")"
 env_value() {
   awk -v key="$1" 'index($0,key "=")==1 {sub(/^[^=]*=/,""); sub(/\r$/,""); gsub(/^['"'"']|['"'"']$/,""); print; exit}' "$env_file"
 }
+runtime_value() {
+  local name="$1"
+  if [[ -v "$name" ]]; then
+    printf '%s\n' "${!name}"
+  else
+    env_value "$name"
+  fi
+}
 for name in APP_DB_PASSWORD DWH_DB_PASSWORD JWT_SECRET_KEY CREDENTIAL_ENCRYPTION_KEY; do
   value="$(env_value "$name")"
   [[ -n "$value" && "$value" != *CHANGE_ME* ]] || { echo "$name is empty or still contains CHANGE_ME" >&2; exit 1; }
@@ -52,7 +62,6 @@ if (( cloudflare == 1 )); then
   export CORS_ORIGINS="https://$public_domain,https://www.$public_domain"
   export FRONTEND_URL="https://$public_domain"
   export SESSION_COOKIE_SECURE="true"
-  export REGISTRATION_ENABLED="false"
   export PASSWORD_RESET_DEV_MODE="false"
 fi
 
@@ -71,7 +80,16 @@ fi
 
 command -v docker >/dev/null 2>&1 || { echo "Docker is required" >&2; exit 1; }
 (( dry_run == 1 )) || docker compose version >/dev/null
-compose_args=(docker compose --project-directory "$project_root" --env-file "$env_file" --profile "$profile")
+compose_args=(docker compose --project-directory "$project_root" --file "$project_root/docker-compose.yml")
+if [[ -f "$project_root/compose.local.yml" ]]; then
+  compose_args+=(--file "$project_root/compose.local.yml")
+fi
+compose_args+=(--env-file "$env_file" --profile "$profile")
+if (( local_ai == 1 )); then
+  export AI_SU_LOCAL_ENABLED=true
+  export AI_SU_LOCAL_URL=http://aisu-local:8010
+  compose_args+=(--profile local-ai)
+fi
 (( live_data == 0 )) || compose_args+=(--profile live-data)
 (( cloudflare == 0 )) || compose_args+=(--profile cloudflare)
 running_app=""
@@ -90,7 +108,7 @@ if (( dry_run == 0 )) && [[ -z "$running_app" ]]; then
   port_names=(AI_SU_PORT APP_DB_PORT DWH_DB_PORT)
   [[ "$profile" == "core" ]] || port_names+=(GRAPHDB_PORT QGIS_PORT)
   for name in "${port_names[@]}"; do
-    value="$(env_value "$name")"
+    value="$(runtime_value "$name")"
     case "$name" in
       AI_SU_PORT) default=8000 ;; APP_DB_PORT) default=5434 ;; DWH_DB_PORT) default=5433 ;;
       GRAPHDB_PORT) default=7201 ;; QGIS_PORT) default=8081 ;;
@@ -108,7 +126,7 @@ if (( dry_run == 1 )); then
 fi
 "${compose_args[@]}" "${up_args[@]}"
 
-app_port="$(env_value AI_SU_PORT)"; app_port="${app_port:-8000}"
+app_port="$(runtime_value AI_SU_PORT)"; app_port="${app_port:-8000}"
 ready_url="http://127.0.0.1:$app_port/api/ready"
 for _attempt in $(seq 1 90); do
   if curl --fail --silent --show-error --max-time 3 "$ready_url" >/dev/null 2>&1; then

@@ -58,11 +58,36 @@ test("forecast fire danger and observed fires are not conflated", () => {
   });
   assert.match(
     blocked.find((theme) => theme.id === "fire").layers.find((layer) => layer.id === "active_fire_observations").blocker,
-    /provenance/i,
+    /источник/i,
   );
 });
 
-test("missing run makes every layer unavailable with an explicit reason", () => {
+test("missing run blocks forecast fields but not an independently published observation", () => {
   const themes = weatherThemesForRun(null);
-  assert.equal(themes.flatMap((theme) => theme.layers).every((layer) => !layer.available && layer.blocker), true);
+  const forecast = themes.flatMap((theme) => theme.layers).filter((layer) => layer.kind !== "observation");
+  assert.equal(forecast.every((layer) => !layer.available && layer.blocker), true);
+
+  const observed = weatherThemesForRun(null, { activeFireObservations: true });
+  assert.equal(
+    observed.find((theme) => theme.id === "fire").layers
+      .find((layer) => layer.id === "active_fire_observations").available,
+    true,
+  );
+});
+
+test("weather catalogue follows the active interface language", () => {
+  const english = weatherThemesForRun(run, {}, "en");
+  assert.equal(english.find((theme) => theme.id === "weather").title, "Weather");
+  assert.equal(
+    english.find((theme) => theme.id === "weather").layers
+      .find((layer) => layer.id === "air_temperature_2m").title,
+    "Air temperature at 2 m",
+  );
+
+  const kazakh = weatherThemesForRun(null, {}, "kk");
+  assert.equal(kazakh.find((theme) => theme.id === "weather").title, "Ауа райы");
+  assert.match(
+    kazakh.find((theme) => theme.id === "weather").layers[0].blocker,
+    /болжам моделінің қолжетімді іске қосылымы жоқ/i,
+  );
 });

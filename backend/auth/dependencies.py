@@ -64,6 +64,13 @@ def get_current_user(
             detail="User is inactive",
         )
 
+    # Authentication is a short read.  Detach the fully-loaded scalar entity
+    # and end that read transaction before the route starts expensive work
+    # (forecast tiles can render concurrently for several seconds).  Without
+    # this, FastAPI keeps one checked-out DB connection per response until the
+    # dependency generator exits and a map view can exhaust the whole pool.
+    db.expunge(user)
+    db.rollback()
     return user
 
 

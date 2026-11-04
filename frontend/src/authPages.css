@@ -1,0 +1,46 @@
+/* Login, registration and recovery share the application water palette. */
+.login-page { background: var(--bg, #f8fbff) !important; }
+.login-page .login-brand-panel { background: var(--accent-soft) !important; }
+.login-page .login-brand-panel::before, .login-page .login-brand-panel::after { display: none !important; }
+.login-page .login-logo-icon, .login-page .login-form-icon, .login-page .login-feature-icon { border-color: rgba(255,255,255,.32) !important; border-radius: 10px !important; background: rgba(255,255,255,.1) !important; color: #fff !important; }
+.login-page .login-form-icon { color: var(--text) !important; border-color: var(--border) !important; background: var(--surface-2) !important; }
+.login-page .login-logo-subtitle { color: #dedede !important; font-size: 10px; }
+.login-page .login-hero { margin-top: clamp(55px, 9vh, 115px); }
+.login-page .login-hero h1 { font-family: inherit; font-size: clamp(36px, 4vw, 58px); font-weight: 760; line-height: 1.06; letter-spacing: -.045em; }
+.login-page .login-hero p { color: #dedede; }
+.login-page .login-hero .page-eyebrow { color: #dedede !important; font-size: 11px; font-weight: 800; letter-spacing: .14em; }
+.login-page .login-feature { border-color: rgba(255,255,255,.2) !important; }
+.login-page .login-feature strong { color: #fff; font-size: 12px; }
+.login-page .login-feature span { color: #dedede !important; font-size: 11px; opacity: 1 !important; }
+.login-page .login-brand-footer { color: #dedede; opacity: 1; }
+.login-page .login-form-side { border-color: var(--border-soft, #dbe7f0); background: var(--surface, #fff) !important; }
+.login-page .login-form-wrapper { color: var(--text, #0f172a); }
+.login-page .login-form-heading h1, .login-page .login-form-heading h2 { color: var(--text, #0f172a); letter-spacing: -.035em; }
+.login-page .login-form-heading p { color: var(--text-soft, #475569); }
+.login-page .login-form label > span { color: var(--text-soft, #475569); font-size: 11px; font-weight: 650; }
+.login-page .login-form input, .login-page .login-form-wrapper .login-input input { border: 0 !important; background: transparent !important; color: var(--text, #0f172a); font-size: 12px; }
+.login-form .login-input, .login-form-wrapper .login-input { border-color: var(--border, #c9dce8) !important; border-radius: 8px !important; background: var(--surface, #fff) !important; }
+.login-page .login-input:focus-within { border-color: var(--accent, #0284c7) !important; box-shadow: 0 0 0 3px var(--accent-soft, #e0f2fe) !important; }
+.login-page .login-submit, .login-page .login-form-wrapper .primary-button { border-radius: 8px !important; border-color: var(--action-border) !important; background: var(--action-bg) !important; color: var(--action-fg) !important; }
+.login-page .login-submit:hover, .login-page .login-form-wrapper .primary-button:hover { background: var(--action-hover) !important; }
+.login-page :is(button, a, input, select):focus-visible { outline: 2px solid var(--accent, #0284c7); outline-offset: 2px; }
+@media (max-width: 800px) { .login-page .login-brand-panel { min-height: auto; } .login-page .login-hero { margin-top: 38px; } }
+
+/* Clear institutional entry point with the platform message in plain view. */
+.login-page .login-brand-panel { background: var(--accent-soft) !important; }
+.login-page .login-hero { margin-top: clamp(45px, 7vh, 90px); }
+.login-page .login-hero h1 { max-width: 560px; font-size: clamp(32px, 3.2vw, 46px); font-weight: 680; line-height: 1.13; letter-spacing: -.035em; }
+.login-page .login-hero p { max-width: 500px; font-size: 14px; line-height: 1.65; }
+.login-page .login-hero .page-eyebrow { font-weight: 650; letter-spacing: .08em; }
+.login-page .login-feature { border-radius: 0; }
+.login-page .login-feature-icon { border: 0 !important; background: transparent !important; }
+.login-page .login-form-heading h1, .login-page .login-form-heading h2 { font-weight: 680; }
+@media (max-width: 800px) { .login-page .login-hero { margin-top: 32px; } }
+
+/* Authentication follows the same calm blue surfaces as the application. */
+.login-page .login-brand-panel { background: var(--accent-soft) !important; color: var(--text) !important; border-right: 1px solid var(--border); }
+.login-page .login-brand-panel :is(.login-logo-title, .login-hero h1, .login-feature strong) { color: var(--text) !important; }
+.login-page .login-brand-panel :is(.login-logo-subtitle, .login-hero p, .login-hero .page-eyebrow, .login-feature span, .login-brand-footer) { color: var(--text-soft) !important; }
+.login-page .login-brand-panel :is(.login-logo-icon, .login-feature-icon) { color: var(--text) !important; border-color: var(--border) !important; background: var(--surface) !important; }
+.login-page .login-feature { border-color: var(--border) !important; background: var(--surface) !important; }
+.login-page :is(button, input, select, textarea) { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif !important; }

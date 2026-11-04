@@ -1,0 +1,78 @@
+"""Authenticated evidence dossiers and explicitly hypothetical assessments."""
+from __future__ import annotations
+import logging
+import re
+from typing import Any
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+from backend.auth.dependencies import get_current_user
+from .assessment_evidence import assessment_inventory, entity_evidence
+from .hydropower_assessment import assess_hydropower
+from .impact_assessment import assess_impacts
+from .energy_units import normalization_audit
+from .national_context import national_context
+
+router = APIRouter(prefix='/assessment', tags=['assessment'], dependencies=[Depends(get_current_user)])
+logger = logging.getLogger(__name__)
+_ID = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_.:-]{0,255}$')
+
+class ScenarioRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    entity_id: str | None = Field(default=None, max_length=256)
+    inputs: dict[str, Any] = Field(default_factory=dict)
+
+def _call(function, *args):
+    try:
+        return function(*args)
+    except ValueError as exc:
+        raise HTTPException(400, detail=str(exc)) from exc
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception('Assessment failed')
+        raise HTTPException(503, detail='Assessment source temporarily unavailable') from exc
+
+def _dossier(entity_id: str):
+    if not _ID.fullmatch(entity_id):
+        raise HTTPException(400, detail='Invalid canonical entity ID')
+    result = _call(entity_evidence, entity_id)
+    if result.get('status') == 'not_found':
+        raise HTTPException(404, detail='Canonical entity not found')
+    if result.get('status') == 'unavailable' or not result.get('entity'):
+        raise HTTPException(503, detail='Canonical entity evidence temporarily unavailable')
+    return result
+
+@router.get('/inventory')
+def inventory():
+    return {'ok': True, 'data': _call(assessment_inventory)}
+
+@router.get('/entities/{entity_id}')
+def evidence(entity_id: str):
+    return {'ok': True, 'data': _dossier(entity_id)}
+
+def _scenario(request: ScenarioRequest, calculator):
+    if 'entity_id' in request.inputs:
+        raise HTTPException(400, detail='Specify entity_id at request level only')
+    context = _dossier(request.entity_id) if request.entity_id else None
+    result = _call(calculator, request.inputs)
+    return {'ok': True, 'data': {
+        **result, 'evidence_context': context,
+        'entity_id': request.entity_id,
+        'context_used_as_calculation_input': False,
+    }}
+
+@router.post('/hydropower')
+def hydropower(request: ScenarioRequest):
+    return _scenario(request, assess_hydropower)
+
+@router.post('/impacts')
+def impacts(request: ScenarioRequest):
+    return _scenario(request, assess_impacts)
+
+@router.get('/normalization')
+def normalization():
+    return {'ok': True, 'data': _call(normalization_audit)}
+
+@router.get('/national-context')
+def context():
+    return {'ok': True, 'data': _call(national_context)}

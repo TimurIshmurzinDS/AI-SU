@@ -34,12 +34,14 @@ const en = {
     automationSection: "AUTOMATION",
     dashboard: "Dashboard",
     dataLake: "Energy Data Lake",
+    reports: "Reports",
     map: "Map",
     weather: "Weather forecast",
     agents: "AI Agents",
     analytics: "Analytics",
     automation: "Automation",
     settings: "Settings",
+    about: "About",
   },
 
   topbar: {
@@ -69,14 +71,14 @@ const en = {
 
   auth: {
     login: {
-      eyebrow: "NATIONAL ENERGY INTELLIGENCE",
+      eyebrow: "HYDROLOGY AND ENERGY INTELLIGENCE",
       title:
-        "Unified intelligent platform for the energy sector",
+        "Water resources intelligence platform",
       description:
-        "Energy Data Lake, industry AI agents, intelligent analytics, and decision support in a unified digital environment.",
+        "Hydrology maps, observations, forecasts, and energy data in one analytical workspace.",
       dataLakeTitle: "Energy Data Lake",
       dataLakeDescription:
-        "Unified environment for energy data",
+        "Unified water and energy data workspace",
       agentsTitle: "AI Agents",
       agentsDescription:
         "Intelligent analysis, automation, and recommendations",
@@ -178,25 +180,29 @@ const en = {
     saveError: "Failed to save profile.",
 
     credentials: {
-      title: "AI Credentials",
+      loading: "Loading API keys…",
+      loadError: "Could not load API keys.",
+      retry: "Try again",
+
+      title: "API keys",
       description:
         "Encrypted personal API credential for Anthropic Claude.",
-      empty: "No credentials configured.",
-      add: "Add credential",
+      empty: "No API keys configured.",
+      add: "Add API key",
       provider: "Provider",
       name: "Credential name",
       namePlaceholder: "Claude Production",
-      secret: "API key / secret",
+      secret: "API key",
       secretPlaceholder: "sk-...",
-      save: "Save credential",
+      save: "Save key",
       encrypting: "Encrypting...",
-      saved: "Credential encrypted and saved.",
-      deleted: "Credential deleted.",
-      deleteConfirm: "Delete this credential?",
+      saved: "API key encrypted and saved.",
+      deleted: "API key deleted.",
+      deleteConfirm: "Delete this API key?",
       required:
         "Provider, credential name, and API key are required.",
-      saveError: "Failed to save credential.",
-      deleteError: "Failed to delete credential.",
+      saveError: "Could not save the API key.",
+      deleteError: "Could not delete the API key.",
     },
     security: {
       title: "Security",

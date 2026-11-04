@@ -19,9 +19,10 @@ def sha256(path: Path) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Verify an AI-SU private bundle")
     parser.add_argument("bundle", nargs="?", type=Path, default=Path(__file__).resolve().parent)
+    parser.add_argument("--manifest", default="bundle-manifest.json")
     args = parser.parse_args()
     root = args.bundle.resolve()
-    manifest_path = root / "bundle-manifest.json"
+    manifest_path = root / args.manifest
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     failures: list[str] = []
     verified_bytes = 0

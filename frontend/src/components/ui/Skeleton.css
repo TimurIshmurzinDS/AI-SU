@@ -1,0 +1,14 @@
+.hydro-skeleton {
+  border-radius: 5px;
+  background: linear-gradient(100deg, var(--surface-2, #e0f2fe) 28%, var(--accent-soft, #d3edfb) 45%, var(--surface-2, #e0f2fe) 62%);
+  background-size: 220% 100%;
+  animation: hydro-skeleton-shimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes hydro-skeleton-shimmer {
+  to { background-position-x: -220%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hydro-skeleton { animation: none; }
+}

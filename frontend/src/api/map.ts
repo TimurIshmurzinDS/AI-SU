@@ -37,6 +37,7 @@ export interface MapFeature {
   source: string;
   source_kind: "dwh" | "graphdb" | "spatial_registry" | "publication";
   dataset: string;
+  publication_dataset?: string | null;
   dataset_label: string;
   properties: MapProperty[];
 }
@@ -54,6 +55,9 @@ export interface HydroMapCatalog {
   country_code: "KZ";
   bounds: [number, number, number, number];
   max_feature_limit: number;
+  total_features: number;
+  feature_counts: Record<string, number>;
+  basin_counts: Record<string, number>;
   layers: HydroMapLayer[];
 }
 
@@ -62,6 +66,10 @@ export interface HydroReferenceProperties {
   source_feature_id: string;
   feature_type: "river_reach" | "lake_polygon" | "reservoir_polygon" | "catchment";
   feature_name: string | null;
+  name_status?: "SOURCE_NAMED" | "SOURCE_LINKED" | "UNRESOLVED" | string;
+  name_evidence?: string | null;
+  name_source_feature_id?: string | null;
+  name_source_url?: string | null;
   basin_ids: string[];
   canonical_entity_ids: string[];
   identity_status: "RESOLVED" | "UNRESOLVED" | string;
@@ -144,6 +152,32 @@ export interface RiverAtPointResponse {
     candidate_count: number;
   };
   hydrology?: HydroReferenceProperties["hydrology"];
+  reference_identity?: {
+    display_name: string;
+    name_status: string;
+    name_evidence?: string | null;
+    source_name: string;
+    source_feature_id: string;
+  };
+  nearby_monitoring_stations?: Array<{
+    entity_id?: string | null;
+    name?: string | null;
+    lat: number;
+    lon: number;
+    basin_id?: string | null;
+    distance_to_reach_m: number;
+    relation: "NEAREST_MONITORING_STATION_CANDIDATE";
+    evidence_type: "SPATIAL_PROXIMITY_SAME_BASIN";
+    identity_confirmed: false;
+    observation_date?: string | null;
+    water_level_cm?: number | null;
+    discharge_m3_s?: number | null;
+    water_temperature_c?: number | null;
+    water_state_code?: number | null;
+    dangerous_level_cm?: number | null;
+    adverse_level_cm?: number | null;
+    source_name?: string | null;
+  }>;
 }
 
 export interface HydroEntityResponse<T> {
@@ -406,7 +440,7 @@ export const mapApi = {
     signal,
   ),
   forecastTileUrl: (runId: string, variableId: string, validTime: string) =>
-    `${API_URL}/api/weather/tiles/${encodeURIComponent(runId)}/${encodeURIComponent(variableId)}/${encodeURIComponent(validTime)}/{z}/{x}/{y}.png`,
+    `${API_URL}/api/weather/tiles/${encodeURIComponent(runId)}/${encodeURIComponent(variableId)}/${encodeURIComponent(validTime)}/{z}/{x}/{y}.png?style=20261021-wind-field-v2`,
   forecastVectors: (runId: string, variableId: string, validTime: string,
     bbox: [number, number, number, number], density = 30, signal?: AbortSignal) => request<Record<string, unknown>>(
       `/api/weather/vectors/${encodeURIComponent(runId)}/${encodeURIComponent(variableId)}/${encodeURIComponent(validTime)}?bbox=${bbox.join(",")}&density=${density}`,
@@ -463,9 +497,9 @@ export const mapApi = {
       signal,
     );
   },
-  riverAtPoint: (lat: number, lon: number, maxDistanceM = 1500) =>
+  riverAtPoint: (lat: number, lon: number, maxDistanceM = 1500, referenceFeatureId?: string) =>
     request<{ ok: true; data: RiverAtPointResponse }>(
-      `/api/analytics/map/river-at-point?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&max_distance_m=${encodeURIComponent(maxDistanceM)}`
+      `/api/analytics/map/river-at-point?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&max_distance_m=${encodeURIComponent(maxDistanceM)}${referenceFeatureId ? `&reference_feature_id=${encodeURIComponent(referenceFeatureId)}` : ""}`
     ),
   hydroEntityProfile: <T = Record<string, unknown>>(entityId: string) =>
     request<{ ok: true; data: HydroEntityResponse<T> }>(

@@ -7,7 +7,7 @@ import io
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
@@ -175,6 +175,116 @@ def products(
         return satellite_product_catalog(entity_id, _product_bbox(bbox), start, end)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
+
+
+@router.get("/surface-area-analysis")
+def surface_area_analysis(entity_id: str, start: date, end: date):
+    from .surface_area import analyze_surface_area
+    try:
+        return analyze_surface_area(entity_id, start.isoformat(), end.isoformat())
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception:
+        raise HTTPException(503, "SURFACE_AREA_SOURCE_UNAVAILABLE") from None
+
+
+@router.get("/surface-area-analysis/geometry")
+def surface_area_geometry(entity_id: str, spatial_id: str, checksum: str):
+    from .surface_area import ENTITY, PREFIX
+    from .geometry import validate_aoi
+    from .aoi_registry import load_registry
+    from .archive_analysis import ENTITY_SCOPES
+    from .national_registry import load_configured_registry, registered_geometry
+    from backend.gis.spatial_representations import preferred_analysis_zone
+    try:
+        if not ENTITY.fullmatch(entity_id):
+            raise ValueError("INVALID_CANONICAL_ENTITY_ID")
+        if entity_id in ENTITY_SCOPES:
+            registry = load_registry()
+            matching_ids = [item for item in registry["components"]
+                            if item["component_id"] == spatial_id]
+            if matching_ids:
+                component = matching_ids[0]
+                if (component["geometry_sha256"] != checksum
+                        or component["object_scope"] not in ENTITY_SCOPES[entity_id]):
+                    raise HTTPException(404, "MATCHING_ANALYSIS_ZONE_NOT_AVAILABLE")
+                return {
+                    "spatial_id": component["component_id"],
+                    "geometry": component["geometry"],
+                    "geometry_role": component["geometry_role"],
+                    "object_scope": component["object_scope"],
+                    "checksum": component["geometry_sha256"],
+                    "interpretation": component.get("method"),
+                    "limitations": component.get("limitations") or [],
+                    "source": component.get("source") or {},
+                }
+        else:
+            national_registry = load_configured_registry()
+            if national_registry is not None:
+                try:
+                    component = registered_geometry(national_registry, entity_id, spatial_id, checksum)
+                except LookupError:
+                    raise HTTPException(404, "MATCHING_ANALYSIS_ZONE_NOT_AVAILABLE") from None
+                return {key: component.get(key) for key in (
+                    "component_id", "geometry", "geometry_role", "object_scope", "geometry_sha256",
+                    "method", "limitations", "source", "canonical_entity_id",
+                )}
+        zone = preferred_analysis_zone(PREFIX + entity_id)
+        if not zone:
+            raise HTTPException(404, "MATCHING_ANALYSIS_ZONE_NOT_AVAILABLE")
+        # Existing imports persist the WKB-derived geom-* ID and its digest,
+        # while the verified spatial registry uses a separate spatial-* ID.
+        # Accept exactly these two proven identifier/checksum pairs, never an
+        # arbitrary current geometry for a historical or unrelated product.
+        aoi = validate_aoi(PREFIX + entity_id, zone["geometry"], zone["spatial_id"])
+        identities = {(zone["spatial_id"], zone["checksum"]),
+                      (aoi.geometry_id, aoi.geometry_id.removeprefix("geom-"))}
+        if (spatial_id, checksum) not in identities:
+            raise HTTPException(404, "MATCHING_ANALYSIS_ZONE_NOT_AVAILABLE")
+        return {key: zone.get(key) for key in ("spatial_id", "geometry", "interpretation", "source_asset_id", "checksum")}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.get("/full-extent/aois")
+def full_extent_aois():
+    from .aoi_registry import load_registry
+    registry = load_registry()
+    return {
+        "schema": registry["schema"], "registry_version": registry["registry_version"],
+        "analysis_contract": registry["analysis_contract"],
+        "components_sha256": registry["components_sha256"],
+        "components": [{key: value for key, value in item.items() if key != "geometry"}
+                       for item in registry["components"]],
+    }
+
+
+@router.get("/full-extent/jobs")
+def full_extent_jobs():
+    from .archive_analysis import list_job_overviews
+    return {"items": list_job_overviews(), "read_only": True}
+
+
+@router.get("/full-extent/jobs/{job_id}/months/{month}/tiles/{tile_id}.png")
+def full_extent_target_mask(job_id: str, month: str, tile_id: str, request: Request,
+                            palette: str = Query("cyan", pattern="^(cyan|orange)$"),
+                            sha256: str | None = Query(None, pattern="^[0-9a-f]{64}$")):
+    from .archive_analysis import render_target_mask_png
+    if len(request.query_params.getlist("sha256")) > 1:
+        raise HTTPException(422, "FULL_EXTENT_MASK_REVISION_PIN_AMBIGUOUS",
+                            headers={"Cache-Control": "no-store"})
+    try:
+        payload = render_target_mask_png(job_id, month, tile_id, palette=palette, expected_sha256=sha256)
+    except ValueError as exc:
+        if str(exc) == "FULL_EXTENT_MASK_REVISION_MISMATCH":
+            raise HTTPException(409, "FULL_EXTENT_MASK_REVISION_MISMATCH",
+                                headers={"Cache-Control": "no-store"}) from None
+        raise HTTPException(404, "FULL_EXTENT_MASK_NOT_AVAILABLE") from None
+    except (FileNotFoundError, OSError):
+        raise HTTPException(404, "FULL_EXTENT_MASK_NOT_AVAILABLE") from None
+    return Response(content=payload, media_type="image/png",
+                    headers={"Cache-Control": "private, max-age=3600" if sha256 else "no-store",
+                             "X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/products/{product_id}")

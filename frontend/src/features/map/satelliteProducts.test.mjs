@@ -85,6 +85,33 @@ test("preset availability excludes blocked and non-renderable satellite products
 });
 
 
+test("usable computed products can be previewed without pretending they are validated", () => {
+  const preliminary = product({
+    product_id: "computed-preview",
+    enabled_by_default: false,
+    blockers: ["SCIENTIFIC_VALIDATION_INCOMPLETE"],
+    quality: {
+      ...product().quality,
+      scientific_validation: "COMPUTED_UNVALIDATED",
+    },
+  });
+  const layer = buildSatelliteLayers({
+    schema_version: 1, title: "Satellite products", total: 1, read_only: true,
+    items: [preliminary],
+  })[0];
+
+  assert.equal(layer.enabled, false);
+  assert.deepEqual(activatableSatelliteLayers({
+    schema_version: 1, title: "Satellite products", total: 1, read_only: true,
+    items: [preliminary],
+  }).map((item) => item.product.product_id), ["computed-preview"]);
+  assert.equal(
+    selectSatelliteProductForTime([preliminary], "2026-05-12T12:00:00Z")?.product_id,
+    "computed-preview",
+  );
+});
+
+
 test("selects the closest acquisition deterministically for the shared timeline", () => {
   const earlier = product({ product_id: "sat_earlier", acquisition_datetime: "2026-05-10T06:00:00Z" });
   const later = product({ product_id: "sat_later", acquisition_datetime: "2026-05-14T06:00:00Z" });

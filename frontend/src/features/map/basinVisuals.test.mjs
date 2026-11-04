@@ -29,3 +29,15 @@ test("unknown basin is explicit instead of borrowing another basin identity", ()
   assert.equal(unknown.known, false);
 });
 
+test("basin catalogue always uses localized analyst-facing names", () => {
+  assert.equal(basinVisual("ARAL_SYRDARYA", false).label, "Арал — Сырдарья");
+  assert.equal(basinVisual("BALKHASH_ALAKOL", false).label, "Балхаш — Алаколь");
+  assert.equal(basinVisual("ZHAYIK_CASPIAN", false).label, "Жайык — Каспий");
+});
+
+test("basin labels follow Kazakh and English interface language", () => {
+  assert.equal(basinVisual("BALKHASH_ALAKOL", false, "kk").label, "Балқаш — Алакөл");
+  assert.equal(basinVisual("BALKHASH_ALAKOL", false, "en").label, "Balkhash — Alakol");
+  assert.equal(basinVisual("UNKNOWN", false, "kk").label, "Белгісіз алап");
+});
+

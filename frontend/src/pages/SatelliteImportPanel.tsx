@@ -3,26 +3,42 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { satelliteApi, type EOFilePreview, type EOObservation, type EOPreview, type EOSceneSummary } from "../api/satellite";
 import { mapApi, type MapFeature } from "../api/map";
+import { findSatelliteEntities, satelliteEntityKind } from "./satelliteEntityPicker";
 import "./SatelliteImportPanel.css";
 
 const UX_TEXT = {
   ru: { sceneDate: "Дата спутниковой съёмки", sceneSearch: "Поиск сцены", recent: "Доступные сцены",
     allDates: "Все даты", openMap: "Открыть дату на карте", technical: "Технические метаданные",
-    objects: "Выберите водный объект", discoverMore: "Загрузить новые сцены из Copernicus" },
+    objects: "Найденные водные объекты", discoverMore: "Загрузить новые сцены из Copernicus",
+    sceneSearchPlaceholder: "Sentinel-2 · тайл · провайдер", analysisArea: "Объект и зона анализа",
+    entityPlaceholder: "Введите название реки, озера или водохранилища", changeEntity: "Изменить",
+    noObjects: "Объекты по этому названию не найдены.",
+    entityHelp: "Система сама подставляет внутренний идентификатор. Он доступен только в технических деталях.",
+    identityReady: "Геометрия объекта подтверждена", aoiProvenance: "Зона анализа и происхождение" },
   kk: { sceneDate: "Спутниктік түсірілім күні", sceneSearch: "Көріністі іздеу", recent: "Қолжетімді көріністер",
     allDates: "Барлық күндер", openMap: "Күнді картада ашу", technical: "Техникалық метадеректер",
-    objects: "Су нысанын таңдаңыз", discoverMore: "Copernicus-тен жаңа көріністерді жүктеу" },
+    objects: "Су нысанын таңдаңыз", discoverMore: "Copernicus-тен жаңа көріністерді жүктеу",
+    sceneSearchPlaceholder: "Sentinel-2 · тайл · провайдер", analysisArea: "Нысан және талдау аймағы",
+    entityPlaceholder: "Өзеннің, көлдің немесе су қоймасының атауын енгізіңіз", changeEntity: "Өзгерту",
+    noObjects: "Бұл атау бойынша нысандар табылмады.",
+    entityHelp: "Жүйе ішкі идентификаторды автоматты түрде қояды. Ол тек техникалық мәліметтерде көрсетіледі.",
+    identityReady: "Нысан геометриясы расталған", aoiProvenance: "Талдау аймағы және дереккөз" },
   en: { sceneDate: "Satellite acquisition date", sceneSearch: "Search scenes", recent: "Available scenes",
     allDates: "All dates", openMap: "Open date on map", technical: "Technical metadata",
-    objects: "Choose a water object", discoverMore: "Load new scenes from Copernicus" },
+    objects: "Choose a water object", discoverMore: "Load new scenes from Copernicus",
+    sceneSearchPlaceholder: "Sentinel-2 · tile · provider", analysisArea: "Object and analysis area",
+    entityPlaceholder: "Enter a river, lake, or reservoir name", changeEntity: "Change",
+    noObjects: "No objects match this name.",
+    entityHelp: "The system fills in the internal identifier automatically. It is shown only in technical details.",
+    identityReady: "Object geometry verified", aoiProvenance: "Analysis area and provenance" },
 } as const;
 
 const TEXT = {
   ru: { title: "Спутниковые данные", intro: "Импорт сцены, проверка метаданных и публикация показателей воды.",
     local: "Локальные файлы", remote: "Copernicus", choose: "Выбрать файлы", upload: "Проверить файлы",
-    entity: "Канонический объект", date: "Время съёмки (UTC)", green: "Зелёный канал", nir: "Ближний ИК канал",
-    quality: "SCL / качество (необязательно)", band: "Канал", scale: "Scale", offset: "Offset",
-    confirm: "Подтверждаю mapping и радиометрию", plan: "Проверить план", run: "Запустить обработку",
+    entity: "Водный объект", date: "Время съёмки (UTC)", green: "Зелёный канал", nir: "Ближний ИК канал",
+    quality: "SCL / качество (необязательно)", band: "Канал", scale: "Масштаб", offset: "Смещение", bands: "каналов",
+    confirm: "Подтверждаю соответствие каналов и радиометрию", plan: "Проверить план", run: "Запустить обработку",
     period: "Период поиска", discover: "Найти сцены", scenes: "Зарегистрированные сцены",
     results: "Опубликованные показатели", csv: "Скачать CSV", eda: "Открыть в EDA", map: "К артефакту на карте",
     metric: "Показатель", value: "Значение", acquired: "Съёмка", qualityStatus: "Качество", coverage: "Валидное покрытие",
@@ -31,8 +47,8 @@ const TEXT = {
   kk: { title: "Спутниктік деректер", intro: "Көріністі импорттау, метадеректерді тексеру және су көрсеткіштерін жариялау.",
     local: "Жергілікті файлдар", remote: "Copernicus", choose: "Файлдарды таңдау", upload: "Файлдарды тексеру",
     entity: "Канондық нысан", date: "Түсірілім уақыты (UTC)", green: "Жасыл арна", nir: "Жақын ИҚ арна",
-    quality: "SCL / сапа (міндетті емес)", band: "Арна", scale: "Scale", offset: "Offset",
-    confirm: "Mapping пен радиометрияны растаймын", plan: "Жоспарды тексеру", run: "Өңдеуді бастау",
+    quality: "SCL / сапа (міндетті емес)", band: "Арна", scale: "Масштаб", offset: "Ығысу", bands: "арна",
+    confirm: "Арналар сәйкестігі мен радиометрияны растаймын", plan: "Жоспарды тексеру", run: "Өңдеуді бастау",
     period: "Іздеу кезеңі", discover: "Көріністерді табу", scenes: "Тіркелген көріністер",
     results: "Жарияланған көрсеткіштер", csv: "CSV жүктеу", eda: "EDA-да ашу", map: "Картадағы артефакт",
     metric: "Көрсеткіш", value: "Мән", acquired: "Түсірілім", qualityStatus: "Сапа", coverage: "Жарамды қамту",
@@ -41,7 +57,7 @@ const TEXT = {
   en: { title: "Satellite data", intro: "Import a scene, verify metadata, and publish water metrics.",
     local: "Local files", remote: "Copernicus", choose: "Choose files", upload: "Inspect files",
     entity: "Canonical entity", date: "Acquisition time (UTC)", green: "Green band", nir: "Near-infrared band",
-    quality: "SCL / quality (optional)", band: "Band", scale: "Scale", offset: "Offset",
+    quality: "SCL / quality (optional)", band: "Band", scale: "Scale", offset: "Offset", bands: "bands",
     confirm: "I confirm the mapping and radiometry", plan: "Validate plan", run: "Start processing",
     period: "Search period", discover: "Find scenes", scenes: "Registered scenes",
     results: "Published metrics", csv: "Download CSV", eda: "Open in EDA", map: "Open artifact on map",
@@ -58,10 +74,12 @@ export default function SatelliteImportPanel() {
   const language = i18n.resolvedLanguage === "kk" ? "kk" : i18n.resolvedLanguage === "en" ? "en" : "ru";
   const tx = TEXT[language];
   const ux = UX_TEXT[language];
+  const locale = language === "en" ? "en-US" : language === "kk" ? "kk-KZ" : "ru-RU";
   const [mode, setMode] = useState<"local" | "remote">("remote");
   const [files, setFiles] = useState<File[]>([]);
   const [preview, setPreview] = useState<EOPreview | null>(null);
   const [entity, setEntity] = useState("");
+  const [entitySearch, setEntitySearch] = useState("");
   const [acquired, setAcquired] = useState("");
   const [green, setGreen] = useState<BandForm>(initialBand);
   const [nir, setNir] = useState<BandForm>(initialBand);
@@ -102,6 +120,14 @@ export default function SatelliteImportPanel() {
     })
     .sort((left, right) => Date.parse(right.acquisition_datetime) - Date.parse(left.acquisition_datetime))
     .slice(0, 12), [sceneDate, sceneSearch, scenes]);
+  const visibleEntities = useMemo(
+    () => findSatelliteEntities(entityCandidates, entitySearch, 10),
+    [entityCandidates, entitySearch],
+  );
+  const selectedEntity = useMemo(
+    () => entityCandidates.find((candidate) => candidate.iri === entity) ?? null,
+    [entity, entityCandidates],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -110,7 +136,7 @@ export default function SatelliteImportPanel() {
         const candidates = (response.data?.features ?? []).filter(
           (feature: MapFeature) => Boolean(feature.iri),
         );
-        setEntityCandidates(candidates.slice(0, 12));
+        setEntityCandidates(candidates);
       })
       .catch(() => {});
     return () => controller.abort();
@@ -186,7 +212,7 @@ export default function SatelliteImportPanel() {
         {mode === "local" ? <>
           <label className="eo-drop">{tx.choose}<input type="file" multiple accept=".tif,.tiff,.jp2,.json" onChange={(event) => setFiles(Array.from(event.target.files || []))} /><small>{files.map((file) => file.name).join(" · ")}</small></label>
           <button disabled={busy || !files.length} onClick={() => void act(() => satelliteApi.upload(files), (value) => { setPreview(value); const raster = value.files.find((file: EOFilePreview) => file.raster); if (raster) { setGreen({ ...initialBand(), asset_id: raster.asset_id }); setNir({ ...initialBand(), asset_id: raster.asset_id, band: Math.min(2, raster.raster?.band_count || 1) }); } })}>{tx.upload}</button>
-          {preview && <div className="eo-preview"><code>{preview.preview_id}</code>{preview.files.map((file) => <div key={file.asset_id}><strong>{file.original_filename}</strong><span>{file.raster ? `${file.raster.width}×${file.raster.height} · ${file.raster.band_count} bands · ${file.raster.crs || "CRS?"}` : file.stac?.scene_id}</span></div>)}</div>}
+          {preview && <div className="eo-preview"><code>{preview.preview_id}</code>{preview.files.map((file) => <div key={file.asset_id}><strong>{file.original_filename}</strong><span>{file.raster ? `${file.raster.width}×${file.raster.height} · ${file.raster.band_count} ${tx.bands} · ${file.raster.crs || "CRS?"}` : file.stac?.scene_id}</span></div>)}</div>}
         </> : <>
           <div className="eo-scene-filters">
             <label>{ux.sceneDate}<input type="date" value={sceneDate} onChange={(event) => {
@@ -195,7 +221,7 @@ export default function SatelliteImportPanel() {
               const first = scenes.find((scene) => !nextDate || scene.acquisition_datetime.startsWith(nextDate));
               setSceneId(first?.scene_id ?? "");
             }} /></label>
-            <label>{ux.sceneSearch}<input type="search" value={sceneSearch} onChange={(event) => setSceneSearch(event.target.value)} placeholder="Sentinel-2 · tile · provider" /></label>
+            <label>{ux.sceneSearch}<input type="search" value={sceneSearch} onChange={(event) => setSceneSearch(event.target.value)} placeholder={ux.sceneSearchPlaceholder} /></label>
             <button type="button" onClick={() => setSceneDate("")}>{ux.allDates}</button>
           </div>
           <div className="eo-scene-browser" data-testid="eo-scene-browser" aria-label={ux.recent}>
@@ -206,13 +232,13 @@ export default function SatelliteImportPanel() {
               aria-pressed={scene.scene_id === sceneId}
               onClick={() => setSceneId(scene.scene_id)}
             >
-              <span><strong>{new Date(scene.acquisition_datetime).toLocaleDateString()}</strong><small>{scene.collection}</small></span>
+              <span><strong>{new Date(scene.acquisition_datetime).toLocaleDateString(locale)}</strong><small>{scene.collection}</small></span>
               <span><b>{scene.cloud_cover == null ? "—" : `${scene.cloud_cover.toFixed(0)}%`}</b><small>{scene.scene_id.split("_").at(-2) ?? scene.scene_id.slice(-14)}</small></span>
             </button>)}
             {!visibleScenes.length && <p>{tx.empty}</p>}
           </div>
           {selectedScene && <div className="eo-scene-details" data-testid="eo-scene-details">
-            <div><span>{new Date(selectedScene.acquisition_datetime).toLocaleString()}</span><Link to={`/map?workspace=satellite&satellite_date=${selectedScene.acquisition_datetime.slice(0, 10)}`}>{ux.openMap}</Link></div>
+            <div><span>{new Date(selectedScene.acquisition_datetime).toLocaleString(locale)}</span><Link to={`/map?workspace=satellite&satellite_date=${selectedScene.acquisition_datetime.slice(0, 10)}`}>{ux.openMap}</Link></div>
             <details><summary>{ux.technical}</summary><code>{selectedScene.scene_id}</code><span>{tx.provider}: {selectedScene.provider} · {tx.collection}: {selectedScene.collection}</span><span>{tx.assets}: {selectedScene.asset_keys.join(", ")}</span></details>
           </div>}
           <details className="eo-discover-more"><summary>{ux.discoverMore}</summary>
@@ -221,9 +247,32 @@ export default function SatelliteImportPanel() {
           </details>
         </>}
       </div>
-      <div className="eo-card"><strong>02 · AOI + profile</strong>
-        <label>{tx.entity}<input value={entity} onChange={(event) => setEntity(event.target.value)} placeholder="https://aiforenergy.kz/id/entity/…" /></label>
-        {!!entityCandidates.length && <div className="eo-entity-options" aria-label={ux.objects}>{entityCandidates.map((candidate) => <button type="button" key={candidate.id} className={candidate.iri === entity ? "active" : ""} onClick={() => setEntity(candidate.iri ?? "")}>{candidate.label}</button>)}</div>}
+      <div className="eo-card"><strong>02 · {ux.analysisArea}</strong>
+        <div className="eo-entity-picker">
+          <label>{tx.entity}<input
+            type="search"
+            value={entitySearch}
+            onChange={(event) => setEntitySearch(event.target.value)}
+            placeholder={ux.entityPlaceholder}
+            autoComplete="off"
+          /></label>
+          {selectedEntity && <div className="eo-selected-entity" data-testid="eo-selected-entity">
+            <div><strong>{selectedEntity.label}</strong><span>{satelliteEntityKind(selectedEntity, language)} · {ux.identityReady}</span></div>
+            <button type="button" onClick={() => { setEntity(""); setEntitySearch(""); }}>{ux.changeEntity}</button>
+          </div>}
+          {!selectedEntity && <div className="eo-entity-options" aria-label={ux.objects}>
+            {visibleEntities.map((candidate) => <button
+              type="button"
+              key={candidate.id}
+              onClick={() => { setEntity(candidate.iri ?? ""); setEntitySearch(candidate.label); }}
+            >
+              <strong>{candidate.label}</strong>
+              <span>{satelliteEntityKind(candidate, language)} · {ux.identityReady}</span>
+            </button>)}
+            {!visibleEntities.length && <p>{ux.noObjects}</p>}
+          </div>}
+          <small className="eo-entity-help">{ux.entityHelp}</small>
+        </div>
         {mode === "local" && <><label>{tx.date}<input type="datetime-local" value={acquired} onChange={(event) => setAcquired(event.target.value)} /></label><div className="eo-bands">{bandEditor(tx.green, green, setGreen)}{bandEditor(tx.nir, nir, setNir)}{bandEditor(tx.quality, quality, setQuality, false)}</div></>}
         <div className="eo-actions"><button disabled={busy || (!preview && !sceneId) || !entity} onClick={() => void act(() => satelliteApi.plan(payload), setPlan)}>{tx.plan}</button><button className="primary" disabled={busy || plan?.state !== "READY"} onClick={() => void act(() => satelliteApi.start(payload), setJob)}>{tx.run}</button></div>
         {plan && <div className={`eo-plan ${plan.state.toLowerCase()}`}><strong>{plan.state}</strong><span>{tx.blocker}: {(plan.blockers || []).join(", ") || "—"}</span><span>AOI {plan.aoi.spatial_id} · {plan.aoi.area_km2.toFixed(2)} km²</span><span>{plan.profile.method} · {plan.profile.version} · threshold {plan.profile.threshold}</span></div>}
@@ -231,7 +280,7 @@ export default function SatelliteImportPanel() {
       </div>
     </div>
     <div className="eo-results"><div className="eo-results-head"><div><span>03 · DWH · {showHistory ? tx.history : tx.current}</span><h3>{tx.results}</h3></div><div><label className="eo-history-toggle"><input type="checkbox" checked={showHistory} onChange={(event) => setShowHistory(event.target.checked)} />{tx.history}</label><button onClick={() => void satelliteApi.downloadCsv()}>{tx.csv}</button><Link to="/analytics?dataset=vw_eo_water_observations&metric=water_area_valid_aoi_km2">{tx.eda}</Link></div></div>
-      {rows.length ? <div className="eo-table-wrap"><table><thead><tr><th>{tx.acquired}</th><th>{tx.metric}</th><th>{tx.value}</th><th>{tx.coverage}</th><th>{tx.qualityStatus}</th><th>{tx.scientific}</th><th>AOI / provenance</th></tr></thead><tbody>{rows.map((row) => <tr key={row.observation_id}><td>{new Date(row.acquisition_datetime).toLocaleString()}</td><td><strong>{row.metric}</strong><small>{row.scene_id}</small></td><td>{row.value === null ? "NULL" : `${new Intl.NumberFormat(language === "en" ? "en-US" : language === "kk" ? "kk-KZ" : "ru-RU", { maximumFractionDigits: 6 }).format(row.value)} ${row.unit}`}</td><td>{row.valid_coverage_fraction === null ? "—" : `${(row.valid_coverage_fraction * 100).toFixed(1)}%`}</td><td>{row.quality_status}</td><td><strong>{row.scientific_validation_status}</strong><small>{row.method_version}</small></td><td><code>{row.measurement_scope}</code>{row.derived_artifact_id && <Link to={`/map?eo_artifact=${encodeURIComponent(row.derived_artifact_id)}`}>{tx.map}</Link>}</td></tr>)}</tbody></table></div> : <p className="eo-empty">{tx.empty}</p>}
+      {rows.length ? <div className="eo-table-wrap"><table><thead><tr><th>{tx.acquired}</th><th>{tx.metric}</th><th>{tx.value}</th><th>{tx.coverage}</th><th>{tx.qualityStatus}</th><th>{tx.scientific}</th><th>{ux.aoiProvenance}</th></tr></thead><tbody>{rows.map((row) => <tr key={row.observation_id}><td>{new Date(row.acquisition_datetime).toLocaleString(locale)}</td><td><strong>{row.metric}</strong><small>{row.scene_id}</small></td><td>{row.value === null ? "NULL" : `${new Intl.NumberFormat(locale, { maximumFractionDigits: 6 }).format(row.value)} ${row.unit}`}</td><td>{row.valid_coverage_fraction === null ? "—" : `${(row.valid_coverage_fraction * 100).toFixed(1)}%`}</td><td>{row.quality_status}</td><td><strong>{row.scientific_validation_status}</strong><small>{row.method_version}</small></td><td><code>{row.measurement_scope}</code>{row.derived_artifact_id && <Link to={`/map?eo_artifact=${encodeURIComponent(row.derived_artifact_id)}`}>{tx.map}</Link>}</td></tr>)}</tbody></table></div> : <p className="eo-empty">{tx.empty}</p>}
     </div>
   </section>;
 }

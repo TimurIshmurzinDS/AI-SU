@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import hashlib
+import bz2
 from datetime import UTC, datetime
 from pathlib import Path
 
+import httpx
 import pytest
 
 from src.forecast.adapters.base import TransportResponse
@@ -76,6 +78,41 @@ def test_asset_discovery_is_bounded_by_variables_and_kazakhstan_bbox() -> None:
         adapter.discover_assets(run, ("air_temperature_2m",), (-200, 40, 88, 56))
 
 
+def test_gfs_does_not_request_undefined_analysis_accumulation() -> None:
+    transport = FixtureTransport((FIXTURES / "gfs_index.html").read_bytes())
+    adapter = GfsAdapter(transport=transport)
+    run = adapter.discover_runs(NOW)[0]
+
+    assets = adapter.discover_assets(
+        run, ("wind_10m", "precipitation_accumulation"), KZ_BBOX
+    )
+
+    assert any(asset.lead_hour == 0 and asset.variable_id == "wind_10m" for asset in assets)
+    assert not any(
+        asset.lead_hour == 0 and asset.variable_id == "precipitation_accumulation"
+        for asset in assets
+    )
+
+
+def test_ecmwf_absolute_directory_href_is_not_duplicated() -> None:
+    href = (
+        "/forecasts/20261020/06z/aifs-single/0p25/oper/"
+        "20261020060000-0h-oper-fc.grib2"
+    )
+
+    def transport(_method, url, _headers):
+        if url == EcmwfOpenDataAdapter.index_url:
+            return TransportResponse(200, b"", {})
+        return TransportResponse(200, f'<a href="{href}">grid</a>'.encode(), {})
+
+    adapter = EcmwfOpenDataAdapter(model_id="aifs", transport=transport)
+    run = adapter.discover_runs(NOW)[0]
+    asset = adapter.discover_assets(run, ("air_temperature_2m",), KZ_BBOX)[0]
+
+    assert asset.source_url == f"https://data.ecmwf.int{href}"
+    assert asset.source_url.count("/forecasts/") == 1
+
+
 def test_aifs_assets_publish_explicit_grib_field_selectors() -> None:
     adapter = EcmwfOpenDataAdapter(
         model_id="aifs",
@@ -96,6 +133,54 @@ def test_aifs_assets_publish_explicit_grib_field_selectors() -> None:
         "mean_sea_level_pressure": ("msl",),
     }
     assert len({asset.source_url for asset in assets if asset.lead_hour == 0}) == 1
+
+
+def test_icon_assets_use_variable_specific_files_and_combine_wind_components() -> None:
+    adapter = IconAdapter(
+        transport=FixtureTransport((FIXTURES / "icon_index.html").read_bytes())
+    )
+    run = adapter.discover_runs(NOW)[0]
+
+    assets = adapter.discover_assets(
+        run,
+        ("wind_10m", "precipitation_accumulation", "air_temperature_2m"),
+        KZ_BBOX,
+    )
+    at_zero = {asset.variable_id: asset for asset in assets if asset.lead_hour == 0}
+
+    assert "/u_10m/" in at_zero["wind_10m"].source_url
+    assert tuple(dict(at_zero["wind_10m"].metadata)["provider_urls"])[1].find("/v_10m/") > 0
+    assert "/tot_prec/" in at_zero["precipitation_accumulation"].source_url
+    assert "/t_2m/" in at_zero["air_temperature_2m"].source_url
+    assert len({asset.source_url for asset in at_zero.values()}) == 3
+
+
+def test_icon_acquire_decompresses_provider_bzip2_payload(tmp_path) -> None:
+    payload = b"GRIB-fixture"
+    adapter = IconAdapter(transport=FixtureTransport(bz2.compress(payload)))
+    asset = ForecastAsset(
+        asset_id="icon-temperature",
+        run_id="icon-20261020T00Z",
+        model_id="icon",
+        variable_id="air_temperature_2m",
+        level="2_m_above_ground",
+        lead_hour=0,
+        valid_time=NOW,
+        source_url=(
+            "https://opendata.dwd.de/weather/nwp/icon/grib/00/t_2m/"
+            "icon_global_icosahedral_single-level_2026102000_000_2d_t_2m.grib2.bz2"
+        ),
+        source_units="K",
+        metadata=(("provider_urls", (
+            "https://opendata.dwd.de/weather/nwp/icon/grib/00/t_2m/"
+            "icon_global_icosahedral_single-level_2026102000_000_2d_t_2m.grib2.bz2",
+        )),),
+    )
+
+    target = adapter.acquire(asset, tmp_path / "temperature.grib2")
+
+    assert target.read_bytes() == payload
+    assert target.with_name(target.name + ".sha256").is_file()
 
 
 def test_missing_provider_lead_is_a_gap_not_a_fabricated_asset() -> None:
@@ -119,6 +204,26 @@ def test_transport_retries_and_uses_conditional_request() -> None:
 
     assert len(transport.calls) == 3
     assert transport.calls[-1][2]["If-None-Match"] == '"fixture-v1"'
+
+
+def test_transport_retries_a_transient_read_timeout() -> None:
+    attempts = 0
+
+    def transport(_method, _url, _headers):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise httpx.ReadTimeout("provider stalled")
+        return TransportResponse(
+            200,
+            (FIXTURES / "gfs_index.html").read_bytes(),
+            {},
+        )
+
+    adapter = GfsAdapter(transport=transport, retries=2)
+
+    assert adapter.discover_runs(NOW)
+    assert attempts == 2
 
 
 def test_acquire_rejects_non_allowlisted_url_and_verifies_checksum(tmp_path) -> None:
@@ -150,3 +255,8 @@ def test_acquire_rejects_non_allowlisted_url_and_verifies_checksum(tmp_path) -> 
     object.__setattr__(evil, "source_url", "https://evil.example/forecast")
     with pytest.raises(ValueError, match="allowlisted"):
         adapter.acquire(evil, tmp_path / "evil.grib2")
+
+    empty_adapter = GfsAdapter(transport=FixtureTransport(b""))
+    with pytest.raises(RuntimeError, match="empty payload"):
+        empty_adapter.acquire(valid, tmp_path / "empty.grib2")
+    assert not (tmp_path / "empty.grib2").exists()

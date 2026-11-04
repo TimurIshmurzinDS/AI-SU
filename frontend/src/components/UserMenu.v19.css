@@ -11,3 +11,20 @@
 .v19-user-action:hover,.v19-user-action:focus-visible{border-color:#d7ece8!important;background:#eef9f6!important;outline:none!important}.v19-user-action:active{transform:translateY(1px)}
 .v19-user-action-icon{width:32px;height:32px;display:grid;place-items:center;border-radius:8px;background:#e6f6f3;color:#14836d}.v19-user-action-text{min-width:0;display:grid;gap:2px}.v19-user-action-text strong{display:block;color:#17323a!important;font-size:12px!important;font-weight:700!important;line-height:1.2!important}.v19-user-action-text small{display:block;color:#718589!important;font-size:9px!important;line-height:1.25!important}.v19-user-divider{height:1px;margin:6px 4px;background:#e1e9e8}.v19-user-action-danger,.v19-user-action-danger strong{color:#a34f46!important}.v19-user-action-danger .v19-user-action-icon{background:#faeeec;color:#a34f46}
 :root[data-theme="dark"] .v19-user-trigger{border-color:rgba(255,255,255,.10);background:#15201d;color:#edf5f2}:root[data-theme="dark"] .v19-user-copy strong{color:#edf5f2}:root[data-theme="dark"] .v19-user-dropdown{border-color:#2b3834!important;background:#15201d!important;color:#edf5f2!important}:root[data-theme="dark"] .v19-user-action{background:#15201d!important;color:#edf5f2!important}:root[data-theme="dark"] .v19-user-action:hover,:root[data-theme="dark"] .v19-user-action:focus-visible{border-color:#365047!important;background:#1b2b26!important}:root[data-theme="dark"] .v19-user-action-text strong{color:#edf5f2!important}:root[data-theme="dark"] .v19-user-action-text small{color:#9aaba5!important}:root[data-theme="dark"] .v19-user-divider{background:#2c3935}
+
+/* Shared neutral account menu in both themes. */
+.v19-user-trigger, :root[data-theme="dark"] .v19-user-trigger { border-color: var(--border); background: var(--surface); color: var(--text); }
+.v19-user-trigger:hover { border-color: var(--border); background: var(--surface-2); }
+.v19-user-avatar { background: var(--accent-soft); color: var(--text); }
+.v19-user-copy strong, :root[data-theme="dark"] .v19-user-copy strong { color: var(--text); }
+.v19-user-copy small, .v19-user-chevron { color: var(--text-muted); }
+.v19-user-dropdown, :root[data-theme="dark"] .v19-user-dropdown { border-color: var(--border) !important; background: var(--surface) !important; color: var(--text) !important; }
+.v19-user-action, :root[data-theme="dark"] .v19-user-action { background: var(--surface) !important; color: var(--text) !important; }
+.v19-user-action:hover, .v19-user-action:focus-visible, :root[data-theme="dark"] .v19-user-action:hover, :root[data-theme="dark"] .v19-user-action:focus-visible { border-color: var(--border) !important; background: var(--surface-2) !important; }
+.v19-user-action:focus-visible { outline: 2px solid var(--accent) !important; outline-offset: -2px; }
+.v19-user-action-icon { background: var(--surface-2); color: var(--text); }
+.v19-user-action-text strong, :root[data-theme="dark"] .v19-user-action-text strong { color: var(--text) !important; }
+.v19-user-action-text small, :root[data-theme="dark"] .v19-user-action-text small { color: var(--text-muted) !important; }
+.v19-user-divider, :root[data-theme="dark"] .v19-user-divider { background: var(--border); }
+.v19-user-action-danger strong { color: #a34f46 !important; }
+:root[data-theme="dark"] .theme-toggle { background: var(--surface) !important; color: var(--text) !important; border-color: var(--border) !important; }

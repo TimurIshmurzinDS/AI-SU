@@ -5,7 +5,7 @@ AI-SU is an evidence-aware operational platform for hydrology, water resources, 
 The language model is not an authoritative data source. Facts, identifiers, calculations, geometry, citations, and provenance come from read-only platform tools and deterministic layers. Claude can plan up to five bounded retrieval rounds across the approved DWH/KG catalogue; tool validation and provenance remain backend-enforced.
 
 - Project: [github.com/TimurIshmurzinDS/AI-For-Energy](https://github.com/TimurIshmurzinDS/AI-For-Energy)
-- Research model (not used by the application): [AI-Su-model-8b](https://huggingface.co/TimurIshmurzinDS/AI-Su-model-8b) — private v0.3.0 release
+- Optional local model: [AI-Su-model-8b](https://huggingface.co/TimurIshmurzinDS/AI-Su-model-8b) — private v0.3.0 release, exposed as `aisu-local`
 - Dataset and deployment snapshot: [AI-Su-dataset](https://huggingface.co/datasets/TimurIshmurzinDS/AI-Su-dataset) — private release
 
 ## Container quick start
@@ -308,11 +308,15 @@ chmod +x scripts/start_ai_su_local.sh && ./scripts/start_ai_su_local.sh --instal
 Keep that process running, restart the backend, and select `AI-Su Local` in the
 Agent composer. The first explicit start downloads the pinned base model and
 adapter into `AI_SU_MODEL_CACHE`; normal application startup never does. The
-local model receives only a bounded alias-based evidence view, uses greedy
-generation with thinking disabled and a 128-token output limit, and cannot
-override the backend sufficiency decision. If inference is unavailable or its
-JSON fails validation, the request receives a deterministic backend-safe response
-and diagnostic metadata; an explicit local request is never sent to Claude.
+local model receives a bounded alias-based evidence view and backend-computed
+comparisons. It uses greedy generation with thinking disabled and a production
+limit of 512 generated tokens; the validated user-facing answer is capped at
+180 words. It cannot override the backend sufficiency decision. If inference is
+unavailable or its JSON fails validation, the request receives a deterministic
+backend-safe response and diagnostic metadata; an explicit local request is
+never sent to Claude. This analytical prompt update is in the current source
+tree; previously transferred deployment ZIPs do not include it and require a
+backend image update to receive it.
 
 #### Parser
 
@@ -369,7 +373,7 @@ Create the first administrator from the server console; the password is requeste
 .\.venv\Scripts\python.exe scripts\create_admin.py --email admin@example.kz
 ```
 
-Production mode disables public registration and API documentation automatically. Data ingestion and EO preview/execution require a platform administrator. Authenticated users retain read access to the shared research catalogue/DWH/KG and their own Agent conversations; if the event requires anonymous public browsing, expose only explicitly reviewed read-only endpoints through the reverse proxy rather than enabling open registration.
+Production mode disables API documentation automatically; public registration is controlled by `REGISTRATION_ENABLED` and must be set explicitly. Set it to `false` unless open self-registration is an intentional deployment requirement. Data ingestion and EO preview/execution require a platform administrator. Authenticated users retain read access to the shared research catalogue/DWH/KG and their own Agent conversations; if the event requires anonymous public browsing, expose only explicitly reviewed read-only endpoints through the reverse proxy rather than enabling open registration.
 
 Before DNS cutover:
 
@@ -383,7 +387,7 @@ Before DNS cutover:
 
 ## Research model and dataset
 
-The separately published research candidate adapts `Qwen/Qwen3-8B` with QLoRA for evidence-conditioned semantic response generation. Release v0.3.0 uses bounded aliases in the model target while the backend rebuilds authoritative identifiers deterministically. It passed the independent FINAL gate at 98.53% system answer accuracy, 99.71% model-owned quality, 100% faithfulness, with zero parse errors and zero alias violations. It is now available as an optional, isolated evidence-synthesis runtime; it is still excluded from the base installer and never replaces backend retrieval or sufficiency logic.
+The separately published research candidate adapts `Qwen/Qwen3-8B` with QLoRA for evidence-conditioned semantic response generation. Release v0.3.0 uses bounded aliases in the model target while the backend rebuilds authoritative identifiers deterministically. Historical research scores are not a production acceptance result for the current data. An updated production prompt was exercised on preliminary Balkhash products and returned a connected evidence-backed answer; that runtime check does not validate the satellite measurements. Earlier smoke-test limitations still apply to their recorded model and prompt versions. The optional, isolated `aisu-local` runtime never replaces backend retrieval or sufficiency logic. See [the prompt update and runtime evidence](docs/AI_SU_LOCAL_PROMPT_UPDATE_RU.md).
 
 The model is trained to reason over supplied evidence, not to memorize authoritative hydrological facts. Research configs, builders, evaluation code, response contracts, and compact manifests live under `research/` and `scripts/`.
 
@@ -399,7 +403,10 @@ tests/                   cross-component regression tests
 docs/                    architecture and research documentation
 qgis/                    QGIS configuration and generated local outputs
 release/                 release inventory and validation artifacts
+transfer/                the two final Linux ZIPs and their SHA-256 files
 ```
+
+For the final Linux delivery, follow [the two-archive installation guide](docs/INSTALL_LINUX_RU.md). See [workspace layout and cleanup policy](docs/PROJECT_LAYOUT.md) for the distinction between source code, required runtime data, final packages and disposable caches. Completed transfer ZIPs are immutable: local workspace housekeeping does not modify them.
 
 ## Screenshots
 
@@ -445,3 +452,7 @@ See [architecture and research documentation](docs/PROJECT_ARCHITECTURE_AND_RESE
 ## License status
 
 `LICENSE_DECISION_REQUIRED`: a public source-code license has not yet been selected by the repository owner. The deployment snapshot and evidence archive are published only in the private Hugging Face dataset repository; this private hand-off does not grant public redistribution rights. The Qwen base model and every bundled dependency or data source retain their own terms.
+# Evidence-linked assessment (2026-11-04)
+
+Canonical plant dossiers now connect generation, capacity, workforce, tariffs and hydrology with source references and dependency edges. Explicit-unit conversion separates MW from MWh and keeps inferred ×1000 scale corrections visibly distinct. Authenticated APIs and the Analytics assessment panel support transparent hydropower and impact scenarios, with missing-data gates and national World Bank context. See [usage, units and scientific limitations](docs/LINKED_ASSESSMENT_RU.md).
+

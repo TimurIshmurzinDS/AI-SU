@@ -1,0 +1,40 @@
+.hydro-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.hydro-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--text, #0f172a);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hydro-table__head,
+.hydro-table__cell {
+  padding: 11px 13px;
+  border-bottom: 1px solid var(--border-soft, #e2e8f0);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.hydro-table__head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface-2, #f8fbff);
+  color: var(--text-soft, #475569);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .035em;
+}
+
+.hydro-table__body .hydro-table__row:hover {
+  background: var(--accent-soft, #e0f2fe);
+}
+
+.hydro-table__body .hydro-table__row:last-child .hydro-table__cell {
+  border-bottom: 0;
+}

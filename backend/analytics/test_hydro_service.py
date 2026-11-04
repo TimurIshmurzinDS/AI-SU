@@ -35,7 +35,14 @@ def feature(
     }
 
 
-def test_map_catalog_exposes_stable_layer_semantics_and_bounds():
+def test_map_catalog_exposes_stable_layer_semantics_bounds_and_counts(monkeypatch):
+    monkeypatch.setattr(hydro_service, "_reference_feature_rows", lambda: [
+        feature("reach-100", [[70, 50], [71, 50]], basin="ISHIM"),
+        feature(
+            "lake-200", [[80, 50], [81, 50]], basin="IRTYSH",
+            feature_type="LAKE_POLYGON",
+        ),
+    ])
     catalog = hydro_service.map_catalog()
 
     assert catalog["country_code"] == "KZ"
@@ -44,6 +51,100 @@ def test_map_catalog_exposes_stable_layer_semantics_and_bounds():
         "river_reaches", "water_basins", "hydro_entities", "observations"
     }
     assert all(layer["geometry_semantics"] for layer in catalog["layers"])
+    assert catalog["total_features"] == 2
+    assert catalog["feature_counts"] == {"lake_polygon": 1, "river_reach": 1}
+    assert catalog["basin_counts"] == {"IRTYSH": 1, "ISHIM": 1}
+
+
+def test_verified_waterbody_name_keeps_osm_provenance_and_does_not_name_other_objects():
+    lake = feature("lake-123", [[80, 45], [81, 46]], feature_type="lake_polygon")
+    lake["source_feature_id"] = "123"
+    lake["feature_name"] = None
+    river = feature("reach-123", [[80, 45], [81, 46]])
+    river["source_feature_id"] = "123"
+    enriched = hydro_service._apply_published_waterbody_names([lake, river], {"123": {
+        "feature_name": "Алакөл", "name_source_feature_id": "way/42",
+        "source_url": "https://www.openstreetmap.org/way/42", "intersection_over_union": .9,
+    }})
+    assert enriched[0]["feature_name"] == "Алакөл"
+    assert enriched[0]["name_evidence"] == "OPENSTREETMAP_POLYGON_OVERLAP"
+    assert enriched[1]["feature_name"] == "River reach-123"
+    mapped = hydro_service._map_feature(enriched[0])
+    assert mapped["properties"]["name_source_url"] == "https://www.openstreetmap.org/way/42"
+
+
+def test_monitoring_network_names_reaches_and_propagates_only_within_same_river_system():
+    direct = feature("reach-100", [[76.9, 43.8], [77.1, 43.9]], basin="BALKHASH_ALAKOL")
+    direct["feature_name"] = None
+    direct["source_properties"]["MAIN_RIV"] = 900
+    same_system = feature("reach-101", [[77.1, 43.9], [77.4, 44.0]], basin="BALKHASH_ALAKOL")
+    same_system["feature_name"] = None
+    same_system["source_properties"]["MAIN_RIV"] = 900
+    other = feature("reach-200", [[78, 44], [79, 44]], basin="BALKHASH_ALAKOL")
+    other["feature_name"] = None
+    other["source_properties"]["MAIN_RIV"] = 901
+
+    enriched = hydro_service._enrich_river_names_from_monitoring([
+        direct, same_system, other,
+    ], [{
+        "name": "р. Иле — г. Конаев",
+        "lat": 43.88,
+        "lon": 77.02,
+        "basin_id": "BALKHASH_ALAKOL",
+    }])
+
+    assert enriched[0]["feature_name"] == "Иле"
+    assert enriched[0]["name_evidence"] == "KAZHYDROMET_STATION_SPATIAL_MATCH"
+    assert enriched[1]["feature_name"] == "Иле"
+    assert enriched[1]["name_evidence"] == "HYDRORIVERS_MAIN_RIVER_SYSTEM_PROPAGATION"
+    assert enriched[2]["feature_name"] is None
+
+
+def test_named_osm_geometry_names_only_spatially_matching_reaches():
+    matching = feature("reach-ile", [[76.9, 43.8], [77.1, 43.9]], basin="BALKHASH_ALAKOL")
+    matching["feature_name"] = None
+    remote = feature("reach-remote", [[78, 45], [79, 45]], basin="BALKHASH_ALAKOL")
+    remote["feature_name"] = None
+    osm_features = [{
+        "type": "Feature",
+        "id": "way/42",
+        "geometry": {"type": "LineString", "coordinates": [[76.9, 43.8002], [77.1, 43.9002]]},
+        "properties": {"name": "Иле", "osm_ref": "way/42", "waterway": "river"},
+    }]
+
+    enriched = hydro_service._enrich_river_names_from_osm(
+        [matching, remote], osm_features,
+    )
+
+    assert enriched[0]["feature_name"] == "Иле"
+    assert enriched[0]["name_evidence"] == "OPENSTREETMAP_GEOMETRY_MATCH"
+    assert enriched[1]["feature_name"] is None
+
+
+def test_published_osm_name_links_apply_by_exact_hydrorivers_id_only():
+    matching = feature("reach-ile", [[76.9, 43.8], [77.1, 43.9]])
+    matching["feature_name"] = None
+    existing = feature("reach-existing", [[78, 45], [79, 45]])
+    existing["feature_name"] = "Official existing name"
+    links = {
+        matching["source_feature_id"]: {
+            "feature_name": "Ile",
+            "name_source_feature_id": "way/42",
+        },
+        existing["source_feature_id"]: {
+            "feature_name": "Must not replace",
+            "name_source_feature_id": "way/99",
+        },
+    }
+
+    enriched = hydro_service._apply_published_osm_name_links(
+        [matching, existing], links,
+    )
+
+    assert enriched[0]["feature_name"] == "Ile"
+    assert enriched[0]["name_evidence"] == "OPENSTREETMAP_GEOMETRY_MATCH"
+    assert enriched[0]["name_source_feature_id"] == "way/42"
+    assert enriched[1]["feature_name"] == "Official existing name"
 
 
 def test_map_features_filters_bbox_category_basin_and_limit(monkeypatch):
@@ -70,6 +171,27 @@ def test_map_features_filters_bbox_category_basin_and_limit(monkeypatch):
     assert result["metadata"]["query"]["bbox"] == [79.0, 49.0, 84.0, 51.0]
 
 
+def test_map_features_accepts_multiple_selected_basins(monkeypatch):
+    rows = [
+        feature("reach-ishim", [[70, 50], [71, 50]], basin="ISHIM"),
+        feature("reach-irtysh", [[80, 50], [81, 50]], basin="IRTYSH"),
+        feature("reach-aral", [[65, 45], [66, 45]], basin="ARAL_SYRDARYA"),
+    ]
+    monkeypatch.setattr(hydro_service, "_reference_feature_rows", lambda: rows)
+
+    result = hydro_service.map_features(
+        bbox=(60, 40, 84, 52),
+        zoom=7,
+        categories={"river_reach"},
+        basin_id="ISHIM,IRTYSH",
+        region_id=None,
+        limit=100,
+    )
+
+    assert {item["id"] for item in result["features"]} == {"reach-ishim", "reach-irtysh"}
+    assert result["metadata"]["query"]["basin_ids"] == ["IRTYSH", "ISHIM"]
+
+
 def test_national_overview_prioritizes_major_rivers_across_full_view(monkeypatch):
     rows = [
         feature("reach-local", [[80, 50], [81, 50]], discharge=0.02),
@@ -89,6 +211,48 @@ def test_national_overview_prioritizes_major_rivers_across_full_view(monkeypatch
     assert result["features"][0]["id"] == "reach-major"
     assert result["features"][0]["properties"]["hydrology"]["discharge_m3_s"] == 240.0
     assert result["metadata"]["selection_strategy"] == "BASIN_BALANCED_HYDROLOGIC_IMPORTANCE"
+
+
+def test_zoom_budget_keeps_national_geojson_bounded_for_the_browser(monkeypatch):
+    rows = [
+        feature(
+            f"reach-{index}",
+            [[60 + index * 0.0001, 48], [60.05 + index * 0.0001, 48.05]],
+            basin="ISHIM" if index % 2 else "IRTYSH",
+            discharge=1000 - index * 0.01,
+        )
+        for index in range(2_000)
+    ]
+    monkeypatch.setattr(hydro_service, "_reference_feature_rows", lambda: rows)
+
+    result = hydro_service.map_features(
+        bbox=(46, 40, 88, 56), zoom=4, categories={"river_reach"},
+        basin_id=None, region_id=None, limit=5_000,
+    )
+
+    assert result["count"] <= 600
+    assert result["metadata"]["query"]["requested_limit"] == 5_000
+    assert result["metadata"]["query"]["effective_limit"] == 600
+
+
+def test_national_zoom_declutters_minor_reaches_without_removing_them_from_catalogue(monkeypatch):
+    rows = [
+        feature("reach-minor", [[70, 50], [70.2, 50]], basin="ISHIM", discharge=2.9),
+        feature("reach-major", [[70, 50.2], [71, 50.2]], basin="ISHIM", discharge=3.0),
+    ]
+    monkeypatch.setattr(hydro_service, "_reference_feature_rows", lambda: rows)
+
+    result = hydro_service.map_features(
+        bbox=(69, 49, 72, 51),
+        zoom=5,
+        categories={"river_reach"},
+        basin_id=None,
+        region_id=None,
+        limit=100,
+    )
+
+    assert result["matched_count"] == 2
+    assert [feature["id"] for feature in result["features"]] == ["reach-major"]
 
 
 def test_national_overview_reserves_render_budget_for_every_basin(monkeypatch):
@@ -218,6 +382,39 @@ def test_hydro_search_filters_national_index_by_basin_and_category(monkeypatch):
     assert result["features"][0]["id"] == "lake-200"
 
 
+def test_hydro_search_understands_russian_and_kazakh_major_lake_names(monkeypatch):
+    rows = []
+    for identifier, name, longitude in (
+        ("lake-balkhash", "Balkhash", 74.0),
+        ("lake-alakol", "Alakol", 81.0),
+    ):
+        row = feature(
+            identifier,
+            [[longitude, 45], [longitude + 0.5, 45]],
+            basin="BALKHASH_ALAKOL",
+            feature_type="lake_polygon",
+        )
+        row["feature_name"] = name
+        row["geometry_json"] = {
+            "type": "Polygon",
+            "coordinates": [[[longitude, 45], [longitude + 0.5, 45], [longitude + 0.5, 45.5], [longitude, 45.5], [longitude, 45]]],
+        }
+        rows.append(row)
+    monkeypatch.setattr(hydro_service, "_reference_feature_rows", lambda: rows)
+
+    russian = hydro_service.search_reference_features(
+        query="Балхаш", categories={"lake_polygon"}, basin_id=None,
+        offset=0, limit=20,
+    )
+    kazakh = hydro_service.search_reference_features(
+        query="Алакөл", categories={"lake_polygon"}, basin_id=None,
+        offset=0, limit=20,
+    )
+
+    assert [item["id"] for item in russian["features"]] == ["lake-balkhash"]
+    assert [item["id"] for item in kazakh["features"]] == ["lake-alakol"]
+
+
 def test_map_features_reports_scope_counts_before_layer_filtering(monkeypatch):
     river = feature("reach-river", [[70, 50], [71, 50]], basin="ISHIM", discharge=4)
     lake = feature(
@@ -334,6 +531,16 @@ def test_river_at_point_uses_exact_metric_distance_and_deterministic_tie(monkeyp
     assert selected["tie_break"]["candidate_count"] == 2
 
 
+def test_explicitly_selected_visible_reach_is_not_replaced_with_a_nearer_hidden_reach(monkeypatch):
+    monkeypatch.setattr(hydro_service, "_reference_feature_rows", lambda: [
+        feature("visible-reach", [[80, 50.001], [81, 50.001]]),
+        feature("hidden-reach", [[80, 50], [81, 50]]),
+    ])
+    selected = hydro_service.river_at_point(50, 80.5, max_distance_m=500,
+        reference_feature_id="visible-reach")
+    assert selected["reference_feature_id"] == "visible-reach"
+
+
 def test_river_at_point_returns_explicit_unresolved_identity_blocker(monkeypatch):
     monkeypatch.setattr(
         hydro_service,
@@ -346,6 +553,71 @@ def test_river_at_point_returns_explicit_unresolved_identity_blocker(monkeypatch
     assert selected["reference_feature_id"] == "reach-100"
     assert selected["canonical_entity_id"] is None
     assert selected["blockers"] == ["CANONICAL_RIVER_IDENTITY_UNRESOLVED"]
+
+
+def test_river_at_point_reports_the_actual_osm_name_source(monkeypatch):
+    named = feature("reach-ile", [[80, 50], [81, 50]])
+    named["feature_name"] = "Ile"
+    named["name_status"] = "SOURCE_LINKED"
+    named["name_evidence"] = "OPENSTREETMAP_GEOMETRY_MATCH"
+    named["name_source_feature_id"] = "way/42"
+    monkeypatch.setattr(hydro_service, "_reference_feature_rows", lambda: [named])
+
+    selected = hydro_service.river_at_point(50.0, 80.5, max_distance_m=100)
+
+    assert selected["reference_identity"]["source_name"] == "OpenStreetMap + HydroRIVERS"
+    assert selected["reference_identity"]["name_source_feature_id"] == "way/42"
+
+
+def test_river_at_point_exposes_source_topology_for_an_unnamed_reach(monkeypatch):
+    selected_reach = feature("reach-100", [[80, 50], [81, 50]])
+    selected_reach["feature_name"] = None
+    selected_reach["source_properties"] = {
+        "HYRIV_ID": 100,
+        "NEXT_DOWN": 200,
+        "MAIN_RIV": 300,
+        "DIST_DN_KM": 148.8,
+        "DIST_UP_KM": 19.6,
+        "ENDORHEIC": 1,
+        "ORD_STRA": 1,
+        "DIS_AV_CMS": 0.015,
+    }
+    downstream = feature("reach-200", [[81, 50], [82, 50]])
+    downstream["feature_name"] = None
+    downstream["source_properties"] = {
+        "HYRIV_ID": 200,
+        "NEXT_DOWN": 300,
+        "MAIN_RIV": 300,
+        "ORD_STRA": 4,
+        "DIS_AV_CMS": 0.422,
+    }
+    upstream = feature("reach-50", [[79, 50], [80, 50]])
+    upstream["source_properties"] = {"HYRIV_ID": 50, "NEXT_DOWN": 100, "MAIN_RIV": 300}
+    monkeypatch.setattr(
+        hydro_service,
+        "_reference_feature_rows",
+        lambda: (selected_reach, downstream, upstream),
+    )
+
+    result = hydro_service.river_at_point(50.0, 80.5, max_distance_m=100)
+
+    assert result["reference_identity"] == {
+        "display_name": "Unnamed watercourse",
+        "name_status": "UNRESOLVED",
+        "source_name": "HydroRIVERS",
+        "source_feature_id": "100",
+    }
+    assert result["hydrology"]["river_system_source_feature_id"] == 300
+    assert result["hydrology"]["distance_to_outlet_km"] == 148.8
+    assert result["hydrology"]["upstream_path_length_km"] == 19.6
+    assert result["hydrology"]["endorheic"] is True
+    assert result["topology"]["downstream"]["source_feature_id"] == "200"
+    assert result["topology"]["downstream"]["hydrology"]["strahler_order"] == 4
+    assert result["topology"]["upstream"][0]["source_feature_id"] == "50"
+    assert [node["source_feature_id"] for node in result["topology"]["downstream_path"]] == ["200"]
+    assert result["topology"]["covered_downstream_reach_count"] == 1
+    assert result["topology"]["coverage_end"] == "SOURCE_CLIP_BOUNDARY"
+    assert result["topology"]["next_source_feature_id_outside_coverage"] == "300"
 
 
 def test_river_at_point_rejects_outside_kazakhstan_coordinates():
@@ -367,6 +639,7 @@ def test_indirect_gauge_observation_is_not_presented_as_river_wide(monkeypatch):
                 "unit": "cm",
                 "relation": "MONITORS",
                 "relation_evidence_type": "DIRECT",
+                "association_mode": "LINKED_STATION",
             }]
         return []
 
@@ -377,7 +650,41 @@ def test_indirect_gauge_observation_is_not_presented_as_river_wide(monkeypatch):
     assert result["observations"][0]["measurement_scope"] == "STATION_OBSERVATION"
     assert result["observations"][0]["applies_to_entire_river"] is False
     assert result["observations"][0]["station_relation"] == "MONITORS"
+    assert result["observations"][0]["parameter"] == "water_level"
+    assert result["observations"][0]["value"] == 321.0
+    assert result["observations"][0]["observed_at"] == "2026-10-20"
     assert result["metadata"]["association"] == "INDIRECT_GAUGE_RELATION"
+
+
+def test_station_entity_observations_are_returned_without_a_river_bridge(monkeypatch):
+    def query(sql, _params):
+        assert "DIRECT_ENTITY" in sql
+        assert "CAST(:parameter AS TEXT) IS NULL" in sql
+        assert "CAST(:start AS DATE) IS NULL" in sql
+        assert "CAST(:end AS DATE) IS NULL" in sql
+        assert "target.entity_type <> 'hydrological_station'" in sql
+        assert "dated.observation_date IS NOT NULL" in sql
+        return [{
+            "canonical_fact_id": "obs-direct",
+            "station_entity_id": "station-1",
+            "station_name": "Ертіс — Павлодар",
+            "parameter_name": "water_level",
+            "observation_date": "2026-10-20",
+            "value_numeric": 451.0,
+            "value_text": None,
+            "unit": "cm",
+            "relation": "DIRECT_ENTITY_OBSERVATION",
+            "relation_evidence_type": "SOURCE_PUBLISHED",
+            "association_mode": "DIRECT_ENTITY",
+        }]
+
+    monkeypatch.setattr(hydro_service, "_query_all", query)
+
+    result = hydro_service.hydro_entity_observations("station-1")
+
+    assert result["status"] == "OK"
+    assert result["observations"][0]["station_relation"] == "DIRECT_ENTITY_OBSERVATION"
+    assert result["metadata"]["association"] == "DIRECT_ENTITY_OBSERVATION"
 
 
 def test_profile_returns_degraded_metadata_when_dwh_is_unavailable(monkeypatch):

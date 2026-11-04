@@ -34,12 +34,14 @@ const ru = {
     automationSection: "АВТОМАТИЗАЦИЯ",
     dashboard: "Панель управления",
     dataLake: "Energy Data Lake",
+    reports: "Отчёты",
     map: "Карта",
     weather: "Weather forecast",
     agents: "ИИ-агенты",
     analytics: "Аналитика",
     automation: "Автоматизация",
     settings: "Настройки",
+    about: "О проекте",
   },
 
   topbar: {
@@ -69,14 +71,14 @@ const ru = {
 
   auth: {
     login: {
-      eyebrow: "НАЦИОНАЛЬНАЯ ЭНЕРГЕТИЧЕСКАЯ АНАЛИТИКА",
+      eyebrow: "ГИДРОЛОГИЯ И ЭНЕРГЕТИЧЕСКАЯ АНАЛИТИКА",
       title:
-        "Единая интеллектуальная платформа для энергетики",
+        "Интеллектуальная платформа водных ресурсов",
       description:
-        "Energy Data Lake, отраслевые ИИ-агенты, интеллектуальная аналитика и поддержка принятия решений в единой цифровой среде.",
+        "Гидрологические карты, наблюдения, прогнозы и энергетические данные в единой аналитической среде.",
       dataLakeTitle: "Energy Data Lake",
       dataLakeDescription:
-        "Единое пространство энергетических данных",
+        "Единое пространство водных и энергетических данных",
       agentsTitle: "ИИ-агенты",
       agentsDescription:
         "Интеллектуальный анализ, автоматизация и рекомендации",
@@ -178,25 +180,29 @@ const ru = {
     saveError: "Не удалось сохранить профиль.",
 
     credentials: {
-      title: "AI Credentials",
+      loading: "Загрузка ключей…",
+      loadError: "Не удалось загрузить ключи.",
+      retry: "Повторить",
+
+      title: "API-ключи",
       description:
         "Зашифрованный персональный API-ключ Anthropic Claude.",
-      empty: "Credentials ещё не настроены.",
-      add: "Добавить credential",
+      empty: "API-ключи ещё не добавлены.",
+      add: "Добавить ключ",
       provider: "Провайдер",
       name: "Название",
       namePlaceholder: "Claude Production",
-      secret: "API key / secret",
+      secret: "API-ключ",
       secretPlaceholder: "sk-...",
-      save: "Сохранить credential",
+      save: "Сохранить ключ",
       encrypting: "Шифрование...",
-      saved: "Credential зашифрован и сохранён.",
-      deleted: "Credential удалён.",
-      deleteConfirm: "Удалить этот credential?",
+      saved: "API-ключ зашифрован и сохранён.",
+      deleted: "API-ключ удалён.",
+      deleteConfirm: "Удалить этот API-ключ?",
       required:
         "Необходимо указать провайдера, название и API-ключ.",
-      saveError: "Не удалось сохранить credential.",
-      deleteError: "Не удалось удалить credential.",
+      saveError: "Не удалось сохранить ключ.",
+      deleteError: "Не удалось удалить ключ.",
     },
     security: {
       title: "Безопасность",

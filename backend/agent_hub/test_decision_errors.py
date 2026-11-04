@@ -32,7 +32,8 @@ def test_invalid_llm_configuration_is_sanitized():
         ),
     ):
         response = _client().post(
-            "/api/agent-hub/decision", json={"question": "Ile basin status"}
+            "/api/agent-hub/decision",
+            json={"question": "Ile basin status", "model_provider": "claude"},
         )
     assert response.status_code == 400
     assert "secret credential detail" not in response.text

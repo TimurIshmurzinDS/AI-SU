@@ -18,10 +18,29 @@ _RUN_STATES = frozenset({"discovered", "partial", "complete", "failed", "retired
 _DEFAULT_STORE = Path(__file__).resolve().parents[2] / "storage" / "forecast"
 
 
-def _json(value: Any) -> str:
+def _json_value(value: Any) -> Any:
+    """Convert immutable domain metadata without confusing extents with mappings."""
     if isinstance(value, tuple):
-        value = dict(value)
-    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), default=str)
+        is_key_value_metadata = all(
+            isinstance(item, tuple)
+            and len(item) == 2
+            and isinstance(item[0], str)
+            for item in value
+        )
+        if is_key_value_metadata:
+            return {str(key): _json_value(item) for key, item in value}
+        return [_json_value(item) for item in value]
+    if isinstance(value, list):
+        return [_json_value(item) for item in value]
+    if isinstance(value, dict):
+        return {str(key): _json_value(item) for key, item in value.items()}
+    return value
+
+
+def _json(value: Any) -> str:
+    return json.dumps(
+        _json_value(value), ensure_ascii=False, separators=(",", ":"), default=str
+    )
 
 
 def _store_root(config: object | None) -> Path:
@@ -86,7 +105,7 @@ def upsert_forecast_manifest(
                     """,
                     (
                         model.model_id, model.label, model.provider, model.source_url,
-                        model.cycles_utc, model.spatial_resolution_degrees, model.licence,
+                        list(model.cycles_utc), model.spatial_resolution_degrees, model.licence,
                     ),
                 )
                 for variable_id in manifest.variable_ids:
@@ -109,7 +128,7 @@ def upsert_forecast_manifest(
                         """,
                         (
                             model.model_id, variable.variable_id, variable.label,
-                            variable.kind, variable.units, variable.levels,
+                            variable.kind, variable.units, list(variable.levels),
                             variable.accumulation, variable.explicit_lightning,
                             variable.description,
                         ),
@@ -136,8 +155,8 @@ def upsert_forecast_manifest(
                     (
                         manifest.run_id, manifest.model_id, manifest.run_time,
                         manifest.discovered_at, manifest.status, available_from,
-                        available_to, manifest.lead_hours, manifest.variable_ids,
-                        manifest.gaps, manifest.source_url, _json(manifest.metadata),
+                        available_to, list(manifest.lead_hours), list(manifest.variable_ids),
+                        list(manifest.gaps), manifest.source_url, _json(manifest.metadata),
                     ),
                 )
             conn.commit()

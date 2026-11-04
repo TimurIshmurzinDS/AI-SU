@@ -73,13 +73,14 @@ def _load():
             or os.getenv("Hugging_face_token", "").strip()
             or None
         )
-        local_adapter = ROOT / "research" / "releases" / "AI-Su-model-8b-v0.3.0"
+        local_adapter = Path(os.getenv("AI_SU_LOCAL_ADAPTER_PATH", str(ROOT / "research" / "releases" / "AI-Su-model-8b-v0.3.0")))
         adapter_source = str(local_adapter) if local_adapter.is_dir() else MODEL_REPOSITORY
+        base_source = os.getenv("AI_SU_BASE_MODEL_PATH", "").strip() or BASE_MODEL
         local_only = local_adapter.is_dir() or os.getenv(
             "AI_SU_LOCAL_FILES_ONLY", "false"
         ).strip().lower() in {"1", "true", "yes", "on"}
         tokenizer = AutoTokenizer.from_pretrained(
-            BASE_MODEL,
+            base_source,
             revision=BASE_REVISION,
             cache_dir=cache_dir,
             token=token,
@@ -88,7 +89,7 @@ def _load():
         if tokenizer.pad_token_id is None:
             tokenizer.pad_token = tokenizer.eos_token
         base = AutoModelForCausalLM.from_pretrained(
-            BASE_MODEL,
+            base_source,
             revision=BASE_REVISION,
             cache_dir=cache_dir,
             token=token,

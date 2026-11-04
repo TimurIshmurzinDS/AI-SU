@@ -1,0 +1,10 @@
+# syntax=docker/dockerfile:1.7
+FROM pytorch/pytorch:2.8.0-cuda12.8-cudnn9-runtime
+WORKDIR /app
+ENV PYTHONUNBUFFERED=1 AI_SU_LOCAL_FILES_ONLY=true AI_SU_BASE_MODEL_PATH=/models/base AI_SU_LOCAL_ADAPTER_PATH=/models
+COPY requirements-local-model.txt ./
+RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements-local-model.txt
+COPY backend/ /app/backend/
+EXPOSE 8010
+HEALTHCHECK --interval=20s --timeout=5s --start-period=30s CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health',timeout=3)"
+CMD ["python", "-m", "uvicorn", "backend.ai_su_local_api:app", "--host", "0.0.0.0", "--port", "8010"]

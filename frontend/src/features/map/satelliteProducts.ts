@@ -33,7 +33,7 @@ export interface SatelliteProduct {
 
 export interface SatelliteLayerAvailability {
   layer_id: "satellite_water_extent" | "active_fire_observations" | string;
-  state: "AVAILABLE" | "BLOCKED";
+  state: "AVAILABLE" | "PRELIMINARY" | "BLOCKED";
   product_count: number;
   latest_acquisition_datetime: string | null;
   blockers: string[];
@@ -69,6 +69,13 @@ function trusted(product: SatelliteProduct) {
   return product.blockers.length === 0
     && product.quality.processing === "USABLE"
     && product.quality.scientific_validation.startsWith("VALIDATED");
+}
+
+function previewable(product: SatelliteProduct) {
+  const hardBlockers = product.blockers.filter(
+    (blocker) => blocker !== "SCIENTIFIC_VALIDATION_INCOMPLETE",
+  );
+  return hardBlockers.length === 0 && product.quality.processing === "USABLE";
 }
 
 function finiteOr(value: number | null | undefined, fallback: number) {
@@ -109,7 +116,7 @@ export function buildSatelliteLayers(catalogue: SatelliteProductCatalog): Satell
 }
 
 export function isSatelliteLayerActivatable(layer: SatelliteLayerDefinition) {
-  return layer.enabled && Boolean(layer.dataUrl);
+  return previewable(layer.product) && Boolean(layer.dataUrl);
 }
 
 export function activatableSatelliteLayers(catalogue: SatelliteProductCatalog) {
@@ -130,7 +137,7 @@ export function selectSatelliteProductForTime(
   const target = Date.parse(timelineInstant);
   if (!Number.isFinite(target)) return null;
   return rankSatelliteProducts(products)
-    .filter(trusted)
+    .filter(previewable)
     .map((product) => ({ product, distance: Math.abs(Date.parse(product.acquisition_datetime) - target) }))
     .filter((candidate) => Number.isFinite(candidate.distance))
     .sort((left, right) => left.distance - right.distance

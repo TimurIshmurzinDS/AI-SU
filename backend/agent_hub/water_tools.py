@@ -78,6 +78,13 @@ def water_tool_schemas() -> list[dict[str, Any]]:
         "page_size": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50},
     }
     return [
+        {"name": "get_assessment_evidence", "description": "Read evidence-linked hydropower, economic and social assessment readiness for a canonical entity, with source records, relationship dependencies and missing inputs. Shared-river links are not turbine flow; workplaces are not jobs created; scenario readiness is not causal impact.",
+         "input_schema": _object_schema({"canonical_entity_id": {"type": "string", "maxLength": 256}}, ["canonical_entity_id"])},
+        {"name": "analyze_surface_water_area", "description": "Analyze up to five years of published satellite surface water area within fixed AOIs. Returns monthly medians, missing months, same-month year-on-year changes and map artifacts. Never represents a bounded AOI as the full lake or river; never starts processing.",
+         "input_schema": _object_schema({"canonical_entity_id": {"type": "string"},
+                                         "start": {"type": "string", "format": "date"},
+                                         "end": {"type": "string", "format": "date"}},
+                                        ["canonical_entity_id", "start", "end"])},
         {"name": "get_water_object_profile", "description": "Read a canonical water object profile or unresolved reference metadata.",
          "input_schema": _object_schema(selection)},
         {"name": "trace_water_flow", "description": "Read only source-backed upstream/downstream and HPP/reservoir topology.",
@@ -192,6 +199,21 @@ def execute_water_tool(name: str, inputs: dict[str, Any], *, context: WaterToolC
     unexpected = set(inputs) - _ALLOWED_ARGUMENTS[name]
     if unexpected:
         raise ValueError(f"Unsupported arguments: {', '.join(sorted(unexpected))}")
+    if name == "get_assessment_evidence":
+        from backend.analytics.assessment_evidence import entity_evidence
+        entity_id = _safe_id("canonical_entity_id", inputs.get("canonical_entity_id"), required=True)
+        data = entity_evidence(entity_id)
+        blockers = [gap["code"] for gap in data.get("gaps", [])]
+        if data.get("status") in {"unavailable", "not_found"}:
+            blockers.append(str(data["status"]).upper())
+        return _envelope(name, "EVIDENCE_READINESS", data, blockers=blockers, context=context)
+    if name == "analyze_surface_water_area":
+        from backend.eo.surface_area import analyze_surface_area
+        entity_id = _safe_id("canonical_entity_id", inputs.get("canonical_entity_id"), required=True)
+        data = analyze_surface_area(entity_id, str(inputs.get("start") or ""), str(inputs.get("end") or ""))
+        return _envelope(name, "SATELLITE_DERIVED", data,
+                         blockers=[] if data["state"] == "COMPLETE" else ["SURFACE_AREA_TIME_SERIES_INCOMPLETE"],
+                         warnings=data.get("warnings"), context=context)
     service = services or _default_services()
 
     if name == "get_water_object_profile":

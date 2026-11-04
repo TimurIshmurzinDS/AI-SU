@@ -4,6 +4,7 @@ import json
 import pytest
 
 from backend.gis.spatial_representations import (
+    _source_manifest,
     preferred_analysis_zone, preferred_physical_geometry,
     register_representation, register_river_analysis_zone,
     register_waterbody_analysis_zone,
@@ -11,6 +12,29 @@ from backend.gis.spatial_representations import (
 
 
 IRI = "https://aiforenergy.kz/id/entity/river_123"
+
+
+@pytest.mark.parametrize("historic_path", [
+    r"C:\old-checkout\AI-For-Energy-parser\storage\bronze\objects\original.json",
+    "/home/old-checkout/AI-For-Energy-parser/storage/bronze/objects/original.json",
+])
+def test_relocated_geometry_source_uses_checksum_addressed_object(tmp_path, historic_path):
+    payload = b"source-backed geometry"
+    checksum = hashlib.sha256(payload).hexdigest()
+    manifests = tmp_path / "bronze" / "manifests"
+    manifests.mkdir(parents=True)
+    object_path = manifests.parent / "objects" / checksum[:2] / checksum / "original.json"
+    object_path.parent.mkdir(parents=True)
+    object_path.write_bytes(payload)
+    (manifests / "asset.json").write_text(json.dumps({
+        "asset_id": "asset-relocated", "stored_path": historic_path, "sha256": checksum,
+    }))
+
+    assert _source_manifest("asset-relocated", manifests)["stored_path"] == str(object_path.resolve())
+
+    object_path.write_bytes(b"corrupted")
+    with pytest.raises(ValueError, match="SOURCE_ASSET_CHECKSUM_MISMATCH"):
+        _source_manifest("asset-relocated", manifests)
 
 
 def test_reviewed_source_line_is_preferred_and_detects_source_change(tmp_path):

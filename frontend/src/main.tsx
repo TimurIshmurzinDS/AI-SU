@@ -15,6 +15,8 @@ import LanguageSync from "./components/LanguageSync";
 
 import "./i18n";
 import "./styles.css";
+import "./components/hydrology-tokens.css";
+import "./components/AppLayout.v19.css";
 
 
 ReactDOM.createRoot(

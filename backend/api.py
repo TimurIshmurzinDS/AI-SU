@@ -1,4 +1,5 @@
 import os
+import logging
 from pathlib import Path
 
 from backend.ingestion.routes import router as ingestion_router
@@ -28,6 +29,7 @@ from backend.database.deployment_state import (
     optional_service_readiness,
 )
 from backend.analytics.routes import router as analytics_router
+from backend.analytics.hydro_service import warm_reference_index
 from backend.analytics.service import engine as dwh_engine
 from backend.agent_hub.routes import router as agent_hub_router
 from backend.agent_hub.scheduler import start_agent_scheduler, stop_agent_scheduler
@@ -44,6 +46,7 @@ load_dotenv(PROJECT_ROOT / ".env")
 APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
 IS_PRODUCTION = APP_ENV == "production"
 FRONTEND_DIST = PROJECT_ROOT / "frontend" / "dist"
+logger = logging.getLogger(__name__)
 
 
 def _csv_setting(name: str, default: str) -> list[str]:
@@ -217,6 +220,16 @@ app.include_router(agent_hub_router)
 
 @app.on_event("startup")
 def _agent_hub_startup():
+    prewarm = os.getenv(
+        "PREWARM_NATIONAL_HYDROGRAPHY",
+        "true" if IS_PRODUCTION else "false",
+    ).strip().lower() in {"1", "true", "yes", "on"}
+    if prewarm:
+        try:
+            result = warm_reference_index()
+            logger.info("National hydrography index ready: %s", result)
+        except Exception:
+            logger.exception("National hydrography prewarm failed; lazy loading remains available")
     start_agent_scheduler()
 
 

@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+import { resolve } from "node:path";
 
 
 const emptyCollection = { type: "FeatureCollection", features: [] };
@@ -144,11 +146,12 @@ test.beforeEach(async ({ page }) => {
 test("national map owns the stage and keeps point assets out of the overview", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/map");
-  await expect(page.getByRole("heading", { name: "AI-SU", exact: true })).toBeVisible();
+  await expect(page.getByText("AI-SU", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("ENERGY MAP", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Debug / EO diagnostics", { exact: true })).toHaveCount(0);
   await expect(page.locator(".energy-map-canvas")).toBeVisible();
-  await expect(page.locator(".energy-map-basin-grid button")).toHaveCount(9);
+  // All basins is a separate action above the grid; the grid has one button per basin.
+  await expect(page.locator(".energy-map-basin-grid button")).toHaveCount(8);
   await expect(page.getByTestId("all-basins-button")).toHaveClass(/active/);
   await expect(page.locator(".ai-su-basin-label")).toHaveCount(8);
   await expect(page.locator(".leaflet-energy-basin-border-pane path")).toHaveCount(8);
@@ -159,6 +162,64 @@ test("national map owns the stage and keeps point assets out of the overview", a
   await expect(page.locator(".operational-layer-rail")).toContainText("Водные ресурсы");
   await expect(page.locator(".operational-layer-rail")).toContainText("Границы");
   await expect(page.locator(".operational-layer-rail")).not.toContainText("EO");
+  const visualAuditDir = resolve(process.cwd(), "../.tmp/monochrome-layout-qa");
+  mkdirSync(visualAuditDir, { recursive: true });
+  const osmTiles = page.locator('.leaflet-energy-basemap-pane img[src*=".tile.openstreetmap.org/"]');
+  await expect(osmTiles.first()).toBeAttached();
+  await expect.poll(() => osmTiles.first().evaluate((element) => getComputedStyle(element).filter)).toBe("grayscale(1)");
+  const lightChromeBackground = await page.locator(".energy-map-gis-controls").evaluate((element) => getComputedStyle(element).backgroundColor);
+  const lightChromeChannels = lightChromeBackground.match(/[\d.]+/g)?.slice(0, 3).map(Number);
+  expect(lightChromeChannels).toHaveLength(3);
+  expect(Math.max(...lightChromeChannels!) - Math.min(...lightChromeChannels!)).toBeLessThanOrEqual(8);
+  await page.screenshot({ path: resolve(visualAuditDir, "map-1440-light.png"), fullPage: true });
+  await page.locator(".theme-toggle").click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect.poll(() => page.locator(".sidebar").evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgb(28, 28, 28)");
+  const chromeBackground = await page.locator(".energy-map-gis-controls").evaluate((element) => getComputedStyle(element).backgroundColor);
+  const chromeChannels = chromeBackground.match(/[\d.]+/g)?.slice(0, 3).map(Number);
+  expect(chromeChannels).toHaveLength(3);
+  expect(Math.max(...chromeChannels!) - Math.min(...chromeChannels!)).toBeLessThanOrEqual(8);
+  const darkPairs = await page.evaluate(() => {
+    const selectors = [
+      ".map-workbench__header h1", ".map-workbench__header dt", ".map-workbench__header dd", ".map-workbench__header dl small",
+      ".energy-map-gis-title strong", ".operational-layer-rail__header strong", ".operational-layer-rail__header small",
+      ".operational-layer-rail__groups details summary", ".operational-layer-rail__groups label strong", ".operational-layer-rail__groups label small",
+      ".energy-map-search > input", ".energy-map-basemap-buttons > button.active", ".energy-map-presets button[aria-pressed='true']",
+      ".energy-map-basin-option.active", ".energy-map-object-browser > input", ".energy-object-head h2", ".object-inspector h3",
+    ];
+    const effectiveBackground = (node: Element) => {
+      let current: Element | null = node;
+      while (current) {
+        const value = getComputedStyle(current).backgroundColor;
+        const parts = value.match(/[\d.]+/g)?.map(Number) ?? [];
+        if (parts.length === 4 ? parts[3] > 0 : parts.length === 3 && value !== "rgba(0, 0, 0, 0)") return value;
+        current = current.parentElement;
+      }
+      return getComputedStyle(document.body).backgroundColor;
+    };
+    return selectors.flatMap((selector) => {
+      const element = document.querySelector(selector);
+      if (!element) return [];
+      const style = getComputedStyle(element);
+      return [{ selector, text: element.textContent?.trim().slice(0, 48), color: style.color, background: effectiveBackground(element), fontSize: style.fontSize }];
+    });
+  });
+  console.log(`DARK_MAP_CONTRAST_PAIRS=${JSON.stringify(darkPairs)}`);
+  for (const pair of darkPairs) {
+    const rgb = (value: string) => value.match(/[\d.]+/g)?.slice(0, 3).map(Number) ?? [0, 0, 0];
+    const luminance = (value: string) => rgb(value).map((channel) => channel / 255).map((channel) => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4).reduce((total, channel, index) => total + channel * [.2126, .7152, .0722][index], 0);
+    const [a, b] = [luminance(pair.color), luminance(pair.background)].sort((x, y) => y - x);
+    expect.soft((a + .05) / (b + .05), `${pair.selector}: ${pair.color} on ${pair.background}`).toBeGreaterThanOrEqual(4.5);
+  }
+  await page.screenshot({ path: resolve(visualAuditDir, "map-1440-dark.png"), fullPage: true });
+  await page.locator(".theme-toggle").click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect.poll(() => page.locator(".sidebar").evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgb(255, 255, 255)");
+  await page.locator(".energy-map-basemap-buttons > button").nth(1).click();
+  const satelliteTiles = page.locator('.leaflet-energy-basemap-pane img[src*="server.arcgisonline.com"]');
+  await expect(satelliteTiles.first()).toBeAttached();
+  const satelliteFilter = await satelliteTiles.first().evaluate((element) => getComputedStyle(element).filter);
+  expect(satelliteFilter).not.toBe("grayscale(1)");
   const geometry = await page.locator(".energy-map-workspace").evaluate((workspace) => {
     const map = workspace.querySelector(".leaflet-map")!.getBoundingClientRect();
     const railNode = workspace.querySelector(".energy-map-gis-controls")!;
@@ -203,6 +264,51 @@ test("national map owns the stage and keeps point assets out of the overview", a
   await expect(layerPanelToggle).toHaveAttribute("aria-expanded", "true");
   if (process.env.AI_SU_VISUAL_AUDIT_PATH) {
     await page.screenshot({ path: process.env.AI_SU_VISUAL_AUDIT_PATH, fullPage: true });
+  }
+});
+
+test("dark map controls keep readable text contrast", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/map");
+  await expect(page.locator(".energy-map-canvas")).toBeVisible();
+  await expect(page.locator(".operational-layer-rail__groups label strong").first()).toBeVisible();
+  await page.locator(".theme-toggle").click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  const pairs = await page.evaluate(() => {
+    const selectors = [
+      ".energy-map-gis-title strong", ".operational-layer-rail__header strong", ".operational-layer-rail__header small",
+      ".operational-layer-rail__groups label strong", ".operational-layer-rail__groups label small",
+      ".energy-map-search > input", ".energy-map-basemap-buttons > button.active", ".energy-map-presets button[aria-pressed='true']",
+      ".energy-map-basin-option.active",
+    ];
+    const background = (element: Element) => {
+      let current: Element | null = element;
+      while (current) {
+        const value = getComputedStyle(current).backgroundColor;
+        const channels = value.match(/[\d.]+/g)?.map(Number) ?? [];
+        if (channels.length === 4 ? channels[3] > 0 : value !== "rgba(0, 0, 0, 0)" && value !== "transparent") return value;
+        current = current.parentElement;
+      }
+      return getComputedStyle(document.documentElement).backgroundColor;
+    };
+    return selectors.flatMap((selector) => {
+      const element = document.querySelector(selector);
+      if (!element) return [];
+      const style = getComputedStyle(element);
+      return [{ selector, color: style.color, background: background(element), text: element.textContent?.trim().slice(0, 32) }];
+    });
+  });
+  console.log(`DARK_MAP_FINAL_PAIRS=${JSON.stringify(pairs)}`);
+  const luminance = (color: string) => {
+    const parts = color.match(/[\d.]+/g)?.slice(0, 3).map(Number) ?? [0, 0, 0];
+    return parts.map((channel) => channel / 255).map((channel) => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4).reduce((sum, channel, index) => sum + channel * [.2126, .7152, .0722][index], 0);
+  };
+  const auditDir = resolve(process.cwd(), "../.tmp/monochrome-layout-qa");
+  mkdirSync(auditDir, { recursive: true });
+  await page.screenshot({ path: resolve(auditDir, "map-1440-dark-final.png"), fullPage: true });
+  for (const pair of pairs) {
+    const [lighter, darker] = [luminance(pair.color), luminance(pair.background)].sort((a, b) => b - a);
+    expect.soft((lighter + .05) / (darker + .05), `${pair.selector}: ${pair.color} on ${pair.background}`).toBeGreaterThanOrEqual(4.5);
   }
 });
 
@@ -273,6 +379,23 @@ test("basin names are centered, bold and independently switchable from boundarie
   expect(
     await page.locator(".energy-map-view-actions button").allTextContents(),
   ).toEqual(["", "", ""]);
+});
+
+test("changing the working mode preserves the analyst's basin selection", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/map");
+  const basinInputs = page.locator(".energy-map-basin-option input");
+  await expect(basinInputs).toHaveCount(8);
+  for (let index = 1; index < 8; index += 1) {
+    await basinInputs.nth(index).uncheck();
+  }
+  await expect(page.locator(".energy-map-basin-catalogue")).toContainText("1 из 8 выбрано");
+
+  await page.getByTestId("map-preset-hpp").click();
+
+  await expect(page.getByTestId("map-preset-hpp")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".energy-map-basin-option input:checked")).toHaveCount(1);
+  await expect(page.locator(".energy-map-basin-catalogue")).toContainText("1 из 8 выбрано");
 });
 
 test("national summary reports complete hydrology coverage instead of the curated catalogue", async ({ page }) => {
@@ -542,11 +665,32 @@ test("regional boundaries are an explicit operational layer", async ({ page }) =
   await expect(regions).toBeVisible();
   await expect(regions).toBeChecked();
   await expect(page.locator(".ai-su-region-boundary")).toHaveCount(1);
+  await page.getByTestId("map-select-territories").click();
   await page.locator(".ai-su-region-boundary").click({ force: true });
   await expect(page.getByTestId("region-analysis")).toBeVisible();
   await expect(page.getByTestId("region-analysis")).toContainText("KZ-ALA");
   await page.getByTestId("region-tool-forecast").click();
   await expect(page.getByTestId("map-preset-forecast")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("object selection ignores region and basin fills and can return from territory mode", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/map");
+  await expect(page.getByTestId("map-select-objects")).toHaveAttribute("aria-pressed", "true");
+  const search = await page.locator(".energy-map-search").boundingBox();
+  expect(search!.width).toBeGreaterThanOrEqual(280);
+  const region = page.locator(".ai-su-region-boundary");
+  await expect(region).toHaveCount(1);
+  await expect(region).not.toHaveClass(/leaflet-interactive/);
+  await expect(page.locator(".ai-su-basin-boundary.leaflet-interactive")).toHaveCount(0);
+  await page.getByTestId("map-select-territories").click();
+  await expect(region).toHaveClass(/leaflet-interactive/);
+  await region.click({ force: true });
+  await expect(page.getByTestId("region-analysis")).toBeVisible();
+  await page.getByTestId("map-select-objects").click();
+  await expect(page.getByTestId("region-analysis")).toHaveCount(0);
+  await expect(region).not.toHaveClass(/leaflet-interactive/);
+  await expect(page.locator(".energy-map-basin-option input:checked")).toHaveCount(8);
 });
 
 
@@ -559,6 +703,38 @@ test("weather route opens the unified map forecast workspace", async ({ page }) 
   await expect(page.getByTestId("weather-toolbox")).toBeVisible();
   await expect(page.getByTestId("weather-theme-weather")).toBeVisible();
   await expect(page.locator(".forecast-timeline")).toBeVisible();
+});
+
+test("forecast controls and legend stay compact and readable in the operational map", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/map?workspace=forecast");
+  await page.getByLabel("Слой прогноза").selectOption("air_temperature_2m");
+  await page.locator(".map-weather-tools__switch input").check();
+
+  const legend = page.locator(".energy-map-canvas > .forecast-legend");
+  await expect(legend).toBeVisible();
+  const geometry = await legend.boundingBox();
+  expect(geometry?.width).toBeGreaterThanOrEqual(180);
+  expect(geometry?.width).toBeLessThanOrEqual(240);
+  expect(geometry?.height).toBeLessThan(150);
+
+  const visual = await page.evaluate(() => {
+    const legendNode = document.querySelector<HTMLElement>(".energy-map-canvas > .forecast-legend")!;
+    const selectNode = document.querySelector<HTMLSelectElement>(".map-weather-tools .forecast-controls select")!;
+    const labelNode = document.querySelector<HTMLElement>(".map-weather-tools .forecast-controls label")!;
+    return {
+      legendBackground: getComputedStyle(legendNode).backgroundColor,
+      legendColor: getComputedStyle(legendNode).color,
+      selectBackground: getComputedStyle(selectNode).backgroundColor,
+      selectColor: getComputedStyle(selectNode).color,
+      labelColor: getComputedStyle(labelNode).color,
+    };
+  });
+  expect(visual.legendBackground).toMatch(/rgba?\(249, 252, 251/);
+  expect(visual.legendColor).toBe("rgb(23, 56, 63)");
+  expect(["rgb(255, 255, 255)", "rgb(250, 249, 245)"]).toContain(visual.selectBackground);
+  expect(["rgb(23, 56, 63)", "rgb(16, 24, 32)"]).toContain(visual.selectColor);
+  expect(visual.labelColor).toBe("rgb(72, 103, 109)");
 });
 
 
@@ -611,15 +787,19 @@ test("search covers the full catalogue and reveals a hidden asset layer", async 
 });
 
 
-test("different points resolve to the same linked river and open operational evidence", async ({ page }) => {
+test("an empty map click requires explicit nearby search before opening river evidence", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/map");
   const box = await page.locator(".leaflet-map").boundingBox();
   expect(box).toBeTruthy();
   await page.mouse.click(box!.x + box!.width * .48, box!.y + box!.height * .18);
+  await expect(page.getByTestId("river-inspector")).toHaveCount(0);
+  await expect(page.locator(".energy-map-nearby-popup")).toContainText("нет видимого водного объекта");
+  await page.getByRole("button", { name: "Найти ближайший водоток (до 1,5 км)", exact: true }).click();
   await expect(page.getByTestId("river-inspector")).toContainText("Река Или");
   await expect(page.getByTestId("river-inspector")).toContainText("321 cm");
   await page.mouse.click(box!.x + box!.width * .58, box!.y + box!.height * .2);
+  await page.getByRole("button", { name: "Найти ближайший водоток (до 1,5 км)", exact: true }).click();
   await expect(page.getByTestId("river-inspector")).toContainText("Река Или");
   await expect(page.getByTestId("river-inspector")).toContainText("Балхаш");
 });
@@ -636,4 +816,46 @@ test("forecast horizon and exact timeline change with the selected model", async
   await expect(page.locator(".forecast-timeline")).toBeVisible();
   await page.getByRole("button", { name: "Запустить прогноз" }).click();
   await expect(page.getByRole("button", { name: "Остановить прогноз" })).toBeVisible();
+});
+
+test("a failed hydrography catalogue is explained and can be retried without displaying a false zero", async ({ page }) => {
+  let failed = true;
+  await page.route("**/api/analytics/map/catalog", (route) => failed
+    ? route.fulfill({ status: 503, json: { detail: "temporarily unavailable" } })
+    : route.fulfill({ json: { ok: true, data: {
+      total_features: 74721, country_code: "KZ", bounds: [46, 40, 88, 56],
+      max_feature_limit: 5000, feature_counts: { river_reach: 62331, lake_polygon: 12381, reservoir_polygon: 9 },
+      basin_counts: {}, layers: [],
+    } } }));
+  await page.goto("/map");
+  const warning = page.getByRole("alert");
+  await expect(warning).toContainText("Не удалось загрузить каталог рек и озёр");
+  await expect(page.locator(".map-workbench__header dd").first()).toHaveText("—");
+  failed = false;
+  await warning.getByRole("button", { name: "Повторить", exact: true }).click();
+  await expect(page.locator(".map-workbench__header dd").first()).toHaveText(/74\s*721/);
+  await expect(warning).toHaveCount(0);
+});
+
+test("forecast colour scale exposes intermediate temperature and wind values", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/map?workspace=forecast");
+  const ticks = page.locator(".forecast-legend__ticks > span");
+  await expect(ticks).toHaveCount(7);
+  await expect(ticks).toHaveText(["0", "5", "10", "15", "20", "25", "30"]);
+  await expect(page.getByRole("button", { name: "Поле + потоки", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Только потоки", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Только потоки", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".ai-su-basin-boundary").first()).toHaveAttribute("fill-opacity", "0");
+  await page.getByRole("combobox", { name: "Слой прогноза" }).selectOption("air_temperature_2m");
+  await expect(ticks).toHaveCount(18);
+  await expect(page.locator(".forecast-legend")).toContainText("°C");
+  const positions = await ticks.evaluateAll((elements) => elements.map((element) => {
+    const rect = element.getBoundingClientRect();
+    return { left: rect.left, right: rect.right, width: rect.width };
+  }));
+  expect(positions.every((position) => position.width > 0)).toBe(true);
+  for (let index = 1; index < positions.length; index += 1) {
+    expect(positions[index].left).toBeGreaterThanOrEqual(positions[index - 1].right - 1);
+  }
 });

@@ -9,7 +9,11 @@ import {
 import AppLayout from "./components/AppLayout";
 import HomeRedirect from "./components/HomeRedirect";
 import ProtectedRoute from "./components/ProtectedRoute";
+import { Skeleton } from "./components/ui/Skeleton";
+import "./pageFallback.css";
+import "./authPages.css";
 
+const About = lazy(() => import("./pages/About"));
 const Agents = lazy(() => import("./pages/Agents"));
 const Analytics = lazy(() => import("./pages/Analytics"));
 const Automation = lazy(() => import("./pages/Automation"));
@@ -25,7 +29,20 @@ const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const Settings = lazy(() => import("./pages/Settings"));
 
 function PageFallback() {
-  return <div role="status" aria-live="polite">Loading...</div>;
+  return (
+    <div className="hydro-page-fallback" role="status" aria-live="polite" aria-label="Loading page">
+      <div className="hydro-page-fallback__frame">
+        <Skeleton className="hydro-page-fallback__title" />
+        <Skeleton className="hydro-page-fallback__subtitle" />
+        <div className="hydro-page-fallback__panel">
+          <Skeleton className="hydro-page-fallback__row" />
+          <Skeleton className="hydro-page-fallback__row" />
+          <Skeleton className="hydro-page-fallback__row" />
+        </div>
+      </div>
+      <span className="hydro-page-fallback__sr">Loading page…</span>
+    </div>
+  );
 }
 
 export default function App() {
@@ -45,6 +62,7 @@ export default function App() {
             </ProtectedRoute>
           }
         >
+          <Route path="/about" element={<About />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/data-lake" element={<EnergyDataLake />} />
           <Route path="/map" element={<MapPage />} />

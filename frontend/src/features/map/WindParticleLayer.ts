@@ -100,8 +100,11 @@ export class WindParticleLayer {
     this.context.fillStyle = "rgba(0,0,0,.9)";
     this.context.fillRect(0, 0, size.x, size.y);
     this.context.globalCompositeOperation = "source-over";
-    this.context.strokeStyle = `rgba(103,232,249,${this.opacity})`;
-    this.context.lineWidth = 1;
+    this.context.strokeStyle = `rgba(236,254,255,${this.opacity})`;
+    this.context.lineWidth = 2;
+    this.context.lineCap = "round";
+    this.context.shadowColor = "rgba(8,47,73,.6)";
+    this.context.shadowBlur = 2;
     for (const particle of this.particles) {
       const latLng = this.map.containerPointToLatLng([particle.x, particle.y]);
       const wind = interpolateVector(this.field, latLng.lat, latLng.lng);
@@ -111,7 +114,15 @@ export class WindParticleLayer {
         particle.age = 0;
         continue;
       }
-      const next = clipParticle({ x: particle.x + wind.u * .32, y: particle.y - wind.v * .32 }, size.x, size.y);
+      const next = { x: particle.x + wind.u * .55, y: particle.y - wind.v * .55 };
+      if (next.x < 0 || next.x > size.x || next.y < 0 || next.y > size.y) {
+        // Never connect an exiting particle to the opposite viewport edge.
+        // That wrap produced horizontal/vertical lines spanning the whole map.
+        particle.x = Math.random() * size.x;
+        particle.y = Math.random() * size.y;
+        particle.age = 0;
+        continue;
+      }
       this.context.beginPath();
       this.context.moveTo(particle.x, particle.y);
       this.context.lineTo(next.x, next.y);

@@ -30,6 +30,8 @@ venv/
 .vscode/
 .idea/
 .worktrees/
+/.superpowers/
+/~/
 
 # OS
 .DS_Store
@@ -37,6 +39,8 @@ Thumbs.db
 
 # Tests/cache
 .pytest_cache/
+/.tmp-*/
+/.matplotlib-cache/
 .mypy_cache/
 .ruff_cache/
 .coverage
@@ -141,3 +145,11 @@ qgis/projects/energy_kz.qgz.*.bak
 
 # Local hand-off bundles (source ZIP and offline Docker image archives)
 /transfer/
+
+# Reproducible local analysis output and large source-derived map publication
+/output/
+/tmp/
+/artifacts/
+/artifacts_budget_audit/
+/release/
+/backend/resources/kazakhstan-osm-named-hydrography.geojson

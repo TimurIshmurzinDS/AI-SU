@@ -68,3 +68,33 @@ test("availability disables a desired layer without erasing user intent", () => 
   assert.equal(satellite.desiredEnabled, true);
 });
 
+test("an empty data layer is unavailable instead of looking like a working toggle", () => {
+  const layers = buildOperationalLayerGroups({
+    ...base,
+    counts: { ...base.counts, other: 0 },
+    enabled: new Set([...base.enabled, "other_structures"]),
+  }).flatMap(({ layers: groupLayers }) => groupLayers);
+
+  const structures = layers.find(({ id }) => id === "other_structures");
+  assert.equal(structures.count, 0);
+  assert.equal(structures.available, false);
+  assert.equal(structures.enabled, false);
+  assert.equal(structures.desiredEnabled, true);
+});
+
+test("operational layer catalogue can be rendered in Kazakh and English", () => {
+  const kazakh = buildOperationalLayerGroups(base, "kk");
+  assert.equal(kazakh.find(({ id }) => id === "water").title, "Су ресурстары");
+  assert.equal(
+    kazakh.flatMap(({ layers }) => layers).find(({ id }) => id === "reference_rivers").title,
+    "Өзендер мен су ағындары",
+  );
+
+  const english = buildOperationalLayerGroups(base, "en");
+  assert.equal(english.find(({ id }) => id === "boundaries").title, "Boundaries");
+  assert.equal(
+    english.flatMap(({ layers }) => layers).find(({ id }) => id === "gauges").title,
+    "Hydrological gauges",
+  );
+});
+

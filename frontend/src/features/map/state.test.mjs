@@ -22,6 +22,10 @@ const capabilities = {
       run_id: "gfs-00", run_time: "2026-10-20T00:00:00Z", status: "complete",
       available_from: "2026-10-20T00:00:00Z", available_to: "2026-11-05T00:00:00Z",
       lead_hours: [0, 3, 6], valid_times: ["2026-10-20T00:00:00Z", "2026-10-20T03:00:00Z", "2026-10-20T06:00:00Z"],
+      variable_valid_times: {
+        wind_10m: ["2026-10-20T00:00:00Z", "2026-10-20T03:00:00Z", "2026-10-20T06:00:00Z"],
+        precipitation: ["2026-10-20T03:00:00Z", "2026-10-20T06:00:00Z"],
+      },
       variables: ["wind_10m", "precipitation"], gaps: [], artifact_count: 6,
       unavailable_reasons: [], freshness: { age_hours: 1, stale: false, discovered_at: "2026-10-20T01:00:00Z" },
     }] },
@@ -63,6 +67,19 @@ test("model switch uses exact discovered times and clamps to nearest valid insta
   assert.equal(state.forecast.selectedRunId, "icon-00");
   assert.equal(effectiveSelectionTime(state), "2026-10-20T02:00:00Z");
   assert.equal(availableValidTimes(state).length, 3);
+});
+
+
+test("variable switch exposes only times backed by published artifacts", () => {
+  let state = createMapWorkbenchState([wind], capabilities);
+  assert.equal(effectiveSelectionTime(state), "2026-10-20T00:00:00Z");
+
+  state = mapWorkbenchReducer(state, { type: "SET_VARIABLE", variableId: "precipitation" });
+
+  assert.deepEqual(availableValidTimes(state), [
+    "2026-10-20T03:00:00Z", "2026-10-20T06:00:00Z",
+  ]);
+  assert.equal(effectiveSelectionTime(state), "2026-10-20T03:00:00Z");
 });
 
 test("pending weather choice survives capability polling and activates when a run arrives", () => {

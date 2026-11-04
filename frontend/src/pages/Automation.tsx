@@ -15,6 +15,7 @@ import {
   type AutomationSchedule,
 } from "../api/agentHub";
 import { satelliteApi } from "../api/satellite";
+import "./Automation.css";
 
 
 const AUTOMATION_I18N = {

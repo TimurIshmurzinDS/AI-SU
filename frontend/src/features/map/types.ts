@@ -35,6 +35,7 @@ export interface ForecastRunCapability {
   available_to: string;
   lead_hours: number[];
   valid_times: string[];
+  variable_valid_times?: Record<string, string[]>;
   variables: string[];
   gaps: number[];
   artifact_count: number;

@@ -76,9 +76,14 @@ export function SatelliteProducts({
       {!!availability.length && (
         <div className="satellite-products__availability" aria-label="Доступность спутниковых слоёв">
           {availability.map((item) => (
-            <div key={item.layer_id} className={item.state === "AVAILABLE" ? "is-available" : "is-blocked"}>
+            <div key={item.layer_id} className={`is-${item.state.toLowerCase()}`}>
               <span><i />{AVAILABILITY_LABELS[item.layer_id] ?? item.layer_id}</span>
-              <b>{item.state === "AVAILABLE" ? `${item.product_count} · ${item.latest_acquisition_datetime ? new Date(item.latest_acquisition_datetime).toLocaleDateString("ru-RU") : "—"}` : "НЕТ ДАННЫХ"}</b>
+              <b>{item.state === "AVAILABLE"
+                ? `${item.product_count} · ${item.latest_acquisition_datetime ? new Date(item.latest_acquisition_datetime).toLocaleDateString("ru-RU") : "—"}`
+                : item.state === "PRELIMINARY"
+                  ? `ПРЕДВАРИТЕЛЬНО · ${item.product_count} · ${item.latest_acquisition_datetime ? new Date(item.latest_acquisition_datetime).toLocaleDateString("ru-RU") : "—"}`
+                  : "НЕТ ДАННЫХ"}</b>
+              {item.state === "PRELIMINARY" && <small>Доступно для просмотра; научная проверка ещё не завершена.</small>}
               {item.state === "BLOCKED" && <small>{item.blockers.join(", ")}</small>}
             </div>
           ))}
@@ -100,6 +105,7 @@ export function SatelliteProducts({
         {layers.map((layer) => {
           const selected = layer.product.product_id === activeProductId;
           const unavailable = !isSatelliteLayerActivatable(layer);
+          const preliminary = !layer.product.quality.scientific_validation.startsWith("VALIDATED");
           return (
             <button
               type="button"
@@ -108,16 +114,23 @@ export function SatelliteProducts({
               disabled={unavailable}
               onClick={() => onActivate(selected ? null : layer.product.product_id)}
               aria-pressed={selected}
-              title={unavailable ? layer.blockers.join(", ") : layer.scopeNote}
+              title={unavailable
+                ? "Продукт нельзя отобразить: отсутствует пригодный опубликованный артефакт"
+                : preliminary
+                  ? "Предварительный расчёт: научная валидация ещё не завершена"
+                  : layer.scopeNote}
             >
               <span className="satellite-products__row">
                 <strong>{productTitle(layer.product.product_type)} · {new Date(layer.date).toLocaleDateString("ru-RU")}</strong>
-                <i>{selected ? "НА КАРТЕ" : "ПОКАЗАТЬ"}</i>
+                <i>{selected ? "НА КАРТЕ" : preliminary ? "ПРЕДПРОСМОТР" : "ПОКАЗАТЬ"}</i>
               </span>
               {layer.product.product_type === "SATELLITE_ACTIVE_FIRE"
                 ? <span className="satellite-products__meta">Наблюдение · {layer.product.roles.active_fire_observations?.feature_count ?? 0} очагов</span>
                 : <span className="satellite-products__meta">Валидные пиксели {percent(layer.validPixelFraction)} · облачность {layer.cloudPercent ?? "—"}%</span>}
               <small>{layer.scopeNote}</small>
+              {preliminary && (
+                <small>Предварительный результат алгоритма. Для управленческих решений требуется научная проверка.</small>
+              )}
               {!!layer.warnings.length && <small>Ограничения: {layer.warnings.join(", ")}</small>}
             </button>
           );

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from datetime import date
 from pathlib import Path
+import json
+import subprocess
 
 import typer
 from rich.console import Console
@@ -12,6 +14,7 @@ from src.sources.connectors.kazhydromet_water import (
     ECOLOGY_REGIONS,
     KazhydrometWaterConnector,
 )
+from src.dwh.kazhydromet_national import import_national_publication
 
 
 console = Console()
@@ -83,6 +86,38 @@ def _print_harvest(results: list[dict]) -> None:
 
 
 def register_kazhydromet_water_commands(app: typer.Typer) -> None:
+    @app.command("harvest-kazhydromet-national")
+    def harvest_kazhydromet_national(
+        refresh: bool = typer.Option(
+            True,
+            "--refresh/--no-refresh",
+            help="Refresh all national map stations through the official Kazhydromet Shiny application.",
+        ),
+        publication: Path = typer.Option(
+            Path("../backend/resources/kazakhstan-national-hydroposts.geojson"),
+            "--publication",
+        ),
+        load_dwh: bool = typer.Option(True, "--load-dwh/--no-load-dwh"),
+    ):
+        parser_root = Path(__file__).resolve().parents[1]
+        project_root = parser_root.parent
+        publication_path = publication if publication.is_absolute() else (parser_root / publication).resolve()
+        if refresh:
+            script = project_root / "scripts" / "harvest_kazhydromet_national.mjs"
+            subprocess.run(
+                ["node", str(script), f"--output={publication_path}"],
+                cwd=project_root,
+                check=True,
+            )
+        if not publication_path.is_file():
+            raise typer.BadParameter(f"National publication not found: {publication_path}")
+        result = (
+            import_national_publication(publication_path)
+            if load_dwh
+            else {"publication": str(publication_path), "dwh": "skipped"}
+        )
+        console.print_json(json.dumps(result, ensure_ascii=False, default=str))
+
     @app.command("discover-kazhydromet-water")
     def discover_kazhydromet_water(
         product: str = typer.Option(

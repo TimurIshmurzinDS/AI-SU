@@ -14,7 +14,8 @@ import numpy as np
 import rasterio
 from PIL import Image
 from rasterio.enums import Resampling
-from rasterio.windows import from_bounds
+from rasterio.transform import from_bounds as grid_transform
+from rasterio.warp import reproject, transform_bounds
 from sqlalchemy import text
 
 from backend.analytics.service import engine
@@ -87,9 +88,35 @@ def forecast_capabilities() -> dict[str, Any]:
             ORDER BY model_id, run_time DESC
             """
         )
+        artifact_rows = _query_all(
+            """
+            SELECT run_id, variable_id,
+                   ARRAY_AGG(DISTINCT valid_time ORDER BY valid_time) AS valid_times
+            FROM fact_forecast_artifact
+            GROUP BY run_id, variable_id
+            ORDER BY run_id, variable_id
+            """
+        )
     except Exception:
         rows = []
+        artifact_rows = []
         catalogue_error = "FORECAST_CATALOG_UNAVAILABLE"
+    published_by_run: dict[str, dict[str, list[datetime]]] = {}
+    for artifact_row in artifact_rows:
+        run_id = str(artifact_row.get("run_id") or "")
+        variable_id = str(artifact_row.get("variable_id") or "")
+        if not run_id or not variable_id:
+            continue
+        times: list[datetime] = []
+        for value in artifact_row.get("valid_times") or []:
+            parsed = value
+            if isinstance(parsed, str):
+                parsed = datetime.fromisoformat(parsed.replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=UTC)
+            times.append(parsed.astimezone(UTC))
+        if times:
+            published_by_run.setdefault(run_id, {})[variable_id] = sorted(set(times))
     now = _utcnow()
     models: dict[str, dict[str, Any]] = {
         model["model_id"]: {**model, "runs": [], "unavailable_reasons": list(model["unavailable_reasons"])}
@@ -97,6 +124,11 @@ def forecast_capabilities() -> dict[str, Any]:
     }
     for row in rows:
         model_id = str(row["model_id"])
+        published = published_by_run.get(str(row["run_id"]), {})
+        # A discovered provider manifest is not a usable map layer. Only expose
+        # runs once at least one immutable artifact has been published.
+        if not published:
+            continue
         model = models.setdefault(
             model_id,
             {
@@ -115,27 +147,63 @@ def forecast_capabilities() -> dict[str, Any]:
             run_time = datetime.fromisoformat(run_time.replace("Z", "+00:00"))
         if run_time.tzinfo is None:
             run_time = run_time.replace(tzinfo=UTC)
-        leads = [int(value) for value in row.get("lead_hours") or []]
+        published_times = sorted({
+            valid_time
+            for times in published.values()
+            for valid_time in times
+        })
+        leads = sorted({
+            max(0, round((valid_time - run_time.astimezone(UTC)).total_seconds() / 3600))
+            for valid_time in published_times
+        })
         gaps = [int(value) for value in row.get("gaps") or []]
-        status = str(row.get("status") or "partial")
+        source_status = str(row.get("status") or "partial")
+        expected_variables = [str(value) for value in row.get("variable_ids") or []]
+        expected_max_lead = max([int(value) for value in row.get("lead_hours") or []], default=0)
+        published_max_leads = {
+            variable_id: max(
+                round((valid_time - run_time.astimezone(UTC)).total_seconds() / 3600)
+                for valid_time in times
+            )
+            for variable_id, times in published.items()
+            if times
+        }
+        artifacts_incomplete = any(
+            published_max_leads.get(variable_id, -1) < expected_max_lead
+            for variable_id in expected_variables
+        )
+        status = "partial" if artifacts_incomplete else source_status
         reasons: list[str] = []
-        if status != "complete":
-            reasons.append(f"RUN_{status.upper()}")
+        if source_status != "complete":
+            reasons.append(f"RUN_{source_status.upper()}")
         if gaps:
             reasons.append("MISSING_LEAD_TIMES")
+        if artifacts_incomplete:
+            reasons.append("PUBLISHED_ARTIFACTS_INCOMPLETE")
         age_hours = max(0.0, (now - run_time.astimezone(UTC)).total_seconds() / 3600)
+        variable_ids = [
+            str(variable_id)
+            for variable_id in row.get("variable_ids") or []
+            if str(variable_id) in published
+        ]
+        variable_ids.extend(sorted(set(published) - set(variable_ids)))
+        variable_valid_times = {
+            variable_id: [_iso(value) for value in published[variable_id]]
+            for variable_id in variable_ids
+        }
         model["runs"].append(
             {
                 "run_id": row["run_id"],
                 "run_time": _iso(run_time),
                 "status": status,
-                "available_from": _iso(row["available_from"]),
-                "available_to": _iso(row["available_to"]),
+                "available_from": _iso(published_times[0]),
+                "available_to": _iso(published_times[-1]),
                 "lead_hours": leads,
-                "valid_times": [_iso(run_time + timedelta(hours=lead)) for lead in leads],
-                "variables": list(row.get("variable_ids") or []),
+                "valid_times": [_iso(value) for value in published_times],
+                "variable_valid_times": variable_valid_times,
+                "variables": variable_ids,
                 "gaps": gaps,
-                "artifact_count": int(row.get("artifact_count") or 0),
+                "artifact_count": sum(len(times) for times in published.values()),
                 "unavailable_reasons": reasons,
                 "freshness": {
                     "age_hours": round(age_hours, 2),
@@ -195,7 +263,12 @@ def _artifact_row(run_id: str, variable_id: str, valid_time: str, artifact_forma
 
 
 def _artifact_path(uri: str) -> Path:
-    root = Path(os.getenv("FORECAST_STORE_ROOT", PROJECT_ROOT / "storage" / "forecast")).resolve()
+    root = Path(
+        os.getenv(
+            "FORECAST_STORE_ROOT",
+            PROJECT_ROOT / "AI-For-Energy-parser" / "storage" / "forecast",
+        )
+    ).resolve()
     candidate = Path(uri)
     resolved = (candidate if candidate.is_absolute() else root / candidate).resolve()
     try:
@@ -218,37 +291,75 @@ def _tile_bounds(z: int, x: int, y: int) -> tuple[float, float, float, float]:
     return west, south, east, north
 
 
-def _rgba(values: np.ndarray) -> np.ndarray:
+_WEATHER_PALETTES: dict[str, tuple[float, float, tuple[tuple[int, int, int], ...], float | None]] = {
+    "wind_10m": (0.0, 30.0, ((219, 234, 254), (6, 182, 212), (15, 23, 42)), None),
+    "air_temperature_2m": (-40.0, 45.0, ((37, 99, 235), (224, 242, 254), (254, 243, 199), (245, 158, 11), (185, 28, 28)), None),
+    "soil_temperature": (-20.0, 40.0, ((30, 64, 175), (167, 243, 208), (101, 163, 13), (146, 64, 14)), None),
+    "precipitation_rate": (0.0, 20.0, ((224, 242, 254), (56, 189, 248), (2, 132, 199), (30, 64, 175), (23, 37, 84)), 0.05),
+    "precipitation_accumulation": (0.0, 50.0, ((236, 254, 255), (103, 232, 249), (8, 145, 178), (3, 105, 161), (22, 78, 99)), 0.1),
+    "mean_sea_level_pressure": (960.0, 1040.0, ((14, 116, 144), (125, 211, 252), (248, 250, 252), (251, 191, 36), (180, 83, 9)), None),
+    "relative_humidity": (0.0, 100.0, ((254, 249, 195), (134, 239, 172), (13, 148, 136), (19, 78, 74)), None),
+    "cloud_total": (0.0, 100.0, ((241, 245, 249), (203, 213, 225), (100, 116, 139), (30, 41, 59)), 1.0),
+    "cape": (0.0, 4000.0, ((254, 240, 138), (251, 146, 60), (220, 38, 38), (88, 28, 135)), 25.0),
+    "snow_depth": (0.0, 1.0, ((239, 246, 255), (147, 197, 253), (59, 130, 246), (30, 58, 138)), 0.001),
+}
+
+
+def _rgba(values: np.ndarray, variable_id: str, canonical_units: str) -> np.ndarray:
     result = np.zeros((values.shape[0], values.shape[1], 4), dtype=np.uint8)
     valid = np.isfinite(values)
     if not valid.any():
         return result
-    low, high = np.nanpercentile(values, [2, 98])
-    if not math.isfinite(float(low)) or not math.isfinite(float(high)) or high <= low:
-        normalized = np.full(values.shape, 0.5)
-    else:
-        normalized = np.clip((values - low) / (high - low), 0, 1)
-    result[..., 0] = (30 + normalized * 205).astype(np.uint8)
-    result[..., 1] = (88 + normalized * 130).astype(np.uint8)
-    result[..., 2] = (145 - normalized * 90).astype(np.uint8)
-    result[..., 3] = np.where(valid, 205, 0).astype(np.uint8)
+    low, high, palette, transparent_below = _WEATHER_PALETTES.get(
+        variable_id,
+        (0.0, 1.0, ((219, 234, 254), (14, 116, 144)), None),
+    )
+    styled_values = values.astype("float64", copy=False)
+    if variable_id == "mean_sea_level_pressure" and canonical_units.casefold() in {"pa", "pascal", "pascals"}:
+        styled_values = styled_values / 100.0
+    normalized = np.clip((styled_values - low) / (high - low), 0, 1)
+    normalized = np.nan_to_num(normalized, nan=0.0, posinf=1.0, neginf=0.0)
+    scaled = normalized * (len(palette) - 1)
+    lower = np.floor(scaled).astype(int)
+    upper = np.minimum(lower + 1, len(palette) - 1)
+    fraction = scaled - lower
+    palette_array = np.asarray(palette, dtype="float64")
+    colours = (
+        palette_array[lower] * (1.0 - fraction[..., None])
+        + palette_array[upper] * fraction[..., None]
+    )
+    result[..., :3] = np.clip(colours, 0, 255).astype(np.uint8)
+    alpha = np.where(valid, 184, 0)
+    if transparent_below is not None:
+        alpha = np.where(valid & (styled_values > transparent_below), 80 + normalized * 120, 0)
+        if variable_id in {"precipitation_rate", "precipitation_accumulation"}:
+            dry = valid & (styled_values <= transparent_below)
+            result[dry, :3] = (193, 215, 225)
+            alpha = np.where(dry, 112, alpha)
+    result[..., 3] = np.clip(alpha, 0, 205).astype(np.uint8)
     return result
 
 
 @lru_cache(maxsize=512)
-def _render_tile_cached(path: str, sha256: str, z: int, x: int, y: int) -> bytes:
-    bounds = _tile_bounds(z, x, y)
+def _render_tile_cached(
+    path: str,
+    sha256: str,
+    variable_id: str,
+    canonical_units: str,
+    z: int,
+    x: int,
+    y: int,
+) -> bytes:
+    bounds = transform_bounds("EPSG:4326", "EPSG:3857", *_tile_bounds(z, x, y))
+    values = np.full((256, 256), np.nan, dtype="float32")
     with rasterio.open(path) as source:
-        window = from_bounds(*bounds, transform=source.transform)
-        values = source.read(
-            1,
-            window=window,
-            out_shape=(256, 256),
-            boundless=True,
-            fill_value=np.nan,
+        reproject(
+            rasterio.band(source, 1), values,
+            src_transform=source.transform, src_crs=source.crs, src_nodata=source.nodata,
+            dst_transform=grid_transform(*bounds, 256, 256), dst_crs="EPSG:3857", dst_nodata=np.nan,
             resampling=Resampling.bilinear,
         )
-    image = Image.fromarray(_rgba(values), mode="RGBA")
+    image = Image.fromarray(_rgba(values, variable_id, canonical_units), mode="RGBA")
     output = io.BytesIO()
     image.save(output, format="PNG", optimize=True)
     return output.getvalue()
@@ -256,10 +367,53 @@ def _render_tile_cached(path: str, sha256: str, z: int, x: int, y: int) -> bytes
 
 def clear_tile_cache() -> None:
     _render_tile_cached.cache_clear()
+    _render_wind_tile_cached.cache_clear()
+    _wind_speed_grid.cache_clear()
 
 
 def tile_cache_info():
     return _render_tile_cached.cache_info()
+
+
+@lru_cache(maxsize=32)
+def _wind_speed_grid(path: str, sha256: str):
+    """Derive a scalar speed field from the actual published U/V grid."""
+    vectors = json.loads(Path(path).read_text(encoding="utf-8")).get("vectors", [])
+    latitudes = sorted({float(vector["lat"]) for vector in vectors})
+    longitudes = sorted({float(vector["lon"]) for vector in vectors})
+    if len(latitudes) < 2 or len(longitudes) < 2:
+        raise FileNotFoundError("forecast wind grid is unavailable")
+    lat_index = {value: len(latitudes) - 1 - index for index, value in enumerate(latitudes)}
+    lon_index = {value: index for index, value in enumerate(longitudes)}
+    values = np.full((len(latitudes), len(longitudes)), np.nan, dtype="float32")
+    for vector in vectors:
+        values[lat_index[float(vector["lat"])]][lon_index[float(vector["lon"])]] = math.hypot(
+            float(vector["u"]), float(vector["v"]),
+        )
+    dx = float(np.median(np.diff(longitudes)))
+    dy = float(np.median(np.diff(latitudes)))
+    transform = grid_transform(
+        longitudes[0] - dx / 2, latitudes[0] - dy / 2,
+        longitudes[-1] + dx / 2, latitudes[-1] + dy / 2,
+        len(longitudes), len(latitudes),
+    )
+    return values, transform
+
+
+@lru_cache(maxsize=512)
+def _render_wind_tile_cached(path: str, sha256: str, z: int, x: int, y: int) -> bytes:
+    bounds = transform_bounds("EPSG:4326", "EPSG:3857", *_tile_bounds(z, x, y))
+    source, transform = _wind_speed_grid(path, sha256)
+    values = np.full((256, 256), np.nan, dtype="float32")
+    reproject(
+        source, values,
+        src_transform=transform, src_crs="EPSG:4326", src_nodata=np.nan,
+        dst_transform=grid_transform(*bounds, 256, 256), dst_crs="EPSG:3857", dst_nodata=np.nan,
+        resampling=Resampling.bilinear,
+    )
+    output = io.BytesIO()
+    Image.fromarray(_rgba(values, "wind_10m", "m s-1")).save(output, format="PNG", optimize=True)
+    return output.getvalue()
 
 
 def render_forecast_tile(
@@ -270,14 +424,26 @@ def render_forecast_tile(
     x: int,
     y: int,
 ) -> bytes:
-    row = _artifact_row(run_id, variable_id, valid_time, "cog")
+    row = _artifact_row(run_id, variable_id, valid_time, "json" if variable_id == "wind_10m" else "cog")
     if row is None:
         raise FileNotFoundError("forecast artifact is unavailable")
     path = _artifact_path(str(row["artifact_uri"]))
-    return _render_tile_cached(str(path), str(row["sha256"]), z, x, y)
+    if variable_id == "wind_10m":
+        return _render_wind_tile_cached(str(path), str(row["sha256"]), z, x, y)
+    return _render_tile_cached(
+        str(path),
+        str(row["sha256"]),
+        variable_id,
+        str(row.get("canonical_units") or ""),
+        z,
+        x,
+        y,
+    )
 
 
 def artifact_etag(run_id: str, variable_id: str, valid_time: str, artifact_format="cog") -> str:
+    if variable_id == "wind_10m" and artifact_format == "cog":
+        artifact_format = "json"
     row = _artifact_row(run_id, variable_id, valid_time, artifact_format)
     if row is None:
         raise FileNotFoundError("forecast artifact is unavailable")

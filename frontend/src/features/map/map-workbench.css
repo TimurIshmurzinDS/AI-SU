@@ -1,11 +1,12 @@
 .map-workbench { max-width: 1800px; margin: 0 auto; }
 .map-workbench__header { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 14px; }
-.map-workbench__header h1 { margin: 0; color: #0f2740; font-size: clamp(25px, 2.3vw, 34px); letter-spacing: -.035em; }
+.map-workbench__header h1 { margin: 0; color: var(--app-text); font-size: clamp(25px, 2.3vw, 34px); letter-spacing: -.035em; }
 .map-workbench__header p { margin: 4px 0 0; color: #64748b; font-size: 12px; }
 .map-workbench__header dl { display: flex; gap: 8px; margin: 0; }
-.map-workbench__header dl > div { min-width: 82px; padding: 8px 10px; border: 1px solid rgba(100,116,139,.2); border-radius: 9px; background: rgba(248,250,252,.7); }
+.map-workbench__header dl > div { min-width: 112px; padding: 9px 11px; border: 1px solid var(--app-border-soft); border-radius: 9px; background: var(--app-surface); }
 .map-workbench__header dt { color: #64748b; font-size: 8px; }
-.map-workbench__header dd { margin: 2px 0 0; color: #0f2740; font-size: 16px; font-weight: 800; }
+.map-workbench__header dd { margin: 2px 0 0; color: var(--app-text); font-size: 16px; font-weight: 800; }
+.map-workbench__header dl small { display: block; margin-top: 2px; color: #64748b; font-size: 7px; line-height: 1.2; }
 .map-workbench__toolbar { position: relative; z-index: 720; display: grid; grid-template-columns: 210px minmax(260px, 1fr) minmax(380px, auto); gap: 10px; align-items: start; margin-bottom: 10px; }
 .layer-catalogue { display: grid; gap: 15px; }
 .layer-catalogue section { display: grid; gap: 6px; }
@@ -98,3 +99,17 @@
   .forecast-timeline time { grid-column: 1 / -1; text-align: center; }
   .forecast-legend { display: none; }
 }
+
+/* Workspace controls use neutral surfaces; warnings and map legend colors stay semantic. */
+.energy-map-page :is(.layer-catalogue__item, .object-inspector details, .observation-list article, .topology-list article) { border-color: var(--border); }
+.energy-map-page :is(.layer-catalogue__item input, .forecast-timeline input) { accent-color: var(--accent); }
+.energy-map-page :is(.object-inspector h3, .river-profile dt, .observation-list small, .topology-list small, .topology-list span, .inspector-empty, .ask-ai-su small) { color: var(--text-muted); }
+.energy-map-page :is(.river-profile h2, .river-profile > span, .observation-list strong, .topology-list b) { color: var(--text); }
+.energy-map-page .object-inspector-status:not(.is-error), .energy-map-page .ask-ai-su { border-color: var(--border); background: var(--surface-2); color: var(--text); }
+.energy-map-page .ask-ai-su button { border: 1px solid var(--action-border); background: var(--action-bg); color: var(--action-fg); }
+.energy-map-page .ask-ai-su button:hover { background: var(--action-hover); }
+.energy-map-page .forecast-controls { border-color: var(--border); background: var(--surface-2); color: var(--text); }
+.energy-map-page :is(.forecast-controls__head span, .forecast-controls label, .forecast-controls__facts span, .forecast-controls__facts b) { color: var(--text-soft); }
+.energy-map-page .forecast-controls__head > b { background: var(--accent-soft); color: var(--text); }
+.energy-map-page .forecast-timeline { border-color: var(--border); background: var(--surface); color: var(--text); }
+.energy-map-page .forecast-timeline button { border-color: var(--action-border); background: var(--action-bg); color: var(--action-fg); }

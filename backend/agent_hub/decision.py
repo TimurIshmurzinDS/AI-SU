@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 from .db import insert_report
 from .decision_pipeline import DecisionPipeline
 from .research_agent import run_claude_research
+from backend.eo.surface_area import prepare_surface_area_attachments, surface_area_markdown
 
 
 logger = logging.getLogger(__name__)
@@ -257,14 +258,27 @@ def create_decision_report(
     )
 
     try:
+        area_analyses = prepare_surface_area_attachments(question, water_context)
         agent_mode = os.getenv("DECISION_AGENT_MODE", "research_tool_loop").strip().lower()
-        if synthesis_provider == "claude" and agent_mode != "legacy_pipeline":
+        if area_analyses and (synthesis_provider == "ai_su_local" or agent_mode == "legacy_pipeline"):
+            result = {
+                "report": surface_area_markdown(area_analyses),
+                "decision_state": "PARTIAL" if any(item["state"] != "COMPLETE" for item in area_analyses) else "ANSWER",
+                "evidence": {"surface_area_analyses": area_analyses},
+                "metadata": {"architecture": "deterministic_surface_area_analysis", "llm_usage": "none_deterministic_path"},
+                "demand": {"intent": "SURFACE_AREA_DYNAMICS", "question": question},
+            }
+        elif synthesis_provider == "claude" and agent_mode != "legacy_pipeline":
+            extra = {"surface_area_analyses": area_analyses} if area_analyses else {}
             result = run_claude_research(
                 question,
                 user_id=user_id,
                 runtime=pipeline.runtime,
                 water_context=water_context,
+                **extra,
             )
+            if area_analyses:
+                result["report"] += "\n\n" + surface_area_markdown(area_analyses)
         else:
             result = pipeline.run(
                 question
@@ -319,6 +333,7 @@ def create_decision_report(
             content_json={
                 "question": question,
                 "water_context": water_context,
+                "attachments": area_analyses,
                 "decision_state": result.get("decision_state") or adaptive_coverage.get("decision"),
                 "architecture": metadata.get("architecture") or (
                     "DecisionPlanner -> HybridRetriever -> DecisionSynthesizer"

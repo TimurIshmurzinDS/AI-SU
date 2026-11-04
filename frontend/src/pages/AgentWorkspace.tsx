@@ -8,6 +8,8 @@ import {
 import type {
   ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
+import { useNavigate } from "react-router-dom";
 import {
   useTranslation,
 } from "react-i18next";
@@ -22,11 +24,16 @@ import { analyticsApi } from "../api/analytics";
 import { mapApi } from "../api/map";
 
 import "./AgentWorkspace.css";
+import { SurfaceAreaAttachments } from "../features/surfaceArea/SurfaceAreaAttachment";
 import {
   suggestedWaterQuestion,
   takeWaterAgentContext,
   type WaterAgentContext,
 } from "../features/map/agentContext";
+import {
+  getAgentPromptExamples,
+  getAgentPromptExamplesLabel,
+} from "../features/agent/promptExamples";
 
 
 type AgentMode =
@@ -90,6 +97,8 @@ const AGENT_WORKSPACE_I18N = {
     digestCreating: "Формирование…",
     independentHistory: "Независимая история",
     reports: "Отчеты",
+    openLibrary: "Открыть в отчётах",
+    ingestion: "Загрузка данных",
     refresh: "Обновить",
     searchReports: "Поиск отчетов…",
     filterAll: "Все",
@@ -163,6 +172,8 @@ const AGENT_WORKSPACE_I18N = {
     digestCreating: "Жасалуда…",
     independentHistory: "Тәуелсіз тарих",
     reports: "Есептер",
+    openLibrary: "Есептерде ашу",
+    ingestion: "Деректерді жүктеу",
     refresh: "Жаңарту",
     searchReports: "Есептерден іздеу…",
     filterAll: "Барлығы",
@@ -236,6 +247,8 @@ const AGENT_WORKSPACE_I18N = {
     digestCreating: "Creating…",
     independentHistory: "Independent history",
     reports: "Reports",
+    openLibrary: "Open in reports",
+    ingestion: "Data ingestion",
     refresh: "Refresh",
     searchReports: "Search reports…",
     filterAll: "All",
@@ -272,7 +285,7 @@ const AGENT_WORKSPACE_I18N = {
 } as const;
 
 
-function ensureWorkspaceTranslations(
+export function ensureWorkspaceTranslations(
   i18n: ReturnType<
     typeof useTranslation
   >["i18n"],
@@ -323,7 +336,7 @@ function ensureWorkspaceTranslations(
 }
 
 
-function formatDate(
+export function formatDate(
   value:
     | string
     | null
@@ -948,7 +961,7 @@ function MarkdownReport({
 }
 
 
-function reportQuestion(
+export function reportQuestion(
   report: AgentReport,
   digestFallback: string,
 ) {
@@ -1101,12 +1114,13 @@ function EvidenceTrace({
 }
 
 
-function ReportDrawer({
+export function ReportDrawer({
   report,
   threads,
   onClose,
   onDelete,
   onGoToThread,
+  onOpenLibrary,
 }: {
   report: AgentReport;
   threads: AgentThread[];
@@ -1117,6 +1131,7 @@ function ReportDrawer({
   onGoToThread: (
     threadId: number,
   ) => void;
+  onOpenLibrary?: (reportId: number) => void;
 }) {
   const {
     t,
@@ -1133,6 +1148,27 @@ function ReportDrawer({
         `agentWorkspace.${key}`,
         options,
       );
+
+  const drawerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const drawer = drawerRef.current;
+    const focusable = () => Array.from(drawer?.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ) ?? []).filter((element) => element.getClientRects().length > 0);
+    focusable()[0]?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { event.preventDefault(); onClose(); return; }
+      if (event.key !== "Tab") return;
+      const items = focusable();
+      if (!items.length) { event.preventDefault(); return; }
+      const first = items[0], last = items[items.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !drawer?.contains(document.activeElement))) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && (document.activeElement === last || !drawer?.contains(document.activeElement))) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => { document.removeEventListener("keydown", onKeyDown); previous?.focus(); };
+  }, []);
 
   const question =
     reportQuestion(
@@ -1154,7 +1190,7 @@ function ReportDrawer({
       ? tr(
           "decisionAgent",
         )
-      : tr(
+      : report.report_type === "ingestion" ? tr("ingestion") : tr(
           "dataDigest",
         );
 
@@ -1171,13 +1207,17 @@ function ReportDrawer({
     }
   }
 
-  return (
+  return createPortal(
     <div
       className="aw-drawer-backdrop"
       onMouseDown={onClose}
     >
       <aside
         className="aw-drawer"
+        ref={drawerRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="agent-report-dialog-title"
         onMouseDown={(event) =>
           event.stopPropagation()
         }
@@ -1193,7 +1233,7 @@ function ReportDrawer({
                 : ""}
             </div>
 
-            <h2>
+            <h2 id="agent-report-dialog-title">
               {report.title}
             </h2>
 
@@ -1252,6 +1292,8 @@ function ReportDrawer({
               </button>
             )}
 
+          {onOpenLibrary && <button className="aw-button" type="button" onClick={() => onOpenLibrary(report.id)}>{tr("openLibrary")}</button>}
+
           <button
             className="aw-button aw-button-danger"
             onClick={() =>
@@ -1285,6 +1327,7 @@ function ReportDrawer({
             }
           />
 
+          <SurfaceAreaAttachments content={report.content_json} />
           <EvidenceTrace report={report} />
 
           {report.source_refs_json
@@ -1307,12 +1350,14 @@ function ReportDrawer({
           )}
         </div>
       </aside>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
 
 export default function AgentWorkspace() {
+  const navigate = useNavigate();
   const {
     t,
     i18n,
@@ -1335,6 +1380,13 @@ export default function AgentWorkspace() {
   const language =
     i18n.resolvedLanguage
     || i18n.language;
+
+  const promptExamples = useMemo(
+    () => getAgentPromptExamples(language),
+    [language],
+  );
+
+  const promptExamplesLabel = getAgentPromptExamplesLabel(language);
 
   const [
     status,
@@ -1411,7 +1463,7 @@ export default function AgentWorkspace() {
 
   const [decisionModel, setDecisionModel] = useState<DecisionModel>(() => {
     const stored = localStorage.getItem("ai-su:decision-model");
-    return stored === "ai_su_local" ? "ai_su_local" : "claude";
+    return stored === "ai_su_local" ? stored : "ai_su_local";
   });
 
   useEffect(() => {
@@ -1661,10 +1713,9 @@ export default function AgentWorkspace() {
         reportValues,
       );
 
-      const selected =
-        await ensureInitialThread(
-          threadValues,
-        );
+      const requestedThreadId = Number(new URLSearchParams(window.location.search).get("thread"));
+      const selected = threadValues.find((thread) => thread.id === requestedThreadId)
+        ?? await ensureInitialThread(threadValues);
 
       const finalThreads =
         threadValues.length
@@ -2340,11 +2391,6 @@ export default function AgentWorkspace() {
         <aside className="aw-threads">
           <div className="aw-sidebar-header">
             <div>
-              <div className="aw-eyebrow">
-                {tr(
-                  "eyebrowAgents",
-                )}
-              </div>
               <strong>
                 {tr(
                   "chats",
@@ -2473,16 +2519,6 @@ export default function AgentWorkspace() {
         >
           <header className="aw-chat-header">
             <div className="aw-chat-heading">
-              <div className="aw-eyebrow">
-                {currentThread
-                  ? tr(
-                      "currentChat",
-                    )
-                  : tr(
-                      "eyebrowAgents",
-                    )}
-              </div>
-
               <div className="aw-chat-title-row">
                 <h1>
                   {currentThread
@@ -2719,6 +2755,7 @@ export default function AgentWorkspace() {
                                   .content_markdown
                               }
                             />
+                            <SurfaceAreaAttachments content={report.content_json} />
                             <EvidenceTrace report={report} />
                           </>
                         ) : (
@@ -2789,6 +2826,29 @@ export default function AgentWorkspace() {
               === "decision"
               ? (
                 <>
+                  <div
+                    className="aw-prompt-examples"
+                    aria-label={promptExamplesLabel}
+                  >
+                    <span className="aw-prompt-examples-label">
+                      {promptExamplesLabel}
+                    </span>
+                    <div className="aw-prompt-examples-list">
+                      {promptExamples.map((example) => (
+                        <button
+                          key={example.id}
+                          type="button"
+                          className="aw-prompt-example"
+                          disabled={loading}
+                          title={example.prompt}
+                          onClick={() => setQuestion(example.prompt)}
+                        >
+                          {example.title}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
                   <textarea
                     value={
                       question
@@ -2827,7 +2887,7 @@ export default function AgentWorkspace() {
                         {(status?.decision_models?.options.filter(
                           (option) => option.configured && option.available,
                         ) || [
-                          { id: "claude", label: "Claude", configured: true, available: true, model: null },
+                          { id: "ai_su_local", label: "AI-SU Local", configured: true, available: true, model: null },
                         ]).map((option) => (
                           <option
                             key={option.id}
@@ -3121,6 +3181,7 @@ export default function AgentWorkspace() {
           onGoToThread={
             goToReportThread
           }
+          onOpenLibrary={(id) => navigate(`/reports?report=${id}`)}
         />
       )}
     </div>

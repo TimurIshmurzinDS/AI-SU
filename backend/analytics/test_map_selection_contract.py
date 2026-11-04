@@ -14,6 +14,11 @@ def _empty_national_publication(monkeypatch):
         "NATIONAL_HYDROPOWER_PUBLICATION",
         Path(".test-tmp/missing-national-hydropower.geojson"),
     )
+    monkeypatch.setattr(
+        map_service,
+        "NATIONAL_HYDROPOST_PUBLICATION",
+        Path(".test-tmp/missing-national-hydroposts.geojson"),
+    )
 
 
 def test_station_type_wins_when_label_mentions_hpp():
@@ -240,6 +245,188 @@ def test_national_hydropower_publication_is_selectable_without_databases(
     assert {item["key"] for item in features[0]["properties"]} >= {
         "capacity_mw", "basin_id", "source_record_id",
     }
+
+
+def test_national_hydropost_publication_exposes_all_basins_and_measurements(
+    tmp_path, monkeypatch
+):
+    publication = tmp_path / "national-hydroposts.geojson"
+    publication.write_text(json.dumps({
+        "type": "FeatureCollection",
+        "metadata": {
+            "review_status": "SOURCE_PUBLISHED",
+            "country_code": "KZ",
+            "station_count": 1,
+        },
+        "features": [{
+            "type": "Feature",
+            "id": "kazhydromet:fixture",
+            "geometry": {"type": "Point", "coordinates": [76.9, 52.3]},
+            "properties": {
+                "name": "Ертіс — Павлодар",
+                "station_type": "hydrological_station",
+                "basin_id": "IRTYSH",
+                "observation_date": "2026-10-20",
+                "water_level_cm": 314,
+                "has_current_measurement": True,
+                "source_name": "Kazhydromet national hydrological monitoring map",
+            },
+        }],
+    }), encoding="utf-8")
+    monkeypatch.setattr(map_service, "NATIONAL_HYDROPOST_PUBLICATION", publication)
+
+    features = map_service.publication_station_features(10)
+
+    assert len(features) == 1
+    assert features[0]["id"] == "publication-station:kazhydromet:fixture"
+    assert features[0]["category"] == "station"
+    assert features[0]["geometry_role"] == "OBSERVATION_LOCATION"
+    assert features[0]["canonical_entity_id"].startswith("ent_")
+    assert {item["key"] for item in features[0]["properties"]} >= {
+        "basin_id", "water_level_cm", "has_current_measurement",
+    }
+
+
+def test_map_merges_same_basin_station_publication_with_existing_dwh_station(monkeypatch):
+    common = {
+        "label": "Шарын - уроч. Сарытогай",
+        "type": "hydrological_station",
+        "category": "station",
+        "category_label": "Гидропост",
+        "lat": 43.35,
+        "lon": 78.96,
+        "geometry_type": "Point",
+        "geometry_role": "OBSERVATION_LOCATION",
+    }
+    dwh = {
+        **common,
+        "id": "dwh:station:1",
+        "canonical_entity_id": "ent_station_1",
+        "source": "DWH",
+        "source_kind": "dwh",
+        "dataset": "vw_hydro_scope_station_map",
+        "dataset_label": "DWH stations",
+        "properties": [
+            {"key": "basin_id", "label": "Бассейн", "value": "BALKHASH_ALAKOL"},
+            {"key": "water_level_cm", "label": "Уровень", "value": 240},
+        ],
+    }
+    publication = {
+        **common,
+        "id": "publication-station:kazhydromet:1",
+        "label": "Р. Шарын – уроч. Сарытогай",
+        "lat": 43.41,
+        "lon": 78.87,
+        "source": "Kazhydromet national monitoring map",
+        "source_kind": "publication",
+        "dataset": "kazhydromet_national_hydroposts",
+        "dataset_label": "National hydroposts",
+        "properties": [
+            {"key": "basin_id", "label": "Бассейн", "value": "BALKHASH_ALAKOL"},
+            {"key": "source_record_id", "label": "Источник", "value": "station-1"},
+        ],
+    }
+    monkeypatch.setattr(map_service, "dwh_map_features", lambda _limit: [dwh])
+    monkeypatch.setattr(map_service, "publication_map_features", lambda _limit: [])
+    monkeypatch.setattr(map_service, "publication_station_features", lambda _limit: [publication])
+    graph = {
+        **common,
+        "id": "kg:station:1",
+        "iri": "https://aiforenergy.kz/id/entity/ent_station_1",
+        "canonical_entity_id": "ent_station_1",
+        "source": "GraphDB",
+        "source_kind": "graphdb",
+        "dataset": "semantic",
+        "dataset_label": "Semantic graph",
+        "properties": [],
+    }
+    monkeypatch.setattr(map_service, "graph_map_features", lambda _limit: [graph])
+    spatial = {
+        **common,
+        "id": "spatial:ent_station_1",
+        "iri": "https://aiforenergy.kz/id/entity/ent_station_1",
+        "canonical_entity_id": "ent_station_1",
+        "source": "Validated spatial registry",
+        "source_kind": "spatial_registry",
+        "dataset": "spatial_representations",
+        "dataset_label": "Validated geometry",
+        "properties": [],
+    }
+    monkeypatch.setattr(map_service, "spatial_map_features", lambda _limit: [spatial])
+    monkeypatch.setattr(map_service, "graph_network_links", lambda _features: {
+        "links": [], "inventory": [], "coverage": {}, "blockers": {},
+    })
+
+    result = map_service.map_features()
+
+    assert result["count"] == 1
+    assert result["categories"]["station"] == 1
+    feature = result["features"][0]
+    assert feature["id"] == "spatial:ent_station_1"
+    assert feature["publication_dataset"] == "kazhydromet_national_hydroposts"
+    assert {item["key"] for item in feature["properties"]} >= {
+        "water_level_cm", "source_record_id",
+    }
+
+
+def test_legacy_ile_balkhash_basin_name_is_canonicalized_for_station_matching():
+    feature = {
+        "properties": [
+            {"key": "basin", "label": "Basin", "value": "BALHASH-ALAKOL"},
+        ],
+    }
+
+    assert map_service._feature_basin_ids(feature) == {"BALKHASH_ALAKOL"}
+
+
+def test_dam_backed_hpp_publication_exposes_a_real_hydraulic_structure_layer(
+    tmp_path, monkeypatch
+):
+    publication = tmp_path / "national-hydropower.geojson"
+    publication.write_text(json.dumps({
+        "type": "FeatureCollection",
+        "metadata": {
+            "review_status": "SOURCE_PUBLISHED",
+            "country_code": "KZ",
+            "feature_count": 2,
+        },
+        "features": [
+            {
+                "type": "Feature",
+                "id": "kz-hpp:dam-backed",
+                "geometry": {"type": "Point", "coordinates": [77.1, 43.9]},
+                "properties": {
+                    "name": "Плотинная ГЭС",
+                    "source_name": "Fixture registry",
+                    "source_record_id": "fixture-dam",
+                    "hydropower_type": "Плотинная",
+                    "basin_id": "BALKHASH_ALAKOL",
+                },
+            },
+            {
+                "type": "Feature",
+                "id": "kz-hpp:run-of-river",
+                "geometry": {"type": "Point", "coordinates": [78.1, 44.9]},
+                "properties": {
+                    "name": "Деривационная ГЭС",
+                    "source_name": "Fixture registry",
+                    "source_record_id": "fixture-ror",
+                    "hydropower_type": "Деривационная",
+                    "basin_id": "BALKHASH_ALAKOL",
+                },
+            },
+        ],
+    }), encoding="utf-8")
+    monkeypatch.setattr(map_service, "NATIONAL_HYDROPOWER_PUBLICATION", publication)
+
+    structures = map_service.publication_structure_features(10)
+
+    assert len(structures) == 1
+    assert structures[0]["id"] == "publication-structure:kz-hpp:dam-backed"
+    assert structures[0]["category"] == "other"
+    assert structures[0]["type"] == "dam_hydraulic_structure"
+    assert structures[0]["geometry_role"] == "SOURCE_REPORTED_FACILITY_LOCATION"
+    assert structures[0]["linked_hpp_feature_id"] == "publication:kz-hpp:dam-backed"
 
 
 def test_map_remains_available_when_dwh_and_graph_are_down(monkeypatch):

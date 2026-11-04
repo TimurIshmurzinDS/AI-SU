@@ -9,11 +9,13 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  resolveInitialTheme,
+  type AppTheme,
+} from "../features/theme/initialTheme";
 
 
-type Theme =
-  | "light"
-  | "dark";
+type Theme = AppTheme;
 
 
 function readTheme(): Theme {
@@ -23,30 +25,12 @@ function readTheme(): Theme {
         "data-theme"
       );
 
-  if (
-    attr === "light"
-    || attr === "dark"
-  ) {
-    return attr;
-  }
-
   const stored =
     localStorage.getItem(
       "theme"
     );
 
-  if (
-    stored === "light"
-    || stored === "dark"
-  ) {
-    return stored;
-  }
-
-  return window.matchMedia(
-    "(prefers-color-scheme: dark)"
-  ).matches
-    ? "dark"
-    : "light";
+  return resolveInitialTheme(attr, stored);
 }
 
 

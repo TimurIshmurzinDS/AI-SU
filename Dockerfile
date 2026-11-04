@@ -11,12 +11,17 @@ FROM postgres:16-bookworm AS postgres-tools
 
 FROM python:3.12-slim-bookworm AS ai-su-app
 
+ARG APP_BUILD_SHA=unversioned
+ARG APP_BUILD_ID=local
+
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     APP_ENV=production \
     AI_SU_DATA_ROOT=/var/lib/ai-su \
-    FORECAST_STORE_ROOT=/var/lib/ai-su/forecast
+    FORECAST_STORE_ROOT=/var/lib/ai-su/forecast \
+    APP_BUILD_SHA=${APP_BUILD_SHA} \
+    APP_BUILD_ID=${APP_BUILD_ID}
 
 RUN groupadd --gid 10001 ai-su \
     && useradd --uid 10001 --gid ai-su --create-home --shell /usr/sbin/nologin ai-su
@@ -38,6 +43,7 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 COPY --from=postgres-tools /usr/lib/postgresql/16/bin/pg_restore /usr/local/bin/pg_restore
 
 COPY backend/ /app/backend/
+COPY data/assessment_context/ /app/data/assessment_context/
 COPY scripts/ /app/scripts/
 COPY AI-For-Energy-parser/ /app/AI-For-Energy-parser/
 COPY --from=frontend-builder /build/frontend/dist/ /app/frontend/dist/
@@ -45,6 +51,10 @@ COPY scripts/container-entrypoint.sh /usr/local/bin/ai-su-entrypoint
 
 RUN chmod 0555 /usr/local/bin/ai-su-entrypoint \
     && mkdir -p /var/lib/ai-su/artifacts /var/lib/ai-su/forecast /var/lib/ai-su/parser /var/cache/ai-su \
+    && mkdir -p /var/lib/ai-su/eo /var/lib/ai-su/derived_gis /app/backend/data/processed /app/data \
+    && ln -s /var/lib/ai-su/eo /app/backend/data/processed/eo \
+    && ln -s /var/lib/ai-su/derived_gis /app/data/derived_gis \
+    && mkdir -p /app/AI-For-Energy-parser/storage \
     && rmdir /app/AI-For-Energy-parser/storage \
     && ln -s /var/lib/ai-su/parser /app/AI-For-Energy-parser/storage \
     && chown -R ai-su:ai-su /var/lib/ai-su /var/cache/ai-su

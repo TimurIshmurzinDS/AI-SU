@@ -54,6 +54,16 @@ WATER_SOURCE_ENDPOINTS = {
 
 
 ECOLOGY_REGIONS = {
+    "akmola_astana": {
+        "name": "Astana / Akmola Region",
+        "aliases": ("г. астана", "акмолинская", "акмолинской"),
+        "covered_regions": ["akmola"],
+    },
+    "aktobe": {
+        "name": "Aktobe Region",
+        "aliases": ("актюбинская", "актюбинской"),
+        "covered_regions": ["aktobe"],
+    },
     "almaty_jetisu": {
         "name": "Almaty / Almaty Region / Jetisu",
         "aliases": (
@@ -65,6 +75,56 @@ ECOLOGY_REGIONS = {
             "жетысуская",
         ),
         "covered_regions": ["almaty", "jetisu"],
+    },
+    "atyrau": {
+        "name": "Atyrau Region",
+        "aliases": ("атырауская", "атырауской"),
+        "covered_regions": ["atyrau"],
+    },
+    "east_kazakhstan_abai": {
+        "name": "East Kazakhstan / Abai Regions",
+        "aliases": ("восточно-казахстанская", "восточно-казахстанской", "абайская", "область абай"),
+        "covered_regions": ["east_kazakhstan", "abai"],
+    },
+    "karaganda_ulytau": {
+        "name": "Karaganda / Ulytau Regions",
+        "aliases": ("карагандинская", "карагандинской", "улытауская", "область улытау"),
+        "covered_regions": ["karaganda", "ulytau"],
+    },
+    "kostanay": {
+        "name": "Kostanay Region",
+        "aliases": ("костанайская", "костанайской"),
+        "covered_regions": ["kostanay"],
+    },
+    "kyzylorda": {
+        "name": "Kyzylorda Region",
+        "aliases": ("кызылординская", "кызылординской"),
+        "covered_regions": ["kyzylorda"],
+    },
+    "mangystau": {
+        "name": "Mangystau Region",
+        "aliases": ("мангыстауская", "мангистауская", "мангистаусской"),
+        "covered_regions": ["mangystau"],
+    },
+    "north_kazakhstan": {
+        "name": "North Kazakhstan Region",
+        "aliases": ("северо-казахстанская", "северо-казахстанской"),
+        "covered_regions": ["north_kazakhstan"],
+    },
+    "pavlodar": {
+        "name": "Pavlodar Region",
+        "aliases": ("павлодарская", "павлодарской"),
+        "covered_regions": ["pavlodar"],
+    },
+    "shymkent_turkistan": {
+        "name": "Shymkent / Turkistan Region",
+        "aliases": ("г. шымкент", "туркестанская", "туркестанской"),
+        "covered_regions": ["turkistan"],
+    },
+    "west_kazakhstan": {
+        "name": "West Kazakhstan Region",
+        "aliases": ("западно-казахстанская", "западно-казахстанской"),
+        "covered_regions": ["west_kazakhstan"],
     },
     "zhambyl": {
         "name": "Zhambyl",

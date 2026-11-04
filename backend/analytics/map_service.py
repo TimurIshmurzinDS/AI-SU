@@ -4,6 +4,7 @@ import json
 import math
 import os
 import re
+import uuid
 from functools import lru_cache
 from datetime import date, datetime
 from decimal import Decimal
@@ -82,11 +83,22 @@ ENTITY_REGISTRY = ROOT / "AI-For-Energy-parser" / "storage" / "canonical" / "ent
 NATIONAL_HYDROPOWER_PUBLICATION = (
     ROOT / "backend" / "resources" / "kazakhstan-national-hydropower.geojson"
 )
+NATIONAL_HYDROPOST_PUBLICATION = (
+    ROOT / "backend" / "resources" / "kazakhstan-national-hydroposts.geojson"
+)
+KAZHYDROMET_STATION_ENTITY_NAMESPACE = uuid.UUID(
+    "2700d49b-2e8d-4c85-b7a6-57c08059a31a"
+)
 
 
 def _national_hydropower_publication_path() -> Path:
     configured = os.getenv("KZ_HYDROPOWER_PUBLICATION_PATH", "").strip()
     return Path(configured) if configured else NATIONAL_HYDROPOWER_PUBLICATION
+
+
+def _national_hydropost_publication_path() -> Path:
+    configured = os.getenv("KZ_HYDROPOST_PUBLICATION_PATH", "").strip()
+    return Path(configured) if configured else NATIONAL_HYDROPOST_PUBLICATION
 
 
 @lru_cache(maxsize=8)
@@ -105,7 +117,7 @@ def _read_hydropower_publication(
 
 
 def publication_map_features(limit: int = 5000) -> list[dict[str, Any]]:
-    """Read source-backed Kazakhstan HPP points without requiring DWH/KG."""
+    """Read source-backed Kazakhstan HPP and dam-complex points without DWH/KG."""
     path = _national_hydropower_publication_path()
     try:
         stat = path.stat()
@@ -136,7 +148,7 @@ def publication_map_features(limit: int = 5000) -> list[dict[str, Any]]:
             for value in (properties.get("aliases") or [])
             if str(value).strip()
         ]
-        features.append({
+        hpp_feature = {
             "id": f"publication:{raw_id}",
             "label": label,
             "aliases": aliases,
@@ -152,6 +164,114 @@ def publication_map_features(limit: int = 5000) -> list[dict[str, Any]]:
             "geometry_role": "SOURCE_REPORTED_LOCATION",
             "dataset": "kazakhstan_national_hydropower",
             "dataset_label": "ГЭС Казахстана — национальная публикация",
+            "properties": _properties(properties),
+        }
+        features.append(hpp_feature)
+        if len(features) >= max(1, min(limit, 10_000)):
+            break
+
+        if _is_dam_backed_hydropower(properties):
+            # The source locates the hydropower facility, not a surveyed dam
+            # footprint. Publish the confirmed structure semantics while
+            # keeping that spatial limitation explicit in the contract.
+            features.append({
+                **hpp_feature,
+                "id": f"publication-structure:{raw_id}",
+                "label": f"Плотинный гидроузел — {label}",
+                "type": "dam_hydraulic_structure",
+                "category": "other",
+                "category_label": "Плотинный гидроузел",
+                "geometry_role": "SOURCE_REPORTED_FACILITY_LOCATION",
+                "linked_hpp_feature_id": f"publication:{raw_id}",
+                "dataset_label": "Плотинные гидроузлы при ГЭС — национальная публикация",
+                "properties": _properties({
+                    **properties,
+                    "linked_hpp_feature_id": f"publication:{raw_id}",
+                    "location_scope": "facility_location_not_structure_footprint",
+                }),
+            })
+            if len(features) >= max(1, min(limit, 10_000)):
+                break
+    return features
+
+
+def _is_dam_backed_hydropower(properties: dict[str, Any]) -> bool:
+    hydropower_type = str(properties.get("hydropower_type") or "").casefold()
+    return any(marker in hydropower_type for marker in (
+        "плотин", "conventional storage", "reservoir storage", "dam",
+    ))
+
+
+def publication_structure_features(limit: int = 5000) -> list[dict[str, Any]]:
+    """Return the separately controllable, source-confirmed structure subset."""
+    expanded_limit = max(1, min(limit * 4, 10_000))
+    structures = [
+        feature for feature in publication_map_features(expanded_limit)
+        if feature.get("category") == "other"
+        and feature.get("type") == "dam_hydraulic_structure"
+    ]
+    return structures[:max(1, min(limit, 10_000))]
+
+
+@lru_cache(maxsize=8)
+def _read_hydropost_publication(
+    path_value: str, _mtime_ns: int, _size: int,
+) -> dict[str, Any]:
+    payload = json.loads(Path(path_value).read_text(encoding="utf-8"))
+    metadata = payload.get("metadata") or {}
+    if (
+        payload.get("type") != "FeatureCollection"
+        or metadata.get("country_code") != "KZ"
+        or metadata.get("review_status") != "SOURCE_PUBLISHED"
+    ):
+        raise ValueError("National hydropost publication is not publishable")
+    return payload
+
+
+def publication_station_features(limit: int = 5000) -> list[dict[str, Any]]:
+    """Read the source-published national Kazhydromet monitoring network."""
+    path = _national_hydropost_publication_path()
+    try:
+        stat = path.stat()
+        payload = _read_hydropost_publication(
+            str(path.resolve()), stat.st_mtime_ns, stat.st_size,
+        )
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        return []
+
+    features: list[dict[str, Any]] = []
+    for index, item in enumerate(payload.get("features") or []):
+        geometry = item.get("geometry") or {}
+        coordinates = geometry.get("coordinates") or []
+        properties = dict(item.get("properties") or {})
+        if geometry.get("type") != "Point" or len(coordinates) < 2:
+            continue
+        try:
+            lon, lat = float(coordinates[0]), float(coordinates[1])
+        except (TypeError, ValueError):
+            continue
+        if not (39 <= lat <= 56.5 and 45 <= lon <= 88.5):
+            continue
+        raw_id = str(item.get("id") or index)
+        label = str(properties.get("name") or raw_id)
+        canonical_entity_id = properties.get("canonical_entity_id") or (
+            "ent_" + uuid.uuid5(KAZHYDROMET_STATION_ENTITY_NAMESPACE, raw_id).hex
+        )
+        features.append({
+            "id": f"publication-station:{raw_id}",
+            "label": label,
+            "type": str(properties.get("station_type") or "hydrological_station"),
+            "category": "station",
+            "category_label": "Гидропост",
+            "lat": lat,
+            "lon": lon,
+            "source": str(properties.get("source_name") or payload["metadata"].get("source_name")),
+            "source_kind": "publication",
+            "canonical_entity_id": canonical_entity_id,
+            "geometry_type": "Point",
+            "geometry_role": "OBSERVATION_LOCATION",
+            "dataset": "kazhydromet_national_hydroposts",
+            "dataset_label": "Казгидромет — национальная сеть гидропостов",
             "properties": _properties(properties),
         })
         if len(features) >= max(1, min(limit, 10_000)):
@@ -340,11 +460,18 @@ def _merge_graph_and_spatial_feature(
             properties.append(prop)
             seen.add(signature)
     merged.update({
-        "source": "GraphDB + validated spatial registry",
+        "source": " + ".join(dict.fromkeys(filter(None, [
+            graph_feature.get("source"), spatial_feature.get("source"),
+        ]))),
         "dataset": f"{GRAPH_SEMANTIC} + spatial_representations",
         "dataset_label": "Semantic Knowledge Graph + validated physical geometry",
+        "publication_dataset": graph_feature.get("publication_dataset"),
         "properties": properties,
         "linked_graph_iri": graph_feature.get("iri"),
+        "aliases": list(dict.fromkeys(filter(None, [
+            *(spatial_feature.get("aliases") or []),
+            *(graph_feature.get("aliases") or []),
+        ]))),
     })
     return merged
 
@@ -366,10 +493,17 @@ def _merge_dwh_and_graph_feature(
             properties.append(prop)
             seen.add(signature)
     merged.update({
-        "source": "PostgreSQL DWH + GraphDB",
+        "source": " + ".join(dict.fromkeys(filter(None, [
+            dwh_feature.get("source"), graph_feature.get("source"),
+        ]))),
         "dataset": f"{dwh_feature.get('dataset')} + {GRAPH_SEMANTIC}",
         "dataset_label": "DWH record + canonical Semantic Knowledge Graph entity",
+        "publication_dataset": dwh_feature.get("publication_dataset"),
         "properties": properties,
+        "aliases": list(dict.fromkeys(filter(None, [
+            *(graph_feature.get("aliases") or []),
+            *(dwh_feature.get("aliases") or []),
+        ]))),
         # The basin DWH carries the reviewed application coordinate and
         # dataset category; GraphDB contributes identity and semantics.
         "lat": dwh_feature.get("lat"),
@@ -402,10 +536,49 @@ def _normalized_identity_values(feature: dict[str, Any]) -> set[str]:
     }
 
 
+def _normalized_station_identity(feature: dict[str, Any]) -> str:
+    value = str(feature.get("label") or "").casefold()
+    value = value.replace("ё", "е").replace("–", "-").replace("—", "-")
+    value = re.sub(r"^\s*(?:р|оз|вдхр)\.?\s*", "", value)
+    return re.sub(r"[^a-zа-яәіңғүұқөһ0-9]+", "", value)
+
+
+def _feature_basin_ids(feature: dict[str, Any]) -> set[str]:
+    basin_ids: set[str] = set()
+    for key in ("basin", "basin_id", "basin_ids", "basin_code"):
+        raw = _property_value(feature, key)
+        for item in raw.split(","):
+            normalized = re.sub(r"[\s-]+", "_", item.strip().upper())
+            if normalized == "BALHASH_ALAKOL":
+                normalized = "BALKHASH_ALAKOL"
+            if normalized:
+                basin_ids.add(normalized)
+    return basin_ids
+
+
 def _same_published_facility(
     application_feature: dict[str, Any],
     publication_feature: dict[str, Any],
 ) -> bool:
+    if (
+        application_feature.get("category") == "station"
+        and publication_feature.get("category") == "station"
+    ):
+        canonical_id = publication_feature.get("canonical_entity_id")
+        if canonical_id and canonical_id == application_feature.get("canonical_entity_id"):
+            return True
+        application_basins = _feature_basin_ids(application_feature)
+        publication_basins = _feature_basin_ids(publication_feature)
+        if (
+            application_basins
+            and publication_basins
+            and application_basins.isdisjoint(publication_basins)
+        ):
+            return False
+        application_identity = _normalized_station_identity(application_feature)
+        publication_identity = _normalized_station_identity(publication_feature)
+        return bool(application_identity) and application_identity == publication_identity
+
     if (
         application_feature.get("category") != "hpp"
         or publication_feature.get("category") != "hpp"
@@ -458,6 +631,7 @@ def _merge_application_and_publication_feature(
     merged.update({
         "source": " + ".join(sources),
         "dataset_label": "DWH/KG + national source publication",
+        "publication_dataset": publication_feature.get("dataset"),
         "properties": properties,
         "aliases": [value for value in aliases if value and value != merged.get("label")],
     })
@@ -897,6 +1071,12 @@ def map_features(limit: int = 7000) -> dict[str, Any]:
     except Exception as exc:
         publication_features = []
         source_errors["hydropower_publication"] = str(exc)
+    try:
+        station_publication_features = publication_station_features(limit)
+    except Exception as exc:
+        station_publication_features = []
+        source_errors["hydropost_publication"] = str(exc)
+    publication_features = [*publication_features, *station_publication_features]
 
     merged = list(dwh_features)
     for item in publication_features:

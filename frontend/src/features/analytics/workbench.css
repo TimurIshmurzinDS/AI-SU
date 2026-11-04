@@ -1,0 +1,50 @@
+.tabular-workbench { margin:20px 0; padding:18px; border:1px solid rgba(127,127,127,.22); border-radius:14px; background:rgba(127,127,127,.025); color:inherit; }
+.tabular-workbench h2 { margin:0 0 15px; font-size:20px; }
+.tabular-workbench h3 { font-size:14px; margin:16px 0 10px; }
+.tabular-workbench p { font-size:12px; line-height:1.5; }
+.tabular-workbench button,.tabular-workbench select,.tabular-workbench input:not([type=checkbox]) { padding:8px 10px; border:1px solid rgba(127,127,127,.3); border-radius:7px; background:var(--background,transparent); color:inherit; font:inherit; font-size:12px; max-width:100%; }
+.tabular-workbench button { cursor:pointer; }
+.tabular-workbench button:disabled { cursor:default; opacity:.45; }
+.tabular-workbench input[type=checkbox] { accent-color:#168bc3; width:15px; height:15px; }
+.tw-controls,.tw-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:12px 0; }
+.tw-controls > label { display:flex; flex-direction:column; gap:5px; font-size:11px; min-width:130px; }
+.tw-controls > label:first-child { max-width:100%; }
+.tw-fields { display:flex; flex-wrap:wrap; gap:10px 16px; border:1px solid rgba(127,127,127,.2); border-radius:8px; max-height:160px; overflow:auto; padding:12px; }
+.tw-fields legend { font-size:12px; }
+.tw-fields label { display:flex; align-items:center; gap:5px; font-size:12px; }
+.tw-scroll { overflow:auto; max-height:370px; border:1px solid rgba(127,127,127,.15); border-radius:8px; }
+.tabular-workbench table { border-collapse:collapse; width:100%; text-align:left; font-size:12px; }
+.tabular-workbench th,.tabular-workbench td { white-space:nowrap; padding:9px; border-bottom:1px solid rgba(127,127,127,.15); }
+.tabular-workbench thead { background:rgba(127,127,127,.09); }
+.tw-group { background:rgba(22,139,195,.09); }
+.tw-population { border-top:1px solid rgba(127,127,127,.18); margin-top:14px; }
+.tw-chart-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); gap:10px; }
+.tw-chart-grid figure { margin:0; min-width:0; padding:10px; border:1px solid rgba(127,127,127,.18); border-radius:8px; }
+.tw-chart-grid figcaption { font-size:11px; margin-bottom:10px; }
+.tw-note { opacity:.65; }
+.tabular-workbench pre { max-height:340px; overflow:auto; font-size:11px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.tabular-workbench summary { cursor:pointer; font-size:12px; }
+
+/* Data exploration follows the shared hydrology workspace vocabulary. */
+.tabular-workbench { margin: 22px 0; padding: clamp(15px, 2vw, 24px); border-color: var(--border-soft, #dbe7f0); border-radius: 12px; background: var(--surface, #fff); }
+.tabular-workbench h2 { font-size: 18px; letter-spacing: -.02em; }
+.tabular-workbench h3 { color: var(--text, #0f172a); }
+.tabular-workbench p, .tw-note { color: var(--text-soft, #475569); opacity: 1; }
+.tabular-workbench button, .tabular-workbench select, .tabular-workbench input:not([type=checkbox]) { min-height: 36px; border-color: var(--border, #c9dce8); background: var(--surface, #fff); color: var(--text, #0f172a); }
+.tabular-workbench button:hover:not(:disabled) { border-color: var(--accent, #0284c7); color: var(--accent, #0284c7); }
+.tw-controls > label { color: var(--text-soft, #475569); font-weight: 650; }
+.tw-fields, .tw-scroll, .tw-chart-grid figure { border-color: var(--border-soft, #dbe7f0); }
+.tw-fields { background: var(--surface-2, #f8fbff); }
+.tabular-workbench thead { background: var(--surface-2, #f8fbff); }
+.tabular-workbench th { color: var(--text-soft, #475569); font-size: 11px; font-weight: 750; }
+.tabular-workbench tbody tr:hover { background: var(--accent-soft, #e0f2fe); }
+.tw-group { background: var(--accent-soft, #e0f2fe); }
+.tabular-workbench :is(button, input, select, summary):focus-visible { outline: 2px solid var(--accent, #0284c7); outline-offset: 2px; }
+
+.tabular-workbench { margin: 18px 0; padding: clamp(17px, 1.8vw, 24px); border-radius: 8px; }
+.tabular-workbench h2 { margin-bottom: 12px; font-size: 17px; font-weight: 680; }
+.tw-controls { gap: 12px; margin: 10px 0 12px; }
+.tw-controls > label { font-weight: 550; }
+.tw-fields { padding: 10px 13px; border-radius: 6px; background: transparent; }
+.tw-fields legend { color: var(--text-muted); font-size: 11px; }
+.tw-chart-grid figure { border-radius: 6px; }

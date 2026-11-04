@@ -29,24 +29,15 @@ SAFE_RASTER_DOMAIN_ERRORS = {
 
 
 def _stac_search_geometry(aoi: dict[str, Any]) -> dict[str, Any]:
-    """Bound transport geometry size without changing the scientific AOI.
+    """Return an STAC geometry that is bounded and never smaller than the AOI.
 
-    CDSE's edge rejects otherwise valid, very detailed GeoJSON request bodies.
-    Processing still clips against the original validated AOI; this simplified
-    copy is used only to discover candidate scenes.
+    For detailed AOIs use their envelope only to discover candidates. Exact
+    intersection filtering and all downstream processing use the original AOI.
     """
     geometry = shape(aoi)
     if len(json.dumps(aoi, separators=(",", ":"))) <= 12_000:
         return aoi
-    for tolerance in (0.00005, 0.0001, 0.0002, 0.0003, 0.0005):
-        simplified = geometry.simplify(tolerance, preserve_topology=True)
-        if simplified.is_empty or simplified.geom_type not in {"Polygon", "MultiPolygon"}:
-            continue
-        candidate = simplified.__geo_interface__
-        area_drift = abs(simplified.area - geometry.area) / max(geometry.area, 1e-12)
-        if len(json.dumps(candidate, separators=(",", ":"))) <= 12_000 and area_drift <= 0.02:
-            return candidate
-    raise ValueError("STAC_SEARCH_GEOMETRY_AREA_DRIFT")
+    return geometry.envelope.__geo_interface__
 
 _SENTINEL_2_L2A_ID = re.compile(
     r"^S2[ABCD]_MSIL2A_\d{8}T\d{6}_N(?P<baseline>\d{4})_R\d{3}_T[A-Z0-9]{5}_\d{8}T\d{6}$"
@@ -169,9 +160,17 @@ class CopernicusDataSpaceAdapter:
                 "raster_backend": "rasterio"}
 
     def search_scenes(self, aoi: dict, start: str, end: str, limit: int = 8) -> list[EOScene]:
-        payload = self.search_raw_items(aoi, start, end, limit)
+        if not 1 <= limit <= MAX_SCENES:
+            raise ValueError("Invalid bounded scene search")
+        detailed_aoi = len(json.dumps(aoi, separators=(",", ":"))) > 12_000
+        # An envelope can return false-positive candidates. Spend the bounded
+        # candidate budget locally, then apply the exact AOI and caller limit.
+        candidate_limit = MAX_SCENES if detailed_aoi else limit
+        payload = self.search_raw_items(aoi, start, end, candidate_limit)
+        footprint = shape(aoi)
         scenes = [normalize_item(item) for item in payload.get("features", [])]
-        return rank_scenes(scenes, aoi, start)
+        scenes = [scene for scene in scenes if shape(scene.geometry).intersects(footprint)]
+        return rank_scenes(scenes, aoi, start)[:limit]
 
     def search_raw_items(self, aoi: dict, start: str, end: str, limit: int = 8) -> dict[str, Any]:
         if not self.enabled:

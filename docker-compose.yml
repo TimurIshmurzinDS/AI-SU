@@ -26,12 +26,18 @@ x-app-environment: &app-environment
   SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-true}
   REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-false}
   PASSWORD_RESET_DEV_MODE: ${PASSWORD_RESET_DEV_MODE:-false}
+  AI_SU_LOCAL_ENABLED: ${AI_SU_LOCAL_ENABLED:-false}
+  AI_SU_LOCAL_URL: ${AI_SU_LOCAL_URL:-http://aisu-local:8010}
+  AI_SU_LOCAL_API_KEY: ${AI_SU_LOCAL_API_KEY:-}
 
 x-app-base: &app-base
   image: ${AI_SU_IMAGE:-ai-su-app:local}
   build:
     context: .
     target: ai-su-app
+    args:
+      APP_BUILD_SHA: ${APP_BUILD_SHA:-unversioned}
+      APP_BUILD_ID: ${APP_BUILD_ID:-local}
   profiles: [core, full]
   environment: *app-environment
   volumes:
@@ -42,9 +48,39 @@ x-app-base: &app-base
       source: ${SNAPSHOT_ROOT:-./release/empty-snapshot}
       target: /snapshot
       read_only: true
+    - type: bind
+      source: ${OPEN_WATER_ARCHIVE_ROOT:-./release/empty-open-water-archive}
+      target: /var/lib/ai-su/parser/eo/full_extent
+      read_only: true
   networks: [ai-su-internal]
 
 services:
+  aisu-local:
+    image: ai-su-local:local
+    build:
+      context: .
+      dockerfile: Dockerfile.local-model
+    profiles: [local-ai]
+    restart: unless-stopped
+    environment:
+      AI_SU_LOCAL_FILES_ONLY: "true"
+      AI_SU_BASE_MODEL_PATH: /models/base
+      AI_SU_LOCAL_ADAPTER_PATH: /models
+      AI_SU_LOCAL_API_KEY: ${AI_SU_LOCAL_API_KEY:-}
+    volumes:
+      - type: bind
+        source: ${AI_SU_MODEL_PACKAGE_ROOT:-./research/releases/AI-Su-model-8b-v0.3.0}
+        target: /models
+        read_only: true
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    networks: [ai-su-internal]
+
   app-postgres:
     image: postgres:17-bookworm
     profiles: [core, full]
