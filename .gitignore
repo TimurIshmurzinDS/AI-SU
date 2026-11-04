@@ -153,3 +153,9 @@ qgis/projects/energy_kz.qgz.*.bak
 /artifacts_budget_audit/
 /release/
 /backend/resources/kazakhstan-osm-named-hydrography.geojson
+
+# Dataset publications live in the private Hugging Face dataset, never GitHub.
+/data/assessment_context/
+/docs/reports/2026-11-04-*.json
+/docs/reports/2026-11-04-*.md
+/docs/reports/ili-balkhash-*.md
