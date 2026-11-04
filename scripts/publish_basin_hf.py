@@ -26,6 +26,12 @@ def sha256(path):
 REPO='TimurIshmurzinDS/AI-Su-dataset'
 PREFIX='ili-balkhash/2026-11-04'
 STAGE=ROOT/'release/staging/ili-balkhash-2026-11-04'
+RESOURCE_DATA=(
+    'backend/resources/kazakhstan-national-hydroposts.geojson',
+    'backend/resources/kazakhstan-osm-hydrorivers-name-links.json',
+    'backend/resources/open-water-aois/aoi-registry-v1.geojson',
+    'backend/resources/open-water-aois/aoi-registry-v1.json',
+)
 
 
 def safe_file(root,relative):
@@ -38,6 +44,10 @@ def safe_file(root,relative):
 
 def inventory(root=ROOT):
     root=Path(root).resolve(); selected=set(); missing=[]
+    for name in RESOURCE_DATA:
+        path=safe_file(root,name)
+        if path.is_file(): selected.add(path)
+        else: missing.append(name)
     for directory in ['data/assessment_context','output/basin-coverage','output/assessment-evidence']:
         selected.update(p for p in (root/directory).rglob('*') if p.is_file() and p.suffix not in {'.lock','.pyc'})
     for pattern in ['2026-11-04*.md','2026-11-04*.json','ili-balkhash*.md']:
@@ -185,7 +195,7 @@ def restore(revision,manifest_sha256):
     pending=[]
     for row in manifest['files']:
         name=row['path'];local=safe_file(ROOT,name)
-        if not name.startswith(allowed) or Path(name).name.startswith('.') or Path(name).suffix in {'.env','.key','.pem','.lock'}:
+        if (not name.startswith(allowed) and name not in RESOURCE_DATA) or Path(name).name.startswith('.') or Path(name).suffix in {'.env','.key','.pem','.lock'}:
             raise ValueError('Forbidden restore destination')
         if local.exists():
             if not local.is_file() or sha256(local)!=row['sha256']: raise ValueError('Refusing differing existing file: '+name)
