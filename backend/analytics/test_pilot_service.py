@@ -64,3 +64,15 @@ def test_satellite_inventory_preserves_scope_and_composite_metadata(db,monkeypat
     assert record['scientific_validation']=='COMPUTED_UNVALIDATED'
     assert 'archive_path' not in record['metadata']
     assert record['metadata']['published_month']['mask_tiles']==[{'sha256':'abc'}]
+
+
+def test_kazakhstan_fallback_excludes_chinese_source_memberships(tmp_path):
+    from backend.analytics.pilot_service import _read_memberships
+    path=tmp_path/'manifest.json'
+    payload={'schema_version':'ili-balkhash-hpp-evidence/v1','sources':[{'source_id':'s1','url':'https://example.org/source'}],
+        'facts':[{'entity_id':country,'evidence_id':'e-'+country,'source_id':'s1','source_locator':'paragraph',
+                  'metadata':{'country_code':country}} for country in ['CN','KZ']]}
+    payload['facts'].append({'entity_id':'legacy','evidence_id':'e-legacy','source_id':'s1','source_locator':'paragraph'})
+    path.write_text(json.dumps(payload),encoding='utf-8')
+    stat=path.stat()
+    assert set(_read_memberships(str(path),stat.st_mtime_ns,stat.st_size))=={'KZ','legacy'}

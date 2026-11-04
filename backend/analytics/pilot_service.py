@@ -33,6 +33,8 @@ def _read_memberships(path, mtime, size):
     sources = {s['source_id']:s for s in payload.get('sources',[])}
     memberships = {}
     for fact in payload.get('facts',[]):
+        if (fact.get('metadata') or {}).get('country_code') not in (None,'KZ'):
+            continue
         source = sources.get(fact.get('source_id'))
         if source and fact.get('entity_id') and fact.get('evidence_id') and fact.get('source_locator'):
             memberships.setdefault(fact['entity_id'],[]).append({

@@ -367,6 +367,8 @@ def _entity_evidence(entity_id, reader):
                 'metadata_origin':'pilot_evidence_source'})
         unresolved_pilot = pilot_ids - {source['source_id'] for source in pilot_sources}
         assets.update(unresolved_pilot)
+    from .basin_water_evidence import append_basin_water_evidence
+    append_basin_water_evidence(reader, result, entity_id)
     _append_satellite_evidence(reader, result, entity_id)
     missing_assets = assets - {source['asset_id'] for source in result['sources']}
     if missing_assets:

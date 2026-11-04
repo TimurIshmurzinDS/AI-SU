@@ -29,6 +29,7 @@ METRICS = {
     "design_mean_annual_energy_mwh": "MWh", "reservoir_total_storage_m3": "m3",
     "reservoir_active_storage_m3": "m3", "generation_annual_mwh": "MWh",
     "reported_net_income_kzt": "KZT", "reported_employee_count": "persons",
+    "dam_height_m": "m", "regulatory_minimum_release_m3_s": "m3/s",
 }
 BASES = {"DESIGN_PARAMETER", "REPORTED_SPECIFICATION", "OBSERVED_REPORT", "REPORTING_YEAR_SNAPSHOT", "DATED_SOURCE_REPORT"}
 SCHEMA = [

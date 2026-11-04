@@ -78,6 +78,8 @@ def water_tool_schemas() -> list[dict[str, Any]]:
         "page_size": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50},
     }
     return [
+        {"name": "get_basin_coverage", "description": "Read the reviewed full Ili-Balkhash drainage-basin inventory, water-resource evidence, precipitation coverage and missing data. Reference geometries are not observations; precipitation is not turbine flow or causal impact.",
+         "input_schema": _object_schema({})},
         {"name": "get_assessment_evidence", "description": "Read evidence-linked hydropower, economic and social assessment readiness for a canonical entity, with source records, relationship dependencies and missing inputs. Shared-river links are not turbine flow; workplaces are not jobs created; scenario readiness is not causal impact.",
          "input_schema": _object_schema({"canonical_entity_id": {"type": "string", "maxLength": 256}}, ["canonical_entity_id"])},
         {"name": "analyze_surface_water_area", "description": "Analyze up to five years of published satellite surface water area within fixed AOIs. Returns monthly medians, missing months, same-month year-on-year changes and map artifacts. Never represents a bounded AOI as the full lake or river; never starts processing.",
@@ -199,6 +201,12 @@ def execute_water_tool(name: str, inputs: dict[str, Any], *, context: WaterToolC
     unexpected = set(inputs) - _ALLOWED_ARGUMENTS[name]
     if unexpected:
         raise ValueError(f"Unsupported arguments: {', '.join(sorted(unexpected))}")
+    if name == "get_basin_coverage":
+        from backend.analytics.basin_coverage import basin_coverage
+        data = basin_coverage()
+        data = {key:value for key,value in data.items() if key not in {'canonical_members','membership_proof','members_without_legacy_observations'}}
+        return _envelope(name, "EVIDENCE_READINESS", data,
+                         blockers=[gap["code"] for gap in data.get("gaps", [])], context=context)
     if name == "get_assessment_evidence":
         from backend.analytics.assessment_evidence import entity_evidence
         entity_id = _safe_id("canonical_entity_id", inputs.get("canonical_entity_id"), required=True)

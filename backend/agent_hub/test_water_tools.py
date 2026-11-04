@@ -153,6 +153,7 @@ def test_registry_rejects_missing_auth_arbitrary_fields_and_unknown_tools(servic
     assert names == {
         "analyze_surface_water_area",
         "get_assessment_evidence",
+        "get_basin_coverage",
         "get_water_object_profile", "trace_water_flow", "get_water_observations",
         "get_weather_forecast", "get_satellite_products", "compare_water_evidence",
     }

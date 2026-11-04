@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 import re
 from typing import Any, Literal
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 from backend.auth.dependencies import get_current_user
 from .assessment_evidence import assessment_inventory, entity_evidence
@@ -12,6 +12,8 @@ from .impact_assessment import assess_impacts
 from .energy_units import normalization_audit
 from .national_context import national_context
 from .pilot_service import pilot_inventory
+from .basin_coverage import basin_coverage, full_basin_hpp_inventory, basin_boundary
+from .basin_reference import basin_reference
 
 router = APIRouter(prefix='/assessment', tags=['assessment'], dependencies=[Depends(get_current_user)])
 logger = logging.getLogger(__name__)
@@ -44,12 +46,28 @@ def _dossier(entity_id: str):
     return result
 
 @router.get('/inventory')
-def inventory(scope: Literal['all','ili-balkhash'] = 'all'):
-    return {'ok': True, 'data': _call(pilot_inventory if scope=='ili-balkhash' else assessment_inventory)}
+def inventory(scope: Literal['all','ili-balkhash','ili-balkhash-full'] = 'all'):
+    function={'all':assessment_inventory,'ili-balkhash':pilot_inventory,'ili-balkhash-full':full_basin_hpp_inventory}[scope]
+    return {'ok': True, 'data': _call(function)}
 
 @router.get('/entities/{entity_id}')
 def evidence(entity_id: str):
     return {'ok': True, 'data': _dossier(entity_id)}
+
+@router.get('/basin-coverage')
+def basin():
+    return {'ok': True, 'data': _call(basin_coverage)}
+
+@router.get('/basin-boundary')
+def full_boundary():
+    return _call(basin_boundary)
+
+@router.get('/basin-reference')
+def reference_features(
+    feature_type: Literal['subbasin_l7','subbasin_l12','river_reach','lake_polygon','reservoir_polygon'] | None = None,
+    limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=100000),
+):
+    return _call(lambda: basin_reference(feature_type=feature_type, limit=limit, offset=offset))
 
 def _scenario(request: ScenarioRequest, calculator):
     if 'entity_id' in request.inputs:

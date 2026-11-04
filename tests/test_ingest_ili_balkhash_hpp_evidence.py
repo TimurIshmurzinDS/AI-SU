@@ -128,3 +128,13 @@ def test_fetch_refuses_oversize_and_does_not_overwrite_existing(tmp_path, monkey
     with pytest.raises(ValueError, match='size'):
         fetch_missing_sources(payload, root=tmp_path, max_bytes=10)
     assert not path.exists()
+
+
+@pytest.mark.parametrize('metric,unit,value',[('dam_height_m','m',157),('regulatory_minimum_release_m3_s','m3/s',5.45)])
+def test_descriptive_hydraulic_metrics_retain_source_basis(tmp_path,metric,unit,value):
+    payload,db=fixture(tmp_path)
+    payload['facts'][0].update(metric=metric,unit=unit,value_numeric=value,temporal_basis='DATED_SOURCE_REPORT')
+    ingest_pilot_evidence(payload,db,root=tmp_path,apply=True)
+    with db.connect() as c:
+        row=c.execute(text('SELECT metric,temporal_basis FROM fact_pilot_evidence')).one()
+    assert tuple(row)==(metric,'DATED_SOURCE_REPORT')
