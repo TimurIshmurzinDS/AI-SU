@@ -154,6 +154,9 @@ def test_registry_rejects_missing_auth_arbitrary_fields_and_unknown_tools(servic
         "analyze_surface_water_area",
         "get_assessment_evidence",
         "get_basin_coverage",
+        "get_basin_linkage",
+        "get_basin_satellite",
+        "get_water_satellite_pairs",
         "get_water_object_profile", "trace_water_flow", "get_water_observations",
         "get_weather_forecast", "get_satellite_products", "compare_water_evidence",
     }

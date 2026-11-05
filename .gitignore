@@ -158,6 +158,8 @@ qgis/projects/energy_kz.qgz.*.bak
 /data/assessment_context/
 /docs/reports/2026-11-04-*.json
 /docs/reports/2026-11-04-*.md
+/docs/reports/2026-11-05-*.json
+/docs/reports/2026-11-05-*.md
 /docs/reports/ili-balkhash-*.md
 /backend/resources/kazakhstan-national-hydroposts.geojson
 /backend/resources/kazakhstan-osm-hydrorivers-name-links.json

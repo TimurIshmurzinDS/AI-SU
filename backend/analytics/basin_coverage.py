@@ -115,6 +115,11 @@ def basin_coverage(engine=None,*,scope=None,precipitation=None):
             JOIN fact_basin_water_resource f ON f.source_id=s.source_id WHERE f.entity_id IN :ids
             ORDER BY s.source_id LIMIT :limit''',params,expanding=('ids',),optional=True)
         climate_state=_climate_status(precipitation,(scope.get('boundary') or {}).get('sha256'))
+        result['satellite_reference_evidence']=reader.rows('basin_satellite_reference_evidence','''SELECT
+            reference_feature_id,canonical_entity_id,count(*) AS records,min(month) AS first_month,max(month) AS last_month
+            FROM reviewed_basin_satellite_month WHERE scope_id=:scope
+            GROUP BY reference_feature_id,canonical_entity_id ORDER BY reference_feature_id LIMIT :limit''',
+            {'scope':'ili-balkhash-connected-v1','limit':LIMIT+1},optional=True)
         climate_valid=climate_state=='available'
         result['precipitation']={'status':climate_state,
             'dataset':precipitation.get('dataset'),'dataset_url':precipitation.get('dataset_url'),

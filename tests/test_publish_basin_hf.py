@@ -28,3 +28,21 @@ def test_remote_git_blob_checksum(tmp_path):
         lfs=None
         blob_id=hashlib.sha1(b'blob 7\0content').hexdigest()
     assert verify_remote_entry(p,Entry())=='GIT_BLOB_SHA1'
+
+
+def test_inventory_includes_new_basin_jobs_and_reports(tmp_path):
+    from scripts.publish_basin_hf import inventory,RESOURCE_DATA
+    for name in RESOURCE_DATA:
+        p=tmp_path/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text('{}')
+    data=tmp_path/'data/assessment_context';data.mkdir(parents=True)
+    (data/'ili_balkhash_satellite_manifest.json').write_text(json.dumps({'jobs':[]}))
+    (data/'ili_balkhash_basin_satellite_manifest.json').write_text(json.dumps({'jobs':[{'job_id':'open-s2-'+'a'*24}]}))
+    job=tmp_path/('AI-For-Energy-parser/storage/eo/full_extent/open-s2-'+'a'*24)
+    job.mkdir(parents=True);(job/'mask.tif').write_bytes(b'pixel')
+    report=tmp_path/'docs/reports/2026-11-05-basin-acceptance.json'
+    report.parent.mkdir(parents=True);report.write_text('{}')
+    rows,missing=inventory(tmp_path)
+    names={r['path'] for r in rows}
+    assert job.joinpath('mask.tif').relative_to(tmp_path).as_posix() in names
+    assert report.relative_to(tmp_path).as_posix() in names
+    assert missing==[]

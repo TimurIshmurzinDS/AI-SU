@@ -14,6 +14,9 @@ from .national_context import national_context
 from .pilot_service import pilot_inventory
 from .basin_coverage import basin_coverage, full_basin_hpp_inventory, basin_boundary
 from .basin_reference import basin_reference
+from .basin_linkage import basin_linkage
+from .basin_satellite import basin_satellite
+from .basin_water_satellite_pairs import water_satellite_pairs
 
 router = APIRouter(prefix='/assessment', tags=['assessment'], dependencies=[Depends(get_current_user)])
 logger = logging.getLogger(__name__)
@@ -61,6 +64,21 @@ def basin():
 @router.get('/basin-boundary')
 def full_boundary():
     return _call(basin_boundary)
+
+@router.get('/basin-linkage')
+def linked_basin(node_id: str | None = Query(None, min_length=1, max_length=256),
+                 limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=100000)):
+    return {'ok':True,'data':_call(lambda:basin_linkage(node_id=node_id,limit=limit,offset=offset))}
+
+@router.get('/basin-satellite')
+def reference_satellite(reference_feature_id: str | None = Query(None,max_length=64),
+                        limit: int = Query(50,ge=1,le=100),offset: int = Query(0,ge=0,le=100000)):
+    return {'ok':True,'data':_call(lambda:basin_satellite(reference_feature_id,limit,offset))}
+
+@router.get('/water-satellite-pairs/{entity_id}')
+def paired_water_evidence(entity_id: str):
+    if not _ID.fullmatch(entity_id):raise HTTPException(400,detail='Invalid canonical entity ID')
+    return {'ok':True,'data':_call(water_satellite_pairs,entity_id)}
 
 @router.get('/basin-reference')
 def reference_features(

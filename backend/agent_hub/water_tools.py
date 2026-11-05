@@ -78,6 +78,14 @@ def water_tool_schemas() -> list[dict[str, Any]]:
         "page_size": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50},
     }
     return [
+        {"name":"get_basin_satellite","description":"Read bounded source-reviewed monthly satellite water area by exact HydroLAKES reference ID, including China reference-only observations without invented canonical identities. Returns coverage, source lineage and quality limitations.",
+         "input_schema":_object_schema({"reference_feature_id":{"type":"string","maxLength":64},
+             "limit":{"type":"integer","minimum":1,"maximum":100},"offset":{"type":"integer","minimum":0,"maximum":100000}})},
+        {"name":"get_water_satellite_pairs","description":"Read exact canonical entity and calendar-month pairs of absolute observed monthly water levels and satellite area composites. Monthly mean levels and composites are not simultaneous measurements or evidence of causal impacts.",
+         "input_schema":_object_schema({"canonical_entity_id":{"type":"string","maxLength":256}},["canonical_entity_id"])},
+        {"name":"get_basin_linkage","description":"Read reviewed river/subbasin reference topology and exact-ID source links. Includes bounded incident edges for one canonical or reference node; reference routing is not measured flow or causal impact.",
+         "input_schema":_object_schema({"node_id":{"type":"string","maxLength":256},
+             "limit":{"type":"integer","minimum":1,"maximum":100},"offset":{"type":"integer","minimum":0,"maximum":100000}})},
         {"name": "get_basin_coverage", "description": "Read the reviewed full Ili-Balkhash drainage-basin inventory, water-resource evidence, precipitation coverage and missing data. Reference geometries are not observations; precipitation is not turbine flow or causal impact.",
          "input_schema": _object_schema({})},
         {"name": "get_assessment_evidence", "description": "Read evidence-linked hydropower, economic and social assessment readiness for a canonical entity, with source records, relationship dependencies and missing inputs. Shared-river links are not turbine flow; workplaces are not jobs created; scenario readiness is not causal impact.",
@@ -201,6 +209,20 @@ def execute_water_tool(name: str, inputs: dict[str, Any], *, context: WaterToolC
     unexpected = set(inputs) - _ALLOWED_ARGUMENTS[name]
     if unexpected:
         raise ValueError(f"Unsupported arguments: {', '.join(sorted(unexpected))}")
+    if name == "get_basin_satellite":
+        from backend.analytics.basin_satellite import basin_satellite
+        data=basin_satellite(reference_feature_id=inputs.get('reference_feature_id'),
+            limit=inputs.get('limit',50),offset=inputs.get('offset',0))
+        return _envelope(name,'SATELLITE_DERIVED',data,context=context)
+    if name == "get_water_satellite_pairs":
+        from backend.analytics.basin_water_satellite_pairs import water_satellite_pairs
+        entity=_safe_id('canonical_entity_id',inputs.get('canonical_entity_id'),required=True)
+        return _envelope(name,'PAIRED_EVIDENCE',water_satellite_pairs(entity),context=context)
+    if name == "get_basin_linkage":
+        from backend.analytics.basin_linkage import basin_linkage
+        node=_safe_id('node_id',inputs.get('node_id'))
+        data=basin_linkage(node_id=node,limit=inputs.get('limit',50),offset=inputs.get('offset',0))
+        return _envelope(name,'SOURCE_TOPOLOGY',data,context=context)
     if name == "get_basin_coverage":
         from backend.analytics.basin_coverage import basin_coverage
         data = basin_coverage()

@@ -50,7 +50,7 @@ def inventory(root=ROOT):
         else: missing.append(name)
     for directory in ['data/assessment_context','output/basin-coverage','output/assessment-evidence']:
         selected.update(p for p in (root/directory).rglob('*') if p.is_file() and p.suffix not in {'.lock','.pyc'})
-    for pattern in ['2026-11-04*.md','2026-11-04*.json','ili-balkhash*.md']:
+    for pattern in ['2026-11-04*.md','2026-11-04*.json','2026-11-05*.md','2026-11-05*.json','ili-balkhash*.md']:
         selected.update((root/'docs/reports').glob(pattern))
     def refs(value):
         if isinstance(value,dict):
@@ -67,8 +67,11 @@ def inventory(root=ROOT):
             # json.loads(bytes) detects UTF-8/16/32 BOMs without changing source bytes.
             refs(json.loads(p.read_bytes()))
     # Only current publication jobs, not the entire satellite archive.
-    satellite=json.loads((root/'data/assessment_context/ili_balkhash_satellite_manifest.json').read_text(encoding='utf-8'))
-    for job in satellite['jobs']:
+    old_manifest=root/'data/assessment_context/ili_balkhash_satellite_manifest.json'
+    new_manifest=root/'data/assessment_context/ili_balkhash_basin_satellite_manifest.json'
+    satellite_jobs=json.loads(old_manifest.read_text(encoding='utf-8'))['jobs']
+    if new_manifest.is_file():satellite_jobs+=json.loads(new_manifest.read_text(encoding='utf-8'))['jobs']
+    for job in satellite_jobs:
         job_id=job['job_id']
         if not job_id.startswith('open-s2-') or '/' in job_id or '\\' in job_id: raise ValueError('Invalid satellite job ID')
         d=safe_file(root,'AI-For-Energy-parser/storage/eo/full_extent/'+job_id)
@@ -76,6 +79,8 @@ def inventory(root=ROOT):
     # Bounded current CHIRPS archives, including available full COG downloads.
     chirps=root/'AI-For-Energy-parser/storage/evidence/chirps_v3'
     selected.update(p for p in chirps.rglob('*') if p.is_file() and p.suffix in {'.json','.tif','.cog'})
+    source_cache=root/'AI-For-Energy-parser/storage/evidence/s2_cog_sources'
+    selected.update(p for p in source_cache.rglob('*') if p.is_file() and p.suffix in {'.json','.tif'})
     rows=[]
     for p in sorted(selected):
         relative=p.relative_to(root).as_posix()

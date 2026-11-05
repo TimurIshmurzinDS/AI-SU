@@ -14,6 +14,7 @@ from typing import Any
 
 from sqlalchemy import bindparam, text
 from sqlalchemy.exc import SQLAlchemyError
+from .hpp_water_links import append_hpp_water_links
 
 LIMIT = 200
 SCHEMA_VERSION = '1.0'
@@ -227,6 +228,7 @@ def _entity_evidence(entity_id, reader):
     unresolved = dependencies - {row['relation_id'] for row in direct}
     if unresolved:
         result['gaps'].append({'code': 'UNRESOLVED_RELATION_DEPENDENCIES', 'message': 'Some bridge assertions lack available active source relations.', 'ids': sorted(unresolved)})
+    append_hpp_water_links(reader,result,entity_id)
     related_ids = {r[k] for r in result['relations'] for k in ('subject_id','object_id','via_entity_id') if r.get(k)} - {entity_id}
     if related_ids:
         result['related_entities'] = reader.rows('related_entities', 'SELECT entity_id,canonical_name,entity_type FROM dim_entity WHERE entity_id IN :ids ORDER BY entity_id LIMIT :limit', {'ids': sorted(related_ids), 'limit': LIMIT+1}, expanding=('ids',))
@@ -370,6 +372,8 @@ def _entity_evidence(entity_id, reader):
     from .basin_water_evidence import append_basin_water_evidence
     append_basin_water_evidence(reader, result, entity_id)
     _append_satellite_evidence(reader, result, entity_id)
+    from .basin_satellite_evidence import append_basin_satellite_evidence
+    append_basin_satellite_evidence(reader,result,entity_id)
     missing_assets = assets - {source['asset_id'] for source in result['sources']}
     if missing_assets:
         result['gaps'].append({'code': 'UNRESOLVED_SOURCE_ASSETS',
