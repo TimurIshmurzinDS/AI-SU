@@ -78,6 +78,13 @@ def water_tool_schemas() -> list[dict[str, Any]]:
         "page_size": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50},
     }
     return [
+        {"name":"get_basin_historical_water","description":"Read JRC historical classified surface water for 2022-2024 by exact basin/subbasin or HydroLAKES ID. No observations remain null, distinct from zero water; do not mix with current Sentinel composites or reservoir volume.",
+         "input_schema":_object_schema({"zone_id":{"type":"string","maxLength":64},
+             "reference_feature_id":{"type":"string","maxLength":64},"month":{"type":"string","maxLength":7},
+             "limit":{"type":"integer","minimum":1,"maximum":100},"offset":{"type":"integer","minimum":0,"maximum":100000}})},
+        {"name":"get_basin_population","description":"Read historical WorldPop 2010/2020 model population counts for one exact subbasin or the whole basin. This is baseline context and raster availability, not people exposed to or affected by an HPP.",
+         "input_schema":_object_schema({"zone_id":{"type":"string","maxLength":64},
+             "year":{"type":"integer","enum":[2010,2020]}})},
         {"name":"get_basin_satellite","description":"Read bounded source-reviewed monthly satellite water area by exact HydroLAKES reference ID, including China reference-only observations without invented canonical identities. Returns coverage, source lineage and quality limitations.",
          "input_schema":_object_schema({"reference_feature_id":{"type":"string","maxLength":64},
              "limit":{"type":"integer","minimum":1,"maximum":100},"offset":{"type":"integer","minimum":0,"maximum":100000}})},
@@ -209,6 +216,15 @@ def execute_water_tool(name: str, inputs: dict[str, Any], *, context: WaterToolC
     unexpected = set(inputs) - _ALLOWED_ARGUMENTS[name]
     if unexpected:
         raise ValueError(f"Unsupported arguments: {', '.join(sorted(unexpected))}")
+    if name == "get_basin_historical_water":
+        from backend.analytics.basin_jrc import basin_jrc
+        data=basin_jrc(zone_id=inputs.get('zone_id'),month=inputs.get('month'),
+            reference_feature_id=inputs.get('reference_feature_id'),limit=inputs.get('limit',50),offset=inputs.get('offset',0))
+        return _envelope(name,'HISTORICAL_SATELLITE_DERIVED',data,context=context)
+    if name == "get_basin_population":
+        from backend.analytics.basin_population import basin_population
+        return _envelope(name,'HISTORICAL_MODEL_CONTEXT',basin_population(
+            zone_id=inputs.get('zone_id','ili-balkhash-full-basin'),year=inputs.get('year',2020)),context=context)
     if name == "get_basin_satellite":
         from backend.analytics.basin_satellite import basin_satellite
         data=basin_satellite(reference_feature_id=inputs.get('reference_feature_id'),

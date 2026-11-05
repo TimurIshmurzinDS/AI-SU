@@ -45,3 +45,37 @@ def test_satellite_and_pair_routes_tools_expose_public_projections(monkeypatch):
     context=WaterToolContext(user_id=1,tenant_id='test')
     assert execute_water_tool('get_basin_satellite',{},context=context)['data']==payload
     assert execute_water_tool('get_water_satellite_pairs',{'canonical_entity_id':'ent_a'},context=context)['data']==paired
+
+
+def test_historical_routes_and_tools_keep_missingness_and_baseline_semantics(monkeypatch):
+    routes=importlib.import_module('backend.analytics.assessment_routes')
+    jrc=importlib.import_module('backend.analytics.basin_jrc')
+    population=importlib.import_module('backend.analytics.basin_population')
+    water={'status':'ok','rows':[{'observed_water_area_km2':None,'quality_state':'NO_OBSERVATIONS'}]}
+    people={'status':'ok','exposure_inferred':False,'unit':'modelled_people'}
+    monkeypatch.setattr(routes,'basin_jrc',lambda *a,**kw:water)
+    monkeypatch.setattr(jrc,'basin_jrc',lambda **kw:water)
+    monkeypatch.setattr(routes,'basin_population',lambda *a,**kw:people)
+    monkeypatch.setattr(population,'basin_population',lambda **kw:people)
+    app=FastAPI();app.include_router(routes.router)
+    app.dependency_overrides[routes.get_current_user]=lambda:object()
+    client=TestClient(app)
+    assert client.get('/assessment/basin-jrc?month=2024-01').json()['data']==water
+    assert client.get('/assessment/basin-population?year=2020').json()['data']==people
+    from backend.agent_hub.water_tools import execute_water_tool,WaterToolContext
+    context=WaterToolContext(user_id=1,tenant_id='test')
+    assert execute_water_tool('get_basin_historical_water',{'month':'2024-01'},context=context)['data']==water
+    assert execute_water_tool('get_basin_population',{'year':2020},context=context)['data']==people
+
+
+def test_connected_bundle_route_retains_gap_contract(monkeypatch):
+    routes=importlib.import_module('backend.analytics.assessment_routes')
+    bundle=importlib.import_module('backend.analytics.basin_evidence_bundle')
+    payload={'water':{'rows':[{'observed_water_area_km2':None}]},
+             'gaps':[{'layer':'precipitation','status':'period_or_zone_not_available'}]}
+    monkeypatch.setattr(bundle,'basin_evidence_bundle',lambda *args:payload)
+    app=FastAPI();app.include_router(routes.router)
+    app.dependency_overrides[routes.get_current_user]=lambda:object()
+    client=TestClient(app)
+    assert client.get('/assessment/basin-evidence-bundle?month=2024-01').json()['data']==payload
+    assert client.get('/assessment/basin-evidence-bundle').status_code==422

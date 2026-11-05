@@ -17,6 +17,8 @@ from .basin_reference import basin_reference
 from .basin_linkage import basin_linkage
 from .basin_satellite import basin_satellite
 from .basin_water_satellite_pairs import water_satellite_pairs
+from .basin_jrc import basin_jrc
+from .basin_population import basin_population
 
 router = APIRouter(prefix='/assessment', tags=['assessment'], dependencies=[Depends(get_current_user)])
 logger = logging.getLogger(__name__)
@@ -79,6 +81,22 @@ def reference_satellite(reference_feature_id: str | None = Query(None,max_length
 def paired_water_evidence(entity_id: str):
     if not _ID.fullmatch(entity_id):raise HTTPException(400,detail='Invalid canonical entity ID')
     return {'ok':True,'data':_call(water_satellite_pairs,entity_id)}
+
+@router.get('/basin-jrc')
+def historical_water(zone_id: str | None = Query(None,max_length=64),month: str | None = Query(None,max_length=7),
+                     reference_feature_id: str | None = Query(None,max_length=64),
+                     limit: int = Query(50,ge=1,le=100),offset: int = Query(0,ge=0,le=100000)):
+    return {'ok':True,'data':_call(lambda:basin_jrc(zone_id,month,reference_feature_id,limit,offset))}
+
+@router.get('/basin-population')
+def historical_population(zone_id: str = Query('ili-balkhash-full-basin',max_length=64),year: int = Query(2020)):
+    return {'ok':True,'data':_call(basin_population,zone_id,year)}
+
+@router.get('/basin-evidence-bundle')
+def connected_month(zone_id: str = Query('ili-balkhash-full-basin',max_length=64),
+                    month: str = Query(...,max_length=7),population_year: int = Query(2020)):
+    from .basin_evidence_bundle import basin_evidence_bundle
+    return {'ok':True,'data':_call(basin_evidence_bundle,zone_id,month,population_year)}
 
 @router.get('/basin-reference')
 def reference_features(

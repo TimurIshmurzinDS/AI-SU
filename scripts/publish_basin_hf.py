@@ -81,6 +81,9 @@ def inventory(root=ROOT):
     selected.update(p for p in chirps.rglob('*') if p.is_file() and p.suffix in {'.json','.tif','.cog'})
     source_cache=root/'AI-For-Energy-parser/storage/evidence/s2_cog_sources'
     selected.update(p for p in source_cache.rglob('*') if p.is_file() and p.suffix in {'.json','.tif'})
+    for directory in ('jrc_v15','worldpop'):
+        archive=root/'AI-For-Energy-parser/storage/evidence'/directory
+        selected.update(p for p in archive.rglob('*') if p.is_file() and p.suffix in {'.json','.tif','.pdf'})
     rows=[]
     for p in sorted(selected):
         relative=p.relative_to(root).as_posix()

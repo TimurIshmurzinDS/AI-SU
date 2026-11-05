@@ -136,6 +136,29 @@ def basin_coverage(engine=None,*,scope=None,precipitation=None):
             {'code':'MEASURED_TURBINE_FLOW_AND_NET_HEAD_NOT_BASINWIDE'},
             {'code':'CHINA_OPERATIONAL_SERIES_COVERAGE_NOT_ESTABLISHED'},
             {'code':'CAUSAL_IMPACT_BASELINE_UNAVAILABLE'}])
+        reviews=(scope.get('identity_review') or {}).get('conflicts',[])
+        result['hpp_identity_review']=[{k:r.get(k) for k in ('original_entity_id','new_project_entity_id','status')}
+            for r in reviews]
+        if reviews:result['gaps'].append({'code':'HPP_PROJECT_IDENTITY_REVIEW_APPLIED',
+            'message':'Conflicting coordinates were withheld from the original plant; a separately documented planned project is distinguished.'})
+        historical=publication('ili_balkhash_jrc_manifest.json')
+        if historical.get('boundary_sha256')==(scope.get('boundary') or {}).get('sha256'):
+            result['jrc_history']={k:historical.get(k) for k in ('schema_version','status','requested_months',
+                'completed_months','missing_months','dataset','dataset_url','method','boundary_weighting',
+                'grid_coverage','limitations')}
+            result['jrc_history']['basin_monthly']=reader.rows('jrc_basin_monthly','''SELECT month,
+                grid_area_km2,observed_area_km2,no_observation_area_km2,observed_water_area_km2,
+                observed_area_fraction FROM reviewed_basin_jrc_month
+                WHERE scope_id=:scope AND zone_id='ili-balkhash-full-basin'
+                ORDER BY month,dataset_version LIMIT :limit''',{'scope':'ili-balkhash-connected-v1','limit':LIMIT+1},optional=True)
+        population=publication('ili_balkhash_population_manifest.json')
+        if population.get('boundary_sha256')==(scope.get('boundary') or {}).get('sha256'):
+            result['population_context']={k:population.get(k) for k in ('dataset','years','method','unit',
+                'exposure_inferred','causal_inference_allowed','limitations')}
+            from .basin_population import basin_population
+            baselines=[basin_population(year=y) for y in (2010,2020)]
+            result['population_context']['basin_years']=[r['record'] for r in baselines if r['status']=='ok']
+            result['population_context']['status']='ok' if all(r['status']=='ok' for r in baselines) else 'unavailable'
         unresolved=set(ids)-{row['entity_id'] for row in entities}
         if unresolved:
             result['gaps'].append({'code':'REVIEWED_MEMBER_MISSING_FROM_DWH','entity_ids':sorted(unresolved)})
@@ -154,11 +177,14 @@ def full_basin_hpp_inventory(engine=None):
     proof={m['entity_id']:m for m in result.get('membership_proof',[])}
     entities=[{**row,'membership_basis':proof[row['entity_id']].get('membership_basis'),
         'country_code':proof[row['entity_id']].get('country_code') or {'China':'CN','Kazakhstan':'KZ'}.get(proof[row['entity_id']].get('country')),
-        'facility_scope':proof[row['entity_id']].get('facility_scope')}
+        'facility_scope':proof[row['entity_id']].get('facility_scope'),
+        'lifecycle_status':proof[row['entity_id']].get('lifecycle_status')}
         for row in result.get('canonical_members',[]) if row['entity_type']=='hydropower_plant']
     return {'status':result['status'],'scope':result['scope_name'],'scope_code':'ili-balkhash-full',
         'entities':entities,'counts':{'hydropower_plants':len(entities),'canonical_hpp_records':len(entities),
-            'distinct_physical_plants':None},'coverage':result.get('coverage',{}),
+            'distinct_physical_plants':None,
+            'planned_project_records':sum(str(e.get('lifecycle_status') or '').startswith('PLANNED') for e in entities)},
+        'coverage':result.get('coverage',{}),
         'gaps':result['gaps'],'observational_coverage_complete':False,
         'limitations':['Only source-reviewed full drainage members are listed; unlocated legacy records remain in all-inventory.',
             'Cascade aggregates and distinct canonical records are not counts of physical plants.']}

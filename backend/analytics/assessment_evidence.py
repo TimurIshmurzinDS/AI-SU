@@ -374,6 +374,10 @@ def _entity_evidence(entity_id, reader):
     _append_satellite_evidence(reader, result, entity_id)
     from .basin_satellite_evidence import append_basin_satellite_evidence
     append_basin_satellite_evidence(reader,result,entity_id)
+    from .basin_jrc import append_basin_jrc_evidence
+    append_basin_jrc_evidence(reader,result,entity_id)
+    from .hpp_identity_review import append_hpp_identity_review
+    append_hpp_identity_review(result,entity_id)
     missing_assets = assets - {source['asset_id'] for source in result['sources']}
     if missing_assets:
         result['gaps'].append({'code': 'UNRESOLVED_SOURCE_ASSETS',

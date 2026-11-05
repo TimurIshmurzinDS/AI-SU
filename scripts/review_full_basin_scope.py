@@ -154,6 +154,8 @@ def publish():
                 for a in reference['artifacts']}
             publication['reference_coverage']=reference['status']
             publication['reference_manifest']='data/assessment_context/ili-balkhash-full-reference.json'
+    from scripts.reconcile_hpp_identity_review import apply_local_review
+    publication=apply_local_review(publication,ROOT)
     target.write_text(json.dumps(publication,ensure_ascii=False,indent=2),encoding='utf-8')
     print(json.dumps({'boundary':publication['boundary'],'canonical_member_counts':publication['canonical_member_counts'],'reference_counts':dict(reference_counts)}))
 
