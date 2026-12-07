@@ -93,3 +93,26 @@ def test_partial_date_range_shows_available_days_and_explicit_horizon_cutoff(mon
     assert "03.12.2026–08.12.2026" in headline
     assert any("частично выходит" in b and "12.12.2026" in b for b in bullets)
     assert any("07.12.2026" in b and "08.12.2026" in b for b in bullets)
+
+
+def test_compound_weather_and_hydropower_query_answers_both_domains():
+    from backend.agent_hub.semantic_query_engine import answer
+
+    q = (
+        "Дай прогноз погоды по Атырау на сегодня. "
+        "Также дай аналлиз гидроэнергетического потенцилаа иле балхашского бассейа"
+    )
+    res = answer(q)
+    report = res["report"]
+    assert "## 1. Прогноз погоды: Atyray" in report
+    assert "## 2. 4-уровневый водно-энергетический потенциал" in report
+    # Weather section must stay scoped to Atyrau and not leak Almaty/Balkhash station from the hydropower sentence
+    weather_section = report.split("## 2.")[0]
+    assert "Atyray" in weather_section
+    assert "Aлматы (Балхаш-Алакольский" not in weather_section
+    # Hydropower section must include detailed per-plant, CMIP6, and optimization breakdown
+    hydro_section = report.split("## 2.")[1]
+    assert "Капшагайская ГЭС" in hydro_section
+    assert "CMIP6" in hydro_section
+    assert "SLSQP" in hydro_section
+

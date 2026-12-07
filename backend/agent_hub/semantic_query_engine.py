@@ -743,10 +743,10 @@ def _parse_target_dates_iso(q_norm: str, base_date_iso: str | None) -> list[str]
                 ordered.append(iso)
         return ordered
 
-    if base_date_iso:
+    if base_date_iso or True:
         try:
             from datetime import timedelta
-            d0 = date.fromisoformat(base_date_iso[:10])
+            d0 = date.today()
             if "послезавтра" in q_norm:
                 return [(d0 + timedelta(days=2)).isoformat()]
             if "завтра" in q_norm:
@@ -811,30 +811,46 @@ def _forecast(task: Subtask, frame: QueryFrame) -> TaskResult:
         is_date_range = len(target_dates) >= 2 and target_start != target_end
         target_date = target_start
 
-        # Match by city alias, exact station name, or region — prioritizing direct station-name matches
-        alias_terms: set[str] = set()
-        for alias_key, stems in ai_su_ml._CITY_SEARCH_ALIASES.items():
-            if alias_key in q_norm:
-                alias_terms.update(stems)
+        # Match by city alias, exact station name, or region — prioritizing direct station-name matches.
+        # In multi-part prompts (e.g. "Погода в Атырау. Также потенциал Или-Балхаша"),
+        # prefer matching locations from weather-related sentences first so hydropower/other clauses
+        # do not pollute the weather station selection.
+        def _score_stations(text_scope: str) -> list[tuple[int, dict[str, Any]]]:
+            local_aliases: set[str] = set()
+            for alias_key, stems in ai_su_ml._CITY_SEARCH_ALIASES.items():
+                if alias_key in text_scope:
+                    local_aliases.update(stems)
+            out: list[tuple[int, dict[str, Any]]] = []
+            for st in ml_stations:
+                s_name = str(st.get("station_name") or "").casefold().replace("ё", "е")
+                r_name = str(st.get("region_ru") or "").casefold().replace("ё", "е")
+                score = 0
+                if s_name and s_name in text_scope:
+                    score += 100
+                if any(t in s_name for t in local_aliases):
+                    score += 60
+                    # Prefer urban/main station over mountain observatory if both match
+                    if "озеро" not in s_name and "пик" not in s_name and "перевал" not in s_name:
+                        score += 10
+                elif any(t in r_name for t in local_aliases):
+                    score += 20
+                elif any(tok in text_scope for tok in r_name.replace("/", " ").split() if len(tok) >= 5):
+                    score += 15
+                if score > 0:
+                    out.append((score, st))
+            return out
 
+        weather_clause_markers = (
+            "погод", "прогноз", "температур", "осадк", "ветер", "замороз",
+            "снег", "дожд", "метел", "шторм", "гололед", "алерт", "weather", "forecast",
+        )
+        clauses = [c.strip() for c in re.split(r"[.!?\n;]+", q_norm) if c.strip()]
+        weather_clauses = [c for c in clauses if any(m in c for m in weather_clause_markers)]
         scored: list[tuple[int, dict[str, Any]]] = []
-        for st in ml_stations:
-            s_name = str(st.get("station_name") or "").casefold().replace("ё", "е")
-            r_name = str(st.get("region_ru") or "").casefold().replace("ё", "е")
-            score = 0
-            if s_name and s_name in q_norm:
-                score += 100
-            if any(t in s_name for t in alias_terms):
-                score += 60
-                # Prefer urban/main station over mountain observatory if both match (e.g. Алматы vs Большое Алматинское озеро)
-                if "озеро" not in s_name and "пик" not in s_name and "перевал" not in s_name:
-                    score += 10
-            elif any(t in r_name for t in alias_terms):
-                score += 20
-            elif any(tok in q_norm for tok in r_name.replace("/", " ").split() if len(tok) >= 5):
-                score += 15
-            if score > 0:
-                scored.append((score, st))
+        if len(clauses) > 1 and weather_clauses:
+            scored = _score_stations(" ".join(weather_clauses))
+        if not scored:
+            scored = _score_stations(q_norm)
 
         scored.sort(key=lambda pair: (-pair[0], str(pair[1].get("station_name") or "")))
         direct = [st for sc, st in scored if sc >= 60]
@@ -1181,28 +1197,77 @@ def _hydropower_potential(task: Subtask, frame: QueryFrame) -> TaskResult:
     fl = summary["fleet_summary_operational_kz"]
     lv = summary["live_weather_driven_forecast"]
     rn = summary["basin_river_network_potential"]
-    obs_plants = [p for p in summary["plants"] if p.get("observed_mean_generation_gwh") is not None]
+    sc_list = summary.get("scenario_comparison") or []
+    plants_all = summary.get("plants") or []
+    op_plants = [p for p in plants_all if p.get("status") == "OPERATIONAL"]
+    planned_plants = [p for p in plants_all if p.get("status") == "PLANNED"]
+    obs_plants = [p for p in plants_all if p.get("observed_mean_generation_gwh") is not None]
     obs_total_gwh = round(sum(float(p["observed_mean_generation_gwh"]) for p in obs_plants), 1)
     q_low = (frame.question or "").casefold().replace("ё", "е")
 
+    top_hpp_lines = []
+    for p in sorted(op_plants, key=lambda x: float(x.get("installed_capacity_mw") or 0), reverse=True)[:6]:
+        obs_part = (
+            f", факт DWH {p['observed_mean_generation_gwh']} ГВт·ч ({p['validation_error_pct']:+.1f}%)"
+            if p.get("observed_mean_generation_gwh") is not None and p.get("validation_error_pct") is not None
+            else ""
+        )
+        lcoe_part = f", LCOE ${p['lcoe_usd_kwh']}/кВт·ч" if p.get("lcoe_usd_kwh") is not None else ""
+        top_hpp_lines.append(
+            f"{p['name_ru']} (р. {p['river_name']}, {p['installed_capacity_mw']} МВт): "
+            f"Т4 = {p['annual_sustainable_energy_gwh']} ГВт·ч/год, P90 = {p['firm_power_p90_mw']} МВт{obs_part}{lcoe_part}"
+        )
+
     bullets = [
-        f"Действующий флот РК в Алматинской области и области Жетісу ({fl['operational_plant_count']} ГЭС, {fl['installed_capacity_operational_mw']} МВт): "
-        f"валовой {fl['tier1_annual_gross_energy_gwh']} ГВт·ч → технический {fl['tier2_annual_technical_energy_gwh']} ГВт·ч → "
-        f"устойчивый потенциал Т4 = {fl['tier4_annual_sustainable_energy_gwh']} ГВт·ч/год (P90 = {fl['firm_power_p90_mw']} МВт, LCOE = ${fl['fleet_weighted_lcoe_usd_kwh']}/кВт·ч).",
-        f"Сравнение с реальным фактом DWH (2019–2025 гг., {len(obs_plants)} ключевых ГЭС): "
+        f"**Действующий флот ГЭС РК в Или-Балхашском бассейне ({fl['operational_plant_count']} станций, {fl['installed_capacity_operational_mw']} МВт, КИУМ {fl.get('fleet_capacity_factor_pct')}%):** "
+        f"Т1 Валовой = {fl['tier1_annual_gross_energy_gwh']} ГВт·ч → Т2 Технический = {fl['tier2_annual_technical_energy_gwh']} ГВт·ч → "
+        f"Т4 Устойчивый = {fl['tier4_annual_sustainable_energy_gwh']} ГВт·ч/год "
+        f"(гарантированная мощность P90 = {fl['firm_power_p90_mw']} МВт, средневзвешенная себестоимость LCOE = ${fl['fleet_weighted_lcoe_usd_kwh']}/кВт·ч, "
+        f"оценочный CAPEX замещения = ${fl.get('fleet_replacement_capex_mln_usd')} млн, индикативная выручка ≈ ${fl.get('indicative_annual_revenue_mln_usd')} млн/год).",
+        f"**Верификация по реальному архиву DWH (2019–2025 гг., {len(obs_plants)} ключевых ГЭС):** "
         f"подтверждённая среднегодовая выработка = {obs_total_gwh} ГВт·ч/год "
-        f"(Капшагайская ГЭС: факт {obs_plants[0]['observed_mean_generation_gwh']} vs Т4 {obs_plants[0]['annual_sustainable_energy_gwh']} ГВт·ч)."
+        f"(Капшагайская ГЭС: факт {obs_plants[0]['observed_mean_generation_gwh']} vs модель Т4 {obs_plants[0]['annual_sustainable_energy_gwh']} ГВт·ч; отклонение в пределах калибровки)."
         if obs_plants
-        else f"Ключевые станции: Капшагайская ГЭС (364 МВт), Мойнакская ГЭС (300 МВт), Алматинский каскад (43.7 МВт).",
-        f"Граф речной сети HydroRIVERS ({rn['total_reaches_scanned']} участков, Tree-DP неперекрывающийся выбор): "
-        f"валовой {rn['tier1_gross_theoretical_mw']} МВт ({rn['tier1_gross_theoretical_twh_yr']} ТВт·ч) → "
-        f"технический {rn['tier2_technical_non_overlapping_mw']} МВт → экономический {rn['tier3_economic_lcoe_le_010_mw']} МВт → "
-        f"устойчивый {rn['tier4_ecological_sustainable_mw']} МВт ({rn['tier4_ecological_sustainable_twh_yr']} ТВт·ч/год).",
-        f"[Прогноз ML/NWP · не факт SCADA] На {lv.get('valid_date_24h')}: "
-        f"+24 ч = {lv.get('fleet_power_24h_mw')} МВт (P10–P90: {lv.get('fleet_power_24h_p10_mw')}–{lv.get('fleet_power_24h_p90_mw')} МВт), "
-        f"+48 ч = {lv.get('fleet_power_48h_mw')} МВт, +72 ч = {lv.get('fleet_power_72h_mw')} МВт (P10–P90: {lv.get('fleet_power_72h_p10_mw')}–{lv.get('fleet_power_72h_p90_mw')} МВт).",
-        f"Климатический эффект: избегаемые выбросы {fl['avoided_co2_kt_per_year']} тыс. т CO₂/год, неиспользованный устойчивый потенциал ~{summary['untapped_sustainable_mean_power_mw']} МВт ср.",
+        else "Ключевые станции: Капшагайская ГЭС (364 МВт), Мойнакская ГЭС (300 МВт), Алматинский каскад (43.7 МВт).",
+        "**Разбивка по крупнейшим действующим ГЭС:** " + "; ".join(top_hpp_lines) + ".",
+        f"**Граф речной сети HydroRIVERS ({rn['total_reaches_scanned']} участков, алгоритм Tree-DP без двойного счёта стока):** "
+        f"Т1 Валовой = {rn['tier1_gross_theoretical_mw']} МВт ({rn['tier1_gross_theoretical_twh_yr']} ТВт·ч/год) → "
+        f"Т2 Технический = {rn['tier2_technical_non_overlapping_mw']} МВт ({rn['tier2_technical_non_overlapping_twh_yr']} ТВт·ч/год) → "
+        f"Т3 Экономический (LCOE ≤ $0.10) = {rn['tier3_economic_lcoe_le_010_mw']} МВт ({rn['tier3_economic_lcoe_le_010_twh_yr']} ТВт·ч/год) → "
+        f"Т4 Устойчивый = {rn['tier4_ecological_sustainable_mw']} МВт ({rn['tier4_ecological_sustainable_twh_yr']} ТВт·ч/год).",
+        f"**[Оперативный ML-прогноз выработки · не телеметрия SCADA] На {lv.get('valid_date_24h')}:** "
+        f"+24 ч = {lv.get('fleet_power_24h_mw')} МВт (коридор P10–P90: {lv.get('fleet_power_24h_p10_mw')}–{lv.get('fleet_power_24h_p90_mw')} МВт), "
+        f"+48 ч = {lv.get('fleet_power_48h_mw')} МВт, +72 ч = {lv.get('fleet_power_72h_mw')} МВт (P10–P90: {lv.get('fleet_power_72h_p10_mw')}–{lv.get('fleet_power_72h_p90_mw')} МВт); "
+        f"суммарная расчётная выработка за 72 ч ≈ {lv.get('fleet_energy_72h_mwh')} МВт·ч.",
+        f"**Экологический и климатический эффект:** избегаемые выбросы CO₂ = {fl['avoided_co2_kt_per_year']} тыс. т/год (при 0,65 т CO₂/МВт·ч), "
+        f"неосвоенный устойчивый потенциал бассейна ≈ {summary['untapped_sustainable_mean_power_mw']} МВт ср."
+        + (
+            f"; проектная контррегулирующая Кербулакская ГЭС ({planned_plants[0]['installed_capacity_mw']} МВт, р. Или): "
+            f"потенциал Т4 ≈ {planned_plants[0]['annual_sustainable_energy_gwh']} ГВт·ч/год."
+            if planned_plants else "."
+        ),
     ]
+
+    if sc_list:
+        sc_parts = [
+            f"{s['label_ru']}: {s['annual_sustainable_energy_gwh']} ГВт·ч ({s['delta_vs_baseline_pct']:+.1f}%, LCOE ${s['fleet_weighted_lcoe_usd_kwh']})"
+            for s in sc_list if s.get("scenario_id") != "baseline"
+        ]
+        if sc_parts:
+            bullets.append("**Климатический стресс-тест CMIP6 и экостока:** " + "; ".join(sc_parts) + ".")
+
+    try:
+        from backend.analytics import hydropower_optimizer as hopt
+        opt_rep = hopt.full_basin_optimization_report(water_priority=0.15, budget_mln_usd=200.0)
+        hs = opt_rep["headline_summary"]
+        bullets.append(
+            f"**Резерв водосберегающей оптимизации (SLSQP + BEP + HiGHS MILP, без истощения баланса оз. Балхаш):** "
+            f"+{hs['total_additional_generation_gwh']} ГВт·ч/год (+{hs['total_additional_generation_pct']}%, "
+            f"с {hs['current_fleet_sustainable_gwh']} до {hs['optimized_basin_total_gwh']} ГВт·ч/год, "
+            f"дополнительное снижение CO₂ −{hs['extra_avoided_co2_kt_yr']} тыс. т/год)."
+        )
+    except Exception:
+        pass
 
     limitations = [
         "Оперативный прогноз +24/+48/+72 ч рассчитан по актуальной погодной сетке и ансамблю AI-SU Hybrid Weather Fusion v4.0 (вероятностная оценка, не телеметрия SCADA).",
@@ -1455,10 +1520,11 @@ def _answer_body(results: list[TaskResult], llm_lead: str | None) -> str:
     lines = ["# Ответ", ""]
     if llm_lead:
         lines.extend([llm_lead, ""])
-    for result in results:
+    multi = len(results) > 1
+    for idx, result in enumerate(results, 1):
         headline = str(result.human_summary.get("headline") or "").strip()
         if headline:
-            lines.extend([headline, ""])
+            lines.extend([f"## {idx}. {headline}" if multi else headline, ""])
         for bullet in result.human_summary.get("bullets") or []:
             lines.append(f"- {bullet}")
         if result.human_summary.get("bullets"):
@@ -1478,48 +1544,66 @@ def answer(question: str) -> dict[str, Any] | None:
         synthesize_from_facts,
     )
 
-    # Deterministic fast-path for 4-tier Hydropower Potential, Optimization & Weather-Coupled
-    # Water-Energy queries BEFORE single-river statistics so regional questions like
-    # "водно-энергетический потенциал Алматинской области + расход воды + погода" are never
-    # hijacked into "Не удалось однозначно определить реку".
+    # Deterministic multi-domain fast-path: handles single OR compound questions
+    # combining ML/NWP Weather Forecast (any KZ city/station) AND 4-tier Hydropower
+    # Potential / Optimization in one unified, structured response.
     hp_frame = parse_query(question)
-    if "HYDROPOWER_POTENTIAL" in hp_frame.domains:
-        hp_task = Subtask("S1", "HYDROPOWER_POTENTIAL", "DESCRIBE", "HYDROPOWER_POTENTIAL")
-        hp_result = _hydropower_potential(hp_task, hp_frame)
-        return {
-            "report": _answer_body([hp_result], None),
-            "decision_state": "ANSWER" if hp_result.status == "SUCCESS" else "PARTIAL",
-            "demand": {"intent": "HYDROPOWER_POTENTIAL", "subtasks": [asdict(hp_task)]},
-            "evidence": {"semantic_tasks": [hp_result.to_dict()]},
-            "metadata": {
-                "retrieval": "deterministic_hydropower_potential_v3",
-                "selected_routes": [asdict(hp_task)],
-                "unresolved_routes": [],
-                "task_count": 1,
-                "successful_task_count": 1 if hp_result.status == "SUCCESS" else 0,
-            },
-        }
-
-    # Deterministic fast-path for ML + Multi-Model Weather Forecast queries
-    # (never fall through to legacy DWH SQL / SEMANTIC_EMPTY_OUTPUT on weather questions)
+    q_norm = hp_frame.normalized
     historical_hydro_markers = (
         "температура воды", "воды в рек", "уровень воды", "расход воды",
         "выработка гэс", "за 2020", "за 2021", "за 2022", "за 2023", "за 2024", "за 2025",
     )
-    if "FORECAST" in hp_frame.domains and not any(m in hp_frame.normalized for m in historical_hydro_markers):
-        fc_task = Subtask("S1", "FORECAST", "FORECAST", "FORECAST")
-        fc_result = _forecast(fc_task, hp_frame)
+    want_hp = "HYDROPOWER_POTENTIAL" in hp_frame.domains
+    want_fc = "FORECAST" in hp_frame.domains and not any(m in q_norm for m in historical_hydro_markers)
+
+    if want_hp or want_fc:
+        ordered_specs: list[tuple[int, str]] = []
+        if want_fc:
+            fc_pos = min(
+                (q_norm.find(tok) for tok in ("погод", "прогноз", "температур", "осадк", "ветер", "мороз", "weather", "forecast") if tok in q_norm),
+                default=0,
+            )
+            ordered_specs.append((fc_pos, "FORECAST"))
+        if want_hp:
+            hp_pos = min(
+                (q_norm.find(tok) for tok in ("гидропотенциал", "гидроэнерг", "потенциал", "оптимиз", "lcoe", "гэс", "hydropower") if tok in q_norm),
+                default=1,
+            )
+            ordered_specs.append((hp_pos, "HYDROPOWER_POTENTIAL"))
+        ordered_specs.sort(key=lambda pair: pair[0])
+
+        fast_tasks: list[Subtask] = []
+        fast_results: list[TaskResult] = []
+        for idx, (_, domain_kind) in enumerate(ordered_specs, 1):
+            sid = f"S{idx}"
+            if domain_kind == "FORECAST":
+                t = Subtask(sid, "FORECAST", "FORECAST", "FORECAST")
+                fast_tasks.append(t)
+                fast_results.append(_forecast(t, hp_frame))
+            else:
+                t = Subtask(sid, "HYDROPOWER_POTENTIAL", "DESCRIBE", "HYDROPOWER_POTENTIAL")
+                fast_tasks.append(t)
+                fast_results.append(_hydropower_potential(t, hp_frame))
+
+        ok_count = sum(1 for r in fast_results if r.status == "SUCCESS")
+        intent = (
+            "MULTI_DOMAIN_WEATHER_AND_HYDROPOWER"
+            if (want_fc and want_hp)
+            else ("HYDROPOWER_POTENTIAL" if want_hp else "WEATHER_ML_FORECAST")
+        )
         return {
-            "report": _answer_body([fc_result], None),
-            "decision_state": "ANSWER" if fc_result.status == "SUCCESS" else "PARTIAL",
-            "demand": {"intent": "WEATHER_ML_FORECAST", "subtasks": [asdict(fc_task)]},
-            "evidence": {"semantic_tasks": [fc_result.to_dict()]},
+            "report": _answer_body(fast_results, None),
+            "decision_state": "ANSWER" if ok_count == len(fast_results) else ("PARTIAL" if ok_count > 0 else "FAILED"),
+            "demand": {"intent": intent, "subtasks": [asdict(t) for t in fast_tasks]},
+            "evidence": {"semantic_tasks": [r.to_dict() for r in fast_results]},
             "metadata": {
-                "retrieval": "deterministic_weather_ml_fusion_v4",
-                "selected_routes": [asdict(fc_task)],
+                "retrieval": "deterministic_multi_domain_v4" if (want_fc and want_hp) else (
+                    "deterministic_hydropower_potential_v3" if want_hp else "deterministic_weather_ml_fusion_v4"
+                ),
+                "selected_routes": [asdict(t) for t in fast_tasks],
                 "unresolved_routes": [],
-                "task_count": 1,
-                "successful_task_count": 1 if fc_result.status == "SUCCESS" else 0,
+                "task_count": len(fast_tasks),
+                "successful_task_count": ok_count,
             },
         }
 

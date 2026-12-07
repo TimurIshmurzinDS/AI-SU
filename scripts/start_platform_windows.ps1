@@ -47,17 +47,44 @@ function Start-Managed([string]$Name, [string]$Program, [string[]]$Arguments, [s
 function Wait-Ready([string]$Url, [int]$Attempts = 60) {
     for ($i = 1; $i -le $Attempts; $i++) {
         try {
-            $response = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 3
-            if ($response.StatusCode -lt 400) { return }
-        } catch { Start-Sleep -Seconds 2 }
+            $code = (& curl.exe -s -o NUL -w "%{http_code}" --noproxy "*" --max-time 3 $Url 2>$null)
+            if ($code -match "^[23]\d\d$") { return }
+        } catch {}
+        Start-Sleep -Seconds 2
     }
     throw "Readiness check failed: $Url"
+}
+
+function Free-Port([int]$Port) {
+    $conns = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
+    foreach ($c in $conns) {
+        $ownerPid = [int]$c.OwningProcess
+        if ($ownerPid -gt 0) {
+            # Also kill orphaned child processes (e.g. uvicorn multiprocessing.spawn workers holding inherited sockets)
+            $children = Get-CimInstance Win32_Process -Filter "ParentProcessId = $ownerPid" -ErrorAction SilentlyContinue
+            foreach ($child in $children) {
+                Stop-Process -Id ([int]$child.ProcessId) -Force -ErrorAction SilentlyContinue
+            }
+            Stop-Process -Id $ownerPid -Force -ErrorAction SilentlyContinue
+        }
+    }
+    for ($i = 0; $i -lt 15; $i++) {
+        $left = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
+        if (-not $left) { break }
+        Start-Sleep -Milliseconds 200
+    }
 }
 
 # Clear any system proxy variables that can break localhost connections
 Remove-Item Env:HTTP_PROXY, Env:HTTPS_PROXY, Env:http_proxy, Env:https_proxy, Env:ALL_PROXY -ErrorAction SilentlyContinue
 $env:NO_PROXY = "localhost,127.0.0.1"
 $env:GRAPHDB_URL = "http://127.0.0.1:7201"
+if ([string]::IsNullOrWhiteSpace($env:AI_SU_DATA_ROOT)) {
+    $env:AI_SU_DATA_ROOT = Join-Path $RuntimeDirectory "data"
+}
+foreach ($sub in @("artifacts", "forecast", "parser", "eo", "derived_gis")) {
+    New-Item -ItemType Directory -Force -Path (Join-Path $env:AI_SU_DATA_ROOT $sub) | Out-Null
+}
 
 function Ensure-ContainerRunning([string]$ContainerName, [scriptblock]$ComposeFallback) {
     $running = (& docker ps --filter "name=^/${ContainerName}$" --filter "status=running" --format "{{.Names}}" 2>$null)
@@ -110,6 +137,9 @@ $python = Join-Path $ProjectRoot ".venv\Scripts\python.exe"
 if (-not (Test-Path -LiteralPath $python -PathType Leaf)) { throw "Missing .venv." }
 & $python -m backend.database.migrate --wait-seconds 60
 if ($LASTEXITCODE -ne 0) { throw "Application database migration failed." }
+& $python -c "from datetime import datetime, timezone; from backend.database.deployment_state import SCHEMA_VERSION, data_root, ensure_artifact_directories, write_deployment_state; root = data_root(); ensure_artifact_directories(root); write_deployment_state(root, {'status': 'ready', 'schema_version': SCHEMA_VERSION, 'action': 'local_windows_start', 'completed_at': datetime.now(timezone.utc).isoformat()})"
+if ($LASTEXITCODE -ne 0) { throw "Failed to write local deployment state." }
+Free-Port 8000
 Start-Managed "backend" $python @("-m", "uvicorn", "backend.api:app", "--host", "127.0.0.1", "--port", "8000") $ProjectRoot
 Wait-Ready "http://127.0.0.1:8000/api/ready"
 & $python (Join-Path $ProjectRoot "scripts\publish_application_snapshot.py") | Out-Null
