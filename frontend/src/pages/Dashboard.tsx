@@ -730,7 +730,11 @@ export default function Dashboard() {
         <Link
           to="/analytics?tab=hydro"
           className="dash-kpi-card dash-kpi-card--interactive"
-          title={lang === "en" ? "Open LCOE & water-saving optimization" : "Открыть расчёт LCOE и оптимизацию портфеля ГЭС"}
+          title={
+            lang === "en"
+              ? "LCOE = (CAPEX·CRF + OPEX) / Tier-4 annual output (WACC 8%, 40 yr, Gernaat et al. 2017). Calculated generation cost, not retail tariff."
+              : "LCOE = (CAPEX·CRF + OPEX) / годовая выработка Т4 (WACC 8%, 40 лет, Gernaat et al. 2017) — расчётная себестоимость генерации, не розничный тариф"
+          }
         >
           <span className="dash-kpi-card__label">{copy.kpiLcoeTitle}</span>
           <strong className="dash-kpi-card__value">
@@ -773,9 +777,36 @@ export default function Dashboard() {
                   <thead>
                     <tr>
                       <th>{copy.colPlant}</th>
-                      <th className="is-num">{copy.colInstalled}</th>
-                      <th className="is-num">{copy.colObserved}</th>
-                      <th className="is-num">{copy.colT4}</th>
+                      <th
+                        className="is-num"
+                        title={
+                          lang === "en"
+                            ? "Installed turbine nameplate capacity (max instantaneous power, MW)"
+                            : "Установленная паспортная мощность турбин (максимум в моменте, МВт)"
+                        }
+                      >
+                        {copy.colInstalled}
+                      </th>
+                      <th
+                        className="is-num"
+                        title={
+                          lang === "en"
+                            ? "Historical mean annual electricity generation from DWH archives (GWh/yr)"
+                            : "Реальная среднегодовая выработка электроэнергии за год по архивам DWH (ГВт·ч/год)"
+                        }
+                      >
+                        {copy.colObserved}
+                      </th>
+                      <th
+                        className="is-num"
+                        title={
+                          lang === "en"
+                            ? "Modeled Tier-4 sustainable annual generation (20% environmental flow)"
+                            : "Расчётная устойчивая годовая выработка физической модели Т4 (с учётом 20% экостока)"
+                        }
+                      >
+                        {copy.colT4}
+                      </th>
                       <th className="is-num">{copy.colForecast24}</th>
                       <th>{copy.colRegime}</th>
                     </tr>

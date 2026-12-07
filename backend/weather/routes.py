@@ -147,3 +147,34 @@ def ml_alerts(
         region=region,
         limit=limit,
     )
+
+
+@router.get("/ml/reconciliation-status")
+def ml_reconciliation_status():
+    """Return latest audit of official NWP/METAR drift & trend reconciliation."""
+    import json
+
+    audit_path = ai_su_ml.ML_STORE_DIR / "official_reconciliation_audit.json"
+    if not audit_path.is_file():
+        return {"status": "NOT_RUN", "message": "Official weather reconciliation has not been executed yet."}
+    data = json.loads(audit_path.read_text(encoding="utf-8"))
+    return {k: v for k, v in data.items() if k != "station_audits"}
+
+
+@router.post("/ml/reconcile-official")
+def ml_reconcile_official(
+    level_threshold_c: float = Query(default=1.5, ge=0.5, le=10.0),
+    trend_threshold_c: float = Query(default=2.0, ge=0.5, le=10.0),
+):
+    """Parse official ECMWF/GFS/ICON forecasts + WMO METAR observations and nudge diverging ML forecasts."""
+    from .official_reconciler import reconcile_forecast_store
+
+    try:
+        summary = reconcile_forecast_store(
+            ai_su_ml.ML_STORE_DIR,
+            level_threshold_c=level_threshold_c,
+            trend_threshold_c=trend_threshold_c,
+        )
+        return {k: v for k, v in summary.items() if k != "station_audits"}
+    except Exception as exc:
+        return _error(exc)
