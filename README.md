@@ -4,7 +4,7 @@ AI-SU is an evidence-aware operational platform for hydrology, water resources, 
 
 The project is split cleanly into two repositories:
 
-- **Code (GitHub)**: [TimurIshmurzinDS/AI-For-Energy](https://github.com/TimurIshmurzinDS/AI-For-Energy) — Backend (FastAPI), Frontend (React 19 + TypeScript + Vite), ETL Parser (`AI-For-Energy-parser`), Dockerfiles, Compose stack, tests, and current documentation.
+- **Code (GitHub)**: [TimurIshmurzinDS/AI-SU](https://github.com/TimurIshmurzinDS/AI-SU) — Backend (FastAPI), Frontend (React 19 + TypeScript + Vite), ETL Parser (`AI-For-Energy-parser`), Dockerfiles, Compose stack, tests, and current documentation.
 - **Data, ML Models, Snapshots & Containers (Hugging Face, private)**: [TimurIshmurzinDS/AI-Su-dataset](https://huggingface.co/datasets/TimurIshmurzinDS/AI-Su-dataset) — PostgreSQL DWH dump (`hydro_dwh`, 84 tables / 46 views), Ontotext GraphDB N-Quads (`hydro-kg`, 554,591 triples), AI-SU Hybrid Weather Fusion v4.0 models (67 models + CQR quantiles), live 7-day COG forecast store, Gold Parquet DWH marts, GeoJSON basin/hydrography layers, QGIS project, and prebuilt Docker container image archive (`containers/ai-su-app-latest.tar.gz`).
 - **Optional local LLM adapter (Hugging Face, private)**: [TimurIshmurzinDS/AI-Su-model-8b](https://huggingface.co/TimurIshmurzinDS/AI-Su-model-8b)
 
@@ -40,8 +40,8 @@ For a complete technical and scientific overview of the platform, see [descripti
 
 ### 1. Clone the code repository
 ```bash
-git clone https://github.com/TimurIshmurzinDS/AI-For-Energy.git
-cd AI-For-Energy
+git clone https://github.com/TimurIshmurzinDS/AI-SU.git
+cd AI-SU
 ```
 
 ### 2. Download data, snapshots & prebuilt container from Hugging Face
