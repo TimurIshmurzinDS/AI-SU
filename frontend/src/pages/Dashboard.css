@@ -1,14 +1,15 @@
 /* ==========================================================================
    AI-SU Kazakhstan — Operational Platform Overview (/dashboard)
-   Crisp 2-layer surface contrast, full-width institutional grid, zero slop.
+   Fluid full-width 12-column institutional grid. Zero shadows, zero gradients.
    ========================================================================== */
 
 .dash-page {
   width: 100%;
-  max-width: 1400px;
+  max-width: 2200px;
   margin: 0 auto;
-  padding: 0 0 36px;
+  padding: 20px 28px 32px;
   color: var(--app-text);
+  box-sizing: border-box;
 }
 
 /* --- Compact Page Header Row --- */
@@ -17,21 +18,21 @@
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  margin-bottom: 20px;
-  padding-bottom: 18px;
-  border-bottom: 1px solid var(--border-soft, var(--app-border));
+  margin-bottom: 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-soft, #e2e8f0);
 }
 
 .dash-header__left {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .dash-header h1 {
   margin: 0;
-  font-size: clamp(24px, 2vw, 28px);
+  font-size: clamp(22px, 1.8vw, 26px);
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.025em;
@@ -120,8 +121,8 @@
 
 .dash-btn--secondary:hover {
   background: var(--app-surface-soft, #f8fafc);
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--accent, #0876ad);
+  color: var(--accent, #0876ad);
 }
 
 .dash-btn--primary {
@@ -135,12 +136,12 @@
   border-color: var(--accent-hover, #075b88);
 }
 
-/* --- Row 1: 4-Column Single-Metric KPI Strip --- */
+/* --- Row 1: 5-Column Single-Metric KPI Strip --- */
 .dash-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 16px;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 
 .dash-kpi-card {
@@ -148,13 +149,13 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 16px 18px;
+  padding: 15px 18px;
   background: var(--app-surface, #ffffff);
   border: 1px solid var(--border-soft, #e2e8f0);
   border-radius: 8px;
   text-decoration: none;
   color: inherit;
-  transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
 .dash-kpi-card--interactive {
@@ -165,7 +166,6 @@
 .dash-kpi-card--interactive:focus-visible {
   border-color: var(--accent, #0876ad);
   background: var(--app-surface-soft, #f8fafc);
-  box-shadow: 0 2px 8px rgba(8, 118, 173, 0.08);
   outline: none;
 }
 
@@ -174,57 +174,77 @@
 }
 
 html:root:not([data-theme="dark"]) .dash-kpi-card,
-html:root:not([data-theme="dark"]) .dash-panel {
-  border-color: #d8e3ed;
+html:root:not([data-theme="dark"]) .dash-panel,
+html:root:not([data-theme="dark"]) .dash-system-strip {
+  border-color: #e2e8f0;
 }
 
 .dash-kpi-card__label {
   font-size: 12.5px;
   font-weight: 500;
-  line-height: 1.35;
+  line-height: 1.3;
   color: var(--app-muted);
 }
 
 .dash-kpi-card__value {
-  font-size: clamp(19px, 1.5vw, 25px);
+  font-size: clamp(19px, 1.45vw, 24px);
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: -0.025em;
   color: var(--app-text);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dash-kpi-card__sub {
   font-size: 12px;
   line-height: 1.35;
   color: var(--text-subtle, var(--app-muted));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dash-skeleton-val {
   display: inline-block;
-  width: 112px;
-  height: 24px;
+  width: 108px;
+  height: 22px;
   border-radius: 4px;
   background: var(--app-surface-soft, #f1f5f9);
   vertical-align: middle;
 }
 
-/* --- Row 2: 2-Column Operational Workspace --- */
-.dash-main-grid {
+/* --- 12-Column Fluid Workspace Grid --- */
+.dash-grid-12 {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 18px;
+  align-items: stretch;
 }
 
-.dash-right-stack {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+.dash-row-2 {
+  margin-bottom: 18px;
 }
 
+.dash-row-3 {
+  margin-bottom: 18px;
+}
+
+.dash-col-7 {
+  grid-column: span 7;
+}
+
+.dash-col-5 {
+  grid-column: span 5;
+}
+
+.dash-col-4 {
+  grid-column: span 4;
+}
+
+/* --- Panels --- */
 .dash-panel {
   min-width: 0;
   display: flex;
@@ -240,13 +260,17 @@ html:root:not([data-theme="dark"]) .dash-panel {
   align-items: baseline;
   justify-content: space-between;
   gap: 16px;
-  padding: 16px 20px 14px;
+  padding: 15px 20px 13px;
   border-bottom: 1px solid var(--border-soft, #e2e8f0);
+}
+
+.dash-panel__head > div {
+  min-width: 0;
 }
 
 .dash-panel__head h2 {
   margin: 0;
-  font-size: 15.5px;
+  font-size: 15px;
   font-weight: 680;
   line-height: 1.3;
   letter-spacing: -0.01em;
@@ -254,16 +278,19 @@ html:root:not([data-theme="dark"]) .dash-panel {
 }
 
 .dash-panel__sub {
-  margin: 4px 0 0;
+  margin: 3px 0 0;
   font-size: 12px;
   line-height: 1.35;
   color: var(--app-muted);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dash-panel__link {
   flex: 0 0 auto;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--accent, #0876ad);
   text-decoration: none;
@@ -279,7 +306,8 @@ html:root:not([data-theme="dark"]) .dash-panel {
   padding: 0;
 }
 
-.dash-panel__body--table {
+.dash-panel__body--table,
+.dash-panel__body--grow {
   flex: 1 1 auto;
 }
 
@@ -289,7 +317,7 @@ html:root:not([data-theme="dark"]) .dash-panel {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 20px;
+  padding: 11px 20px;
   border-top: 1px solid var(--border-soft, #e2e8f0);
   background: var(--app-surface-soft, #f8fafc);
   font-size: 12.5px;
@@ -301,7 +329,7 @@ html:root:not([data-theme="dark"]) .dash-panel {
   line-height: 1.4;
 }
 
-/* --- Hydropower Summary Table --- */
+/* --- Hydropower Table (Left 7 cols) --- */
 .dash-table-scroll {
   width: 100%;
   overflow-x: auto;
@@ -310,13 +338,14 @@ html:root:not([data-theme="dark"]) .dash-panel {
 .dash-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13.5px;
+  font-size: 13px;
+  line-height: 1.35;
 }
 
 .dash-table thead th {
-  padding: 10px 12px;
+  padding: 10px 14px;
   text-align: left;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--app-muted);
   background: var(--app-surface-soft, #f8fafc);
@@ -334,15 +363,12 @@ html:root:not([data-theme="dark"]) .dash-panel {
   padding-right: 20px;
 }
 
-.dash-table tbody td {
-  padding: 11px 12px;
-  border-bottom: 1px solid var(--border-soft, #eef2f6);
-  vertical-align: middle;
-  color: var(--app-text);
+.dash-table tbody tr {
+  border-bottom: 1px solid var(--border-soft, #f1f5f9);
 }
 
-.dash-table tbody tr:last-child td {
-  border-bottom: 0;
+.dash-table tbody tr:last-child {
+  border-bottom: none;
 }
 
 .dash-table__row-link {
@@ -356,20 +382,10 @@ html:root:not([data-theme="dark"]) .dash-panel {
   outline: none;
 }
 
-.dash-table__row-link:hover .dash-plant-name {
-  color: var(--accent, #0876ad);
-}
-
-.dash-plant-name {
-  font-weight: 600;
-  line-height: 1.3;
+.dash-table tbody td {
+  padding: 11px 14px;
+  vertical-align: middle;
   color: var(--app-text);
-}
-
-.dash-cell-sub {
-  margin-top: 2px;
-  font-size: 12px;
-  color: var(--app-muted);
 }
 
 .dash-table .is-num {
@@ -382,21 +398,154 @@ html:root:not([data-theme="dark"]) .dash-panel {
   font-weight: 650;
 }
 
-.dash-regime-cell {
-  font-size: 12px;
-  line-height: 1.35;
-  color: var(--text-soft, var(--app-muted));
+.dash-plant-name {
+  font-weight: 600;
+  color: var(--app-text);
+  line-height: 1.3;
 }
 
-/* --- Operational Feeds (Weather Alerts & Recent Reports) --- */
+.dash-cell-sub {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--app-muted);
+  font-weight: 400;
+}
+
+.dash-regime-cell {
+  font-size: 12.5px;
+  color: var(--app-muted);
+  white-space: nowrap;
+}
+
+.dash-inline-bar {
+  margin-top: 4px;
+  margin-left: auto;
+  width: 72px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--app-surface-soft, #e2e8f0);
+  overflow: hidden;
+}
+
+.dash-inline-bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: #0891b2;
+}
+
+/* --- Cascade Chart + 72h Forecast Panel (Right 5 cols) --- */
+.dash-cascade-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+}
+
+.dash-chart-box {
+  padding: 12px 16px 8px 12px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.dash-fc72 {
+  margin-top: auto;
+  padding: 14px 20px 16px;
+  border-top: 1px solid var(--border-soft, #e2e8f0);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dash-fc72__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dash-fc72__title {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--app-text);
+}
+
+.dash-fc72__bars {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.dash-fc72__row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 68px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-fc72__label {
+  color: var(--app-muted);
+  font-weight: 500;
+}
+
+.dash-fc72__track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--app-surface-soft, #e2e8f0);
+  overflow: hidden;
+}
+
+.dash-fc72__fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: #0284c7;
+}
+
+.dash-fc72__val {
+  text-align: right;
+  font-weight: 650;
+  color: var(--app-text);
+}
+
+.dash-fc72__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-soft, #f1f5f9);
+  font-size: 12px;
+  color: var(--app-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-fc72__meta strong {
+  color: var(--app-text);
+  font-weight: 650;
+}
+
+.dash-fc72__empty {
+  font-size: 12.5px;
+  color: var(--app-muted);
+}
+
+/* --- Feed Lists (Weather Alerts & Reports) --- */
 .dash-feed-list {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.dash-feed-list li + li {
-  border-top: 1px solid var(--border-soft, #eef2f6);
+.dash-feed-list li {
+  border-bottom: 1px solid var(--border-soft, #f1f5f9);
+}
+
+.dash-feed-list li:last-child {
+  border-bottom: none;
 }
 
 .dash-feed-row {
@@ -404,9 +553,9 @@ html:root:not([data-theme="dark"]) .dash-panel {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 11px 20px;
+  padding: 10px 20px;
   text-decoration: none;
-  color: var(--app-text);
+  color: inherit;
   transition: background-color 0.12s ease;
 }
 
@@ -416,36 +565,32 @@ html:root:not([data-theme="dark"]) .dash-panel {
   outline: none;
 }
 
-.dash-feed-row:hover .dash-feed-row__title {
-  color: var(--accent, #0876ad);
-}
-
 .dash-feed-row__main {
   min-width: 0;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
 .dash-feed-row__title {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
-  line-height: 1.35;
   color: var(--app-text);
+  line-height: 1.35;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 1;
-  -webkit-box-orient: vertical;
 }
 
 .dash-feed-row__meta {
   font-size: 12px;
-  line-height: 1.35;
   color: var(--app-muted);
+  line-height: 1.35;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .dash-feed-row__right {
@@ -454,15 +599,160 @@ html:root:not([data-theme="dark"]) .dash-panel {
   flex-direction: column;
   align-items: flex-end;
   gap: 2px;
-  text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
 .dash-prob-val {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--app-text);
+}
+
+/* --- 8 Kazakhstan Water Basins Panel (Row 3 Center) --- */
+.dash-basin-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px 0;
+}
+
+.dash-basin-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 20px;
+  text-decoration: none;
+  color: inherit;
+  transition: background-color 0.12s ease;
+}
+
+.dash-basin-row:hover,
+.dash-basin-row:focus-visible {
+  background: var(--app-surface-soft, #f8fafc);
+  outline: none;
+}
+
+.dash-basin-row__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.dash-basin-row__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 550;
+  color: var(--app-text);
+  min-width: 0;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dash-basin-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+}
+
+.dash-basin-row__count {
+  flex: 0 0 auto;
+  font-size: 12px;
+  color: var(--app-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-basin-bar {
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--app-surface-soft, #e2e8f0);
+  overflow: hidden;
+}
+
+.dash-basin-bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  opacity: 0.78;
+}
+
+/* --- Quick-Launch Agent Bar (Row 3 Right Footer) --- */
+.dash-quick-ask {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border-top: 1px solid var(--border-soft, #e2e8f0);
+  background: var(--app-surface-soft, #f8fafc);
+}
+
+.dash-quick-ask__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--app-border, #cbd5e1);
+  border-radius: 6px;
+  background: var(--app-surface, #ffffff);
+  color: var(--app-text);
+  font-size: 12.5px;
+  outline: none;
+}
+
+.dash-quick-ask__input:focus {
+  border-color: var(--accent, #0876ad);
+}
+
+.dash-quick-ask__btn {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--accent, #0876ad);
+  border-radius: 6px;
+  background: var(--accent, #0876ad);
+  color: var(--on-accent, #ffffff);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease;
+}
+
+.dash-quick-ask__btn:hover {
+  background: var(--accent-hover, #075b88);
+  border-color: var(--accent-hover, #075b88);
+}
+
+/* --- Slim Operational System Footer Strip --- */
+.dash-system-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  padding: 10px 20px;
+  background: var(--app-surface, #ffffff);
+  border: 1px solid var(--border-soft, #e2e8f0);
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: var(--app-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-system-strip__items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+}
+
+.dash-system-strip__items strong {
+  color: var(--app-text);
+  font-weight: 600;
 }
 
 .dash-empty-state {
@@ -472,53 +762,42 @@ html:root:not([data-theme="dark"]) .dash-panel {
 }
 
 /* --- Responsive Breakpoints --- */
-@media (max-width: 1180px) {
+@media (max-width: 1280px) {
+  .dash-page {
+    padding: 16px 20px 28px;
+  }
+
   .dash-kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 1024px) {
-  .dash-main-grid {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-width: 1199px) {
+  .dash-col-7,
+  .dash-col-5,
+  .dash-col-4 {
+    grid-column: span 12;
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 900px) {
   .dash-header {
     flex-direction: column;
     align-items: flex-start;
     gap: 14px;
   }
 
-  .dash-header__actions {
-    width: 100%;
-    flex-wrap: wrap;
+  .dash-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 560px) {
+@media (max-width: 640px) {
+  .dash-page {
+    padding: 14px 14px 24px;
+  }
+
   .dash-kpi-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .dash-kpi-card {
-    padding: 15px 16px;
-  }
-
-  .dash-panel__head,
-  .dash-panel__footer,
-  .dash-feed-row {
-    padding-inline: 16px;
-  }
-
-  .dash-table thead th:first-child,
-  .dash-table tbody td:first-child {
-    padding-left: 16px;
-  }
-
-  .dash-table thead th:last-child,
-  .dash-table tbody td:last-child {
-    padding-right: 16px;
   }
 }

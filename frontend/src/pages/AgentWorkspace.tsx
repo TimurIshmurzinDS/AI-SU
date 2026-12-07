@@ -1528,7 +1528,13 @@ export default function AgentWorkspace() {
   const [
     question,
     setQuestion,
-  ] = useState("");
+  ] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get("prompt") || "";
+    } catch {
+      return "";
+    }
+  });
   const [waterContext, setWaterContext] = useState<WaterAgentContext | null>(null);
 
   useEffect(() => {
