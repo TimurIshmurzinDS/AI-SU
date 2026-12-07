@@ -5,7 +5,7 @@ AI-SU is an evidence-aware operational platform for hydrology, water resources, 
 The project is split cleanly into two repositories:
 
 - **Code (GitHub)**: [TimurIshmurzinDS/AI-SU](https://github.com/TimurIshmurzinDS/AI-SU) — Backend (FastAPI), Frontend (React 19 + TypeScript + Vite), ETL Parser (`AI-For-Energy-parser`), Dockerfiles, Compose stack, tests, and current documentation.
-- **Data, ML Models, Snapshots & Containers (Hugging Face, private)**: [TimurIshmurzinDS/AI-Su-dataset](https://huggingface.co/datasets/TimurIshmurzinDS/AI-Su-dataset) — PostgreSQL DWH dump (`hydro_dwh`, 84 tables / 46 views), Ontotext GraphDB N-Quads (`hydro-kg`, 554,591 triples), AI-SU Hybrid Weather Fusion v4.0 models (67 models + CQR quantiles), live 7-day COG forecast store, Gold Parquet DWH marts, GeoJSON basin/hydrography layers, QGIS project, and prebuilt Docker container image archive (`containers/ai-su-app-latest.tar.gz`).
+- **Data, ML Models, Snapshots & Containers (Hugging Face)**: [TimurIshmurzinDS/AI-Su-dataset](https://huggingface.co/datasets/TimurIshmurzinDS/AI-Su-dataset) — PostgreSQL DWH dump (`hydro_dwh`, 84 tables / 46 views), Ontotext GraphDB N-Quads (`hydro-kg`, 554,249 triples), AI-SU Hybrid Weather Fusion v4.0 models (67 models + CQR quantiles), live 7-day COG forecast store, Gold Parquet DWH marts, GeoJSON basin/hydrography layers, QGIS project, and prebuilt Docker container image archive (`containers/ai-su-app-latest.tar.gz`).
 - **Optional local LLM adapter (Hugging Face, private)**: [TimurIshmurzinDS/AI-Su-model-8b](https://huggingface.co/TimurIshmurzinDS/AI-Su-model-8b)
 
 For a complete technical and scientific overview of the platform, see [description.md](description.md) and [docs/HYDROPOWER_POTENTIAL_CALCULATION_GUIDE.md](docs/HYDROPOWER_POTENTIAL_CALCULATION_GUIDE.md).
@@ -35,8 +35,7 @@ For a complete technical and scientific overview of the platform, see [descripti
 
 ### Prerequisites
 - Docker Desktop (Windows 10/11) or Docker Engine + Compose v2 (Ubuntu 22.04/24.04)
-- Git and Python 3.11+ (with `huggingface_hub` for downloading the private dataset)
-- Read access token (`HF_TOKEN`) for `TimurIshmurzinDS/AI-Su-dataset`
+- Git and Python 3.11+ (with `huggingface_hub` for downloading the dataset)
 
 ### 1. Clone the code repository
 ```bash
@@ -47,7 +46,7 @@ cd AI-SU
 ### 2. Download data, snapshots & prebuilt container from Hugging Face
 ```bash
 pip install huggingface_hub
-HF_TOKEN=<your_hf_token> python scripts/download_hf_dataset.py --dest ./dataset --load-containers
+python scripts/download_hf_dataset.py --dest ./dataset --load-containers
 ```
 *(Omit `--load-containers` if you prefer to build the `ai-su-app` image locally from source.)*
 

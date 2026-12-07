@@ -35,10 +35,7 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    token = os.getenv("HF_TOKEN")
-    if not token:
-        print("ERROR: HF_TOKEN environment variable is required to access the private HF dataset.", file=sys.stderr)
-        return 1
+    token = os.getenv("HF_TOKEN") or None
 
     allow_patterns = [
         "manifest.json",
