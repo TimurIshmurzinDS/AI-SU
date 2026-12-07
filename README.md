@@ -22,12 +22,12 @@ For a complete technical and scientific overview of the platform, see [descripti
    - Reservoir optimization (`SLSQP`), turbine efficiency (`BEP`), Brune sedimentation audit, repowering & expansion portfolio (`HiGHS MILP`), and 25-year robust analysis (`P10 / P50 / P90`).
 3. **AI-SU Hybrid Weather Fusion v4.0 ULTIMATE**
    - 67 trained models (`PyTorch Tabular ResNet` + `XGBoost` + `LightGBM` + `CatBoost`) + 9 CQR quantile models across 119 active Kazakhstan stations.
-   - Live 7-day 6-hour COG raster & wind-vector tile server (`ECMWF IFS`, `NOAA GFS`, `DWD ICON`, `AI-SU v4.0`) + direct hydropower forcing.
+   - Live 7-day 6-hour COG raster & wind-vector tile server (`ECMWF IFS`, `NOAA GFS`, `DWD ICON`, `AI-SU v4.0`), adaptive Official NWP/METAR reconciler (`POST /api/weather/ml/reconcile-official`), and direct hydropower forcing.
 4. **AI Decision Agent with Epistemic Contract & Numeric Firewall**
    - 18 read-only DWH/GraphDB/GIS/EO/Weather tools, including Chat-to-Map (`spatial_site_query`) and whitelisted GraphDB traversal (`traverse_knowledge_graph`).
-   - Deterministic numeric firewall (`audit_numeric_claims`) and 3-way CRAG routing (`CORRECT` / `AMBIGUOUS` / `INCORRECT`).
+   - Compound multi-domain query execution (e.g. weather + hydropower in one prompt with weather-clause location scoping), Russian/Kazakh/English verbal date & out-of-horizon detection, deterministic numeric firewall (`audit_numeric_claims`), and 3-way CRAG routing (`CORRECT` / `AMBIGUOUS` / `INCORRECT`).
 5. **Multilingual Frontend SPA (`RU / KK / EN`)**
-   - Dashboard, Interactive Map (Leaflet + QGIS WMS + COG weather layers + Chat-to-Map), Hydropower & Weather ML Analytics, Data Lake & Graph Explorer, AI Agent Workspace, Reports, and Automation.
+   - Fluid 12-column full-width Dashboard (5 KPIs, HydroRIVERS T1–T4 cascade chart, 72h forecast strip, 6 weather alerts, 8 KZ basins, recent reports & quick-ask bar), Interactive Map (Leaflet + QGIS WMS + COG weather layers + Chat-to-Map), Hydropower & Weather ML Analytics, Data Lake & Graph Explorer, AI Agent Workspace, Reports, and Automation.
 
 ---
 
@@ -76,7 +76,11 @@ For detailed deployment, Cloudflare Tunnel publishing, and upgrade/recovery proc
 ## Local Development
 
 ```powershell
-# Python environment
+# Recommended one-command local restart on Windows (starts/verifies Docker DBs, GraphDB, QGIS,
+# runs migrations, writes .runtime/data/deployment-state.json, frees port 8000, starts backend & Vite):
+powershell -ExecutionPolicy Bypass -File .\scripts\start_platform_windows.ps1 -IncludeQgis
+
+# Or manual setup:
 python -m venv .venv
 .\.venv\Scripts\pip install --index-url https://download.pytorch.org/whl/cpu torch
 .\.venv\Scripts\pip install -r requirements-all.txt
@@ -107,13 +111,15 @@ npm run build
 
 ## Documentation Index
 
-- [description.md](description.md) — Complete platform specification (RU)
+- [docs/AI-SU_USER_GUIDE.md](docs/AI-SU_USER_GUIDE.md) — Comprehensive User Guide & UI Reference (RU) ([PDF](frontend/public/documents/ai-su-user-guide.pdf))
+- [docs/AI-SU_TECHNICAL_SPECIFICATION.md](docs/AI-SU_TECHNICAL_SPECIFICATION.md) — Engineering Technical Specification: Architecture, DWH/KG Schemas, Hydropower & Weather ML Models, API (RU) ([PDF](frontend/public/documents/ai-su-specification.pdf))
+- [description.md](description.md) — Platform overview & summary (RU)
 - [docs/HYDROPOWER_POTENTIAL_CALCULATION_GUIDE.md](docs/HYDROPOWER_POTENTIAL_CALCULATION_GUIDE.md) — Mathematical & engineering guide for 4-tier hydropower potential
 - [docs/AI_SU_IMPROVEMENT_RESEARCH.md](docs/AI_SU_IMPROVEMENT_RESEARCH.md) — Technical roadmap & research notes
 - [docs/container_deployment.md](docs/container_deployment.md) — Docker deployment & Cloudflare Tunnel guide
 - [docs/container_upgrade_and_recovery.md](docs/container_upgrade_and_recovery.md) — Upgrade, backup, and snapshot recovery
 - [docs/data-storage.md](docs/data-storage.md) — Data & artifact storage separation policy
 - [docs/earth_observation_qgis.md](docs/earth_observation_qgis.md) — Satellite EO & QGIS Server integration
-- [docs/forecast_sources.md](docs/forecast_sources.md) — NWP & ML weather forecast sources
+- [docs/forecast_sources.md](docs/forecast_sources.md) — NWP & ML weather forecast sources & official reconciler
 - [docs/PROJECT_LAYOUT.md](docs/PROJECT_LAYOUT.md) — Repository layout
 - [docs/paper/](docs/paper/) — IEEE scientific paper draft & figures

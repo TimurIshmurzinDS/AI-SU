@@ -330,9 +330,10 @@ sequenceDiagram
 ### 5.3. Локальный LLM-рантайм и доказательная валидация
 
 - **AI-SU Local (`backend/ai_su_local_api.py`, порт `8010`):** запускается на базе `Qwen3-8B` + LoRA-адаптера `TimurIshmurzinDS/AI-Su-model-8b` (требуется NVIDIA CUDA ≥ 12 ГБ VRAM); при явном выборе `AI-SU Local` облачные LLM никогда не вызываются.
-- **Эпистемический контракт и численный фаервол (`evidence_contract.py`, `evidence_validator.py`):**
+- **Эпистемический контракт и численный фаервол (`evidence_contract.py`, `evidence_validator.py`, `semantic_query_engine.py`):**
   - Внутренние статусы решения: `SATISFIED`, `INSUFFICIENT`, `CONFLICTING`, `NOT_APPLICABLE`.
-  - Явная проверка горизонта прогноза (`OUT_OF_HORIZON` для дат за пределами 7-дневного окна).
+  - **Многодоменные составные запросы (`semantic_query_engine.py`):** при одновременном обнаружении доменов `FORECAST` и `HYDROPOWER_POTENTIAL` выполняются оба подзапроса в порядке упоминания с рендерингом нумерованных секций (`## 1.`, `## 2.`). Для предотвращения утечки локации из гидроэнергетической части промпта в погодный модуль реализовано выделение погодных клауз (`weather_clause_markers`).
+  - **Временной горизонт и словесные даты:** `_parse_target_dates_iso` поддерживает русские/казахские/английские даты и диапазоны, опираясь на текущую дату (`date.today()`) для относительных маркеров (`сегодня`, `завтра`, `послезавтра`), с явным статусом `OUT_OF_HORIZON` при выходе за 7-дневное окно.
   - На 100-вопросном бенчмарке (`scripts/run_agent_gorilla_crag_benchmark.py`): AST Tool-Call Accuracy **`96,0%`**, валидность схем аргументов **`100,0%`**, Deterministic Numeric Hallucination Rate **`0,0%`**, Adversarial Fabricated-Number Detection **`100,0%`**.
 
 ---
@@ -381,6 +382,12 @@ curl -fsSL https://raw.githubusercontent.com/TimurIshmurzinDS/AI-SU/main/scripts
 # Windows PowerShell
 irm https://raw.githubusercontent.com/TimurIshmurzinDS/AI-SU/main/scripts/quick_deploy.ps1 | iex
 ```
+
+**Локальный перезапуск в среде разработки (Windows PowerShell):**
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\start_platform_windows.ps1 -IncludeQgis
+```
+Скрипт автоматически сбрасывает системные прокси-переменные для `127.0.0.1`, освобождает порт `8000` (включая осиротевшие дочерние воркеры `uvicorn multiprocessing.spawn`), запускает контейнеры инфраструктуры (`Postgres`, `DWH`, `GraphDB`, `QGIS`, `aisu-local-runtime`), выполняет миграции `backend.database.migrate`, записывает `.runtime/data/deployment-state.json` (для прохождения `/api/ready`), публикует снимок приложения и проверяет готовность через `curl.exe --noproxy "*"`.
 
 **Известные технические ограничения:**
 1. Горизонт оперативного прогноза погоды и погодного форсинга ГЭС ограничен скользящим 7-дневным окном (`sync_live_weather_kz.py` + `reconcile_weather_with_official.py`); в локальном dev-режиме без профиля `live-data` обновление запускается вручную или системным планировщиком.

@@ -68,3 +68,12 @@ Observed hotspots are not inferred from CAPE or the derived fire-weather index. 
 - Raw and derived files retain run, valid time, source URL, source/canonical units, checksum, and processing profile.
 - Lightning symbols require an explicit lightning/thunder field. CAPE is displayed only as convective potential.
 - Cyclone candidates are a versioned derived diagnostic, not an observed or officially named cyclone.
+
+## Official NWP & METAR reconciliation (`AI-SU Weather Fusion v4.0`)
+
+To prevent systematic drift between the local ML ensemble (`AI-SU Hybrid Weather Fusion v4.0`) and official meteorological services, the platform includes an adaptive reconciler in `backend/weather/official_reconciler.py`:
+
+- **CLI execution:** `python scripts/reconcile_weather_with_official.py`
+- **API endpoints:** `GET /api/weather/ml/reconciliation-status` (read status and bias/trend deltas) and `POST /api/weather/ml/reconcile-official` (admin-triggered reconciliation).
+- **Reference sources:** official global NWP grids (`ECMWF IFS`, `NOAA GFS`, `DWD ICON`) and live WMO/METAR observations for Kazakhstan stations.
+- **Epistemic boundary:** reconciled ML outputs remain probabilistic forecasts (`ML_ENSEMBLE_PROBABILISTIC_FORECAST`, `is_ground_truth_observation: false`) and never replace official Kazhydromet observations or storm warnings.

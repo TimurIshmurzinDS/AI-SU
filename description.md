@@ -420,19 +420,29 @@ npm run dev -- --host 127.0.0.1 --port 5173
    - Расширен набор инструментов агента до 18; ответы с GeoJSON-выборкой имеют кнопку **«Показать на карте»**, открывающую слой поверх `/map?overlay=agent`.
    - Улучшен региональный роутинг `AI-SU Local` (`semantic_query_engine.py`): запросы о водно-энергетическом потенциале Алматинской области / Жетісу, расходах воды и влиянии погоды на неделю/месяц стабильно возвращают полный 4-уровневый расчёт, архивный факт vs Т4, 7-дневную погоду и честные границы данных DWH.
 5. **Операционный редизайн «Обзора платформы» (`/dashboard`) и Anti-Slop рефакторинг UI**:
-   - Полноширинная 2-слойная сетка (`max-width: 1400px`), единая строка статуса DWH/GraphDB, 4 одно-метрические KPI-карточки, таблица ГЭС с явным сравнением **Факт (ГВт·ч) vs Потенциал Т4 vs Прогноз +24 ч**, лента погодных рисков с нормализованными именами станций (`stationNormalizer.ts`, `0` битых символов) и лента последних отчётов.
+   - Полноширинная адаптивная 12-колоночная сетка (`max-width: 2200px`), единая строка статуса DWH/GraphDB, **5 одно-метрических KPI-карточек**, таблица 9 ГЭС с явным сравнением **Факт (ГВт·ч) vs Потенциал Т4 vs Прогноз +24 ч**, график каскада потенциала HydroRIVERS Т1–Т4, лента прогноза выработки на 72 ч, 6 метеопредупреждений с нормализованными именами станций (`stationNormalizer.ts`, `0` битых символов), 8 водохозяйственных бассейнов РК, 5 последних отчётов и строка быстрого вопроса Decision Agent.
+6. **Составные многодоменные запросы Decision Agent, официальный реконсилятор погоды и разделённая поставка GitHub + Hugging Face**:
+   - `semantic_query_engine.py` поддерживает составные запросы (погода + гидропотенциал в одном вопросе с выделением погодных клауз и нумерованными секциями `## 1.`, `## 2.`), словесные даты RU/KK/EN от `date.today()` и явную проверку горизонта `OUT_OF_HORIZON`.
+   - Добавлен адаптивный реконсилятор `backend/weather/official_reconciler.py` (`POST /api/weather/ml/reconcile-official`, `GET /api/weather/ml/reconciliation-status`) для сверки ML-погоды с ECMWF/GFS/ICON и WMO/METAR.
+   - Код опубликован в `TimurIshmurzinDS/AI-SU` (GitHub), а данные/снимки/67 ML-моделей/образ контейнера — в `TimurIshmurzinDS/AI-Su-dataset` (Hugging Face) с развёртыванием одной командой (`quick_deploy.sh` / `quick_deploy.ps1`) и исправленным локальным перезапуском `scripts/start_platform_windows.ps1 -IncludeQgis`.
 
 ---
 
 ## 16. Научные публикации, документация и дорожная карта развития
 
 ### Подготовленная документация и научные материалы
+- **Руководство пользователя и справочник интерфейса (RU)**:
+  - `docs/AI-SU_USER_GUIDE.md`
+  - `frontend/public/documents/ai-su-user-guide.pdf` (генератор `docs/generate_ai_su_user_guide.py`)
+- **Техническая спецификация платформы (RU)**:
+  - `docs/AI-SU_TECHNICAL_SPECIFICATION.md`
+  - `frontend/public/documents/ai-su-specification.pdf` (генератор `docs/generate_ai_su_specification.py`)
 - **Научная статья формата IEEE (на русском, 5 страниц, 3 графика 300 DPI)**:
   - `docs/paper/AI_SU_IEEE_Paper_Draft_RU.md`
   - `docs/paper/AI_SU_IEEE_Paper_Draft_RU.docx`
   - `docs/paper/AI_SU_IEEE_Paper_Draft_RU.pdf`
 - **Подробное инженерно-математическое руководство по формулам**: `docs/HYDROPOWER_POTENTIAL_CALCULATION_GUIDE.md`
-- **Документация метеорологического ML-комплекса**: `output/weather-all-kazakhstan-20261123/AI-SU_WEATHER_ML_FULL_DOCUMENTATION_RU.md` и `all_kazakhstan_weather_models_and_eda.ipynb`
+- **Документация метеорологического ML-комплекса**: `docs/weather_ml/AI-SU_WEATHER_ML_FULL_DOCUMENTATION_RU.md` и `output/weather-all-kazakhstan-20261123/all_kazakhstan_weather_models_and_eda.ipynb`
 - **Дорожная карта развития**: `docs/AI_SU_IMPROVEMENT_RESEARCH.md`
 
 ### Перспективные направления развития

@@ -1,4 +1,4 @@
-"""Generate the Russian AI-Su product/technical specification from repository facts.
+"""Generate the Russian AI-Su product/technical specification PDF from repository facts.
 
 Run from the repository root: python docs/generate_ai_su_specification.py
 """
@@ -9,12 +9,10 @@ from xml.sax.saxutils import escape
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.styles import ParagraphStyle
-from reportlab.lib.utils import simpleSplit
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (
     HRFlowable,
-    KeepTogether,
     PageBreak,
     Paragraph,
     SimpleDocTemplate,
@@ -41,14 +39,14 @@ PAPER = colors.HexColor("#F7F7F8")
 
 styles = {
     "kicker": ParagraphStyle("kicker", fontName="ArialSpecBold", fontSize=9, leading=12, textColor=BLUE, spaceAfter=11),
-    "title": ParagraphStyle("title", fontName="ArialSpecBold", fontSize=27, leading=32, textColor=INK, spaceAfter=11),
-    "intro": ParagraphStyle("intro", fontName="ArialSpec", fontSize=11, leading=17, textColor=MUTED, spaceAfter=14),
-    "h1": ParagraphStyle("h1", fontName="ArialSpecBold", fontSize=18, leading=23, textColor=INK, spaceBefore=2, spaceAfter=10),
-    "h2": ParagraphStyle("h2", fontName="ArialSpecBold", fontSize=11.5, leading=16, textColor=INK, spaceBefore=13, spaceAfter=5),
-    "body": ParagraphStyle("body", fontName="ArialSpec", fontSize=9.3, leading=14.3, textColor=INK, spaceAfter=7, alignment=TA_LEFT),
-    "small": ParagraphStyle("small", fontName="ArialSpec", fontSize=8.4, leading=12.3, textColor=MUTED, spaceAfter=6),
-    "table": ParagraphStyle("table", fontName="ArialSpec", fontSize=8.3, leading=12, textColor=INK),
-    "tablehead": ParagraphStyle("tablehead", fontName="ArialSpecBold", fontSize=8.3, leading=12, textColor=INK),
+    "title": ParagraphStyle("title", fontName="ArialSpecBold", fontSize=26, leading=31, textColor=INK, spaceAfter=11),
+    "intro": ParagraphStyle("intro", fontName="ArialSpec", fontSize=10.8, leading=16.5, textColor=MUTED, spaceAfter=14),
+    "h1": ParagraphStyle("h1", fontName="ArialSpecBold", fontSize=17.5, leading=22.5, textColor=INK, spaceBefore=2, spaceAfter=10),
+    "h2": ParagraphStyle("h2", fontName="ArialSpecBold", fontSize=11.3, leading=15.5, textColor=INK, spaceBefore=12, spaceAfter=5),
+    "body": ParagraphStyle("body", fontName="ArialSpec", fontSize=9.2, leading=14.1, textColor=INK, spaceAfter=7, alignment=TA_LEFT),
+    "small": ParagraphStyle("small", fontName="ArialSpec", fontSize=8.3, leading=12.2, textColor=MUTED, spaceAfter=6),
+    "table": ParagraphStyle("table", fontName="ArialSpec", fontSize=8.2, leading=11.8, textColor=INK),
+    "tablehead": ParagraphStyle("tablehead", fontName="ArialSpecBold", fontSize=8.2, leading=11.8, textColor=INK),
 }
 
 
@@ -68,132 +66,232 @@ def table(headers: tuple[str, ...], rows: list[tuple[str, ...]], widths: list[in
     values = [[p(escape(x), "tablehead") for x in headers]]
     values += [[p(escape(x), "table") for x in row] for row in rows]
     obj = Table(values, colWidths=widths, repeatRows=1, hAlign="LEFT")
-    obj.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), PAPER),
-        ("LINEBELOW", (0, 0), (-1, 0), .7, RULE),
-        ("LINEBELOW", (0, 1), (-1, -2), .35, RULE),
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("LEFTPADDING", (0, 0), (-1, -1), 9),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 9),
-        ("TOPPADDING", (0, 0), (-1, -1), 8),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
-    ]))
+    obj.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), PAPER),
+                ("LINEBELOW", (0, 0), (-1, 0), 0.7, RULE),
+                ("LINEBELOW", (0, 1), (-1, -2), 0.35, RULE),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+                ("TOPPADDING", (0, 0), (-1, -1), 7),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+            ]
+        )
+    )
     return obj
 
 
 def heading(number: str, title: str, lead: str) -> list:
-    return [p(f"ТЕХНИЧЕСКАЯ СПЕЦИФИКАЦИЯ  /  {number}", "kicker"), p(title, "h1"), p(lead, "intro"), HRFlowable(width="100%", thickness=.7, color=RULE), Spacer(1, 9)]
+    return [
+        p(f"ТЕХНИЧЕСКАЯ СПЕЦИФИКАЦИЯ  /  {number}", "kicker"),
+        p(title, "h1"),
+        p(lead, "intro"),
+        HRFlowable(width="100%", thickness=0.7, color=RULE),
+        Spacer(1, 9),
+    ]
 
 
 story: list = []
 
-# 1 - purpose and boundary
-story += [p("AI-SU  /  КАЗАХСТАН  /  02.11.2026", "kicker"), Spacer(1, 20), p("Спецификация платформы<br/>AI-Su", "title")]
-story += [p("Гидрология, водные ресурсы и гидроэнергетика. Фактический состав приложения и границы его данных по состоянию на 2 ноября 2026 года.", "intro"), HRFlowable(width="100%", thickness=1, color=BLUE), Spacer(1, 20)]
-story += section("Назначение", "AI-Su объединяет каталог источников и наборов данных, карту, аналитические инструменты, агентное исследование и сохранённые отчёты. Платформа ориентирована на Казахстан и учитывает бассейновый контекст. Она помогает исследовать доступные факты и их происхождение; наличие интерфейса не означает полноту данных по каждому объекту или периоду.")
-story += section("Состав поставки", "Клиентское приложение построено на React и Vite. FastAPI предоставляет маршруты аутентификации, аналитики, карты, источников, отчётов и операций. Данные размещаются в PostgreSQL DWH и приложенческой базе; GraphDB используется для семантических связей и происхождения. Пространственный реестр и дополнительные GIS/EO-компоненты подключаются в соответствующих профилях развёртывания.")
-story += [p("Граница документа", "h2")]
-story += bullets([
-    "Описаны реализованные маршруты и проверяемые ограничения, без проектных обещаний и вымышленных количественных показателей.",
-    "Текущие числа объектов, строк, наблюдений и доступность сервисов следует читать в работающем приложении: они зависят от загруженного снимка и состояния интеграций.",
-    "Научные статьи и контактные адреса добавляются отдельно после предоставления и согласования; этот документ не выдаёт их за уже опубликованные.",
-])
-story += [Spacer(1, 18), table(("Компонент", "Роль"), [
-    ("React / Vite", "Защищённые рабочие страницы и трёхъязычный интерфейс."),
-    ("FastAPI", "Проверка доступа и серверные контракты; аналитика и отчёты."),
-    ("PostgreSQL DWH / GraphDB", "Табличные факты и канонические связи с происхождением."),
-], [155, 347]), PageBreak()]
+# 1 - purpose and architecture
+story += [
+    p("AI-SU  /  КАЗАХСТАН  /  07.12.2026  /  РЕДАКЦИЯ 2.0", "kicker"),
+    Spacer(1, 18),
+    p("Техническая спецификация<br/>платформы AI-Su Kazakhstan", "title"),
+    p(
+        "Гидрология, водные ресурсы, 4-уровневая гидроэнергетика, ML-прогнозирование погоды и доказательный ИИ-агент. "
+        "Фактическая архитектура, модели, контракты API и границы данных по состоянию на 7 декабря 2026 года.",
+        "intro",
+    ),
+    HRFlowable(width="100%", thickness=1, color=BLUE),
+    Spacer(1, 16),
+]
+story += section(
+    "Назначение и контур поставки",
+    "AI-Su Kazakhstan — операционная и аналитическая платформа для оценки водно-энергетического потенциала Казахстана "
+    "и трансграничного Или-Балхашского (Балхаш-Алакольского) бассейна. Поставка разделена на открытый репозиторий кода "
+    "(GitHub: TimurIshmurzinDS/AI-SU), пакет данных, снимков БД/GraphDB, 67 ML-моделей и готового Docker-образа "
+    "(Hugging Face: TimurIshmurzinDS/AI-Su-dataset, 4,86 ГБ) и опциональный LoRA-адаптер локальной LLM "
+    "(Hugging Face: TimurIshmurzinDS/AI-Su-model-8b).",
+)
+story += [
+    Spacer(1, 6),
+    table(
+        ("Слой / компонент", "Технология и роль"),
+        [
+            ("Frontend SPA", "React 19 + TypeScript + Vite 6 + Tailwind CSS + Leaflet + Recharts/ECharts (RU / KK / EN)."),
+            ("Backend API", "FastAPI (139 REST-маршрутов), SQLAlchemy, Argon2 + JWT, Fernet, APScheduler."),
+            ("Хранилища данных", "PostgreSQL App DB + PostgreSQL/PostGIS DWH (84 таблицы, 46 витрин, 20,2 млн строк) + 9 Gold Parquet."),
+            ("Граф знаний и ГИС", "Ontotext GraphDB (554 591 триплетов, 465 сущностей, 820 связей, 27 классов) + QGIS Server WMS."),
+            ("ML-погода и гидроэнергетика", "Hybrid Weather Fusion v4.0 (67 моделей + 9 CQR, 119 станций) + 4-уровневый расчёт Т1–Т4, Tree-DP, SLSQP/BEP/HiGHS MILP."),
+            ("ИИ-агенты", "Decision Agent (18 read-only инструментов, CRAG, Numeric Firewall, составные запросы) + Data Digest; AI-SU Local (8010) / Claude."),
+        ],
+        [145, 357],
+    ),
+    PageBreak(),
+]
 
-# 2 - UI
-story += heading("02", "Рабочие разделы", "Навигация связывает представления одних и тех же доступных данных, сохраняя границы каждого метода.")
-story += [table(("Раздел", "Назначение и результат"), [
-    ("Обзор", "Показывает доступность каталога и графа, число наборов данных и графовые показатели только при ответе соответствующего источника."),
-    ("Карта", "Поиск и просмотр гидрообъектов, постов, водоёмов, слоёв, пространственных и EO-сведений при наличии подтверждённой геометрии."),
-    ("Energy Data Lake", "Каталог таблиц и представлений DWH, столбцы, связи, предпросмотр строк, источники и граф знаний."),
-    ("Аналитика", "Исследование выбранного набора данных, статистика, фильтры, графики и сохранённые визуализации."),
-    ("ИИ-агенты / Отчёты", "Диалог, доказательные ответы и отдельная библиотека сохранённых результатов с поиском и просмотром источников."),
-    ("Автоматизация", "Состояние и доступные действия по плановым процессам в рамках прав учётной записи."),
-    ("О проекте / Профиль", "Материалы проекта, команда и параметры собственной учётной записи."),
-], [125, 377])]
-story += section("Переходы между разделами", "Из выбранного набора Data Lake доступен переход в табличную аналитику с идентификатором набора в URL. Набор проверяется по загруженному каталогу; неизвестное имя не запускает произвольный запрос. Отчёт можно открыть по прямой ссылке с его числовым ID. Недавно открытые разделы хранятся в сессии браузера для текущего пользователя и не являются журналом аудита.")
-story += section("Состояния интерфейса", "Загрузка, недоступность и пустой результат показываются отдельно там, где источник предоставляет соответствующий статус. Отсутствующее значение не заменяется нулём. На узком экране таблицы можно прокручивать по горизонтали; полный набор столбцов остаётся доступен.")
+# 2 - UI & Modules
+story += heading("02", "Рабочие разделы интерфейса", "Единые верифицированные источники данных во всех представлениях SPA.")
+story += [
+    table(
+        ("Маршрут", "Назначение и ключевые элементы"),
+        [
+            ("/dashboard", "Полноширинная 12-колоночная панель (max-width 2200px): 5 KPI, таблица 9 ГЭС, каскад HydroRIVERS Т1–Т4, прогноз 72 ч, 6 метеопредупреждений, 8 бассейнов, 5 отчётов и быстрый вопрос агенту."),
+            ("/map", "Интерактивная карта (Leaflet + QGIS WMS + 7-дневные COG-растры и векторы ветра + EO ДЗЗ + Chat-to-Map GeoJSON overlay)."),
+            ("/data-lake", "Каталог 130 наборов данных DWH (84 таблицы + 46 витрин), схема колонок, предпросмотр строк и граф-инспектор GraphDB."),
+            ("/analytics", "3 вкладки: ?tab=hydro (Т1–Т4, Tree-DP, CMIP6, оптимизация SLSQP/BEP/HiGHS, калькулятор створа), ?tab=weather (119 станций v4.0, IFS/GFS/ICON, риски, точность), ?tab=dwh (EDA-конструктор)."),
+            ("/agents, /reports", "Диалог с Decision Agent (составные запросы, словесные даты RU/KK/EN, проверка горизонта) и независимое хранилище отчётов с экспортом Markdown."),
+            ("/automation, /settings, /profile", "Расписание APScheduler, принудительная сверка ML-погоды, управление LLM-провайдером, ключами Fernet, паролем и профилем."),
+        ],
+        [120, 382],
+    )
+]
+story += section(
+    "Состояния и целостность UI",
+    "Отсутствующие измерения отображаются явно («—» или статус недоступности) и никогда не подменяются нулём. "
+    "Вероятностные метеопредупреждения и прогнозы выработки ГЭС помечаются как ML/NWP-прогноз, а не телеметрия SCADA "
+    "или официальное наблюдение Казгидромета.",
+)
 story += [PageBreak()]
 
-# 3 - flow and evidence
-story += heading("03", "Данные и прослеживаемость", "Значение аналитического результата определяется его источником, областью применимости и процедурой получения.")
-story += [table(("Слой", "За что отвечает"), [
-    ("Реестр источников", "Идентификаторы источников, область применимости, стадии обработки и доступные сведения об обновлении."),
-    ("Сырой / нормализованный", "Исходные активы и извлечённые записи с контролем происхождения и преобразований."),
-    ("DWH", "Канонические сущности, наблюдения, временные ряды и аналитические представления."),
-    ("Граф знаний", "Типы объектов, подтверждённые отношения и связи происхождения; количество триплетов не равно количеству объектов."),
-    ("Пространственные данные", "Физические геометрии, репрезентативные точки и зоны EO-анализа имеют разные роли и не подменяют друг друга."),
-    ("EO-продукты", "Сцены, входные данные, маски, метрики и артефакты с явным статусом качества и происхождения."),
-], [145, 357])]
-story += section("Путь запроса", "Источник регистрируется и обрабатывается парсером; канонизация связывает запись с объектом и географическим контекстом. DWH, граф и пространственный реестр хранят разные представления. API возвращает подходящие данные в карту, Data Lake, аналитику или агентный ответ. Технические детали отчёта содержат доступные ссылки на доказательства и ограничения, если они были получены.")
-story += section("Правило интерпретации", "Справочный контур, зона спутникового поиска и физическая граница водоёма не равнозначны. Наличие объекта в каталоге не доказывает наличие наблюдений. Значения, выведенные из спутниковых данных, следует читать вместе с датой, зоной, профилем расчёта и статусом валидации.")
+# 3 - Hydropower & Weather ML
+story += heading("03", "Расчётные модули: гидроэнергетика и ML-погода", "Математическая модель 4 уровней гидропотенциала и гибридный погодный ансамбль v4.0.")
+story += section(
+    "4-уровневый гидроэнергетический потенциал и оптимизация",
+    "Модуль backend/analytics/hydropower_potential.py реализует вложенный расчёт Т1 (Валовой) -> Т2 (Технический, с учётом "
+    "потерь Дарси–Вейсбаха и КПД турбин) -> Т3 (Экономический, LCOE <= $0,10/кВт·ч) -> Т4 (Устойчивый, с экологическим стоком "
+    "по методу Теннанта 20–30%). Для речной сети HydroRIVERS (19 408 участков) применяется точный алгоритм Tree-DP без двойного "
+    "счёта стока (Т1 = 2929,9 МВт -> Т4 = 347,3 МВт). Для действующего флота (9 ГЭС, 812,69 МВт): Т4 = 2651,37 ГВт·ч/год, "
+    "P90 = 209,59 МВт, LCOE = $0,0549/кВт·ч, верификация по DWH (2019–2025 гг.) = 2217,9 ГВт·ч/год по 3 крупнейшим ГЭС.",
+)
+story += section(
+    "Водосберегающая оптимизация и климатические стресс-тесты",
+    "Модуль backend/analytics/hydropower_optimizer.py объединяет 3 рычага: оптимизацию кривых водохранилищ (SLSQP), "
+    "агрегатную диспетчеризацию в зоне максимального КПД (BEP) и оптимизацию портфеля реновации/расширения (HiGHS MILP "
+    "в бюджете $200M с 50-летним аудитом заиления Бруна). Суммарный резерв без истощения оз. Балхаш: +484,49 ГВт·ч/год "
+    "(+18,27%, −314,9 тыс. т CO2/год). Поддерживаются стресс-тесты CMIP6 (SSP2-4.5, SSP5-8.5, строгий экосток 30%, влажный сценарий).",
+)
+story += section(
+    "AI-SU Hybrid Weather Fusion v4.0 ULTIMATE и официальный реконсилятор",
+    "Погодный контур (backend/weather/ai_su_ml.py) включает 67 обученных моделей (PyTorch Tabular ResNet 61,9% + XGBoost 16,8% "
+    "+ LightGBM 16,2% + CatBoost 5,1% + 5 региональных MoE-экспертов) и 9 CQR-моделей квантильных коридоров P10–P90 по 119 "
+    "активным станциям РК (Test 2025–2026: MAE +24 ч = +/-1,29 °C по РК и +/-1,13 °C в Балхаш-Алакольском бассейне). "
+    "Модуль backend/weather/official_reconciler.py (POST /api/weather/ml/reconcile-official, GET /api/weather/ml/reconciliation-status) "
+    "выполняет адаптивную сверку с ECMWF IFS, NOAA GFS, DWD ICON и WMO/METAR без подмены факта прогнозом.",
+)
 story += [PageBreak()]
 
-# 4 - API and access
-story += heading("04", "Контракты и доступ", "Клиент использует существующие серверные маршруты; права на операции проверяются сервером.")
-story += [table(("Группа API", "Использование"), [
-    ("/api/auth/*", "Вход, выход, получение текущего пользователя, изменение и восстановление пароля."),
-    ("/api/analytics/catalog, /datasets/*", "Каталог, профиль и строки набора; ответы зависят от доступности DWH."),
-    ("/api/analytics/explore, /query", "Ограниченные аналитические запросы и исследование выбранных данных."),
-    ("/api/analytics/graph, /api/analytics/map/*", "Сводка графа, поисковые/картографические представления и профиль объекта."),
-    ("/api/agent-hub/*", "Диалоги, решения, дайджесты, сохранённые отчёты и плановые процессы."),
-    ("/api/eo/*, /api/gis/qgis/*", "EO-статусы и продукты, геометрии, GIS-слои при доступной интеграции."),
-], [173, 329])]
-story += section("Аутентификация", "Рабочие маршруты приложения защищены. FastAPI принимает токен авторизации или сессионный cookie, проверяет активность учётной записи и возвращает 401/403 при отсутствии или недостаточности доступа. Отчёты и диалоги запрашиваются в контексте текущего пользователя.")
-story += section("Привилегированные действия", "Серверный guard администратора применяется к ряду операций импорта EO, запуска и изменения расписания. Отображение кнопки само по себе не даёт право на действие. Точная доступность зависит от роли и серверной конфигурации; обычный просмотр доступных данных не равен праву изменять источники.")
-story += [PageBreak()]
+# 4 - Decision Agent & API
+story += heading("04", "Decision Agent, REST API и безопасность", "18 защищённых инструментов, численный фаервол, 139 маршрутов API и модель RBAC.")
+story += section(
+    "Конвейер Decision Agent (backend/agent_hub/)",
+    "Семантический движок (semantic_query_engine.py) и исследовательский агент выполняют до 5 раундов вызовов 18 read-only "
+    "инструментов (гидрология, спутники ДЗЗ, погода v4.0, гидропотенциал, пространственный отбор spatial_site_query и безопасный "
+    "обход GraphDB traverse_knowledge_graph по белому списку предикатов). Поддерживаются составные многодоменные запросы "
+    "(погода + гидропотенциал в одном промпте с выделением погодных клауз), разбор словесных дат RU/KK/EN от date.today() "
+    "и явный статус OUT_OF_HORIZON за пределами 7-дневного окна.",
+)
+story += bullets(
+    [
+        "Эпистемический контракт и CRAG-маршрутизация: статусы SATISFIED / INSUFFICIENT / CONFLICTING / NOT_APPLICABLE.",
+        "Детерминированный численный фаервол (audit_numeric_claims): 0,0% численных галлюцинаций и 100,0% перехвата выдуманных чисел на 100-вопросном бенчмарке (AST Tool-Call Accuracy 96,0%).",
+    ]
+)
+story += [
+    Spacer(1, 6),
+    table(
+        ("Группа REST API", "Основные маршруты и контроль доступа"),
+        [
+            ("/api/health, /api/ready*", "Проверки App DB, DWH, миграций, artifact_store, GraphDB и QGIS (публично, без секретов)."),
+            ("/api/auth/*", "Регистрация (первый пользователь = admin), JWT-вход, выход, смена пароля, SMTP/локальный сброс пароля."),
+            ("/api/analytics/*", "Каталог DWH, EDA, конструктор графиков, GraphDB, карта v2, 4-уровневый гидропотенциал и оптимизация (Auth)."),
+            ("/api/weather/*", "COG-тайлы, векторы ветра, ML-прогнозы v4.0 (119 станций), алерты, сверка с официальными NWP/METAR (Auth; reconcile: admin)."),
+            ("/api/eo/*, /api/gis/qgis/*", "Спутниковые продукты открытой воды, экспорт CSV, прокси QGIS WMS (Read: Auth; Import/Jobs: admin)."),
+            ("/api/agent-hub/*", "Чаты, Decision Agent, Data Digest, независимые отчёты, расписание APScheduler (изоляция по user_id; schedule: admin)."),
+        ],
+        [150, 352],
+    ),
+    PageBreak(),
+]
 
-# 5 - scientific caution
-story += heading("05", "Аналитические ограничения", "Платформа показывает измерения, расчёты и выводы вместе с их границами применимости.")
-story += section("Табличное исследование", "Рабочее место аналитики использует наборы из разрешённого каталога, выбор полей, фильтры, группировки и описательные статистики. Числа нельзя переносить между несопоставимыми единицами, объектами и периодами без проверки. Недоступная выборка отображается как ошибка или отсутствие данных, а не как наблюдаемый ноль.")
-story += section("Пространственные и спутниковые результаты", "Координата объекта может быть репрезентативной точкой, а не геометрией реки или водоёма. Площадь водной поверхности не является объёмом воды без подтверждённой зависимости площадь-объём. Облака, лёд, покрытие сцены, выбор зоны и порог классификации влияют на спутниковую оценку. Расчётная площадь не является автоматически официальным измерением.")
-story += section("Причинность и полнота", "Статистическая связь не доказывает причину изменения. Расход на гидропосту не равен расходу через турбину. Для полного водного баланса нужны осадки, испарение, водозабор, изменение запасов и другие компоненты; они доступны не для каждого объекта и периода.")
-story += section("Агентные выводы", "Decision Agent извлекает факты через ограниченные серверные инструменты и фиксирует доступные доказательства. При недостаточности или конфликте свидетельств ответ должен сохранять неопределённость; язык модели не превращает неполный ряд в доказанный тренд. Провайдер и применённые источники зависят от серверной конфигурации и конкретного запроса.")
-story += [p("Исследовательские публикации", "h2"), p("Ссылки на статьи и внешние научные материалы включаются только после предоставления проверенных библиографических данных. Настоящий документ описывает программную реализацию, а не служит рецензированной публикацией.")]
-story += [PageBreak()]
-
-# 6 - deployment and references
-story += heading("06", "Эксплуатация и источники", "Доступность дополнительных сервисов и состав загруженных данных задаются профилем развёртывания.")
-story += section("Профили", "Профиль core запускает приложение и две базы PostgreSQL: приложенческую и гидрологический DWH. Профиль full дополнительно включает GraphDB и QGIS при наличии разрешённых конфигурации и лицензии. Недоступность необязательной интеграции должна показываться как деградация соответствующего раздела, а не скрываться.")
-story += section("Безопасность развёртывания", "Секреты, пароли, токены, лицензии и частные снимки данных не входят в этот PDF и не должны помещаться в репозиторий. Публичный доступ требует TLS и корректной конфигурации прокси. Резервирование обоих хранилищ PostgreSQL, GraphDB и манифестов источников выполняется по эксплуатационной документации.")
-story += [p("Проверяемые источники этой редакции", "h2")]
-story += bullets([
-    "README.md - обзор возможностей, архитектуры и оговорок по данным.",
-    "frontend/src/App.tsx и страницы приложения - фактические маршруты и пользовательские действия.",
-    "backend/analytics/routes.py, backend/agent_hub/routes.py, backend/auth/dependencies.py, backend/eo/routes.py - API и границы доступа.",
-    "docs/container_deployment.md - состав профилей и эксплуатационные ограничения.",
-    "docs/SURFACE_AREA_ANALYSIS_RU.md - методические границы анализа площади воды.",
-])
-story += [Spacer(1, 17), HRFlowable(width="100%", thickness=.7, color=RULE), Spacer(1, 12), p("Редакция 1.0  /  02.11.2026", "small"), p("Содержание основано на текущем коде и документации. После обновления маршрутов, прав или методики эта спецификация требует повторной проверки.", "small")]
+# 5 - Deployment & References
+story += heading("05", "Развёртывание, эксплуатация и источники", "Профили Docker, локальный запуск Windows и проверяемые первоисточники.")
+story += section(
+    "Развёртывание в Docker одной командой",
+    "Скрипты scripts/quick_deploy.sh (Linux/macOS) и scripts/quick_deploy.ps1 (Windows) автоматически клонируют репозиторий "
+    "AI-SU, скачивают датасет, снимки DWH/GraphDB, модели Weather ML v4.0 и образ контейнера из Hugging Face "
+    "(TimurIshmurzinDS/AI-Su-dataset), генерируют криптографические секреты в .env, восстанавливают DWH и ждут 200 OK на /api/ready. "
+    "Профили Compose: core (App + App DB + DWH + ML), full (+ GraphDB + QGIS), live-data (автосинхронизация NWP).",
+)
+story += section(
+    "Локальная эксплуатация (Windows PowerShell)",
+    "Скрипт scripts/start_platform_windows.ps1 -IncludeQgis сбрасывает прокси для 127.0.0.1, освобождает порт 8000 (включая "
+    "осиротевшие дочерние процессы uvicorn multiprocessing.spawn), проверяет Docker-контейнеры инфраструктуры, запускает "
+    "миграции backend.database.migrate, записывает .runtime/data/deployment-state.json и проверяет готовность через curl.exe --noproxy '*'.",
+)
+story += section(
+    "Безопасность и ограничения",
+    "Пароли хэшируются Argon2, токены подписываются JWT HS256, пользовательские ключи шифруются Fernet. Секреты, токены "
+    "и лицензия GraphDB (graphdb.license) никогда не помещаются в репозиторий и PDF. Горизонт оперативного прогноза погоды "
+    "ограничен 7-дневным скользящим окном; полный сырой архив ДЗЗ (> 60 ГБ) хранится отдельно от базового пакета поставки.",
+)
+story += [p("Проверяемые первоисточники редакции 2.0", "h2")]
+story += bullets(
+    [
+        "docs/AI-SU_TECHNICAL_SPECIFICATION.md — полная инженерная спецификация (схемы DWH/GraphDB, формулы, 72 env-переменные).",
+        "docs/AI-SU_USER_GUIDE.md — подробное руководство пользователя и справочник всех элементов интерфейса.",
+        "docs/HYDROPOWER_POTENTIAL_CALCULATION_GUIDE.md — математическая методика 4-уровневого гидропотенциала.",
+        "docs/forecast_sources.md и docs/container_deployment.md — источники NWP/METAR, реконсилятор и профили развёртывания.",
+        "README.md — индекс репозитория, команды быстрого развёртывания и верификации.",
+    ]
+)
+story += [
+    Spacer(1, 14),
+    HRFlowable(width="100%", thickness=0.7, color=RULE),
+    Spacer(1, 10),
+    p("Редакция 2.0  /  07.12.2026", "small"),
+    p(
+        "Документ сформирован из проверенного исходного кода репозитория TimurIshmurzinDS/AI-SU (ветка main). "
+        "При изменении маршрутов API, моделей или методик требуется повторная генерация.",
+        "small",
+    ),
+]
 
 
 def decorate(canvas, doc):
     canvas.saveState()
     width, height = doc.pagesize
     canvas.setStrokeColor(RULE)
-    canvas.setLineWidth(.5)
+    canvas.setLineWidth(0.5)
     canvas.line(54, height - 43, width - 54, height - 43)
     canvas.setFont("ArialSpecBold", 8)
     canvas.setFillColor(BLUE)
-    canvas.drawString(54, height - 34, "AI-SU")
+    canvas.drawString(54, height - 34, "AI-SU KAZAKHSTAN")
     canvas.setFont("ArialSpec", 8)
     canvas.setFillColor(MUTED)
-    canvas.drawRightString(width - 54, height - 34, "СПЕЦИФИКАЦИЯ  /  02.11.2026")
+    canvas.drawRightString(width - 54, height - 34, "ТЕХНИЧЕСКАЯ СПЕЦИФИКАЦИЯ  /  07.12.2026")
     canvas.line(54, 45, width - 54, 45)
-    canvas.drawString(54, 30, "AI-Su  ·  Казахстан")
+    canvas.drawString(54, 30, "AI-Su  ·  Казахстан  ·  Редакция 2.0")
     canvas.drawRightString(width - 54, 30, f"{doc.page:02d}")
     canvas.restoreState()
 
 
 def generate(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    doc = SimpleDocTemplate(str(path), pagesize=(595.28, 841.89), leftMargin=54, rightMargin=54,
-                            topMargin=64, bottomMargin=65, title="AI-Su - техническая спецификация",
-                            author="AI-Su", subject="Фактический состав и ограничения платформы")
+    doc = SimpleDocTemplate(
+        str(path),
+        pagesize=(595.28, 841.89),
+        leftMargin=54,
+        rightMargin=54,
+        topMargin=64,
+        bottomMargin=65,
+        title="AI-Su Kazakhstan - Техническая спецификация",
+        author="AI-Su",
+        subject="Архитектура, данные, модели и ограничения платформы",
+    )
     doc.build(story, onFirstPage=decorate, onLaterPages=decorate)
 
 
