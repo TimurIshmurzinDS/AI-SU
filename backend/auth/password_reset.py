@@ -7,6 +7,7 @@ import secrets
 import smtplib
 from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
+from typing import Literal
 from urllib.parse import urlencode, urlsplit
 
 from fastapi import HTTPException, status
@@ -32,14 +33,29 @@ def _frontend_url() -> str:
     return os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
 
 
+def _smtp_configured() -> bool:
+    return bool(os.getenv("SMTP_HOST", "").strip() and os.getenv("SMTP_FROM", "").strip())
+
+
 def _development_mode() -> bool:
     configured = os.getenv("PASSWORD_RESET_DEV_MODE")
-    if configured is not None:
+    if configured is not None and configured.strip() != "":
         return _as_bool(configured)
 
-    # Make recovery usable out of the box only for a local browser. Deployed
-    # environments must explicitly configure SMTP or opt into development mode.
+    # If SMTP is explicitly configured, prefer real email delivery.
+    if _smtp_configured():
+        return False
+
+    # Make recovery usable out of the box on a local browser without SMTP.
     return urlsplit(_frontend_url()).hostname in {"localhost", "127.0.0.1"}
+
+
+def password_reset_mode() -> Literal["smtp", "local_link", "unconfigured"]:
+    if _development_mode():
+        return "local_link"
+    if _smtp_configured():
+        return "smtp"
+    return "unconfigured"
 
 
 def _token_hash(token: str) -> str:
@@ -66,16 +82,16 @@ def _send_reset_email(recipient: str, reset_url: str) -> None:
     use_starttls = _as_bool(os.getenv("SMTP_STARTTLS"), default=not use_ssl)
 
     message = EmailMessage()
-    message["Subject"] = "AI-Su — password reset"
+    message["Subject"] = "AI-SU — Password Reset"
     message["From"] = sender
     message["To"] = recipient
     message.set_content(
-        "Use this link to set a new password. The link expires in 30 minutes:\n\n"
+        "Use this link to set a new AI-SU password. The link expires in 30 minutes:\n\n"
         f"{reset_url}\n\nIf you did not request this, ignore this message."
     )
     escaped_url = html.escape(reset_url, quote=True)
     message.add_alternative(
-        "<p>Use the link below to set a new AI-Su password.</p>"
+        "<p>Use the link below to set a new AI-SU password.</p>"
         f'<p><a href="{escaped_url}">Reset password</a></p>'
         "<p>The link expires in 30 minutes. If you did not request this, "
         "ignore this message.</p>",
@@ -99,9 +115,7 @@ def _send_reset_email(recipient: str, reset_url: str) -> None:
 
 def request_password_reset(db: Session, email: str) -> str | None:
     development_mode = _development_mode()
-    if not development_mode and not (
-        os.getenv("SMTP_HOST", "").strip() and os.getenv("SMTP_FROM", "").strip()
-    ):
+    if not development_mode and not _smtp_configured():
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Password reset email delivery is not configured",
@@ -145,6 +159,25 @@ def request_password_reset(db: Session, email: str) -> str | None:
         db.commit()
         raise
     return None
+
+
+def validate_reset_token(db: Session, raw_token: str) -> bool:
+    if not raw_token or len(raw_token) < 32 or len(raw_token) > 512:
+        return False
+    reset_token = db.scalar(
+        select(PasswordResetToken).where(
+            PasswordResetToken.token_hash == _token_hash(raw_token)
+        )
+    )
+    if reset_token is None or reset_token.used_at is not None:
+        return False
+    expires_at = reset_token.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=UTC)
+    if expires_at <= datetime.now(UTC):
+        return False
+    user = db.get(User, reset_token.user_id)
+    return user is not None and bool(user.is_active)
 
 
 def reset_password(db: Session, raw_token: str, new_password: str) -> None:

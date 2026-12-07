@@ -1,12 +1,20 @@
 import os
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend.auth.dependencies import SESSION_COOKIE_NAME, get_current_user
 from backend.auth.models import User
+from backend.auth.password_reset import (
+    GENERIC_MESSAGE,
+    password_reset_mode,
+    request_password_reset,
+    reset_password,
+    validate_reset_token,
+)
 from backend.auth.schemas import (
+    AuthConfigResponse,
     ChangePasswordRequest,
     ForgotPasswordRequest,
     ForgotPasswordResponse,
@@ -14,13 +22,9 @@ from backend.auth.schemas import (
     RegisterRequest,
     ResetPasswordRequest,
     ResetPasswordResponse,
+    ResetTokenValidationResponse,
     TokenResponse,
     UserResponse,
-)
-from backend.auth.password_reset import (
-    GENERIC_MESSAGE,
-    request_password_reset,
-    reset_password,
 )
 from backend.auth.security import (
     create_access_token,
@@ -38,16 +42,31 @@ router = APIRouter(
 
 def _registration_enabled() -> bool:
     configured = os.getenv("REGISTRATION_ENABLED")
-    if configured is not None:
+    if configured is not None and configured.strip() != "":
         return configured.strip().lower() in {"1", "true", "yes", "on"}
-    return os.getenv("APP_ENV", "development").strip().lower() != "production"
+    return True
 
 
 def _session_cookie_secure() -> bool:
     configured = os.getenv("SESSION_COOKIE_SECURE")
-    if configured is not None:
+    if configured is not None and configured.strip() != "":
         return configured.strip().lower() in {"1", "true", "yes", "on"}
     return os.getenv("APP_ENV", "development").strip().lower() == "production"
+
+
+@router.get(
+    "/config",
+    response_model=AuthConfigResponse,
+)
+def auth_config():
+    mode = password_reset_mode()
+    return AuthConfigResponse(
+        registration_enabled=_registration_enabled(),
+        password_reset_available=mode != "unconfigured",
+        password_reset_mode=mode,
+        min_password_length=8,
+        reset_password_min_length=12,
+    )
 
 
 @router.post(
@@ -78,13 +97,16 @@ def register(
             detail="User with this email already exists",
         )
 
+    existing_count = db.scalar(select(func.count(User.id))) or 0
+    assigned_role = "admin" if existing_count == 0 else "user"
+
     user = User(
         email=email,
         full_name=request.full_name,
         password_hash=hash_password(
             request.password
         ),
-        role="user",
+        role=assigned_role,
     )
 
     db.add(user)
@@ -212,6 +234,17 @@ def forgot_password(
         message=GENERIC_MESSAGE,
         development_reset_url=development_reset_url,
     )
+
+
+@router.get(
+    "/reset-password/validate",
+    response_model=ResetTokenValidationResponse,
+)
+def check_reset_token(
+    token: str,
+    db: Session = Depends(get_db),
+):
+    return ResetTokenValidationResponse(valid=validate_reset_token(db, token))
 
 
 @router.post(

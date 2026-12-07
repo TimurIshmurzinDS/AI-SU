@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field
 
@@ -43,6 +44,18 @@ class ResetPasswordRequest(BaseModel):
 
 class ResetPasswordResponse(BaseModel):
     message: str
+
+
+class ResetTokenValidationResponse(BaseModel):
+    valid: bool
+
+
+class AuthConfigResponse(BaseModel):
+    registration_enabled: bool
+    password_reset_available: bool
+    password_reset_mode: Literal["smtp", "local_link", "unconfigured"]
+    min_password_length: int = 8
+    reset_password_min_length: int = 12
 
 
 class UserResponse(BaseModel):

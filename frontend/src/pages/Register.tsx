@@ -114,15 +114,17 @@ export default function Register() {
         );
 
       if (!response.ok) {
-        const data =
-          await response.json();
+        const data = await response.json().catch(() => ({}));
+        const detail = Array.isArray(data?.detail)
+          ? data.detail
+              .map((item: { msg?: string }) => item?.msg)
+              .filter(Boolean)
+              .join("; ")
+          : typeof data?.detail === "string"
+            ? data.detail
+            : "";
 
-        throw new Error(
-          data.detail ||
-            t(
-              "auth.register.error"
-            )
-        );
+        throw new Error(detail || t("auth.register.error"));
       }
 
       navigate("/login");

@@ -683,33 +683,84 @@ def _fmt_prob_ru(p: float | None) -> str:
     return f"{round(pct)}%"
 
 
-def _parse_target_date_iso(q_norm: str, base_date_iso: str | None) -> str | None:
-    m_dmy = re.search(r"\b(\d{1,2})\.(\d{1,2})\.(20\d{2})\b", q_norm)
-    if m_dmy:
-        dd, mm, yyyy = int(m_dmy.group(1)), int(m_dmy.group(2)), int(m_dmy.group(3))
+_MONTH_NAME_MAP: dict[str, int] = {
+    # Russian
+    "январ": 1, "феврал": 2, "март": 3, "апрел": 4, "мая": 5, "май": 5, "мае": 5,
+    "июн": 6, "июл": 7, "август": 8, "сентябр": 9, "октябр": 10, "ноябр": 11, "декабр": 12,
+    # English
+    "jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
+    "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12,
+    # Kazakh
+    "кантар": 1, "қаңтар": 1, "акпан": 2, "ақпан": 2, "наурыз": 3, "сауир": 4, "сәуір": 4,
+    "мамыр": 5, "маусым": 6, "шилде": 7, "шілде": 7, "тамыз": 8,
+    "кыркуйек": 9, "қыркүйек": 9, "казан": 10, "қазан": 10, "караша": 11, "қараша": 11,
+    "желтоксан": 12, "желтоқсан": 12,
+}
+
+
+def _match_month_number(token: str) -> int | None:
+    clean = token.strip().casefold().replace("ё", "е")
+    for stem, num in _MONTH_NAME_MAP.items():
+        if clean.startswith(stem):
+            return num
+    return None
+
+
+def _parse_target_dates_iso(q_norm: str, base_date_iso: str | None) -> list[str]:
+    """Extract one or more explicit target dates (DD.MM.YYYY, YYYY-MM-DD, DD <month> YYYY, or relative)."""
+    found: list[tuple[int, str]] = []
+    default_year = int(base_date_iso[:4]) if base_date_iso and len(base_date_iso) >= 4 else date.today().year
+
+    for m in re.finditer(r"\b(\d{1,2})\.(\d{1,2})\.(20\d{2})\b", q_norm):
+        dd, mm, yyyy = int(m.group(1)), int(m.group(2)), int(m.group(3))
         try:
-            return date(yyyy, mm, dd).isoformat()
+            found.append((m.start(), date(yyyy, mm, dd).isoformat()))
         except ValueError:
             pass
-    m_iso = re.search(r"\b(20\d{2})-(\d{2})-(\d{2})\b", q_norm)
-    if m_iso:
+
+    for m in re.finditer(r"\b(20\d{2})-(\d{2})-(\d{2})\b", q_norm):
         try:
-            return date(int(m_iso.group(1)), int(m_iso.group(2)), int(m_iso.group(3))).isoformat()
+            found.append((m.start(), date(int(m.group(1)), int(m.group(2)), int(m.group(3))).isoformat()))
         except ValueError:
             pass
+
+    for m in re.finditer(r"\b(\d{1,2})\s+([a-zа-яёқғңұүһөіә]{3,14})(?:\s+(20\d{2}))?\b", q_norm):
+        mm = _match_month_number(m.group(2))
+        if mm is None:
+            continue
+        dd = int(m.group(1))
+        yyyy = int(m.group(3)) if m.group(3) else default_year
+        try:
+            found.append((m.start(), date(yyyy, mm, dd).isoformat()))
+        except ValueError:
+            pass
+
+    if found:
+        found.sort(key=lambda pair: pair[0])
+        ordered: list[str] = []
+        for _, iso in found:
+            if iso not in ordered:
+                ordered.append(iso)
+        return ordered
+
     if base_date_iso:
         try:
             from datetime import timedelta
             d0 = date.fromisoformat(base_date_iso[:10])
             if "послезавтра" in q_norm:
-                return (d0 + timedelta(days=2)).isoformat()
+                return [(d0 + timedelta(days=2)).isoformat()]
             if "завтра" in q_norm:
-                return (d0 + timedelta(days=1)).isoformat()
+                return [(d0 + timedelta(days=1)).isoformat()]
             if "сегодня" in q_norm:
-                return d0.isoformat()
+                return [d0.isoformat()]
         except ValueError:
             pass
-    return None
+    return []
+
+
+def _parse_target_date_iso(q_norm: str, base_date_iso: str | None) -> str | None:
+    dates = _parse_target_dates_iso(q_norm, base_date_iso)
+    return dates[0] if dates else None
 
 
 def _fmt_date_ru(iso_str: str | None) -> str:
@@ -754,7 +805,11 @@ def _forecast(task: Subtask, frame: QueryFrame) -> TaskResult:
         alert_query = any(tok in q_norm for tok in ("алерт", "угроз", "опасн", "предупрежд", "замороз", "метел", "гололед", "шторм", "мороз", "риск"))
 
         base_date = str(ml_stations[0].get("base_date") or "")
-        target_date = _parse_target_date_iso(q_norm, base_date)
+        target_dates = _parse_target_dates_iso(q_norm, base_date)
+        target_start = min(target_dates) if target_dates else None
+        target_end = max(target_dates) if len(target_dates) >= 2 else target_start
+        is_date_range = len(target_dates) >= 2 and target_start != target_end
+        target_date = target_start
 
         # Match by city alias, exact station name, or region — prioritizing direct station-name matches
         alias_terms: set[str] = set()
@@ -790,24 +845,90 @@ def _forecast(task: Subtask, frame: QueryFrame) -> TaskResult:
 
         # Build clear human-readable forecast for the primary matched location(s)
         primary = selected[0]
+        primary_daily_7d = primary.get("daily_7d") or []
+        avail_dates = [str(d.get("date") or "") for d in primary_daily_7d if d.get("date")]
+        avail_start_iso = min(avail_dates) if avail_dates else str(primary.get("valid_date_24h") or "")
+        avail_end_iso = max(avail_dates) if avail_dates else str(primary.get("valid_date_24h") or "")
+
+        if target_start and avail_dates:
+            in_horizon_days = [d for d in primary_daily_7d if target_start <= str(d.get("date") or "") <= (target_end or target_start)]
+            completely_outside = len(in_horizon_days) == 0
+            partially_outside = (not completely_outside) and bool(
+                target_start < avail_start_iso or (target_end and target_end > avail_end_iso)
+            )
+        else:
+            in_horizon_days = []
+            completely_outside = False
+            partially_outside = False
+
+        if completely_outside and target_start:
+            req_span = (
+                f"{_fmt_date_ru(target_start)}–{_fmt_date_ru(target_end)}"
+                if is_date_range
+                else _fmt_date_ru(target_start)
+            )
+            horizon_note = (
+                f"Прогноз на {req_span} отсутствует: запрошенный период выходит за доступный "
+                f"оперативный горизонт моделей ({_fmt_date_ru(avail_start_iso)}–{_fmt_date_ru(avail_end_iso)})."
+            )
+            headline = f"Прогноз погоды: {primary['station_name']} ({primary['region_ru']}) — на {req_span} прогноз недоступен (горизонт {_fmt_date_ru(avail_start_iso)}–{_fmt_date_ru(avail_end_iso)})."
+            bullets.append(horizon_note)
+            limitations.insert(0, horizon_note)
+            if primary_daily_7d:
+                avail_summary = "; ".join(
+                    f"{_fmt_date_ru(d['date'])}: {d['tavg_c']:+.1f} °C (мин {d['tmin_c']:+.1f} / макс {d['tmax_c']:+.1f}, осадки {d['prcp_mm']} мм)"
+                    for d in primary_daily_7d
+                )
+                bullets.append(
+                    f"Доступный прогноз по станции {primary['station_name']} ({_fmt_date_ru(avail_start_iso)}–{_fmt_date_ru(avail_end_iso)}): {avail_summary}."
+                )
+            return _result(
+                task,
+                rows,
+                sources=sources,
+                headline=headline,
+                bullets=bullets,
+                coverage={
+                    "run_count": len(rows),
+                    "ai_su_ml_stations": len(ml_stations),
+                    "requested_date_start": target_start,
+                    "requested_date_end": target_end,
+                    "available_horizon_start": avail_start_iso,
+                    "available_horizon_end": avail_end_iso,
+                    "horizon_status": "OUT_OF_HORIZON",
+                    "is_ground_truth_observation": False,
+                },
+                limitations=limitations,
+            )
+
         if matched:
-            target_label = f" на {_fmt_date_ru(target_date)}" if target_date else f" на {_fmt_date_ru(primary.get('valid_date_24h'))}"
+            if is_date_range and target_start and target_end:
+                eff_end_iso = min(target_end, avail_end_iso) if avail_end_iso else target_end
+                target_label = f" на период {_fmt_date_ru(max(target_start, avail_start_iso))}–{_fmt_date_ru(eff_end_iso)}"
+            elif target_date:
+                target_label = f" на {_fmt_date_ru(target_date)}"
+            else:
+                target_label = f" на {_fmt_date_ru(primary.get('valid_date_24h'))}"
             headline = f"Прогноз погоды: {primary['station_name']} ({primary['region_ru']}){target_label} — ансамбль AI-SU Hybrid Weather Fusion v4.0 и NWP-модели."
+
+        if partially_outside and target_start and target_end:
+            partial_note = (
+                f"Запрошенный период {_fmt_date_ru(target_start)}–{_fmt_date_ru(target_end)} частично выходит за доступный "
+                f"оперативный горизонт прогноза ({_fmt_date_ru(avail_start_iso)}–{_fmt_date_ru(avail_end_iso)}); "
+                f"ниже приведены данные только за доступные даты, прогноз после {_fmt_date_ru(avail_end_iso)} недоступен."
+            )
+            bullets.append(partial_note)
+            limitations.insert(0, partial_note)
 
         region_rows = (ml_summary.get("benchmarks_test_2025_2026") or {}).get("per_region_temperature") or []
 
         for idx, st in enumerate(selected):
             daily_7d = st.get("daily_7d") or []
             day_row = next((d for d in daily_7d if d.get("date") == target_date), None) if target_date else None
-            effective_date = target_date if day_row else str(st.get("valid_date_24h") or "")
-            is_next_day = (not target_date) or (target_date == str(st.get("valid_date_24h") or ""))
-
-            if target_date and not day_row and daily_7d:
-                avail_start = _fmt_date_ru(daily_7d[0].get("date"))
-                avail_end = _fmt_date_ru(daily_7d[-1].get("date"))
-                limitations.append(
-                    f"Запрошенная дата {_fmt_date_ru(target_date)} выходит за доступный горизонт 7-дневного прогноза ({avail_start}–{avail_end}); показан ближайший доступный прогноз."
-                )
+            if target_date and not day_row and in_horizon_days:
+                day_row = in_horizon_days[0]
+            effective_date = str(day_row.get("date")) if day_row else str(st.get("valid_date_24h") or "")
+            is_next_day = (not target_date) or (effective_date == str(st.get("valid_date_24h") or ""))
 
             tavg = day_row["tavg_c"] if day_row else st.get("tavg_24h_c")
             tmin = day_row["tmin_c"] if day_row else st.get("tmin_24h_c")
@@ -864,12 +985,21 @@ def _forecast(task: Subtask, frame: QueryFrame) -> TaskResult:
             # For the top matched station, add 3-day/7-day trend, multi-model consensus, active risks & regional accuracy
             if idx == 0:
                 if daily_7d:
-                    trend_parts = [
-                        f"{_fmt_date_ru(d['date'])}: {d['tavg_c']:+.1f} °C (мин {d['tmin_c']:+.1f} / макс {d['tmax_c']:+.1f}, осадки {d['prcp_mm']} мм)"
-                        for d in daily_7d[1:5]
-                    ]
-                    if trend_parts:
-                        bullets.append("Динамика на ближайшие дни: " + "; ".join(trend_parts) + ".")
+                    if is_date_range and target_start and target_end:
+                        range_days = [d for d in daily_7d if target_start <= str(d.get("date") or "") <= target_end]
+                        trend_parts = [
+                            f"{_fmt_date_ru(d['date'])}: {d['tavg_c']:+.1f} °C (мин {d['tmin_c']:+.1f} / макс {d['tmax_c']:+.1f}, осадки {d['prcp_mm']} мм)"
+                            for d in range_days
+                        ]
+                        if trend_parts:
+                            bullets.append("Посуточный прогноз за доступные дни периода: " + "; ".join(trend_parts) + ".")
+                    else:
+                        trend_parts = [
+                            f"{_fmt_date_ru(d['date'])}: {d['tavg_c']:+.1f} °C (мин {d['tmin_c']:+.1f} / макс {d['tmax_c']:+.1f}, осадки {d['prcp_mm']} мм)"
+                            for d in daily_7d[1:5]
+                        ]
+                        if trend_parts:
+                            bullets.append("Динамика на ближайшие дни: " + "; ".join(trend_parts) + ".")
 
                 # Multi-model comparison (AI-SU ML vs IFS vs GFS vs ICON)
                 try:
