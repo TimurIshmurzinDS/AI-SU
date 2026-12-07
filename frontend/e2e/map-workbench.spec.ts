@@ -142,6 +142,117 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+test("previous map interface has no unsolicited catchment menu or inspector", async ({ page }) => {
+  let catchmentRequests = 0;
+  page.on("request", request => { if (request.url().includes("/assessment/basin-reference")) catchmentRequests++; });
+  await page.goto("/map");
+  await expect(page.locator(".operational-layer-rail")).toBeVisible();
+  await expect(page.locator(".operational-layer-rail")).not.toContainText("HydroBASINS");
+  await expect(page.locator(".ai-su-catchment")).toHaveCount(0);
+  await expect(page.getByTestId("catchment-inspector")).toHaveCount(0);
+  expect(catchmentRequests).toBe(0);
+  await expect.poll(() => page.locator(".leaflet-energy-country-mask-pane").evaluate(el => getComputedStyle(el).zIndex)).toBe("800");
+});
+
+test("meteorological DWH station selects its exact source-qualified observations", async ({ page }) => {
+  const entity = "ent_kazhydromet_meteo_fixture";
+  const paths: string[] = [];
+  await page.route("**/api/analytics/map/features?*", route => route.fulfill({ json: { data: {
+    features: [{ id: `dwh:meteorology:${entity}`, canonical_entity_id: entity,
+      iri: `https://aiforenergy.kz/id/entity/${entity}`, label: "Meteo fixture station",
+      type: "meteorological_station", category: "station", category_label: "Метеостанция",
+      lat: 44, lon: 78, source_kind: "dwh", source: "Kazhydromet", dataset: "kazhydromet_meteorological_entities",
+      dataset_label: "Метеостанции", properties: [{key:"basin_id",value:"BALKHASH_ALAKOL"}] }],
+    network_links: [], evidence_relation_inventory: [],
+  } } }));
+  await page.route(`**/api/analytics/hydro/entities/${entity}/**`, route => {
+    paths.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ json: { ok:true, data: { entity_id:entity, status:"OK", blockers:[],
+      profile:{canonical_name:"Meteo fixture station",entity_type:"meteorological_station"}, relations:[],
+      observations:[{canonical_fact_id:"meteo-fact",parameter:"air_temperature",value:12,unit:"degC",
+        source_name:"kazhydromet-public-daily-meteorology",observed_at:"2025-01-01"}],
+    } } });
+  });
+  await page.goto("/map");
+  await page.locator(".energy-map-search input").fill("Meteo fixture station");
+  const result = page.locator(".energy-map-search-results button", {hasText:"Meteo fixture station"});
+  await expect(result).toContainText("Метеостанция");
+  await result.click();
+  await expect.poll(() => paths.length).toBe(3);
+  await expect(page.locator(".observation-list")).toContainText("kazhydromet-public-daily-meteorology");
+});
+
+for (const waterKind of ["lake_polygon", "reservoir_polygon"]) test(`${waterKind} interior opens only its resolved canonical dossier`, async ({ page }) => {
+  const requested: string[] = [];
+  await page.route("**/api/analytics/hydro/entities/ent_polygon_exact/**", async route => {
+    const path = new URL(route.request().url()).pathname;
+    requested.push(path);
+    await route.fulfill({ json: { ok: true, data: {
+      entity_id: "ent_polygon_exact", status: "OK", blockers: [],
+      profile: { canonical_name: "Exact polygon dossier", entity_type: "lake" },
+      observations: [], relations: [],
+    } } });
+  });
+  await page.route("**/api/analytics/map/features/v2?*", route => route.fulfill({ json: { ok: true, data: {
+    type: "FeatureCollection", count: 1, matched_count: 1, truncated: false,
+    features: [{ type: "Feature", id: "reference-polygon",
+      geometry: { type: "Polygon", coordinates: [[[45, 39], [89, 39], [89, 57], [45, 57], [45, 39]]] },
+      properties: { reference_feature_id: "reference-polygon", source_feature_id: "source-polygon",
+        feature_type: waterKind, feature_name: "Reference polygon", basin_ids: [],
+        canonical_entity_ids: ["ent_polygon_exact"], identity_status: "RESOLVED",
+        geometry_semantics: "REFERENCE_FEATURE", hydrology: {} },
+    }], metadata: { query: {}, scope_counts: { lake_polygon: 1 }, matched_counts: { lake_polygon: 1 }, rendered_counts: { lake_polygon: 1 } },
+  } } }));
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/map");
+  await expect(page.locator(".leaflet-energy-reference-hydro-pane canvas")).toHaveCount(1);
+  const map = await page.locator(".leaflet-map").boundingBox();
+  await page.mouse.click(map!.x + map!.width * .6, map!.y + map!.height * .55);
+  await expect.poll(() => requested.length).toBe(3);
+  expect(requested.map(path => path.split("/").at(-1)).sort()).toEqual(["network", "observations", "profile"]);
+  await expect(page.getByText("Exact polygon dossier", { exact: true }).first()).toBeVisible();
+});
+
+test("visible river stroke selects its exact reference and canonical dossier", async ({ page }) => {
+  const references: string[] = [];
+  await page.route("**/api/analytics/map/river-at-point?*", route => {
+    references.push(new URL(route.request().url()).searchParams.get("reference_feature_id") ?? "");
+    return route.fulfill({ json: { ok: true, data: { status: "OK", reference_feature_id: "reach-ili-1",
+      canonical_entity_id: "river-ili", feature_name: "River fixture", blockers: [], basin_ids: ["BALKHASH_ALAKOL"] } } });
+  });
+  await page.route("**/api/analytics/map/features/v2?*", route => route.fulfill({ json: { ok: true, data: {
+    type: "FeatureCollection", count: 1, matched_count: 1, truncated: false,
+    features: [{ type: "Feature", id: "reach-ili-1",
+      geometry: { type: "LineString", coordinates: [[50, 48], [85, 48]] },
+      properties: { reference_feature_id: "reach-ili-1", source_feature_id: "1", feature_type: "river_reach",
+        feature_name: "River fixture", basin_ids: ["BALKHASH_ALAKOL"], hydrology: { discharge_m3_s: 1000 } } }],
+    metadata: { query: {}, scope_counts: { river_reach: 1 }, matched_counts: { river_reach: 1 }, rendered_counts: { river_reach: 1 } },
+  } } }));
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/map");
+  const canvas = page.locator(".leaflet-energy-reference-hydro-pane canvas");
+  await expect(canvas).toHaveCount(1);
+  // Find a genuinely painted stroke pixel, then send a normal pointer click.
+  // No synthetic Leaflet event, marker click or forced locator selection.
+  const point = await canvas.evaluate((element) => {
+    const image = element as HTMLCanvasElement;
+    const rect = image.getBoundingClientRect();
+    const mapRect = document.querySelector(".leaflet-map")!.getBoundingClientRect();
+    const data = image.getContext("2d")!.getImageData(0, 0, image.width, image.height).data;
+    for (let y = 0; y < image.height; y++) for (let x = Math.floor(image.width / 2); x < image.width; x++) {
+      const i = (y * image.width + x) * 4;
+      const px = rect.x + x * rect.width / image.width, py = rect.y + y * rect.height / image.height;
+      if (Math.abs(data[i] - 3) < 3 && Math.abs(data[i + 1] - 105) < 3 && Math.abs(data[i + 2] - 161) < 3 && data[i + 3] > 150
+        && px > mapRect.x + mapRect.width * .45 && px < mapRect.right - 80 && py > mapRect.top + 80 && py < mapRect.bottom - 80) return { x: px, y: py };
+    }
+    return null;
+  });
+  expect(point).not.toBeNull();
+  await page.mouse.click(point!.x, point!.y);
+  await expect.poll(() => references).toEqual(["reach-ili-1"]);
+  await expect(page.getByText("Река Или", { exact: true }).first()).toBeVisible();
+});
+
 
 test("national map owns the stage and keeps point assets out of the overview", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
@@ -766,6 +877,31 @@ test("mobile layer catalogue opens as a drawer without shrinking the map", async
     .toBeGreaterThanOrEqual(44);
 });
 
+
+test("object card separates documented links from spatial neighbours and retains source links", async ({ page }) => {
+  await page.route('**/api/analytics/map/object-relations?*', route => route.fulfill({json:{ok:true,data:{
+    relations:[
+      {id:'document',relation_type:'LOCATED_ON_RIVER',target_label:'Или',provenance:{source_url:'https://example.org/owner'}},
+      {id:'shared',relation_type:'SHARED_SOURCE_BACKED_CANONICAL_RIVER',target_label:'Гидропост Капшагай',via_label:'Или',provenance:{source_url:null,evidence_chain:['hpp-registry','hydroposts-ibb'].map(source_name=>({source_name,canonical_relation_id:`relation-${source_name}`,source_locator:{source_row:4},source_documents:[{original_filename:'source.xlsx',sha256:'a'.repeat(64)}]}))}},
+      {id:'generic',relation_type:'DOWNSTREAM_PATH',target_label:'Приток выше по течению',provenance:{source_url:'https://example.org/generic'}},
+    ],
+    spatial_neighbors:[{id:'nearby',label:'Капшагайское водохранилище',relation_type:'SPATIAL_NEARBY',distance_m:450}],
+    spatial_query:{radius_m:1500,limit:20,truncated:false},blockers:[],
+  }}}));
+  await page.goto('/map');
+  await page.locator('.energy-map-search input').fill('Капшагайская ГЭС');
+  await page.locator('.energy-map-search-results button',{hasText:'Капшагайская ГЭС'}).click();
+  const confirmed=page.getByTestId('confirmed-object-relations');
+  await expect(confirmed).toContainText('Расположен на реке — документальная связь');
+  await expect(confirmed).toContainText('Гидропост на общей реке — не подтверждение притока к ГЭС');
+  await expect(confirmed.locator('a').first()).toHaveAttribute('href','https://example.org/owner');
+  await expect(confirmed).not.toContainText('Приток выше по течению');
+  await confirmed.getByText('Локальный источник: hydroposts-ibb',{exact:true}).click();
+  await expect(confirmed).toContainText('SHA-256: '+ 'a'.repeat(64));
+  const spatial=page.getByTestId('spatial-object-neighbors');
+  await expect(spatial).toContainText('450 м');
+  await expect(spatial).toContainText('не подтверждают направление стока');
+});
 
 test("search covers the full catalogue and reveals a hidden asset layer", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });

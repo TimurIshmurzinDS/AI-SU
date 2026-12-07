@@ -19,6 +19,32 @@ const makeFeature = (index, category = "river_point") => ({
   properties: [],
 });
 
+test("water bodies never become representative-point symbols", () => {
+  for (const category of ["lake", "reservoir", "river"]) {
+    const feature = { ...makeFeature(1, category), geometry_role: "REPRESENTATIVE_POINT" };
+    assert.equal(shouldRenderPointSymbol(feature, 12), false);
+  }
+  assert.equal(shouldRenderPointSymbol(makeFeature(2, "station"), 12), true);
+});
+
+test("polygon remains selectable when its representative point is outside the viewport", () => {
+  const lake = { ...makeFeature(1, "lake"), lat: 10, lon: 10,
+    geometry_role: "PHYSICAL_GEOMETRY",
+    geometry: { type: "Polygon", coordinates: [[[70, 40], [80, 40], [80, 50], [70, 50], [70, 40]]] } };
+  assert.deepEqual(selectRenderableFeatures([lake], new Set(["lake"]), [74, 44, 76, 46]), [lake]);
+  assert.deepEqual(selectRenderableFeatures([lake], new Set(["lake"]), [81, 44, 82, 46]), []);
+});
+
+test("physical polygons are not silently removed by the point sampling budget", () => {
+  const lake = { ...makeFeature(99, "lake"), lat: 45, lon: 75,
+    geometry_role: "PHYSICAL_GEOMETRY",
+    geometry: { type: "Polygon", coordinates: [[[74, 44], [76, 44], [76, 46], [74, 46], [74, 44]]] } };
+  const stations = Array.from({ length: 10 }, (_, i) => ({ ...makeFeature(i, "station"), lat: 45, lon: 75 }));
+  const result = selectRenderableFeatures([...stations, lake], new Set(["lake", "station"]), [74, 44, 76, 46], { maxPoints: 2 });
+  assert.ok(result.includes(lake));
+  assert.equal(result.filter(f => f.category === "station").length, 2);
+});
+
 test("bounds and a deterministic budget keep 10k reaches plus 2k points interactive", () => {
   const features = [
     ...Array.from({ length: 10_000 }, (_, index) => makeFeature(index, "river")),

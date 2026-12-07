@@ -2,6 +2,8 @@ import json
 import pytest
 from sqlalchemy import create_engine,text
 from backend.analytics.basin_reference import basin_reference
+from functools import partial
+basin_reference=partial(basin_reference,scope_id='ili-balkhash-connected-v1')
 
 
 def test_exact_scope_paging_geometry_and_provenance():
@@ -30,3 +32,32 @@ def test_exact_scope_paging_geometry_and_provenance():
     {'feature_type':"river_reach' OR 1=1"},{'limit':True}])
 def test_invalid_query_rejected_before_database_access(kwargs):
     with pytest.raises(ValueError):basin_reference(**kwargs)
+
+
+def test_unavailable_dwh_uses_verified_local_l7_only(tmp_path,monkeypatch):
+    import hashlib
+    from backend.analytics import basin_reference as module
+    boundary='boundary'
+    layer=tmp_path/'zones.geojson'
+    layer.write_text(json.dumps({'type':'FeatureCollection','features':[{'type':'Feature','geometry':{'type':'Polygon','coordinates':[[[75,45],[76,45],[76,46],[75,45]]]},'properties':{'HYBAS_ID':4070050230}}]}))
+    scope=tmp_path/'data/assessment_context';scope.mkdir(parents=True)
+    (scope/'ili-balkhash-full-scope.json').write_text(json.dumps({'boundary':{'sha256':boundary}}))
+    (scope/'ili-balkhash-full-reference.json').write_text(json.dumps({'boundary_sha256':boundary,'artifacts':[{'source_name':'HydroBASINS','level':7,'path':'zones.geojson','sha256':hashlib.sha256(layer.read_bytes()).hexdigest(),'count':1,'source_asset_id':'source','source_sha256':'raw','membership_method':'connected'}]}))
+    monkeypatch.setattr(module,'ROOT',tmp_path)
+    db=create_engine('sqlite://')
+    result=module.basin_reference(db,scope_id='ili-balkhash-connected-v1',feature_type='subbasin_l7')
+    assert result['status']=='local_verified_publication'
+    assert result['storage_origin']=='LOCAL_ARCHIVE_NOT_LIVE_DWH'
+    assert result['features'][0]['id']=='HydroBASINS:4070050230'
+    assert not result['features'][0]['properties'].get('canonical_entity_id')
+    layer.write_text('{}')
+    assert module.basin_reference(db,scope_id='ili-balkhash-connected-v1',feature_type='subbasin_l7')['status']=='unavailable'
+
+
+def test_dwh_connection_has_bounded_timeout(monkeypatch):
+    from backend.analytics import service
+    calls=[]
+    monkeypatch.setenv('DWH_DATABASE_URL','postgresql+psycopg://fixture@localhost/test')
+    monkeypatch.setattr(service,'create_engine',lambda *a,**k:calls.append(k))
+    service.engine()
+    assert calls[0]['connect_args']['connect_timeout']==5

@@ -676,7 +676,7 @@ def _spatial_candidates(query_geometry) -> list[dict[str, Any]]:
 
 
 def map_catalog() -> dict[str, Any]:
-    rows = _reference_feature_rows()
+    rows = tuple(row for row in _reference_feature_rows() if _named_water_row(row))
     feature_counts = Counter(_feature_type(row) for row in rows)
     basin_counts = Counter(
         str(basin_id)
@@ -753,6 +753,26 @@ def _geometry(row: dict[str, Any]):
     if parsed is not None:
         return parsed
     return shape(row["geometry_json"])
+
+
+def has_source_water_name(value, identifiers=()) -> bool:
+    """Presentation gate only: source names/linked aliases, never generated IDs."""
+    if not isinstance(value, str):
+        return False
+    normalized = " ".join(value.split()).casefold()
+    placeholders = {"", "-999", "none", "null", "unknown", "unnamed", "unnamed watercourse",
+        "unnamed river", "unnamed lake", "unnamed reservoir", "n/a", "no name",
+        "\u043d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u0432 \u0438\u0441\u0442\u043e\u0447\u043d\u0438\u043a\u0430\u0445 \u043d\u0435 \u0443\u0441\u0442\u0430\u043d\u043e\u0432\u043b\u0435\u043d\u043e", "\u0431\u0435\u0437 \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u044f", "\u043d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u043d\u0435 \u0443\u0441\u0442\u0430\u043d\u043e\u0432\u043b\u0435\u043d\u043e"}
+    if normalized in placeholders or normalized.isdecimal():
+        return False
+    if normalized in {str(item).strip().casefold() for item in identifiers if item is not None}:
+        return False
+    return not normalized.startswith(("hydrorivers:", "hydrolakes:", "national:hydro", "osm:node/", "osm:way/", "osm:relation/"))
+
+
+def _named_water_row(row):
+    return has_source_water_name(row.get("feature_name"),
+        (row.get("source_feature_id"), row.get("reference_feature_id")))
 
 
 def _map_feature(row: dict[str, Any], display_tolerance: float = 0.0) -> dict[str, Any]:
@@ -1069,6 +1089,8 @@ def search_reference_features(
 
     matches = []
     for searchable, row in _search_entries():
+        if not _named_water_row(row):
+            continue
         if normalized_query and normalized_query not in searchable:
             continue
         if _feature_type(row) not in normalized_categories:
@@ -1126,6 +1148,8 @@ def map_features(
 
     scope_matches: list[dict[str, Any]] = []
     for row in _spatial_candidates(viewport):
+        if not _named_water_row(row):
+            continue
         if normalized_basins and not normalized_basins.intersection(row.get("basin_ids") or []):
             continue
         if normalized_region and normalized_region not in set(row.get("region_ids") or []):
@@ -1461,6 +1485,20 @@ def hydro_entity_observations(
                   AND station_link.entity_id <> :entity_id
             )
             SELECT observation.canonical_fact_id,
+                   observation.canonical_metadata ->> 'source_name' AS source_name,
+                   observation.canonical_metadata ->> 'source_url' AS source_url,
+                   observation.canonical_metadata ->> 'datum' AS datum,
+                   observation.canonical_metadata ->> 'aggregation' AS aggregation,
+                   observation.canonical_metadata ->> 'statistical_period' AS statistical_period,
+                   observation.canonical_metadata ->> 'aggregation_period' AS aggregation_period,
+                   parameter.domain,
+                   (SELECT json_agg(json_build_object(
+                       'asset_id', provenance.asset_id, 'source_id', provenance.source_id,
+                       'evidence_id', provenance.evidence_id, 'source_url', document.source_url,
+                       'sha256', document.sha256) ORDER BY provenance.asset_id, provenance.evidence_id)
+                    FROM fact_provenance provenance
+                    LEFT JOIN dim_document document ON document.asset_id = provenance.asset_id
+                    WHERE provenance.canonical_fact_id = observation.canonical_fact_id) AS source_provenance,
                    station.entity_id AS station_entity_id,
                    station.canonical_name AS station_name,
                    parameter.parameter_name, observation.observation_date,
@@ -1517,20 +1555,32 @@ def hydro_entity_observations(
             },
         }
     observations = []
+    by_fact = {}
     association_modes = set()
     for item in rows:
         row = dict(item)
         association_modes.add(str(row.get("association_mode") or "LINKED_STATION"))
         relation = row.pop("relation", None)
-        observations.append({
+        relation_details = {"relation": relation or "RELATED_GAUGE", "evidence_type": row.get("relation_evidence_type")}
+        fact_id = row.get("canonical_fact_id")
+        if fact_id and fact_id in by_fact:
+            if relation_details not in by_fact[fact_id]["station_relations"]:
+                by_fact[fact_id]["station_relations"].append(relation_details)
+            continue
+        observation = {
             **row,
             "parameter": row.get("parameter_name"),
             "value": row.get("value_numeric") if row.get("value_numeric") is not None else row.get("value_text"),
             "observed_at": row.get("observation_date"),
             "station_relation": relation or "RELATED_GAUGE",
-            "measurement_scope": "STATION_OBSERVATION",
+            "station_relations": [relation_details],
+            "overlap_policy": "DISTINCT_SOURCE_FACTS_NOT_AVERAGED",
+            "measurement_scope": "HISTORICAL_CLIMATE_STATISTICS" if row.get("domain") == "meteorology_climatology" else "STATION_OBSERVATION",
             "applies_to_entire_river": False,
-        })
+        }
+        observations.append(observation)
+        if fact_id:
+            by_fact[fact_id] = observation
     association = (
         "DIRECT_ENTITY_OBSERVATION"
         if association_modes == {"DIRECT_ENTITY"}

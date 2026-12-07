@@ -29,7 +29,10 @@ def test_context_cannot_be_relabelled_plant_evidence(tmp_path):
     assert national_context(target)['status'] == 'unavailable'
 
 
-def test_container_ships_only_small_public_context():
+def test_container_mounts_external_context_from_dataset():
     root = Path(__file__).resolve().parents[2]
-    assert 'COPY data/assessment_context/ /app/data/assessment_context/' in (root / 'Dockerfile').read_text()
-    assert '!data/assessment_context/**' in (root / '.dockerignore').read_text()
+    compose = (root / 'docker-compose.yml').read_text(encoding='utf-8')
+    dockerfile = (root / 'Dockerfile').read_text(encoding='utf-8')
+    assert '/app/data/assessment_context' in compose
+    assert '/app/data/assessment_context' in dockerfile
+    assert 'COPY data/assessment_context/' not in dockerfile

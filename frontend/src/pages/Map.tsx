@@ -41,7 +41,11 @@ import {
   WORLD_MAP_BOUNDS,
 } from "../features/map/mapBounds";
 import { ObjectInspector } from "../features/map/ObjectInspector";
+import { MapObjectAnalyticsCard } from "../features/map/MapObjectAnalyticsCard";
+import { MapObjectAnalyticsPanel } from "../features/map/MapObjectAnalyticsPanel";
+import { ObjectRelationsPanel } from "../features/map/ObjectRelationsPanel";
 import { stationPresentation } from "../features/map/stationPresentation";
+import { resolvedReferenceEntityId } from "../features/map/referenceIdentity";
 import {
   buildReferenceReachInspector,
   buildReferenceWaterbodyInspector,
@@ -66,6 +70,12 @@ import {
   semanticSymbolHtml,
 } from "../features/map/semanticSymbols";
 import { buildWaterAgentContext } from "../features/map/agentContext";
+import {
+  clearAgentGeoJsonOverlay,
+  readAgentGeoJsonOverlay,
+  type AgentGeoJsonOverlay,
+} from "../features/map/agentGeoJsonBridge";
+import { pluralize } from "../utils/formatters";
 import { findReferenceRiverAtPoint, findReferenceWaterbodyAtPoint } from "../features/map/hydroHitTesting";
 import {
   createMapWorkbenchState,
@@ -263,6 +273,9 @@ function propertyValue(language: keyof typeof PROPERTY_LABELS, key: string, valu
     return language === "kk" ? "Гидрологиялық бекет"
       : language === "en" ? "Hydrological gauge" : "Гидрологический пост";
   }
+  if (key === "station_type" && value === "meteorological_station") {
+    return language === "kk" ? "Метеостанция" : language === "en" ? "Meteorological station" : "Метеостанция";
+  }
   if (key === "has_current_measurement") {
     return value
       ? (language === "kk" ? "Иә" : language === "en" ? "Yes" : "Да")
@@ -367,7 +380,7 @@ function searchText(feature: MapFeature) {
 }
 
 export default function MapPage() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { i18n } = useTranslation();
   const language = i18n.resolvedLanguage === "kk" ? "kk" : i18n.resolvedLanguage === "en" ? "en" : "ru";
   const copy = MAP_COPY[language];
@@ -377,9 +390,12 @@ export default function MapPage() {
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
   const applicationGeometryLayerRef = useRef<L.LayerGroup | null>(null);
   const physicalLayerRef = useRef<L.GeoJSON | null>(null);
+  const agentOverlayLayerRef = useRef<L.GeoJSON | null>(null);
   const basinBoundsRef = useRef<L.LatLngBounds | null>(null);
   const windLayerRef = useRef<WindParticleLayer | null>(null);
   const riverResolutionSequence = useRef(0);
+  const [mapReady, setMapReady] = useState(false);
+  const [agentOverlay, setAgentOverlay] = useState<AgentGeoJsonOverlay | null>(() => readAgentGeoJsonOverlay());
   const [forecastState, forecastDispatch] = useReducer(
     mapWorkbenchReducer,
     undefined,
@@ -888,7 +904,7 @@ export default function MapPage() {
   ) => {
     if (properties.feature_type !== "lake_polygon"
       && properties.feature_type !== "reservoir_polygon") return;
-    riverResolutionSequence.current += 1;
+    const sequence = ++riverResolutionSequence.current;
     setSelectedReferenceId(String(properties.reference_feature_id));
     setSelectedId(null);
     setSelectedRelationId(null);
@@ -901,6 +917,22 @@ export default function MapPage() {
       ...properties,
       feature_type: properties.feature_type,
     }));
+    const entityId = resolvedReferenceEntityId(properties);
+    if (entityId) {
+      setRiverInspectorLoading(true);
+      Promise.all([
+        mapApi.hydroEntityProfile<Record<string, unknown>>(entityId),
+        mapApi.hydroEntityNetwork<Record<string, unknown>>(entityId),
+        mapApi.hydroEntityObservations<Record<string, unknown>>(entityId),
+      ]).then(([profile, network, observations]) => {
+        if (sequence !== riverResolutionSequence.current) return;
+        setRiverInspector({ profile: profile.data, network: network.data, observations: observations.data });
+      }).catch((cause) => {
+        if (sequence === riverResolutionSequence.current) setRiverInspectorError(String(cause));
+      }).finally(() => {
+        if (sequence === riverResolutionSequence.current) setRiverInspectorLoading(false);
+      });
+    }
   }, []);
 
   useEffect(() => {
@@ -1055,6 +1087,9 @@ export default function MapPage() {
     [qgisLayers, selectedQgisLayers]
   );
   const focusFeature = useCallback((feature: MapFeature) => {
+    riverResolutionSequence.current += 1;
+    setRiverInspectorLoading(false);
+    setSelectedReferenceId(null);
     setRiverMapSelection(null);
     setRiverInspector(null);
     setRiverInspectorError("");
@@ -1080,6 +1115,7 @@ export default function MapPage() {
   }, [activeCategories]);
 
   const focusRelation = useCallback((link: MapNetworkLink) => {
+    riverResolutionSequence.current += 1;
     setRiverInspector(null);
     setRiverInspectorError("");
     setRiverInspectorBlockers([]);
@@ -1111,15 +1147,13 @@ export default function MapPage() {
 
     configurePane(map, BASEMAP_PANE, 200, "none");
     configurePane(map, QGIS_PANE, 300, "none");
-    // The translucent inverse mask leaves the surrounding world readable as
-    // geographic context while keeping Kazakhstan visually dominant. Its
-    // country-shaped hole preserves full-colour, clickable in-country data.
+    // Keep Kazakhstan visually dominant; the mask never intercepts map clicks.
     configurePane(map, COUNTRY_MASK_PANE, 800, "none");
     configurePane(map, REGION_BORDER_PANE, 395);
     configurePane(map, WEATHER_OBSERVATION_PANE, 620);
     configurePane(map, BASIN_BORDER_PANE, 390);
     configurePane(map, BASIN_LABEL_PANE, 455, "none");
-    configurePane(map, REFERENCE_HYDRO_PANE, 400, "none");
+    configurePane(map, REFERENCE_HYDRO_PANE, 400);
     configurePane(map, "energy-eo-derived", 370);
     configurePane(map, "energy-forecast", 365, "none");
     configurePane(map, HYBRID_LABELS_PANE, 350, "none");
@@ -1221,18 +1255,86 @@ export default function MapPage() {
     mapRef.current = map;
     markerLayerRef.current = layer;
     applicationGeometryLayerRef.current = geometryLayer;
+    setMapReady(true);
 
     return () => {
       active = false;
       map.off("moveend", publishViewport);
+      agentOverlayLayerRef.current?.remove();
+      agentOverlayLayerRef.current = null;
       countryMaskLayer?.remove();
       countryMaskRenderer.remove();
       map.remove();
       mapRef.current = null;
       markerLayerRef.current = null;
       applicationGeometryLayerRef.current = null;
+      setMapReady(false);
     };
   }, []);
+
+  useEffect(() => {
+    if (searchParams.get("overlay") === "agent") {
+      setAgentOverlay(readAgentGeoJsonOverlay());
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    agentOverlayLayerRef.current?.remove();
+    agentOverlayLayerRef.current = null;
+    if (!map || !mapReady || !agentOverlay?.geojson?.features?.length) return;
+
+    const escapeHtml = (s: unknown) =>
+      String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+    const layer = L.geoJSON(agentOverlay.geojson, {
+      pane: APP_MARKERS_PANE,
+      pointToLayer: (_feature, latlng) =>
+        L.circleMarker(latlng, {
+          pane: APP_MARKERS_PANE,
+          radius: 7,
+          fillColor: "#1d4ed8",
+          color: "#ffffff",
+          weight: 2,
+          fillOpacity: 0.92,
+        }),
+      style: {
+        color: "#1d4ed8",
+        weight: 3,
+        fillOpacity: 0.2,
+      },
+      onEachFeature: (feature, featureLayer) => {
+        const props = (feature.properties || {}) as Record<string, unknown>;
+        const lines = [
+          `<strong>${escapeHtml(props.name || props.site_id || "Створ")}</strong>`,
+          props.river_name ? `Река: ${escapeHtml(props.river_name)}` : "",
+          props.installed_capacity_mw != null ? `Мощность: ${escapeHtml(props.installed_capacity_mw)} МВт` : "",
+          props.head_m != null ? `Напор: ${escapeHtml(props.head_m)} м` : "",
+          props.sustainable_gwh_yr != null ? `Выработка (Т4): ${escapeHtml(props.sustainable_gwh_yr)} ГВт·ч/год` : "",
+          props.lcoe_usd_kwh != null ? `LCOE: $${escapeHtml(props.lcoe_usd_kwh)}/кВт·ч` : "",
+          props.intake_type ? `Схема: ${escapeHtml(props.intake_type)}` : "",
+        ].filter(Boolean);
+        featureLayer.bindPopup(`<div style="font-size:12px;line-height:1.45">${lines.join("<br/>")}</div>`);
+      },
+    }).addTo(map);
+
+    agentOverlayLayerRef.current = layer;
+    const bounds = layer.getBounds();
+    if (bounds.isValid() && searchParams.get("overlay") === "agent") {
+      map.fitBounds(bounds.pad(0.18), { maxZoom: 10 });
+    }
+
+    return () => {
+      layer.remove();
+      if (agentOverlayLayerRef.current === layer) {
+        agentOverlayLayerRef.current = null;
+      }
+    };
+  }, [agentOverlay, mapReady, searchParams]);
 
   useEffect(() => {
     const updateFullscreen = () => {
@@ -1455,7 +1557,8 @@ export default function MapPage() {
     const renderer = L.canvas({ padding: 0.35, pane: REFERENCE_HYDRO_PANE });
     const layer = L.geoJSON(referenceHydrography, {
       pane: REFERENCE_HYDRO_PANE,
-      interactive: true,
+      interactive: selectionMode === "objects",
+      bubblingMouseEvents: false,
       filter: (feature) => feature?.properties?.feature_type === "river_reach"
         ? referenceRiverEnabled
         : referenceWaterbodyEnabled,
@@ -1492,7 +1595,7 @@ export default function MapPage() {
     }).addTo(map);
     return () => { layer.remove(); renderer.remove(); };
   }, [referenceHydroEnabled, referenceHydrography, referenceRiverEnabled,
-    referenceWaterbodyEnabled, resolveRiverAtPoint, selectReferenceWaterbody]);
+    referenceWaterbodyEnabled, resolveRiverAtPoint, selectReferenceWaterbody, selectionMode]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1785,7 +1888,7 @@ export default function MapPage() {
       // lines and polygon interiors without changing the displayed geometry.
       L.geoJSON(feature.geometry as GeoJSON.GeoJsonObject, {
         pane: APP_GEOMETRIES_PANE,
-        interactive: true,
+        interactive: selectionMode === "objects",
         bubblingMouseEvents: false,
         style: {
           color,
@@ -1798,7 +1901,7 @@ export default function MapPage() {
 
       L.geoJSON(feature.geometry as GeoJSON.GeoJsonObject, {
         pane: APP_GEOMETRY_HIT_PANE,
-        interactive: true,
+        interactive: selectionMode === "objects",
         bubblingMouseEvents: false,
         style: {
           color,
@@ -1813,7 +1916,7 @@ export default function MapPage() {
     return () => {
       layer.clearLayers();
     };
-  }, [focusFeature, renderableFeatures]);
+  }, [focusFeature, renderableFeatures, selectionMode]);
 
 
   useEffect(() => {
@@ -2365,68 +2468,132 @@ export default function MapPage() {
         </div>
       )}
 
-      <MapToolbar>
-        <div className="energy-map-selection-mode" role="group"
-          aria-label={language === "kk" ? "Картада таңдау" : language === "en" ? "Map selection" : "Выбор на карте"}>
-          <span>{language === "kk" ? "Таңдау" : language === "en" ? "Select" : "Выбирать"}</span>
-          <button type="button" data-testid="map-select-objects" aria-pressed={selectionMode === "objects"}
-            onClick={() => { setSelectionMode("objects"); setSelectedRegionId(null); mapRef.current?.closePopup(); }}>
-            {language === "kk" ? "Нысандар" : language === "en" ? "Objects" : "Объекты"}
-          </button>
-          <button type="button" data-testid="map-select-territories" aria-pressed={selectionMode === "territories"}
-            onClick={() => { setSelectionMode("territories"); mapRef.current?.closePopup(); }}>
-            {language === "kk" ? "Аумақтар" : language === "en" ? "Territories" : "Территории"}
-          </button>
+      {agentOverlay && (
+        <div
+          className="energy-map-warning"
+          role="status"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            background: "var(--surface-card, #ffffff)",
+            borderColor: "var(--border-strong, #cbd5e1)",
+            color: "var(--text-primary, #0f172a)",
+          }}
+        >
+          <span>
+            <strong>
+              {language === "kk"
+                ? "Агент сұрауының қабаты"
+                : language === "en"
+                  ? "Agent query layer"
+                  : "Слой запроса агента"}
+            </strong>
+            {` · `}
+            {language === "kk"
+              ? `${agentOverlay.geojson.features.length} нысан`
+              : language === "en"
+                ? `${agentOverlay.geojson.features.length} ${agentOverlay.geojson.features.length === 1 ? "site" : "sites"}`
+                : pluralize(agentOverlay.geojson.features.length, ["объект", "объекта", "объектов"])}
+            {agentOverlay.title ? ` · ${agentOverlay.title}` : ""}
+          </span>
+          <span style={{ display: "inline-flex", gap: 8 }}>
+            <button
+              type="button"
+              onClick={() => {
+                const bounds = agentOverlayLayerRef.current?.getBounds();
+                if (bounds?.isValid() && mapRef.current) {
+                  mapRef.current.fitBounds(bounds.pad(0.18), { maxZoom: 10 });
+                }
+              }}
+            >
+              {language === "kk" ? "Жақындату" : language === "en" ? "Zoom to layer" : "Приблизить"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                clearAgentGeoJsonOverlay();
+                setAgentOverlay(null);
+                if (searchParams.get("overlay") === "agent") {
+                  const next = new URLSearchParams(searchParams);
+                  next.delete("overlay");
+                  setSearchParams(next, { replace: true });
+                }
+              }}
+            >
+              {language === "kk" ? "Жасыру" : language === "en" ? "Clear" : "Скрыть"}
+            </button>
+          </span>
         </div>
-        <label className="energy-map-type-filter">{copy.objectType}
-          <select value={objectTypeFilter} onChange={(event) => setObjectTypeFilter(event.target.value)}>
-            <option value="">{copy.allTypes}</option>
-            {["HydropowerPlant", "HydrologicalStation", "Reservoir", "Lake", "River", "Dam", "Basin"].map((type) =>
-              <option key={type} value={type}>{type}</option>)}
-          </select>
-        </label>
-        <div className="energy-map-search">
-          <span>⌕</span>
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={copy.search}
-          />
+      )}
 
-          {query && (
-            <button onClick={() => setQuery("")}>×</button>
-          )}
+      <MapToolbar>
+        <div className="energy-map-toolbar-group">
+          <div className="energy-map-selection-mode" role="group"
+            aria-label={language === "kk" ? "Картада таңдау" : language === "en" ? "Map selection" : "Выбор на карте"}>
+            <button type="button" data-testid="map-select-objects" aria-pressed={selectionMode === "objects"}
+              onClick={() => { setSelectionMode("objects"); setSelectedRegionId(null); mapRef.current?.closePopup(); }}>
+              {language === "kk" ? "Нысандар" : language === "en" ? "Objects" : "Объекты"}
+            </button>
+            <button type="button" data-testid="map-select-territories" aria-pressed={selectionMode === "territories"}
+              onClick={() => { setSelectionMode("territories"); mapRef.current?.closePopup(); }}>
+              {language === "kk" ? "Аумақтар" : language === "en" ? "Territories" : "Территории"}
+            </button>
+          </div>
+          <label className="energy-map-type-filter">
+            <span className="energy-map-type-filter__label">{copy.objectType}</span>
+            <select value={objectTypeFilter} onChange={(event) => setObjectTypeFilter(event.target.value)}>
+              <option value="">{copy.allTypes}</option>
+              {["HydropowerPlant", "HydrologicalStation", "Reservoir", "Lake", "River", "Dam", "Basin"].map((type) =>
+                <option key={type} value={type}>{type}</option>)}
+            </select>
+          </label>
+          <div className="energy-map-search">
+            <span>⌕</span>
+            <input
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setHydroObjectQuery(event.target.value);
+              }}
+              placeholder={copy.search}
+            />
 
-          {!!searchResults.length && (
-            <div className="energy-map-search-results">
-              {searchResults.map((feature) => (
-                <button
-                  key={feature.id}
-                  onClick={() => {
-                    focusFeature(feature);
-                    setQuery(feature.label);
-                  }}
-                >
-                  <i style={{ background: categoryMeta(feature.category).color }} />
-                  <div>
-                    <strong>{feature.label}</strong>
-                    <span>
-                      {categoryLabel(feature.category, copy)}
-                      {" · "}
-                      {feature.dataset_label}
-                    </span>
-                    <small>{feature.source} · {feature.geometry_role ?? "REPRESENTATIVE_POINT"}/{feature.geometry_type ?? "Point"} · {feature.iri ? copy.aoiAvailable : copy.noIri}</small>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
+            {query && (
+              <button onClick={() => { setQuery(""); setHydroObjectQuery(""); }}>×</button>
+            )}
+
+            {!!searchResults.length && (
+              <div className="energy-map-search-results">
+                {searchResults.map((feature) => (
+                  <button
+                    key={feature.id}
+                    onClick={() => {
+                      focusFeature(feature);
+                      setQuery(feature.label);
+                    }}
+                  >
+                    <i style={{ background: categoryMeta(feature.category).color }} />
+                    <div>
+                      <strong>{feature.label}</strong>
+                      <span>
+                        {feature.type === "meteorological_station" ? (language === "en" ? "Meteorological station" : "Метеостанция") : categoryLabel(feature.category, copy)}
+                        {" · "}
+                        {feature.dataset_label}
+                      </span>
+                      <small>{feature.source} · {feature.geometry_role ?? "REPRESENTATIVE_POINT"}/{feature.geometry_type ?? "Point"} · {feature.iri ? copy.aoiAvailable : copy.noIri}</small>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         <details className="energy-map-layer-selector">
           <summary className="energy-map-layer-head">
             <div>
-              <small>APP DATA</small>
               <strong>{copy.interactive}</strong>
               <span>
                 {copy.selectedCount.replace("{{selected}}", String(activeCategories.size)).replace("{{total}}", String(Object.keys(CATEGORY_META).length))}
@@ -2585,7 +2752,7 @@ export default function MapPage() {
           </div>
           <div id="map-layer-catalogue" className={`energy-map-gis-controls ${mobileLayersOpen ? "is-open" : ""} ${layersPanelCollapsed ? "is-collapsed" : ""}`}>
             <div className="energy-map-layer-panel-head">
-              <div><span>AI-SU / КАРТА</span><strong>{layersPanelCollapsed ? "Слои" : "Центр управления"}</strong></div>
+              <div><strong>{layersPanelCollapsed ? "Слои" : "Центр управления"}</strong></div>
               <button
                 type="button"
                 data-testid="map-layer-panel-toggle"
@@ -2597,9 +2764,9 @@ export default function MapPage() {
               </button>
             </div>
             <div className="energy-map-layer-panel-body">
-            <section className="energy-map-presets" aria-label="Рабочий режим карты">
-              <div><small>РАБОЧИЙ РЕЖИМ</small><span>Состав слоёв меняется одним действием</span></div>
-              <div>
+            <section className="energy-map-presets energy-map-presets--clean" aria-label="Режим карты">
+              <div className="energy-map-presets__title"><strong>Режим просмотра</strong></div>
+              <div className="energy-map-presets__pills">
                 {([
                   ["water", "Водный баланс"],
                   ["hpp", "ГЭС и каскады"],
@@ -2625,37 +2792,37 @@ export default function MapPage() {
               </div>
             </section>
             <section className="energy-map-basin-catalogue" aria-label="Водохозяйственные бассейны Казахстана">
-              <div>
-                <strong>Бассейны</strong>
-                <span>{selectedBasinIds.size} из {BASIN_IDS.length} выбрано</span>
+              <div className="energy-map-basin-head">
+                <strong>Бассейны ({selectedBasinIds.size}/{BASIN_IDS.length})</strong>
+                <div className="energy-map-basin-links">
+                  <button
+                    type="button"
+                    data-testid="all-basins-button"
+                    className={selectedBasinIds.size === BASIN_IDS.length ? "active" : ""}
+                    onClick={() => {
+                      const all = new Set(BASIN_IDS);
+                      setSelectedBasinIds(all);
+                      fitSelectedBasins(all);
+                    }}
+                  >
+                    Все
+                  </button>
+                  <span aria-hidden="true">·</span>
+                  <button
+                    type="button"
+                    disabled={selectedBasinIds.size === 0}
+                    onClick={() => setSelectedBasinIds(new Set())}
+                  >
+                    Сбросить
+                  </button>
+                </div>
               </div>
-              <div className="energy-map-basin-actions">
-                <button
-                  type="button"
-                  data-testid="all-basins-button"
-                  className={selectedBasinIds.size === BASIN_IDS.length ? "active" : ""}
-                  onClick={() => {
-                    const all = new Set(BASIN_IDS);
-                    setSelectedBasinIds(all);
-                    fitSelectedBasins(all);
-                  }}
-                >
-                  Выбрать все
-                </button>
-                <button
-                  type="button"
-                  disabled={selectedBasinIds.size === 0}
-                  onClick={() => setSelectedBasinIds(new Set())}
-                >
-                  Скрыть все
-                </button>
-              </div>
-              <div className="energy-map-basin-grid">
+              <div className="energy-map-basin-checklist">
                 {(nationalBasins?.features ?? []).map((feature) => {
                   const id = String(feature.properties?.basin_id ?? feature.id ?? "");
                   const selected = selectedBasinIds.has(id);
                   return (
-                    <div key={id} className={`energy-map-basin-option ${selected ? "active" : ""}`}>
+                    <div key={id} className={`energy-map-basin-row ${selected ? "active" : ""}`}>
                       <label>
                         <input
                           type="checkbox"
@@ -2666,6 +2833,7 @@ export default function MapPage() {
                       </label>
                       <button
                         type="button"
+                        className="energy-map-basin-only"
                         aria-label={`${language === "kk" ? "Тек осы алапты көрсету" : language === "en" ? "Show only basin" : "Показать только бассейн"} ${basinVisual(id, true, language).label}`}
                         onClick={() => {
                           const only = new Set([id]);
@@ -2673,7 +2841,7 @@ export default function MapPage() {
                           fitSelectedBasins(only);
                         }}
                       >
-                        Только
+                        только
                       </button>
                     </div>
                   );
@@ -2683,7 +2851,7 @@ export default function MapPage() {
             <section className="energy-map-object-browser" data-testid="hydro-object-browser">
               <div className="energy-map-object-browser__head">
                 <div>
-                  <strong>Поиск объектов карты</strong>
+                  <strong>Каталог объектов</strong>
                   <small>
                     {(referenceObjectMetrics.catalogueTotal + basinScopedFeatures.length).toLocaleString("ru-RU")} в выбранных бассейнах
                     {hydroObjectQuery.trim() ? ` · найдено ${applicationObjectBrowser.length + referenceObjectBrowser.items.length}` : ""}
@@ -2710,13 +2878,6 @@ export default function MapPage() {
                   </button>
                 ))}
               </div>
-              <input
-                type="search"
-                aria-label="Поиск объекта карты"
-                placeholder="Название, тип (ГЭС, пост, озеро), ID…"
-                value={hydroObjectQuery}
-                onChange={(event) => setHydroObjectQuery(event.target.value)}
-              />
               <div className="energy-map-object-table" role="table" aria-label="Объекты карты">
                 {applicationObjectBrowser.map((feature) => (
                   <button
@@ -2984,6 +3145,7 @@ export default function MapPage() {
           {forecastLayerEnabled && !activeObservationLayer && activeForecastRun && activeForecastVariable && activeForecastTime && (
             <ForecastLegend
               variableId={activeForecastVariable}
+              modelId={forecastState.forecast.selectedModelId}
               status={activeForecastVariable === "wind_10m" && !windFieldEnabled ? forecastWindStatus : forecastRasterStatus}
               windFieldEnabled={windFieldEnabled}
               onWindFieldChange={setWindFieldEnabled}
@@ -3078,7 +3240,7 @@ export default function MapPage() {
                   }}
                 />
                 <div>
-                  <span>{categoryLabel(selected.category, copy)}</span>
+                  <span>{selected.type === "meteorological_station" ? (language === "en" ? "Meteorological station" : "Метеостанция") : categoryLabel(selected.category, copy)}</span>
                   <h2>{selected.label}</h2>
                   <p>{selected.type}</p>
                 </div>
@@ -3128,6 +3290,10 @@ export default function MapPage() {
                 </section>
               )}
 
+              <MapObjectAnalyticsPanel feature={selected} />
+
+              <MapObjectAnalyticsCard feature={selected} language={language} />
+
               <div className="energy-object-section-title">
                 {copy.objectInfo}
               </div>
@@ -3158,6 +3324,10 @@ export default function MapPage() {
                     error={selectedEntityError}
                   />
                 </div>
+              )}
+
+              {!selectedEntityBundle && !selectedEntityLoading && selected && (
+                <ObjectRelationsPanel key={selected.id} identity={selectedCanonicalId ?? selected.id} />
               )}
 
               {!!graphDetails?.incoming?.length && (

@@ -1729,3 +1729,132 @@ body:has(.aw-page) {
   .aw-drawer-actions { gap: 6px; padding: 9px 16px; }
   .aw-drawer-scroll { padding: 0 16px 24px; }
 }
+
+
+/* === Anti-Slop Agent Workspace Ergonomics === */
+.aw-prompt-examples-label {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  opacity: 0.78 !important;
+}
+
+.aw-shell.is-library-collapsed {
+  grid-template-columns: 260px minmax(0, 1fr) !important;
+}
+
+.aw-library-count {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.aw-library-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.aw-hide-errors-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.aw-hide-errors-toggle input[type="checkbox"] {
+  width: 14px !important;
+  height: 14px !important;
+  min-width: 14px !important;
+  min-height: 14px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  flex: 0 0 14px !important;
+  accent-color: var(--accent);
+}
+
+.aw-report-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.aw-report-status-err {
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #b91c1c;
+  background: rgba(185, 28, 28, 0.08);
+  border: 1px solid rgba(185, 28, 28, 0.24);
+}
+
+.aw-examples-toggle {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: 4px;
+  padding: 3px 8px;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.aw-examples-toggle:hover {
+  color: var(--text);
+  border-color: var(--text-muted);
+}
+
+/* Reveal chat rename/delete icons subtly on hover so narrow chat titles breathe */
+.aw-thread-row .aw-thread-actions {
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+.aw-thread-row:hover .aw-thread-actions,
+.aw-thread-row:focus-within .aw-thread-actions,
+.aw-thread-row.active .aw-thread-actions {
+  opacity: 1;
+}
+
+
+/* === Flat Surfaces & Quiet Hover-Only Row Delete === */
+.aw-shell {
+  box-shadow: none !important;
+  border-radius: 6px !important;
+}
+
+.aw-report-list-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.aw-report-delete-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--text-muted);
+  opacity: 0;
+  transition: opacity 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.aw-report-list-item:hover .aw-report-delete-icon,
+.aw-report-list-item:focus-within .aw-report-delete-icon {
+  opacity: 1;
+}
+
+.aw-report-delete-icon:hover {
+  color: #b91c1c;
+  background: rgba(185, 28, 28, 0.08);
+}

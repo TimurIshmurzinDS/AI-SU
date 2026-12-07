@@ -61,7 +61,7 @@ def accumulate_classes(values,labels,row_area,mask,count):
 def download(url):
     STORE.mkdir(parents=True,exist_ok=True);path=STORE/url.rsplit('/',1)[1];side=path.with_suffix('.source.json')
     if path.exists() and side.exists():
-        proof=json.loads(side.read_text())
+        proof=json.loads(side.read_text(encoding='utf8'))
         if proof['source_url']==url and sha(path)==proof['sha256']:return path,proof
         raise ValueError('Existing JRC source checksum mismatch')
     partial=path.with_suffix('.tif.partial');h=hashlib.sha256();size=0
@@ -100,10 +100,12 @@ def windows(src,boundary):
             if boundary.intersects(box(*window_bounds(win,src.transform))):yield win
 
 
-def label_cache(src,tile,geometries,zone_sha,boundary):
-    path=STORE/f'zone-labels-{tile}.tif';proof_path=path.with_suffix('.grid.json')
+def label_cache(src,tile,geometries,zone_sha,boundary,cache_dir=None):
+    directory=Path(cache_dir) if cache_dir is not None else STORE
+    directory.mkdir(parents=True,exist_ok=True)
+    path=directory/f'zone-labels-{tile}.tif';proof_path=path.with_suffix('.grid.json')
     fingerprint={'zone_sha256':zone_sha,'transform':list(src.transform),'width':src.width,'height':src.height,'method':METHOD}
-    if path.exists() and proof_path.exists() and json.loads(proof_path.read_text())==fingerprint:return path
+    if path.exists() and proof_path.exists() and json.loads(proof_path.read_text(encoding='utf8'))==fingerprint:return path
     tree=STRtree(geometries)
     profile=dict(driver='GTiff',width=src.width,height=src.height,count=1,dtype='uint16',
         crs=src.crs,transform=src.transform,nodata=0,tiled=True,blockxsize=512,blockysize=512,
@@ -119,14 +121,15 @@ def label_cache(src,tile,geometries,zone_sha,boundary):
     partial.replace(path);save(proof_path,fingerprint);return path
 
 
-def process_month(month,files,zones,boundary,boundary_sha,zone_sha):
+def process_month(month,files,zones,boundary,boundary_sha,zone_sha,*,scope_id=SCOPE,aggregate_id='ili-balkhash-full-basin',cache_dir=None):
+    if scope_id!=SCOPE and (cache_dir is None or aggregate_id=='ili-balkhash-full-basin'):raise ValueError('New scope needs separate label cache and aggregate identity')
     count=len(zones);total={k:np.zeros(count+1) for k in ('grid','valid','water','unknown')};geod=Geod(ellps='WGS84')
     sources=[];bounds=[];grids=[]
     for path,proof in files:
         tile='70E_50N' if '70E_50N' in path.name else '80E_50N'
         with rasterio.open(path) as src:
             validate_grid(src,tile);bounds.append(box(*src.bounds));grids.append({'tile':tile,'transform':list(src.transform),'shape':[src.height,src.width],'nodata':src.nodata})
-            cache=label_cache(src,tile,[g for _,g in zones],zone_sha,boundary)
+            cache=label_cache(src,tile,[g for _,g in zones],zone_sha,boundary,cache_dir)
             row_areas=np.array([abs(geod.polygon_area_perimeter([0,src.transform.a,src.transform.a,0],
                 [src.transform.f+y*src.transform.e]*2+[src.transform.f+(y+1)*src.transform.e]*2)[0])/1e6 for y in range(src.height)])
             n=0
@@ -141,7 +144,7 @@ def process_month(month,files,zones,boundary,boundary_sha,zone_sha):
             sources.append(proof);print(json.dumps({'stage':'processed_tile','month':month,'tile':tile,'blocks':n}),flush=True)
     if not unary_union(bounds).covers(boundary):raise ValueError('Source tiles do not cover whole basin')
     records=[]
-    for i,identifier in [(0,'ili-balkhash-full-basin')]+[(i+1,identifier) for i,(identifier,_) in enumerate(zones)]:
+    for i,identifier in [(0,aggregate_id)]+[(i+1,identifier) for i,(identifier,_) in enumerate(zones)]:
         v={k:float(a.sum() if i==0 else a[i]) for k,a in total.items()}
         if v['grid']<=0:raise ValueError('Zone has no grid pixels')
         records.append({'zone_id':identifier,'month':month,'grid_area_km2':v['grid'],
@@ -149,9 +152,9 @@ def process_month(month,files,zones,boundary,boundary_sha,zone_sha):
             'observed_water_area_km2':v['water'] if v['valid'] else None,
             'observed_dry_area_km2':v['valid']-v['water'] if v['valid'] else None,
             'observed_area_fraction':v['valid']/v['grid']})
-    return {'schema_version':'basin-jrc-month/v1','scope_id':SCOPE,'dataset':'JRC Global Surface Water Monthly History v1.5',
+    return {'schema_version':'basin-jrc-month/v1','scope_id':scope_id,'dataset':'JRC Global Surface Water Monthly History v1.5',
         'month':month,'boundary_sha256':boundary_sha,'zones_sha256':zone_sha,'sources':sources,'grids':grids,
-        'method':METHOD,'boundary_weighting':'PIXEL_CENTRE_NOT_FRACTIONAL','grid_coverage':'FULL_BASIN_ALL_193_L7',
+        'method':METHOD,'boundary_weighting':'PIXEL_CENTRE_NOT_FRACTIONAL','grid_coverage':'FULL_BASIN_ALL_193_L7' if scope_id==SCOPE else f'FULL_MANAGEMENT_BASIN_ALL_{count}_ANALYSIS_ZONES',
         'class_legend':{'0':'NO_OBSERVATIONS','1':'NOT_WATER','2':'WATER_DETECTED'},
         'guide_url':GUIDE,'guide_locator':'page16, Monthly Water History','records':records,
         'limitations':['2022_2024_HISTORY_NOT_CURRENT_2026','NO_OBSERVATIONS_NOT_ZERO_WATER',
@@ -160,6 +163,8 @@ def process_month(month,files,zones,boundary,boundary_sha,zone_sha):
 
 
 def apply_month(payload,db):
+    from backend.analytics.basin_scope import config
+    scope_id=config(payload.get('scope_id',SCOPE)).scope_id
     encoded=json.dumps({k:v for k,v in payload.items() if k!='records'},sort_keys=True)
     with db.begin() as c:
         c.execute(text('''CREATE TABLE IF NOT EXISTS reviewed_basin_jrc_month (
@@ -169,7 +174,7 @@ def apply_month(payload,db):
             observed_dry_area_km2 DOUBLE PRECISION,observed_area_fraction DOUBLE PRECISION NOT NULL,
             metadata_json TEXT NOT NULL,PRIMARY KEY(scope_id,zone_id,month,dataset_version))'''))
         for row in payload['records']:
-            values=dict(scope_id=SCOPE,dataset_version='1.5',metadata_json=encoded,**row)
+            values=dict(scope_id=scope_id,dataset_version='1.5',metadata_json=encoded,**row)
             old=c.execute(text('''SELECT * FROM reviewed_basin_jrc_month WHERE scope_id=:scope_id
                 AND zone_id=:zone_id AND month=:month AND dataset_version=:dataset_version'''),values).mappings().first()
             if old:
@@ -198,14 +203,22 @@ def publish_manifest():
     return manifest
 
 
-def waterbody_history(months,apply=False):
+def waterbody_history(months,apply=False,*,scope_manifest=None,output_path=None):
     """Independent source polygon masks; polygon areas must not be summed."""
-    manifest=json.loads((ROOT/'data/assessment_context/ili-balkhash-full-reference.json').read_text())
+    if scope_manifest is not None:
+        from backend.analytics.basin_scope import load_scope,KAZAKHSTAN_SCOPE
+        checked=load_scope(KAZAKHSTAN_SCOPE)
+        manifest=json.loads(Path(scope_manifest).read_text(encoding='utf8'))
+        if manifest!=checked or output_path is None:raise ValueError('New JRC scope needs reviewed manifest and isolated output')
+        scope_id=KAZAKHSTAN_SCOPE;manifest={**manifest,'boundary_sha256':manifest['boundary']['sha256']}
+    else:
+        scope_id=SCOPE
+        manifest=json.loads((ROOT/'data/assessment_context/ili-balkhash-full-reference.json').read_text(encoding='utf8'))
     artifact=next(a for a in manifest['artifacts'] if a['source_name']=='HydroLAKES')
     path=ROOT/artifact['path']
     if sha(path)!=artifact['sha256']:raise ValueError('HydroLAKES731 artifact checksum mismatch')
     features=json.loads(path.read_text(encoding='utf8'))['features']
-    if len(features)!=731 or len({f['properties']['Hylak_id'] for f in features})!=731:raise ValueError('Expected731 unique reference polygons')
+    if len(features)!=artifact['count'] or len({f['properties']['Hylak_id'] for f in features})!=artifact['count']:raise ValueError('Expected complete unique reference polygons')
     output=[];geod=Geod(ellps='WGS84')
     for month in months:
         files=[download(u) for u in month_urls(month)];opened=[rasterio.open(p) for p,_ in files]
@@ -235,10 +248,10 @@ def waterbody_history(months,apply=False):
                 if (index+1)%100==0:print(json.dumps({'stage':'waterbodies','month':month,'complete':index+1}),flush=True)
         finally:
             for src in opened:src.close()
-    proof={'schema_version':'basin-jrc-waterbodies/v1','scope_id':SCOPE,'months':months,'reference_count':731,
+    proof={'schema_version':'basin-jrc-waterbodies/v1','scope_id':scope_id,'months':months,'reference_count':len(features),
         'source_polygon_artifact_sha256':artifact['sha256'],'reference_source_sha256':artifact['source_sha256'],
         'boundary_sha256':manifest['boundary_sha256'],'sources':[{ 'month':month,**json.loads((STORE/u.rsplit('/',1)[1]).with_suffix('.source.json').read_text())} for month in months for u in month_urls(month)],
-        'zone_type':'HYDROLAKES_HISTORICAL_REFERENCE_POLYGON','spatial_semantics':'WITHIN_HISTORICAL_REFERENCE_POLYGON_NOT_ENTIRE_CURRENT_WATERBODY',
+        'zone_type':'HYDROLAKES_HISTORICAL_REFERENCE_POLYGON','spatial_semantics':'WITHIN_HISTORICAL_REFERENCE_POLYGON_NOT_ENTIRE_CURRENT_WATERBODY' if scope_manifest is None else 'WITHIN_KAZAKHSTAN_MANAGEMENT_CLIPPED_HISTORICAL_REFERENCE_POLYGON_NOT_ENTIRE_CURRENT_WATERBODY',
         'method':WATERBODY_METHOD,'overlap_policy':'INDEPENDENT_MASKS_DO_NOT_SUM_POLYGONS','records':output,'causal_inference_allowed':False}
     if apply:
         from backend.analytics.service import engine
@@ -252,14 +265,14 @@ def waterbody_history(months,apply=False):
                 PRIMARY KEY(scope_id,reference_feature_id,month,dataset_version))'''))
             metadata=json.dumps({k:v for k,v in proof.items() if k!='records'},sort_keys=True)
             for row in output:
-                value=dict(scope_id=SCOPE,dataset_version='1.5',metadata_json=metadata,**row)
+                value=dict(scope_id=scope_id,dataset_version='1.5',metadata_json=metadata,**row)
                 old=c.execute(text('''SELECT * FROM reviewed_basin_jrc_waterbody WHERE scope_id=:scope_id
                     AND reference_feature_id=:reference_feature_id AND month=:month AND dataset_version=:dataset_version'''),value).mappings().first()
                 if old:
                     if dict(old)!=value:raise ValueError('Existing waterbody series differs; refusing overwrite')
                 else:c.execute(text('INSERT INTO reviewed_basin_jrc_waterbody ('+','.join(value)+') VALUES ('+','.join(':'+k for k in value)+')'),value)
         db.dispose()
-    save(ROOT/'data/assessment_context/ili_balkhash_jrc_waterbodies.json',proof)
+    save(Path(output_path) if output_path is not None else ROOT/'data/assessment_context/ili_balkhash_jrc_waterbodies.json',proof)
     print(json.dumps({'stage':'waterbodies_complete','records':len(output),'months':months,'applied':apply}),flush=True)
     return proof
 

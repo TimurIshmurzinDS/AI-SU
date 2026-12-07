@@ -3806,15 +3806,12 @@ class DecisionPipeline:
         self,
         question: str,
     ) -> dict[str, Any]:
-        semantic_fallback: dict[str, Any] | None = None
         if self.synthesis_provider == "ai_su_local":
             from .semantic_query_engine import answer as semantic_answer
 
             semantic_result = semantic_answer(question)
             if semantic_result is not None:
-                if (semantic_result.get("metadata") or {}).get("error_class") != "PLANNER_FAILED":
-                    return semantic_result
-                semantic_fallback = semantic_result
+                return semantic_result
         dataset_analysis = _dataset_analysis_summary(question)
         if dataset_analysis is not None:
             return dataset_analysis
@@ -3848,8 +3845,6 @@ class DecisionPipeline:
         water_overview = _water_resources_overview_summary(question)
         if water_overview is not None:
             return water_overview
-        if semantic_fallback is not None:
-            return semantic_fallback
         blocked_object = out_of_scope_object(question)
         unsupported_domain = self.requirement_analyzer.is_out_of_domain(question)
         if blocked_object or unsupported_domain:

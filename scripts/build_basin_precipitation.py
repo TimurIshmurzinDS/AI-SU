@@ -185,16 +185,21 @@ def fetch_with_retry(month,bounds,root):
             time.sleep(delay)
 
 
-def build(geometry_path,months,*,zones_path=None,archive_root=None):
+def build(geometry_path,months,*,zones_path=None,archive_root=None,scope_manifest=None,source_fetcher=None):
     if not months or len(set(months))!=len(months):
         raise ValueError('Nonempty distinct month sequence required')
+    scope=None
+    if scope_manifest:
+        from scripts.basin_analysis_scope import load_analysis_scope
+        scope=load_analysis_scope(scope_manifest)
+        geometry_path=scope['boundary_path'];zones_path=scope['zones_path']
     basin=read_geometry(geometry_path)
-    zones=[('ili-balkhash-full-basin',basin)]
+    zones=[(scope['aggregate_id'] if scope else 'ili-balkhash-full-basin',basin)]
     if zones_path:
         payload=json.loads(Path(zones_path).read_text(encoding='utf-8'))
         for index,feature in enumerate(payload['features']):
             properties=feature.get('properties') or {}
-            identifier=str(feature.get('id') or properties.get('HYBAS_ID') or properties.get('Hybas_id') or index)
+            identifier=str(properties[scope['zone_id_field']]) if scope else str(feature.get('id') or properties.get('HYBAS_ID') or properties.get('Hybas_id') or index)
             polygon=polygonal_intersection(shape(feature['geometry']),basin)
             if not polygon.is_empty and polygon.area>0:
                 zones.append((identifier,polygon))
@@ -203,7 +208,7 @@ def build(geometry_path,months,*,zones_path=None,archive_root=None):
     archive_root=archive_root or ROOT/'AI-For-Energy-parser/storage/evidence/chirps_v3'
     windows=[]
     for month in months:
-        windows.append(fetch_with_retry(month,basin.bounds,archive_root))
+        windows.append((source_fetcher or fetch_with_retry)(month,basin.bounds,archive_root))
         print(f'Archived {month}',flush=True)
     with rasterio.open(windows[0][0]) as first:
         grid_transform,grid_shape=first.transform,first.shape
@@ -217,7 +222,7 @@ def build(geometry_path,months,*,zones_path=None,archive_root=None):
         for identifier,_ in zones:
             observations.append({'zone_id':identifier,'month':month,**zonal_month(values,weights[identifier]),
                 'source_window_sha256':metadata['window_sha256']})
-    return {'schema_version':'ili-balkhash-precipitation/v1','dataset':'CHIRPS v3.0',
+    result={'schema_version':'ili-balkhash-precipitation/v1','dataset':'CHIRPS v3.0',
         'dataset_url':'https://www.chc.ucsb.edu/data/chirps3','geometry_sha256':digest(geometry_path),
         'zones_sha256':digest(zones_path) if zones_path else None,
         'spatial_scope':'Entire supplied reviewed watershed; no administrative country clipping',
@@ -230,6 +235,10 @@ def build(geometry_path,months,*,zones_path=None,archive_root=None):
             'Valid-pixel coverage is not an accuracy score; missing area is not filled with zero.',
             'Precipitation volume is the integral over valid pixels only and is not reservoir inflow.',
             'All polygons are intersected with the reviewed watershed; subbasins must not be summed with the full-basin row.']}
+    if scope:
+        result.update(scope_id=scope['scope_id'],scope_manifest_sha256=digest(scope['manifest_path']),
+            spatial_scope='Supplied checksum-verified analytical boundary and complete zone partition')
+    return result
 
 
 def main():

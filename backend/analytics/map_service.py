@@ -4,6 +4,8 @@ import json
 import math
 import os
 import re
+import threading
+import time
 import uuid
 from functools import lru_cache
 from datetime import date, datetime
@@ -15,6 +17,7 @@ from sqlalchemy import text
 from shapely.geometry import mapping, shape
 
 from .evidence_map import project_evidence_relations
+from .meteorology_map import meteorology_map_features
 from . import hydro_service as national_hydro_service
 
 from .service import (
@@ -510,6 +513,7 @@ def _merge_dwh_and_graph_feature(
         "lon": dwh_feature.get("lon"),
         "category": dwh_feature.get("category"),
         "category_label": dwh_feature.get("category_label"),
+        "type": dwh_feature.get("type") or graph_feature.get("type"),
         "canonical_entity_id": dwh_feature.get("canonical_entity_id") or graph_feature.get("canonical_entity_id"),
     })
     return merged
@@ -567,6 +571,8 @@ def _same_published_facility(
         canonical_id = publication_feature.get("canonical_entity_id")
         if canonical_id and canonical_id == application_feature.get("canonical_entity_id"):
             return True
+        if (application_feature.get("type") == "meteorological_station") != (publication_feature.get("type") == "meteorological_station"):
+            return False
         application_basins = _feature_basin_ids(application_feature)
         publication_basins = _feature_basin_ids(publication_feature)
         if (
@@ -1057,8 +1063,19 @@ def graph_network_links(
     )
 
 
-def map_features(limit: int = 7000) -> dict[str, Any]:
+_MAP_FEATURES_LOCK = threading.Lock()
+_MAP_FEATURES_CACHE: dict[tuple[int, bool], tuple[float, dict[str, Any]]] = {}
+_MAP_FEATURES_TTL_SECONDS = 300.0
+
+
+def map_features(limit: int = 7000, *, include_relations: bool = True) -> dict[str, Any]:
     limit = max(1, min(limit, 10000))
+    cache_key = (limit, bool(include_relations))
+    now = time.monotonic()
+    with _MAP_FEATURES_LOCK:
+        hit = _MAP_FEATURES_CACHE.get(cache_key)
+        if hit and (now - hit[0]) < _MAP_FEATURES_TTL_SECONDS:
+            return hit[1]
 
     source_errors: dict[str, str] = {}
     try:
@@ -1066,6 +1083,10 @@ def map_features(limit: int = 7000) -> dict[str, Any]:
     except Exception as exc:
         dwh_features = []
         source_errors["dwh"] = str(exc)
+    try:
+        dwh_features.extend(meteorology_map_features(service_engine, limit))
+    except Exception:
+        source_errors["meteorology_dwh"] = "METEOROLOGICAL_STATIONS_UNAVAILABLE"
     try:
         publication_features = publication_map_features(limit)
     except Exception as exc:
@@ -1172,6 +1193,12 @@ def map_features(limit: int = 7000) -> dict[str, Any]:
         merged.append(item)
         represented_iris.add(item["iri"])
 
+    # Hide unnamed water objects only in this presentation; retain source/graph rows.
+    merged = [item for item in merged if item.get("category") not in
+        {"river", "river_point", "lake", "reservoir", "waterbody"}
+        or national_hydro_service.has_source_water_name(item.get("label"),
+            (item.get("id"), item.get("iri"), item.get("canonical_entity_id")))]
+
     # A KG latitude/longitude for a river is a label/identity anchor, not its
     # physical course. Keep it visible, but never count or style it as a line.
     for item in merged:
@@ -1183,16 +1210,17 @@ def map_features(limit: int = 7000) -> dict[str, Any]:
             item["category_label"] = "River representative point"
             item["geometry_role"] = "REPRESENTATIVE_POINT"
 
-    try:
-        relation_projection = graph_network_links(merged)
-    except Exception as exc:
-        graph_error = "; ".join(filter(None, [graph_error, str(exc)]))
+    if include_relations:
+        try:
+            relation_projection = graph_network_links(merged)
+        except Exception as exc:
+            graph_error = "; ".join(filter(None, [graph_error, str(exc)]))
 
     counts: dict[str, int] = {}
     for item in merged:
         counts[item["category"]] = counts.get(item["category"], 0) + 1
 
-    return {
+    result = {
         "features": merged,
         "count": len(merged),
         "categories": counts,
@@ -1208,6 +1236,10 @@ def map_features(limit: int = 7000) -> dict[str, Any]:
         "graph_error": graph_error,
         "source_errors": source_errors,
     }
+    if merged:
+        with _MAP_FEATURES_LOCK:
+            _MAP_FEATURES_CACHE[cache_key] = (time.monotonic(), result)
+    return result
 
 
 # V2 contracts retain individual source reaches for hit-testing. The legacy

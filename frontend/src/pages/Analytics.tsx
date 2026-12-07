@@ -12,10 +12,13 @@ import {
 import "./Analytics.css";
 import TabularWorkbench from "../features/analytics/TabularWorkbench";
 import AssessmentPanel from "../features/analytics/AssessmentPanel";
+import HydropowerPotentialWorkbench from "../features/analytics/HydropowerPotentialWorkbench";
+import WeatherMlAnalyticsPanel from "../features/analytics/WeatherMlAnalyticsPanel";
 import { createClientId } from "../features/analytics/clientId";
 import { datasetLabel, fieldLabel } from "../features/analytics/labels";
 import { DataTable, DataTableBody, DataTableCell, DataTableHead, DataTableHeader, DataTableRow } from "../components/ui/DataTable";
 import { Skeleton } from "../components/ui/Skeleton";
+import { formatVisualsCount } from "../utils/formatters";
 
 type ChartType = "bar" | "line" | "area" | "scatter" | "pie" | "donut" | "table" | "kpi";
 type Aggregation = "sum" | "avg" | "min" | "max" | "count" | "count_distinct" | "none";
@@ -47,26 +50,41 @@ const AGGS: Aggregation[] = ["sum", "avg", "min", "max", "count", "count_distinc
 
 const EDA_COPY = {
   ru: {
-    description: "Создавайте собственные графики, показатели и таблицы на основе Energy DWH.", tables: "Таблицы", views: "Представления", rows: "Строки", triples: "Триплеты", unavailable: "Недоступно", loading: "Загрузка…",
+    pageTitle: "Аналитика и расчёты",
+    description: "Расчёт гидропотенциала, ML-прогноз погоды и исследование таблиц Energy DWH.",
+    tabHydro: "Гидропотенциал",
+    tabWeather: "ML-прогноз погоды",
+    tabDwh: "Конструктор DWH",
+    tables: "Таблицы", views: "Представления", rows: "Строки", triples: "Триплеты", unavailable: "Недоступно", loading: "Загрузка…",
     sheet: "Мой аналитический лист", visuals: "визуализаций", add: "Добавить визуализацию", configure: "Настроить", refresh: "Обновить", querying: "Выполняется запрос…", ready: "Готово к построению", build: "Построить", chartTableKpi: "График, таблица или показатель",
-    builder: "КОНСТРУКТОР ВИЗУАЛИЗАЦИИ", builderTitle: "Настройка визуализации", title: "Название", dataset: "Набор данных", chartType: "Тип визуализации", xAxis: "Ось X / категория", yAxis: "Ось Y / показатель", notSelected: "Не выбрано", aggregation: "Агрегация", group: "Группировка / легенда", noGroup: "Без группировки", rowLimit: "Максимум строк", fields: "Поля набора данных", close: "Закрыть",
-    newVisual: "Новая визуализация", noValue: "Нет значения", other: "Прочие", eoWarning: "Вычисленный EO-результат не прошёл независимую научную валидацию (COMPUTED_UNVALIDATED).", loadError: "Не удалось загрузить EDA", saveError: "Не удалось сохранить аналитический лист", queryError: "Ошибка запроса", selectMeasure: "Выберите показатель", selectAxes: "Выберите оси X и Y", scatterMeasure: "Для оси X точечной диаграммы выберите числовую меру", categoryField: "Для категории выберите категориальное поле, а не числовой показатель или поле происхождения данных", numericMeasure: "Для показателя выберите числовую аналитическую меру",
+    builder: "Конструктор визуализации", builderTitle: "Настройка визуализации", title: "Название", dataset: "Набор данных", chartType: "Тип визуализации", xAxis: "Ось X / категория", yAxis: "Ось Y / показатель", notSelected: "Не выбрано", aggregation: "Агрегация", group: "Группировка / легенда", noGroup: "Без группировки", rowLimit: "Максимум строк", fields: "Поля набора данных", close: "Закрыть",
+    newVisual: "Новая визуализация", noValue: "Нет значения", other: "Прочие", eoWarning: "Вычисленный EO-результат не прошёл независимую научную валидацию (COMPUTED_UNVALIDATED).", loadError: "Не удалось загрузить данные DWH", saveError: "Не удалось сохранить аналитический лист", queryError: "Ошибка запроса", selectMeasure: "Выберите показатель", selectAxes: "Выберите оси X и Y", scatterMeasure: "Для оси X точечной диаграммы выберите числовую меру", categoryField: "Для категории выберите категориальное поле, а не числовой показатель или поле происхождения данных", numericMeasure: "Для показателя выберите числовую аналитическую меру",
     charts: { bar: "Столбцы", line: "Линия", area: "Область", scatter: "Точки", pie: "Круг", donut: "Кольцо", table: "Таблица", kpi: "Показатель" },
     aggs: { sum: "Сумма", avg: "Среднее", min: "Минимум", max: "Максимум", count: "Количество", count_distinct: "Уникальные", none: "Без агрегации" },
   },
   kk: {
-    description: "Energy DWH деректері негізінде өз графиктеріңізді, көрсеткіштеріңізді және кестелеріңізді құрыңыз.", tables: "Кестелер", views: "Көріністер", rows: "Жолдар", triples: "Триплеттер", unavailable: "Қолжетімсіз", loading: "Жүктелуде…",
+    pageTitle: "Аналитика және есептеулер",
+    description: "Гидроәлеуетті есептеу, ML ауа райы болжамы және Energy DWH кестелерін зерттеу.",
+    tabHydro: "Гидроәлеует",
+    tabWeather: "ML ауа райы болжамы",
+    tabDwh: "DWH конструкторы",
+    tables: "Кестелер", views: "Көріністер", rows: "Жолдар", triples: "Триплеттер", unavailable: "Қолжетімсіз", loading: "Жүктелуде…",
     sheet: "Менің аналитикалық парағым", visuals: "визуализация", add: "Визуализация қосу", configure: "Баптау", refresh: "Жаңарту", querying: "Сұрау орындалуда…", ready: "Құруға дайын", build: "Құру", chartTableKpi: "График, кесте немесе көрсеткіш",
-    builder: "ВИЗУАЛИЗАЦИЯ КОНСТРУКТОРЫ", builderTitle: "Визуализацияны баптау", title: "Атауы", dataset: "Деректер жиынтығы", chartType: "Визуализация түрі", xAxis: "X осі / санат", yAxis: "Y осі / көрсеткіш", notSelected: "Таңдалмаған", aggregation: "Агрегация", group: "Топтау / шартты белгілер", noGroup: "Топтаусыз", rowLimit: "Жолдар санының шегі", fields: "Деректер жиынтығының өрістері", close: "Жабу",
-    newVisual: "Жаңа визуализация", noValue: "Мәні жоқ", other: "Басқалары", eoWarning: "Есептелген EO нәтижесі тәуелсіз ғылыми валидациядан өтпеген (COMPUTED_UNVALIDATED).", loadError: "EDA деректерін жүктеу мүмкін болмады", saveError: "Аналитикалық парақты сақтау мүмкін болмады", queryError: "Сұрау қатесі", selectMeasure: "Көрсеткішті таңдаңыз", selectAxes: "X және Y осьтерін таңдаңыз", scatterMeasure: "Нүктелік диаграмманың X осі үшін сандық өлшемді таңдаңыз", categoryField: "Санат үшін сандық көрсеткішті немесе дерек тегін емес, санаттық өрісті таңдаңыз", numericMeasure: "Көрсеткіш үшін сандық аналитикалық өлшемді таңдаңыз",
+    builder: "Визуализация конструкторы", builderTitle: "Визуализацияны баптау", title: "Атауы", dataset: "Деректер жиынтығы", chartType: "Визуализация түрі", xAxis: "X осі / санат", yAxis: "Y осі / көрсеткіш", notSelected: "Таңдалмаған", aggregation: "Агрегация", group: "Топтау / шартты белгілер", noGroup: "Топтаусыз", rowLimit: "Жолдар санының шегі", fields: "Деректер жиынтығының өрістері", close: "Жабу",
+    newVisual: "Жаңа визуализация", noValue: "Мәні жоқ", other: "Басқалары", eoWarning: "Есептелген EO нәтижесі тәуелсіз ғылыми валидациядан өтпеген (COMPUTED_UNVALIDATED).", loadError: "DWH деректерін жүктеу мүмкін болмады", saveError: "Аналитикалық парақты сақтау мүмкін болмады", queryError: "Сұрау қатесі", selectMeasure: "Көрсеткішті таңдаңыз", selectAxes: "X және Y осьтерін таңдаңыз", scatterMeasure: "Нүктелік диаграмманың X осі үшін сандық өлшемді таңдаңыз", categoryField: "Санат үшін сандық көрсеткішті немесе дерек тегін емес, санаттық өрісті таңдаңыз", numericMeasure: "Көрсеткіш үшін сандық аналитикалық өлшемді таңдаңыз",
     charts: { bar: "Бағандар", line: "Сызық", area: "Аймақ", scatter: "Нүктелер", pie: "Дөңгелек", donut: "Сақина", table: "Кесте", kpi: "Көрсеткіш" },
     aggs: { sum: "Қосынды", avg: "Орташа", min: "Минимум", max: "Максимум", count: "Саны", count_distinct: "Бірегей мәндер", none: "Агрегациясыз" },
   },
   en: {
-    description: "Build custom charts, metrics, and tables from Energy DWH data.", tables: "Tables", views: "Views", rows: "Rows", triples: "Triples", unavailable: "Unavailable", loading: "Loading…",
+    pageTitle: "Analytics & Modeling",
+    description: "Hydropower potential modeling, ML weather forecasts, and custom Energy DWH exploration.",
+    tabHydro: "Hydropower Potential",
+    tabWeather: "ML Weather Forecast",
+    tabDwh: "DWH Builder",
+    tables: "Tables", views: "Views", rows: "Rows", triples: "Triples", unavailable: "Unavailable", loading: "Loading…",
     sheet: "My analytics sheet", visuals: "visualizations", add: "Add visualization", configure: "Configure", refresh: "Refresh", querying: "Running query…", ready: "Ready to build", build: "Build", chartTableKpi: "Chart, table, or metric",
-    builder: "VISUALIZATION BUILDER", builderTitle: "Configure visualization", title: "Title", dataset: "Dataset", chartType: "Visualization type", xAxis: "X axis / category", yAxis: "Y axis / metric", notSelected: "Not selected", aggregation: "Aggregation", group: "Group / legend", noGroup: "No grouping", rowLimit: "Maximum rows", fields: "Dataset fields", close: "Close",
-    newVisual: "New visualization", noValue: "No value", other: "Other", eoWarning: "This computed EO result has not undergone independent scientific validation (COMPUTED_UNVALIDATED).", loadError: "Unable to load EDA", saveError: "Unable to save analytics sheet", queryError: "Query error", selectMeasure: "Select a metric", selectAxes: "Select X and Y axes", scatterMeasure: "Select a numeric measure for the scatter plot X axis", categoryField: "Select a categorical field rather than a numeric metric or provenance field", numericMeasure: "Select a numeric analytical measure",
+    builder: "Visualization builder", builderTitle: "Configure visualization", title: "Title", dataset: "Dataset", chartType: "Visualization type", xAxis: "X axis / category", yAxis: "Y axis / metric", notSelected: "Not selected", aggregation: "Aggregation", group: "Group / legend", noGroup: "No grouping", rowLimit: "Maximum rows", fields: "Dataset fields", close: "Close",
+    newVisual: "New visualization", noValue: "No value", other: "Other", eoWarning: "This computed EO result has not undergone independent scientific validation (COMPUTED_UNVALIDATED).", loadError: "Unable to load DWH metadata", saveError: "Unable to save analytics sheet", queryError: "Query error", selectMeasure: "Select a metric", selectAxes: "Select X and Y axes", scatterMeasure: "Select a numeric measure for the scatter plot X axis", categoryField: "Select a categorical field rather than a numeric metric or provenance field", numericMeasure: "Select a numeric analytical measure",
     charts: { bar: "Bars", line: "Line", area: "Area", scatter: "Scatter", pie: "Pie", donut: "Donut", table: "Table", kpi: "Metric" },
     aggs: { sum: "Sum", avg: "Average", min: "Minimum", max: "Maximum", count: "Count", count_distinct: "Unique count", none: "No aggregation" },
   },
@@ -300,11 +318,25 @@ function optionFor(v: VisualState, copy: EdaCopy, ds?: AnalyticsDataset): echart
 }
 
 export default function Analytics() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { i18n } = useTranslation();
   const language = i18n.resolvedLanguage === "kk" ? "kk" : i18n.resolvedLanguage === "en" ? "en" : "ru";
   const copy = EDA_COPY[language];
   const { user } = useAuth();
+  const rawTab = searchParams.get("tab");
+  const activeTab: "hydro" | "weather" | "dwh" =
+    rawTab === "weather" || rawTab === "dwh" || rawTab === "hydro"
+      ? rawTab
+      : searchParams.has("dataset") || searchParams.has("workbenchDataset")
+        ? "dwh"
+        : "hydro";
+  function selectTab(nextTab: "hydro" | "weather" | "dwh") {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set("tab", nextTab);
+      return next;
+    }, { replace: true });
+  }
   const dashboardStorageKey = `eda_dashboard_visuals:${user?.id ?? "anonymous"}`;
   const [catalogDatasets, setDatasets] = useState<AnalyticsDataset[]>([]);
   const datasets = useMemo(() => catalogDatasets.map(dataset => ({ ...dataset,
@@ -314,6 +346,7 @@ export default function Analytics() {
   const [visuals, setVisuals] = useState<VisualState[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [overview, setOverview] = useState<any>(null);
+  const [overviewLoading, setOverviewLoading] = useState(true);
   const [error, setError] = useState("");
   const [hydratedUserId, setHydratedUserId] = useState<number | null>(null);
   const latestVisualsRef = useRef<Array<Record<string, unknown>>>([]);
@@ -323,13 +356,38 @@ export default function Analytics() {
   useEffect(() => {
     let cancelled = false;
     hydratedRef.current = false;
-    Promise.all([analyticsApi.catalog(), analyticsApi.overview(), analyticsApi.dashboard()])
-      .then(async ([catalogResponse, overviewResponse, dashboardResponse]) => {
+    setOverviewLoading(true);
+    setError("");
+    const withTimeout = <T,>(promise: Promise<T>, ms = 15_000): Promise<T> =>
+      new Promise<T>((resolve, reject) => {
+        const timer = window.setTimeout(() => reject(new Error("Request timed out")), ms);
+        promise.then(
+          (val) => { window.clearTimeout(timer); resolve(val); },
+          (err) => { window.clearTimeout(timer); reject(err); },
+        );
+      });
+
+    Promise.allSettled([
+      withTimeout(analyticsApi.catalog()),
+      withTimeout(analyticsApi.overview()),
+      withTimeout(analyticsApi.dashboard()),
+    ])
+      .then(async ([catalogRes, overviewRes, dashboardRes]) => {
         if (cancelled) return;
-        const items = catalogResponse.data?.datasets ?? [];
+        const items: AnalyticsDataset[] =
+          catalogRes.status === "fulfilled" ? (catalogRes.value?.data?.datasets ?? []) : [];
         setDatasets(items);
-        setOverview(overviewResponse.data);
-        let configs: VisualState[] | null = dashboardResponse.initialized
+        if (overviewRes.status === "fulfilled") {
+          setOverview(overviewRes.value?.data ?? null);
+        } else {
+          setOverview(null);
+        }
+        setOverviewLoading(false);
+        if (catalogRes.status === "rejected" && overviewRes.status === "rejected") {
+          setError(catalogRes.reason instanceof Error ? catalogRes.reason.message : copy.loadError);
+        }
+        const dashboardResponse = dashboardRes.status === "fulfilled" ? dashboardRes.value : null;
+        let configs: VisualState[] | null = dashboardResponse?.initialized
           ? dashboardResponse.visuals as unknown as VisualState[]
           : null;
         if (configs === null) {
@@ -340,8 +398,10 @@ export default function Analytics() {
             const parsed = saved ? JSON.parse(saved) : null;
             if (Array.isArray(parsed)) configs = parsed;
           } catch {}
-          if (configs === null) configs = [makeVisual(items, copy)];
-          await analyticsApi.saveDashboard(cleanVisuals(configs));
+          if (configs === null) configs = items.length ? [makeVisual(items, copy)] : [];
+          if (dashboardResponse) {
+            void analyticsApi.saveDashboard(cleanVisuals(configs)).catch(() => {});
+          }
           if (legacy) localStorage.removeItem("eda_dashboard_visuals");
         }
         if (cancelled) return;
@@ -379,8 +439,7 @@ export default function Analytics() {
         setVisuals(nextConfigs);
         setHydratedUserId(user?.id ?? null);
         hydratedRef.current = true;
-      })
-      .catch((e) => setError(e instanceof Error ? e.message : copy.loadError));
+      });
     return () => { cancelled = true; };
   }, [user?.id, dashboardStorageKey, copy, searchParams]);
 
@@ -495,43 +554,92 @@ export default function Analytics() {
     <div className="eda-dashboard-page">
       <header className="eda-page-header">
         <div>
-          <h1>EDA Dashboard</h1>
+          <h1>{copy.pageTitle}</h1>
           <p>{copy.description}</p>
-        </div>
-        <div className="eda-summary">
-          <div><span>{copy.tables}</span><strong>{overview?.dwh?.tables ?? "—"}</strong></div>
-          <div><span>{copy.views}</span><strong>{overview?.dwh?.views ?? "—"}</strong></div>
-          <div><span>{copy.rows}</span><strong>{fmt(overview?.dwh?.total_rows)}</strong></div>
-          <div><span title="Semantic + Provenance">{copy.triples}</span><strong>{overview?.graph?.status === "UNAVAILABLE" ? copy.unavailable : overview ? fmt(overview?.graph?.total_triples) : copy.loading}</strong></div>
         </div>
       </header>
 
-      <AssessmentPanel />
+      <nav className="eda-workspace-tabs" role="tablist" aria-label={copy.pageTitle}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "hydro"}
+          className={activeTab === "hydro" ? "is-active" : ""}
+          onClick={() => selectTab("hydro")}
+        >
+          {copy.tabHydro}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "weather"}
+          className={activeTab === "weather" ? "is-active" : ""}
+          onClick={() => selectTab("weather")}
+        >
+          {copy.tabWeather}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "dwh"}
+          className={activeTab === "dwh" ? "is-active" : ""}
+          onClick={() => selectTab("dwh")}
+        >
+          {copy.tabDwh}
+        </button>
+      </nav>
 
-      {error && <div className="eda-error">{error}</div>}
-      <TabularWorkbench datasets={datasets} />
-      {searchParams.get("dataset") === "vw_eo_water_observations" && (
-        <div className="eda-error" role="status">{copy.eoWarning}</div>
+      {activeTab === "hydro" && (
+        <>
+          <HydropowerPotentialWorkbench />
+          <AssessmentPanel />
+        </>
       )}
 
-      <div className="eda-dashboard-toolbar">
-        <div>
-          <strong>{copy.sheet}</strong>
-          <span>{visuals.length} {copy.visuals}</span>
-        </div>
-        <button
-          className="eda-primary"
-          onClick={() => {
-            const v = makeVisual(datasets, copy);
-            setVisuals((current) => [...current, v]);
-            setEditingId(v.id);
-          }}
-        >
-          + {copy.add}
-        </button>
-      </div>
+      {activeTab === "weather" && <WeatherMlAnalyticsPanel />}
 
-      <div className="eda-visual-grid">
+      {activeTab === "dwh" && (
+        <>
+          <div className="eda-summary eda-summary--dwh">
+            <div><span>{copy.tables}</span><strong>{overviewLoading ? "…" : (overview?.dwh?.tables ?? "—")}</strong></div>
+            <div><span>{copy.views}</span><strong>{overviewLoading ? "…" : (overview?.dwh?.views ?? "—")}</strong></div>
+            <div><span>{copy.rows}</span><strong>{overviewLoading ? "…" : fmt(overview?.dwh?.total_rows)}</strong></div>
+            <div>
+              <span title="Semantic + Provenance">{copy.triples}</span>
+              <strong>
+                {overviewLoading
+                  ? "…"
+                  : !overview || overview?.graph?.status === "UNAVAILABLE" || overview?.graph?.available === false
+                    ? copy.unavailable
+                    : fmt(overview?.graph?.total_triples)}
+              </strong>
+            </div>
+          </div>
+
+          {error && <div className="eda-error">{error}</div>}
+          <TabularWorkbench datasets={datasets} />
+          {searchParams.get("dataset") === "vw_eo_water_observations" && (
+            <div className="eda-error" role="status">{copy.eoWarning}</div>
+          )}
+
+          <div className="eda-dashboard-toolbar">
+            <div>
+              <strong>{copy.sheet}</strong>
+              <span>{formatVisualsCount(visuals.length, language)}</span>
+            </div>
+            <button
+              className="eda-primary"
+              onClick={() => {
+                const v = makeVisual(datasets, copy);
+                setVisuals((current) => [...current, v]);
+                setEditingId(v.id);
+              }}
+            >
+              + {copy.add}
+            </button>
+          </div>
+
+          <div className="eda-visual-grid">
         {visuals.map((v) => {
           const ds = datasets.find((x) => x.name === v.dataset);
           return (
@@ -593,20 +701,9 @@ export default function Analytics() {
             </article>
           );
         })}
-
-        <button
-          className="eda-add-tile"
-          onClick={() => {
-            const v = makeVisual(datasets, copy);
-            setVisuals((current) => [...current, v]);
-            setEditingId(v.id);
-          }}
-        >
-          <span>+</span>
-          <strong>{copy.add}</strong>
-          <small>{copy.chartTableKpi}</small>
-        </button>
       </div>
+        </>
+      )}
 
       {editingId && (() => {
         const v = visuals.find((x) => x.id === editingId);

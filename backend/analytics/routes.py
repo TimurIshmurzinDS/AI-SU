@@ -264,6 +264,17 @@ def hydro_entity_profile(entity_id: str):
     return run(hydro_service.hydro_entity_profile, entity_id)
 
 
+@router.get("/map/object-relations")
+def map_object_relations(
+    entity_id: str | None = Query(None, max_length=256),
+    reference_feature_id: str | None = Query(None, max_length=256),
+    radius_m: float = Query(1500, ge=1, le=5000),
+    limit: int = Query(20, ge=1, le=50),
+):
+    from .object_relations import object_relations
+    return run(object_relations, entity_id, reference_feature_id, radius_m, limit)
+
+
 @router.get("/hydro/entities/{entity_id}/network")
 def hydro_entity_network(entity_id: str):
     return run(hydro_service.hydro_entity_network, entity_id)

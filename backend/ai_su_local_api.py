@@ -37,7 +37,7 @@ class GenerateRequest(BaseModel):
     # exceed the old 128-token synthesis-only ceiling.  This changes only the
     # serving budget; model weights and the frozen evaluation contract stay
     # untouched.
-    max_new_tokens: int = Field(default=128, ge=1, le=512)
+    max_new_tokens: int = Field(default=128, ge=1, le=2048)
     do_sample: Literal[False] = False
     enable_thinking: Literal[False] = False
     contract_version: Literal["v0.3.0"] = CONTRACT_VERSION
@@ -170,5 +170,6 @@ def generate(payload: GenerateRequest) -> dict:
         "contract_version": CONTRACT_VERSION,
         "input_tokens": int(input_ids.shape[1]),
         "output_tokens": int(continuation.shape[0]),
+        "finish_reason": "length" if int(continuation.shape[0]) >= payload.max_new_tokens else "stop",
         "adapter_mode": payload.adapter_mode,
     }

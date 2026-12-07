@@ -188,7 +188,8 @@ def ready_full():
     core = ready()
 
     def probe(url: str) -> bool:
-        response = httpx.get(url, timeout=2.0)
+        with httpx.Client(timeout=2.0, trust_env=False) as client:
+            response = client.get(url)
         return response.status_code < 500
 
     optional = optional_service_readiness(probe)
@@ -220,16 +221,38 @@ app.include_router(agent_hub_router)
 
 @app.on_event("startup")
 def _agent_hub_startup():
-    prewarm = os.getenv(
-        "PREWARM_NATIONAL_HYDROGRAPHY",
-        "true" if IS_PRODUCTION else "false",
-    ).strip().lower() in {"1", "true", "yes", "on"}
-    if prewarm:
-        try:
-            result = warm_reference_index()
-            logger.info("National hydrography index ready: %s", result)
-        except Exception:
-            logger.exception("National hydrography prewarm failed; lazy loading remains available")
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    def _background_prewarm():
+        from backend.analytics import hydropower_potential as hp
+        from backend.analytics import map_service as msvc
+        from backend.analytics import service as asvc
+        from backend.weather import service as wsvc
+
+        jobs = [
+            ("dwh_catalog", asvc.catalog),
+            ("weather_capabilities", wsvc.forecast_capabilities),
+            ("national_hydrography", warm_reference_index),
+            ("hydropower_basin_summary", hp.basin_hydropower_summary),
+            ("map_features_7000", lambda: msvc.map_features(7000)),
+            ("graph_summary", asvc.graph_summary),
+            ("source_inventory", source_inventory),
+        ]
+
+        def _run_one(item):
+            label, fn = item
+            try:
+                fn()
+                logger.info("Prewarmed %s", label)
+            except Exception:
+                logger.debug("Prewarm skipped/failed for %s", label, exc_info=True)
+
+        with ThreadPoolExecutor(max_workers=4, thread_name_prefix="ai-su-warm") as pool:
+            list(pool.map(_run_one, jobs))
+
+    if os.getenv("DISABLE_STARTUP_PREWARM", "").strip().lower() not in {"1", "true", "yes"}:
+        threading.Thread(target=_background_prewarm, name="ai-su-prewarm", daemon=True).start()
     start_agent_scheduler()
 
 

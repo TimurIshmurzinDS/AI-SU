@@ -21,7 +21,10 @@ def test_dockerfile_is_pinned_multistage_and_non_root():
     assert "COPY AI-For-Energy-parser/requirements-forecast.txt AI-For-Energy-parser/requirements-forecast.txt" in content
     assert "--from=postgres-tools /usr/lib/postgresql/16/bin/pg_restore" in content
     assert "/var/lib/ai-su/forecast /var/lib/ai-su/parser /var/cache/ai-su" in content
-    assert "rmdir /app/AI-For-Energy-parser/storage" in content
+    assert "mv /app/AI-For-Energy-parser/storage /app/parser-reference-data" in content
+    assert "KZ_REFERENCE_HYDROGRAPHY_ROOT=/app/parser-reference-data/bronze/derived/hydro_kazakhstan" in content
+    assert "KZ_BASIN_BOUNDARIES_PATH=/app/parser-reference-data/publications/kazakhstan_water/basin_boundaries.geojson" in content
+    assert "KZ_ADMIN_BOUNDARIES_PATH=/app/parser-reference-data/publications/kazakhstan_water/administrative_boundaries.geojson" in content
     assert "ln -s /var/lib/ai-su/parser /app/AI-For-Energy-parser/storage" in content
 
 
@@ -35,6 +38,8 @@ def test_dockerfile_never_copies_private_runtime_roots():
     assert "**/.test-tmp" in ignored
     assert "**/storage" not in ignored
     assert "AI-For-Energy-parser/storage/**" in ignored
+    assert "!AI-For-Energy-parser/storage/bronze/derived/hydro_kazakhstan/*_kazakhstan_subset.geojson" in ignored
+    assert "!AI-For-Energy-parser/storage/bronze/derived/hydro_kazakhstan/*_kazakhstan_subset.json" in ignored
 
 
 def test_entrypoint_has_signal_safe_explicit_modes():

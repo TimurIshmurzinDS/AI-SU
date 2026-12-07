@@ -1,10 +1,64 @@
 from __future__ import annotations
 
+import hashlib
+import json
+from pathlib import Path
+
 from src.dwh.config import DWHConfig
 from src.dwh.db import connect
 from src.scope.hydro_scope_cleanup import (
     cleanup_scope,
 )
+
+
+def protected_projection_ids(cur, visible, *, boundary=None, publication=None, additional_publications=None) -> set[str]:
+    """Preserve reviewed transboundary projections without widening legacy views.
+
+    A stale boundary or malformed reviewed membership aborts pruning, rather
+    than silently deleting data. Installations predating the additive bridge
+    retain their original legacy behavior.
+    """
+    protected = set(visible)
+    cur.execute("SELECT to_regclass('public.bridge_basin_scope_entity')")
+    if cur.fetchone()[0] is None:
+        return protected
+    root = Path(__file__).resolve().parents[3]
+    if additional_publications is None:
+        new_publication=root/'data/assessment_context/balkhash-alakol-kz-scope.json'
+        additional_publications=[new_publication] if publication is None and new_publication.exists() else []
+    boundary = boundary or root / "data/assessment_context/ili_balkhash_connected_basin.geojson"
+    publication = publication or root / "data/assessment_context/ili-balkhash-full-scope.json"
+    expected = json.loads(publication.read_text(encoding="utf8"))["boundary"]["sha256"]
+    actual = hashlib.sha256(boundary.read_bytes()).hexdigest()
+    if actual != expected:
+        raise ValueError("Connected-basin boundary proof changed; refusing projection prune")
+    cur.execute(
+        "SELECT entity_id,boundary_sha256,membership_basis,evidence "
+        "FROM bridge_basin_scope_entity WHERE scope_id=%s",
+        ("ili-balkhash-connected-v1",),
+    )
+    rows = cur.fetchall()
+    if not rows:
+        raise ValueError("Reviewed connected scope is empty; refusing projection prune")
+    for entity_id, boundary_sha, basis, evidence in rows:
+        if boundary_sha != expected or not basis or not isinstance(evidence, dict) or not evidence:
+            raise ValueError("Invalid reviewed connected membership; refusing projection prune")
+        protected.add(entity_id)
+    for extra in additional_publications:
+        manifest=json.loads(Path(extra).read_text(encoding='utf8'))
+        if manifest.get('scope_id')!='balkhash-alakol-kz-v1':raise ValueError('Unreviewed additional projection scope')
+        p=(root/manifest['boundary']['path']).resolve()
+        if not p.is_relative_to(root.resolve()):raise ValueError('Additional boundary escapes project')
+        expected=manifest['boundary']['sha256']
+        if hashlib.sha256(p.read_bytes()).hexdigest()!=expected:raise ValueError('Additional basin boundary proof changed')
+        cur.execute('SELECT entity_id,boundary_sha256,membership_basis,evidence FROM bridge_basin_scope_entity WHERE scope_id=%s',(manifest['scope_id'],))
+        rows=cur.fetchall()
+        if not rows:raise ValueError('Reviewed additional scope is empty; refusing projection prune')
+        for entity_id,boundary_sha,basis,evidence in rows:
+            if boundary_sha!=expected or not basis or not isinstance(evidence,dict) or not evidence:
+                raise ValueError('Invalid reviewed additional membership; refusing projection prune')
+            protected.add(entity_id)
+    return protected
 
 
 def prune_dwh_to_scope(
@@ -22,7 +76,7 @@ def prune_dwh_to_scope(
     if visible_entity_ids is None:
         result = cleanup_scope(apply=False)
         visible_entity_ids = result[
-            "visible_entity_ids"
+            "legacy_visible_entity_ids"
         ]
 
     visible = set(
@@ -31,6 +85,7 @@ def prune_dwh_to_scope(
 
     with connect(config) as conn:
         with conn.cursor() as cur:
+            protected = sorted(protected_projection_ids(cur, visible))
             cur.execute(
                 """
                 CREATE TABLE IF NOT EXISTS bridge_hydro_scope_entity (
@@ -79,15 +134,10 @@ def prune_dwh_to_scope(
             cur.execute(
                 """
                 DELETE FROM bridge_energy_relation
-                WHERE subject_entity_id NOT IN (
-                    SELECT entity_id
-                    FROM bridge_hydro_scope_entity
-                )
-                OR object_entity_id NOT IN (
-                    SELECT entity_id
-                    FROM bridge_hydro_scope_entity
-                )
-                """
+                WHERE NOT (subject_entity_id = ANY(%s))
+                OR NOT (object_entity_id = ANY(%s))
+                """,
+                (protected, protected),
             )
             relations_deleted = cur.rowcount
 
@@ -95,11 +145,9 @@ def prune_dwh_to_scope(
             cur.execute(
                 """
                 DELETE FROM dim_energy_unit
-                WHERE facility_entity_id NOT IN (
-                    SELECT entity_id
-                    FROM bridge_hydro_scope_entity
-                )
-                """
+                WHERE NOT (facility_entity_id = ANY(%s))
+                """,
+                (protected,),
             )
             units_deleted = cur.rowcount
 
@@ -107,11 +155,9 @@ def prune_dwh_to_scope(
             cur.execute(
                 """
                 DELETE FROM dim_energy_facility
-                WHERE entity_id NOT IN (
-                    SELECT entity_id
-                    FROM bridge_hydro_scope_entity
-                )
-                """
+                WHERE NOT (entity_id = ANY(%s))
+                """,
+                (protected,),
             )
             facilities_deleted = cur.rowcount
 
@@ -221,6 +267,7 @@ def prune_dwh_to_scope(
         conn.commit()
 
     return {
+        "protected_projection_entities": len(protected),
         "scope_entities":
             scope_entities,
         "facilities_deleted":

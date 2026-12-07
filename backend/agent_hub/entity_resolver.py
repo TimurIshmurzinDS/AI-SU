@@ -49,12 +49,21 @@ def resolve_surface(surface: str, type_hint: str | None = None, *, limit: int = 
         LEFT JOIN bridge_entity_alias a ON a.entity_id = e.entity_id
         WHERE (e.normalized_name ILIKE :pattern OR a.normalized_alias ILIKE :pattern)
         """ + type_clause + """
-        ORDER BY CASE
-          WHEN e.normalized_name ILIKE :prefix THEN 0
-          WHEN a.normalized_alias ILIKE :prefix THEN 1
-          ELSE 2
-        END, e.canonical_name
-        LIMIT 200
+        UNION
+        SELECT e.entity_id, e.entity_type, e.canonical_name, e.normalized_name,
+               s.water_object_name AS alias, LOWER(s.water_object_name) AS normalized_alias
+        FROM dim_entity e
+        JOIN bridge_energy_relation r ON r.object_entity_id = e.entity_id
+             AND r.predicate = 'LOCATED_ON' AND r.relation_status = 'ACTIVE'
+        JOIN dim_hydrological_station s ON s.station_entity_id = r.subject_entity_id
+        WHERE e.entity_type = 'river'
+          AND (r.metadata->>'source_backed' = 'true'
+               OR (r.metadata->>'source_backed' IS DISTINCT FROM 'false'
+                   AND r.metadata->>'semantic_origin' = 'hydropost_registry_explicit'))
+          AND (e.normalized_name ILIKE :pattern OR s.water_object_name ILIKE :pattern)
+        """ + type_clause + """
+        ORDER BY canonical_name
+        LIMIT 250
     """)
     with _dwh_engine().connect() as connection:
         rows = [dict(row) for row in connection.execute(

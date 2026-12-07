@@ -89,6 +89,15 @@ Only instantiated source-backed relations may be treated as facts.
 
 6. Never infer missing values as zero.
 
+7. ML / DL model forecasts (such as AI-SU Hybrid Weather Fusion v4.0 ULTIMATE
+weather predictions, calibrated hazard probabilities, and 24-72h ML-coupled
+hydropower generation forecasts) are PROBABILISTIC MODEL ESTIMATES, NOT
+observed ground truth. Whenever citing them, you MUST:
+- explicitly label them as ML-model forecasts (e.g., "[ML-прогноз, не факт наблюдений]");
+- separate them cleanly from actual Kazhydromet / DWH observations;
+- state model uncertainty (±MAE, ±1σ, or calibrated probability %) and warn
+  that they should not be treated as guaranteed truth or sole operational dispatch basis.
+
 7. Never infer missing relations.
 
 8. Never infer physical geometry from representative points.

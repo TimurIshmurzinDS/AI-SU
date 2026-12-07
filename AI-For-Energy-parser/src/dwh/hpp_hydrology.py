@@ -130,7 +130,9 @@ SCHEMA_STATEMENTS = [
              COUNT(*) FILTER (WHERE value_numeric IS NOT NULL) AS numeric_observation_count,
              COUNT(DISTINCT observation_date) FILTER (WHERE value_numeric IS NOT NULL)
                AS observed_day_count,
-             AVG(value_numeric) AS raw_value_mean,
+             CASE WHEN COUNT(*) FILTER (WHERE value_numeric IS NOT NULL)
+                       = COUNT(DISTINCT observation_date) FILTER (WHERE value_numeric IS NOT NULL)
+                  THEN AVG(value_numeric) ELSE NULL END AS raw_value_mean,
              MIN(value_numeric) AS raw_value_min,
              MAX(value_numeric) AS raw_value_max
       FROM vw_hpp_hydrology_daily
@@ -144,14 +146,16 @@ SCHEMA_STATEMENTS = [
            ROUND((a.observed_day_count::NUMERIC /
              EXTRACT(DAY FROM (a.month_start + INTERVAL '1 month - 1 day')))::NUMERIC, 4)
              AS coverage_ratio,
-           (a.observed_day_count::NUMERIC /
+           a.numeric_observation_count = a.observed_day_count AND (a.observed_day_count::NUMERIC /
              EXTRACT(DAY FROM (a.month_start + INTERVAL '1 month - 1 day'))) >= 0.75
              AS meets_coverage_threshold,
            CASE WHEN (a.observed_day_count::NUMERIC /
              EXTRACT(DAY FROM (a.month_start + INTERVAL '1 month - 1 day'))) >= 0.75
              THEN a.raw_value_mean ELSE NULL END AS validated_value_mean,
            0.75::NUMERIC AS coverage_threshold,
-           'GENERATION_NOT_DOWNSCALED_TO_MONTHLY'::TEXT AS generation_resolution_note
+           CASE WHEN a.numeric_observation_count > a.observed_day_count
+             THEN 'OVERLAPPING_SOURCE_FACTS_NOT_AGGREGATED'
+             ELSE 'GENERATION_NOT_DOWNSCALED_TO_MONTHLY' END::TEXT AS generation_resolution_note
     FROM aggregates a
     """,
     """
@@ -164,7 +168,9 @@ SCHEMA_STATEMENTS = [
              COUNT(*) FILTER (WHERE value_numeric IS NOT NULL) AS numeric_observation_count,
              COUNT(DISTINCT observation_date) FILTER (WHERE value_numeric IS NOT NULL)
                AS observed_day_count,
-             AVG(value_numeric) AS raw_hydrology_value_mean,
+             CASE WHEN COUNT(*) FILTER (WHERE value_numeric IS NOT NULL)
+                       = COUNT(DISTINCT observation_date) FILTER (WHERE value_numeric IS NOT NULL)
+                  THEN AVG(value_numeric) ELSE NULL END AS raw_hydrology_value_mean,
              MIN(value_numeric) AS raw_hydrology_value_min,
              MAX(value_numeric) AS raw_hydrology_value_max
       FROM vw_hpp_hydrology_daily
@@ -188,7 +194,7 @@ SCHEMA_STATEMENTS = [
            ROUND((h.observed_day_count::NUMERIC /
              ((h.quarter_start + INTERVAL '3 months')::DATE - h.quarter_start))::NUMERIC, 4)
              AS coverage_ratio,
-           (h.observed_day_count::NUMERIC /
+           h.numeric_observation_count = h.observed_day_count AND (h.observed_day_count::NUMERIC /
              ((h.quarter_start + INTERVAL '3 months')::DATE - h.quarter_start)) >= 0.75
              AS meets_coverage_threshold,
            CASE WHEN (h.observed_day_count::NUMERIC /
@@ -199,7 +205,9 @@ SCHEMA_STATEMENTS = [
            g.generation_unit,
            g.unit_status AS generation_unit_status,
            g.generation_sources,
-           'QUARTERLY_EXACT_PERIOD_JOIN'::TEXT AS generation_join_semantics
+           CASE WHEN h.numeric_observation_count > h.observed_day_count
+             THEN 'OVERLAPPING_SOURCE_FACTS_NOT_AGGREGATED'
+             ELSE 'QUARTERLY_EXACT_PERIOD_JOIN' END::TEXT AS generation_join_semantics
     FROM hydro h
     LEFT JOIN generation g
       ON g.hpp_entity_id=h.hpp_entity_id AND g.quarter_start=h.quarter_start
@@ -241,6 +249,22 @@ SCHEMA_STATEMENTS = [
     FROM vw_hpp_hydrology_quarterly
     GROUP BY hpp_entity_id, hpp_name, station_entity_id, station_name,
              parameter_id, parameter_name, unit, generation_unit
+    """,
+    """
+    CREATE OR REPLACE VIEW vw_hpp_hydrology_source_overlap AS
+    SELECT daily.hpp_entity_id,daily.station_entity_id,daily.parameter_id,daily.unit,
+           daily.observation_date,
+           COUNT(DISTINCT daily.canonical_fact_id) AS numeric_fact_count,
+           COUNT(DISTINCT COALESCE(observation.canonical_metadata->>'source_name',
+                                  provenance.source_id)) AS identified_source_count,
+           ARRAY_AGG(DISTINCT daily.canonical_fact_id) AS canonical_fact_ids,
+           'SOURCE_CONFLICT_REQUIRES_EXPLICIT_SERIES_SELECTION'::TEXT AS resolution_status
+    FROM vw_hpp_hydrology_daily daily
+    JOIN fact_observation observation ON observation.canonical_fact_id=daily.canonical_fact_id
+    LEFT JOIN fact_provenance provenance ON provenance.canonical_fact_id=daily.canonical_fact_id
+    WHERE daily.value_numeric IS NOT NULL
+    GROUP BY daily.hpp_entity_id,daily.station_entity_id,daily.parameter_id,daily.unit,daily.observation_date
+    HAVING COUNT(DISTINCT daily.canonical_fact_id)>1
     """,
 ]
 

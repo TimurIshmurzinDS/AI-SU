@@ -54,26 +54,56 @@ function Wait-Ready([string]$Url, [int]$Attempts = 60) {
     throw "Readiness check failed: $Url"
 }
 
-& docker compose --env-file $EnvPath -f (Join-Path $ProjectRoot "docker-compose.yml") -p ai-energy-app up -d
-if ($LASTEXITCODE -ne 0) { throw "Application database startup failed." }
-& docker compose --env-file $EnvPath -f (Join-Path $ProjectRoot "AI-For-Energy-parser\docker-compose.dwh.yml") -p ai-energy-dwh up -d
-if ($LASTEXITCODE -ne 0) { throw "DWH startup failed." }
+# Clear any system proxy variables that can break localhost connections
+Remove-Item Env:HTTP_PROXY, Env:HTTPS_PROXY, Env:http_proxy, Env:https_proxy, Env:ALL_PROXY -ErrorAction SilentlyContinue
+$env:NO_PROXY = "localhost,127.0.0.1"
+$env:GRAPHDB_URL = "http://127.0.0.1:7201"
+
+function Ensure-ContainerRunning([string]$ContainerName, [scriptblock]$ComposeFallback) {
+    $running = (& docker ps --filter "name=^/${ContainerName}$" --filter "status=running" --format "{{.Names}}" 2>$null)
+    if ($running -eq $ContainerName) {
+        Write-Host "[OK] $ContainerName already running" -ForegroundColor DarkGray
+        return
+    }
+    $exists = (& docker ps -a --filter "name=^/${ContainerName}$" --format "{{.Names}}" 2>$null)
+    if ($exists -eq $ContainerName) {
+        & docker start $ContainerName | Out-Null
+        if ($LASTEXITCODE -eq 0) { return }
+    }
+    & $ComposeFallback
+    if ($LASTEXITCODE -ne 0) { throw "Failed to start $ContainerName." }
+}
+
+Ensure-ContainerRunning "ai-energy-app-app-postgres-1" {
+    & docker compose --env-file $EnvPath -f (Join-Path $ProjectRoot "docker-compose.yml") --profile core -p ai-energy-app up -d app-postgres
+}
+Ensure-ContainerRunning "hydro-data-platform-dwh" {
+    & docker compose --env-file $EnvPath -f (Join-Path $ProjectRoot "AI-For-Energy-parser\docker-compose.dwh.yml") -p ai-energy-dwh up -d
+}
 $license = Join-Path $ProjectRoot "AI-For-Energy-parser\secrets\graphdb.license"
 if (Test-Path -LiteralPath $license -PathType Leaf) {
-    & docker compose --env-file $EnvPath -f (Join-Path $ProjectRoot "AI-For-Energy-parser\docker-compose.graphdb.yml") -p ai-for-energy-parser up -d
-    if ($LASTEXITCODE -ne 0) { throw "GraphDB startup failed." }
+    Ensure-ContainerRunning "hydro-data-platform-graphdb" {
+        & docker compose --env-file $EnvPath -f (Join-Path $ProjectRoot "AI-For-Energy-parser\docker-compose.graphdb.yml") -p ai-for-energy-parser up -d
+    }
 }
 if ($IncludeQgis) {
-    & docker compose --env-file $EnvPath -f (Join-Path $ProjectRoot "docker-compose.qgis.yml") -p ai-energy-qgis up -d
-    if ($LASTEXITCODE -ne 0) { throw "QGIS startup failed." }
+    Ensure-ContainerRunning "ai-energy-qgis-nginx" {
+        & docker compose --env-file $EnvPath -f (Join-Path $ProjectRoot "docker-compose.qgis.yml") -p ai-energy-qgis up -d
+    }
 }
 
 $localEnabled = (Get-EnvValue "AI_SU_LOCAL_ENABLED") -match "^(1|true|yes|on)$"
 if ($localEnabled) {
-    $localPython = Join-Path $ProjectRoot ".venv-qlora\Scripts\python.exe"
-    if (-not (Test-Path -LiteralPath $localPython -PathType Leaf)) { throw "Missing .venv-qlora." }
-    Start-Managed "ai-su-local" $localPython @("-m", "uvicorn", "backend.ai_su_local_api:app", "--host", "127.0.0.1", "--port", "8010") $ProjectRoot
-    Wait-Ready "http://127.0.0.1:8010/health" 90
+    $localContainer = (& docker ps --filter "name=^/aisu-local-runtime$" --filter "status=running" --format "{{.Names}}" 2>$null)
+    if ($localContainer -eq "aisu-local-runtime") {
+        Write-Host "[OK] aisu-local-runtime container already running on port 8010" -ForegroundColor DarkGray
+    } else {
+        $localPython = Join-Path $ProjectRoot ".venv-qlora\Scripts\python.exe"
+        if (Test-Path -LiteralPath $localPython -PathType Leaf) {
+            Start-Managed "ai-su-local" $localPython @("-m", "uvicorn", "backend.ai_su_local_api:app", "--host", "127.0.0.1", "--port", "8010") $ProjectRoot
+            Wait-Ready "http://127.0.0.1:8010/health" 90
+        }
+    }
 }
 
 $python = Join-Path $ProjectRoot ".venv\Scripts\python.exe"

@@ -31,7 +31,7 @@ x-app-environment: &app-environment
   AI_SU_LOCAL_API_KEY: ${AI_SU_LOCAL_API_KEY:-}
 
 x-app-base: &app-base
-  image: ${AI_SU_IMAGE:-ai-su-app:local}
+  image: ${AI_SU_IMAGE:-ai-su-app:latest}
   build:
     context: .
     target: ai-su-app
@@ -45,9 +45,32 @@ x-app-base: &app-base
     - ai_su_tile_cache:/var/cache/ai-su
     - ai_su_models:/models
     - type: bind
-      source: ${SNAPSHOT_ROOT:-./release/empty-snapshot}
+      source: ${SNAPSHOT_ROOT:-${AI_SU_DATASET_ROOT:-./dataset}/deployment_snapshot}
       target: /snapshot
       read_only: true
+    - type: bind
+      source: ${AI_SU_DATASET_ROOT:-./dataset}/data_context/assessment_context
+      target: /app/data/assessment_context
+      read_only: true
+    - type: bind
+      source: ${AI_SU_DATASET_ROOT:-./dataset}/data_context/basin-coverage
+      target: /app/output/basin-coverage
+      read_only: true
+    - type: bind
+      source: ${AI_SU_DATASET_ROOT:-./dataset}/weather_ml
+      target: /app/output/weather-all-kazakhstan-20261123
+      read_only: true
+    - type: bind
+      source: ${AI_SU_DATASET_ROOT:-./dataset}/dwh_marts
+      target: /app/output/dwh-marts
+      read_only: true
+    - type: bind
+      source: ${AI_SU_DATASET_ROOT:-./dataset}/data_context/resources
+      target: /app/backend/resources
+      read_only: true
+    - type: bind
+      source: ${AI_SU_DATASET_ROOT:-./dataset}/forecast
+      target: /var/lib/ai-su/forecast
     - type: bind
       source: ${OPEN_WATER_ARCHIVE_ROOT:-./release/empty-open-water-archive}
       target: /var/lib/ai-su/parser/eo/full_extent
@@ -217,7 +240,7 @@ services:
     expose: ["9993"]
     volumes:
       - type: bind
-        source: ./qgis
+        source: ${QGIS_DATA_ROOT:-${AI_SU_DATASET_ROOT:-./dataset}/qgis}
         target: /data
         read_only: true
     networks: [ai-su-internal]

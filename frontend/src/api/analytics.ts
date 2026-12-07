@@ -1,5 +1,6 @@
 
 import type { ExploreResult, ExploreSpec } from "../features/analytics/types";
+import { cachedRequest } from "../utils/clientCache";
 
 const API_URL = (
   (import.meta.env.VITE_API_URL as string | undefined)?.trim()
@@ -93,7 +94,7 @@ export const analyticsApi = {
     request<{ ok: boolean; data: ExploreResult }>("/api/analytics/explore", {
       method: "POST", body: JSON.stringify(payload), signal,
     }),
-  sources: () => request<{sources: Array<{source_id: string; name: string; category: string;
+  sources: () => cachedRequest("analytics:sources", 180_000, () => request<{sources: Array<{source_id: string; name: string; category: string;
     status: string; enabled: boolean; asset_count: number; record_count: number | null;
     parsed_records: number; normalized_records: number; basin_records: number; canonical_entities: number;
     canonical_created_entities: number; canonical_linked_entities: number; application_entities: number;
@@ -110,10 +111,10 @@ export const analyticsApi = {
       scene_discoveries: number; scene_assets: number; derived_artifacts: number; validated_results: number};
     expected_metric_semantics: Record<string, string>; completed_assets: number | null;
     blocked_assets: number | null; blocker: string | null; readiness_evidence: boolean;
-    last_attempt: string | null; scope: string; wave: string}>}>("/api/data/sources", { cache: "no-store" }),
-  overview: () => request<any>("/api/analytics/overview"),
-  catalog: () => request<any>("/api/analytics/catalog"),
-  relationships: () => request<any>("/api/analytics/relationships"),
+    last_attempt: string | null; scope: string; wave: string}>}>("/api/data/sources")),
+  overview: () => cachedRequest("analytics:overview", 90_000, () => request<any>("/api/analytics/overview")),
+  catalog: () => cachedRequest("analytics:catalog", 120_000, () => request<any>("/api/analytics/catalog")),
+  relationships: () => cachedRequest("analytics:relationships", 120_000, () => request<any>("/api/analytics/relationships")),
   profile: (dataset: string) =>
     request<any>(`/api/analytics/datasets/${encodeURIComponent(dataset)}/profile`),
   rows: (dataset: string, limit = 80, offset = 0) =>
@@ -135,11 +136,13 @@ export const analyticsApi = {
       body: JSON.stringify({ version: 1, visuals }),
       keepalive,
     }),
-  graph: () => request<any>("/api/analytics/graph"),
+  graph: () => cachedRequest("analytics:graph", 120_000, () => request<any>("/api/analytics/graph")),
   graphExplorer: (limit = 400) =>
-    request<any>(`/api/analytics/graph/explorer?limit=${limit}`),
-  graphEntity: (iri: string, signal?: AbortSignal) =>
-    request<any>(`/api/analytics/graph/entity?iri=${encodeURIComponent(iri)}`, { signal }),
+    cachedRequest(`analytics:graphExplorer:${limit}`, 120_000, () => request<any>(`/api/analytics/graph/explorer?limit=${limit}`)),
+  graphEntity: (iri: string, _signal?: AbortSignal) =>
+    cachedRequest(`analytics:graphEntity:${iri}`, 300_000, () =>
+      request<any>(`/api/analytics/graph/entity?iri=${encodeURIComponent(iri)}`),
+    ),
   graphSearch: (query: string, entityType?: string, signal?: AbortSignal) =>
     request<any>(
       `/api/analytics/graph/search?q=${encodeURIComponent(query)}&limit=20${entityType ? `&entity_type=${encodeURIComponent(entityType)}` : ""}`,
@@ -154,4 +157,125 @@ export const analyticsApi = {
     request<any>(
       `/api/analytics/graph/entity/observations?iri=${encodeURIComponent(iri)}&limit=${limit}`
     ),
+  hydropowerPotentialCatalog: (signal?: AbortSignal) =>
+    request<{ ok: boolean; data: any[] }>("/api/analytics/assessment/hydropower-potential/catalog", { signal }),
+  hydropowerPotentialBasinSummary: (
+    params?: {
+      env_flow_fraction?: number;
+      climate_delta_t_c?: number;
+      climate_precip_pct?: number;
+      include_live_weather?: boolean;
+    },
+    _signal?: AbortSignal,
+  ) => {
+    const qs = new URLSearchParams();
+    if (params?.env_flow_fraction !== undefined) qs.set("env_flow_fraction", String(params.env_flow_fraction));
+    if (params?.climate_delta_t_c !== undefined) qs.set("climate_delta_t_c", String(params.climate_delta_t_c));
+    if (params?.climate_precip_pct !== undefined) qs.set("climate_precip_pct", String(params.climate_precip_pct));
+    if (params?.include_live_weather !== undefined) qs.set("include_live_weather", String(params.include_live_weather));
+    const q = qs.toString();
+    const url = `/api/analytics/assessment/hydropower-potential/basin-summary${q ? `?${q}` : ""}`;
+    return cachedRequest(`analytics:hpBasin:${q}`, 120_000, () =>
+      request<{ ok: boolean; data: any }>(url),
+    );
+  },
+  hydropowerPotentialPlant: (
+    plantId: string,
+    params?: {
+      env_flow_fraction?: number;
+      climate_delta_t_c?: number;
+      climate_precip_pct?: number;
+      discount_rate?: number;
+      tariff_kzt_kwh?: number;
+      include_live_weather?: boolean;
+    },
+    signal?: AbortSignal,
+  ) => {
+    const qs = new URLSearchParams();
+    if (params?.env_flow_fraction !== undefined) qs.set("env_flow_fraction", String(params.env_flow_fraction));
+    if (params?.climate_delta_t_c !== undefined) qs.set("climate_delta_t_c", String(params.climate_delta_t_c));
+    if (params?.climate_precip_pct !== undefined) qs.set("climate_precip_pct", String(params.climate_precip_pct));
+    if (params?.discount_rate !== undefined) qs.set("discount_rate", String(params.discount_rate));
+    if (params?.tariff_kzt_kwh !== undefined) qs.set("tariff_kzt_kwh", String(params.tariff_kzt_kwh));
+    if (params?.include_live_weather !== undefined) qs.set("include_live_weather", String(params.include_live_weather));
+    const q = qs.toString();
+    return request<{ ok: boolean; data: any }>(
+      `/api/analytics/assessment/hydropower-potential/plant/${encodeURIComponent(plantId)}${q ? `?${q}` : ""}`,
+      { signal },
+    );
+  },
+  calculateHydropowerPotential: (payload: Record<string, unknown>, signal?: AbortSignal) =>
+    request<{ ok: boolean; data: any }>("/api/analytics/assessment/hydropower-potential/calculate", {
+      method: "POST", body: JSON.stringify(payload), signal,
+    }),
+  hydropowerOptimizeBasin: (
+    params?: {
+      water_priority?: number;
+      strict_zero_extra_evap?: boolean;
+      budget_mln_usd?: number;
+      max_lcoe_usd_kwh?: number;
+      max_extra_evap_mcm?: number;
+      env_flow_fraction?: number;
+      climate_delta_t_c?: number;
+      climate_precip_pct?: number;
+    },
+    signal?: AbortSignal,
+  ) => {
+    const qs = new URLSearchParams();
+    if (params?.water_priority !== undefined) qs.set("water_priority", String(params.water_priority));
+    if (params?.strict_zero_extra_evap !== undefined) qs.set("strict_zero_extra_evap", String(params.strict_zero_extra_evap));
+    if (params?.budget_mln_usd !== undefined) qs.set("budget_mln_usd", String(params.budget_mln_usd));
+    if (params?.max_lcoe_usd_kwh !== undefined) qs.set("max_lcoe_usd_kwh", String(params.max_lcoe_usd_kwh));
+    if (params?.max_extra_evap_mcm !== undefined) qs.set("max_extra_evap_mcm", String(params.max_extra_evap_mcm));
+    if (params?.env_flow_fraction !== undefined) qs.set("env_flow_fraction", String(params.env_flow_fraction));
+    if (params?.climate_delta_t_c !== undefined) qs.set("climate_delta_t_c", String(params.climate_delta_t_c));
+    if (params?.climate_precip_pct !== undefined) qs.set("climate_precip_pct", String(params.climate_precip_pct));
+    const q = qs.toString();
+    return request<{ ok: boolean; data: any }>(
+      `/api/analytics/assessment/hydropower-potential/optimize/basin${q ? `?${q}` : ""}`,
+      { signal },
+    );
+  },
+  hydropowerOptimizeReservoir: (
+    plantId: string,
+    params?: {
+      water_priority?: number;
+      strict_zero_extra_evap?: boolean;
+      env_flow_fraction?: number;
+      climate_delta_t_c?: number;
+      climate_precip_pct?: number;
+    },
+    signal?: AbortSignal,
+  ) => {
+    const qs = new URLSearchParams();
+    if (params?.water_priority !== undefined) qs.set("water_priority", String(params.water_priority));
+    if (params?.strict_zero_extra_evap !== undefined) qs.set("strict_zero_extra_evap", String(params.strict_zero_extra_evap));
+    if (params?.env_flow_fraction !== undefined) qs.set("env_flow_fraction", String(params.env_flow_fraction));
+    if (params?.climate_delta_t_c !== undefined) qs.set("climate_delta_t_c", String(params.climate_delta_t_c));
+    if (params?.climate_precip_pct !== undefined) qs.set("climate_precip_pct", String(params.climate_precip_pct));
+    const q = qs.toString();
+    return request<{ ok: boolean; data: any }>(
+      `/api/analytics/assessment/hydropower-potential/optimize/reservoir/${encodeURIComponent(plantId)}${q ? `?${q}` : ""}`,
+      { signal },
+    );
+  },
+  hydropowerOptimizeRobust: (
+    plantId: string,
+    params?: {
+      water_priority?: number;
+      strict_zero_extra_evap?: boolean;
+      env_flow_fraction?: number;
+    },
+    signal?: AbortSignal,
+  ) => {
+    const qs = new URLSearchParams();
+    if (params?.water_priority !== undefined) qs.set("water_priority", String(params.water_priority));
+    if (params?.strict_zero_extra_evap !== undefined) qs.set("strict_zero_extra_evap", String(params.strict_zero_extra_evap));
+    if (params?.env_flow_fraction !== undefined) qs.set("env_flow_fraction", String(params.env_flow_fraction));
+    const q = qs.toString();
+    return request<{ ok: boolean; data: any }>(
+      `/api/analytics/assessment/hydropower-potential/optimize/robust/${encodeURIComponent(plantId)}${q ? `?${q}` : ""}`,
+      { signal },
+    );
+  },
 };

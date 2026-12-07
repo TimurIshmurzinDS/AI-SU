@@ -27,6 +27,7 @@ SUBJECTS = frozenset({
     "hydrology_observation", "hpp", "generation", "capacity", "tariff",
     "workforce", "water_quality", "region", "source", "document", "gis",
     "eo", "forecast", "dataset", "knowledge_graph", "platform", "hpp_hydrology",
+    "hydropower_potential",
 })
 
 # Multilingual labels are catalog vocabulary, not intent handlers.  They are
@@ -44,12 +45,23 @@ CONCEPT_ALIASES: dict[str, tuple[str, ...]] = {
     "dataset": ("датасет", "набор данных", "dataset"),
     "gis": ("карта", "геометрия", "координаты", "GIS"),
     "eo": ("спутниковые данные", "Copernicus", "EO"),
-    "forecast": ("прогноз", "погода", "GFS", "IFS", "AIFS", "ICON", "forecast", "weather"),
+    "forecast": (
+        "прогноз", "погода", "GFS", "IFS", "AIFS", "ICON", "AI-SU Fusion",
+        "forecast", "weather", "температура", "осадки", "дождь", "снег",
+        "мокрый снег", "заморозки", "метель", "гололёд", "гололед", "жара",
+        "мороз", "туман", "ветер", "давление", "ауа райы", "жаңбыр", "қар",
+    ),
     "source": ("источник", "provenance", "source"),
     "water_quality": ("качество воды", "water quality"),
     "tariff": ("тариф", "tariff"),
     "workforce": ("персонал", "рабочие места", "workforce"),
     "platform": ("платформа", "пробелы в данных", "data gaps", "coverage gaps"),
+    "hydropower_potential": (
+        "гидроэнергетический потенциал", "гидропотенциал", "водно-энергетический потенциал",
+        "водно-энергетическом потенциале", "энергетический потенциал", "потенциал ГЭС",
+        "расчет потенциала", "расчёт потенциала", "hydropower potential",
+        "hydro potential", "LCOE", "FDC", "P90", "су энергетикалық әлеует",
+    ),
 }
 
 # Natural-language labels are indexed as complete semantic documents.  They
@@ -57,9 +69,14 @@ CONCEPT_ALIASES: dict[str, tuple[str, ...]] = {
 # code) so new wording changes retrieval candidates, never executable access.
 CONCEPT_SEARCH_LABELS: dict[str, tuple[str, ...]] = {
     **CONCEPT_ALIASES,
+    "river": (*CONCEPT_ALIASES["river"], "реке", "реку", "рекой", "по реке"),
     "dataset": (*CONCEPT_ALIASES["dataset"], "данные платформы", "профиль данных", "деректер жиынтығы", "деректерге шолу"),
     "platform": (*CONCEPT_ALIASES["platform"], "олқылық", "негізгі олқылықтар", "покрытие данных"),
-    "hydrology_observation": (*CONCEPT_ALIASES["hydrology_observation"], "су ресурстары", "уровни и расходы воды", "водные наблюдения"),
+    "hydrology_observation": (
+        *CONCEPT_ALIASES["hydrology_observation"],
+        "су ресурстары", "уровни и расходы воды", "водные наблюдения",
+        "водных", "водные показатели", "водных показателей", "водной статистик",
+    ),
     "hydrological_station": (*CONCEPT_ALIASES["hydrological_station"], "покрытие наблюдениями", "плотность наблюдений", "станции мониторинга"),
     "lake": (*CONCEPT_ALIASES["lake"], "озёрный объект", "озерный объект", "көлдер"),
     "source": (*CONCEPT_ALIASES["source"], "дереккөз", "дереккөздер", "источники данных", "происхождение фактов"),
@@ -84,6 +101,7 @@ OPERATION_SEARCH_LABELS: dict[str, tuple[str, ...]] = {
     "STATISTICAL_ASSOCIATION": ("корреляция", "статистическая связь", "pearson", "correlation"),
     "IMPACT_ANALYSIS": ("влияние", "воздействие", "импакт", "impact", "effect", "әсер"),
     "SPATIAL_LOOKUP": ("карта", "координаты", "геометрия", "spatial", "gis"),
+    "FORECAST": ("прогноз", "погода", "погоды", "температура", "осадки", "дождь", "снег", "заморозки", "метель", "ветер", "forecast", "weather", "ауа райы"),
 }
 
 METRIC_ALIASES: dict[str, tuple[str, ...]] = {
@@ -163,6 +181,14 @@ CATALOG: dict[str, CatalogEntry] = {
     "platform": CatalogEntry("platform", ("all registered authoritative layers",), ("coverage", "gaps"), None, None, ("OVERVIEW", "DATASET_PROFILE", "GAP_ANALYSIS", "COVERAGE", "DESCRIBE"), True, True),
     "region": CatalogEntry("region", ("dim_region", "GraphDB LOCATED_IN"), ("region_name",), None, "region_id", ("LIST", "COUNT", "SEARCH", "DESCRIBE", "SPATIAL_LOOKUP"), True, True),
     "document": CatalogEntry("document", ("source_asset", "fact_provenance"), ("title", "url", "checksum", "publication_date"), "publication_date", "source_asset_id", ("LIST", "SEARCH", "DESCRIBE", "PROVENANCE", "COVERAGE"), True, False),
+    "hydropower_potential": CatalogEntry(
+        "hydropower_potential",
+        ("hydropower_potential_engine_v3", "HydroRIVERS_DAG_19408", "Hybrid_Weather_Fusion_v4", "fact_hydropower_potential_assessment"),
+        ("annual_gross_energy_gwh", "annual_technical_energy_gwh", "annual_sustainable_energy_gwh", "firm_power_p90_mw", "lcoe_usd_kwh", "live_24h_power_mw", "avoided_co2_kt_per_year"),
+        None, "plant_id",
+        ("DESCRIBE", "OVERVIEW", "LIST", "RANK", "COMPARE", "FORECAST", "IMPACT_ANALYSIS"),
+        True, True,
+    ),
 }
 
 
@@ -173,6 +199,8 @@ def public_capabilities() -> dict[str, Any]:
         "subjects": sorted(CATALOG),
         "metrics": sorted(METRICS),
         "relations": sorted(RELATIONS),
+        "subject_operations": {key: list(value.operations) for key, value in sorted(CATALOG.items())},
+        "metric_subjects": {key: list(value.subjects) for key, value in sorted(METRICS.items())},
         "concept_aliases": {key: list(value) for key, value in CONCEPT_ALIASES.items()},
         "metric_aliases": {key: list(value) for key, value in METRIC_ALIASES.items()},
     }

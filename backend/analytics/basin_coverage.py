@@ -8,6 +8,7 @@ import hashlib
 from pathlib import Path
 
 from .assessment_evidence import _Reader,_base,LIMIT
+from .basin_scope import config, load_scope, checked_artifact, DEFAULT_SCOPE, LEGACY_SCOPE
 
 DATA=Path(__file__).resolve().parents[2]/'data/assessment_context'
 
@@ -51,7 +52,10 @@ def _climate_status(payload,boundary_sha):
     return 'available'
 
 
-def basin_boundary():
+def basin_boundary(scope_id=DEFAULT_SCOPE):
+    selected=config(scope_id)
+    if scope_id!=LEGACY_SCOPE:
+        return checked_artifact(load_scope(scope_id)['boundary'])
     scope=publication('ili-balkhash-full-scope.json')
     path=DATA/'ili_balkhash_connected_basin.geojson'
     raw=path.read_bytes()
@@ -60,16 +64,21 @@ def basin_boundary():
     return json.loads(raw)
 
 
-def basin_coverage(engine=None,*,scope=None,precipitation=None):
-    scope=publication('ili-balkhash-full-scope.json') if scope is None else scope
-    precipitation=publication('ili_balkhash_precipitation.json') if precipitation is None else precipitation
+def basin_coverage(engine=None,*,scope=None,precipitation=None,scope_id=DEFAULT_SCOPE):
+    selected=config(scope_id)
+    scoped_dwh_climate=scope_id!=LEGACY_SCOPE and precipitation is None
+    if scope is None:
+        from .basin_membership import resolve_scope
+        scope=resolve_scope(engine,publication(selected.manifest_name) if scope_id==LEGACY_SCOPE else load_scope(scope_id),scope_id=scope_id)
+    precipitation=(publication('ili_balkhash_precipitation.json') if scope_id==LEGACY_SCOPE else {}) if precipitation is None else precipitation
     result=_base()
-    result.update(scope_name=scope.get('scope_name'),scope_review_status=scope.get('status'),
+    result.update(scope_id=scope_id,scope_name=scope.get('scope_name'),scope_review_status=scope.get('status'),
+        membership_storage_origin=scope.get('membership_storage_origin','EXPLICIT_REVIEWED_PUBLICATION'),
         boundary={k:v for k,v in (scope.get('boundary') or {}).items() if k not in {'path','local_path'}},
         canonical_entity_counts={},observations=[],gaps=[],observational_coverage_complete=False,
         reference_inventory=scope.get('reference_counts',{}),exclusions=scope.get('exclusions',[]))
     members=scope.get('canonical_members') or []
-    result['boundary']['geojson_url']='/api/analytics/assessment/basin-boundary'
+    result['boundary']['geojson_url']='/api/analytics/assessment/basin-boundary?scope_id='+scope_id
     ids=sorted({m['entity_id'] for m in members if isinstance(m,dict) and isinstance(m.get('entity_id'),str)})
     if not ids:
         result.update(status='unavailable',gaps=[{'code':'REVIEWED_BASIN_SCOPE_UNAVAILABLE',
@@ -82,15 +91,21 @@ def basin_coverage(engine=None,*,scope=None,precipitation=None):
     try:
         reader=_Reader(engine)
         params={'ids':ids,'limit':LIMIT+1}
-        entities=reader.rows('basin_entities','''SELECT entity_id,canonical_name,entity_type FROM dim_entity
-            WHERE entity_id IN :ids ORDER BY entity_type,canonical_name''',params,expanding=('ids',),bounded=False)
+        entities=reader.rows('basin_entities','''SELECT e.entity_id,e.canonical_name,e.entity_type,
+            EXISTS (SELECT 1 FROM fact_observation o WHERE o.entity_id=e.entity_id) AS has_observations
+            FROM dim_entity e WHERE e.entity_id IN :ids ORDER BY e.entity_type,e.canonical_name''',params,expanding=('ids',),bounded=False)
+        for entity in entities:
+            entity['has_observations']=bool(entity['has_observations'])
         result['canonical_entity_counts']=dict(Counter(row['entity_type'] for row in entities))
         result['reference_point_entity_counts']=dict(Counter(m.get('entity_type') for m in members if m.get('reference_layer_only')))
         result['canonical_members']=entities
         result['membership_proof']=members
-        result['observations']=reader.rows('basin_observations','''SELECT parameter_id,unit,count(*) AS records,
-            count(DISTINCT entity_id) AS entities,min(observation_date) AS first_date,max(observation_date) AS last_date
-            FROM fact_observation WHERE entity_id IN :ids GROUP BY parameter_id,unit ORDER BY parameter_id,unit LIMIT :limit''',
+        result['observations']=reader.rows('basin_observations','''SELECT parameter_id,unit,CAST(sum(records) AS BIGINT) AS records,
+            count(*) AS entities,min(first_date) AS first_date,max(last_date) AS last_date
+            FROM (SELECT entity_id,parameter_id,unit,count(*) AS records,
+                min(observation_date) AS first_date,max(observation_date) AS last_date
+                FROM fact_observation WHERE entity_id IN :ids GROUP BY entity_id,parameter_id,unit) per_entity
+            GROUP BY parameter_id,unit ORDER BY parameter_id,unit LIMIT :limit''',
             params,expanding=('ids',))
         missing=reader.rows('members_without_observations','''SELECT e.entity_id,e.canonical_name,e.entity_type
             FROM dim_entity e WHERE e.entity_id IN :ids AND NOT EXISTS
@@ -119,7 +134,7 @@ def basin_coverage(engine=None,*,scope=None,precipitation=None):
             reference_feature_id,canonical_entity_id,count(*) AS records,min(month) AS first_month,max(month) AS last_month
             FROM reviewed_basin_satellite_month WHERE scope_id=:scope
             GROUP BY reference_feature_id,canonical_entity_id ORDER BY reference_feature_id LIMIT :limit''',
-            {'scope':'ili-balkhash-connected-v1','limit':LIMIT+1},optional=True)
+            {'scope':scope_id,'basin_zone':selected.basin_zone_id,'limit':LIMIT+1},optional=True)
         climate_valid=climate_state=='available'
         result['precipitation']={'status':climate_state,
             'dataset':precipitation.get('dataset'),'dataset_url':precipitation.get('dataset_url'),
@@ -129,12 +144,29 @@ def basin_coverage(engine=None,*,scope=None,precipitation=None):
             'sources':precipitation.get('sources',[]),
             'basin_monthly':[r for r in precipitation.get('observations',[]) if r.get('zone_id')=='ili-balkhash-full-basin'] if climate_valid else [],
             'limitations':precipitation.get('limitations',[])}
+        if scoped_dwh_climate:
+            monthly=reader.rows('scoped_precipitation_summary','''SELECT
+                substr(CAST(c.metadata->>'period_start' AS TEXT),1,7) AS month,
+                count(*) AS records,count(DISTINCT c.reference_feature_id) AS zones,
+                sum(CASE WHEN c.value_numeric IS NULL THEN 1 ELSE 0 END) AS missing_values
+                FROM fact_basin_geoai_context c JOIN dim_document d ON d.asset_id=c.asset_id
+                WHERE c.scope_id=:scope AND c.boundary_sha256=:boundary
+                  AND c.metric='chirps_monthly_precipitation_mm' AND c.unit='mm'
+                GROUP BY substr(CAST(c.metadata->>'period_start' AS TEXT),1,7)
+                ORDER BY month''',{'scope':scope_id,'boundary':scope['boundary']['sha256']},optional=True,bounded=False)
+            complete=bool(monthly) and all(r['zones']==scope.get('zones',{}).get('count') and r['records']==r['zones'] for r in monthly)
+            result['precipitation']={'status':'available' if complete else 'partial' if monthly else 'unavailable',
+                'dataset':'CHIRPS v3.0 monthly final','storage_origin':'DWH','scope_id':scope_id,
+                'geometry_sha256':scope['boundary']['sha256'],'zone_count':scope.get('zones',{}).get('count'),
+                'months':[r['month'] for r in monthly],'zone_monthly_coverage':monthly,'basin_monthly':[],
+                'limitations':['Gridded precipitation is not measured runoff.','Basin aggregates are separate local publications; zone means are not averaged into a basin estimate.']}
+            climate_valid=complete;climate_state=result['precipitation']['status']
         if not climate_valid:
             result['gaps'].append({'code':'BASIN_PRECIPITATION_'+climate_state.upper()})
         result['gaps'].extend([
             {'code':'REFERENCE_FEATURES_ARE_NOT_MONITORING_STATIONS'},
             {'code':'MEASURED_TURBINE_FLOW_AND_NET_HEAD_NOT_BASINWIDE'},
-            {'code':'CHINA_OPERATIONAL_SERIES_COVERAGE_NOT_ESTABLISHED'},
+            *([{'code':'CHINA_OPERATIONAL_SERIES_COVERAGE_NOT_ESTABLISHED'}] if scope_id==LEGACY_SCOPE else []),
             {'code':'CAUSAL_IMPACT_BASELINE_UNAVAILABLE'}])
         reviews=(scope.get('identity_review') or {}).get('conflicts',[])
         result['hpp_identity_review']=[{k:r.get(k) for k in ('original_entity_id','new_project_entity_id','status')}
@@ -142,6 +174,9 @@ def basin_coverage(engine=None,*,scope=None,precipitation=None):
         if reviews:result['gaps'].append({'code':'HPP_PROJECT_IDENTITY_REVIEW_APPLIED',
             'message':'Conflicting coordinates were withheld from the original plant; a separately documented planned project is distinguished.'})
         historical=publication('ili_balkhash_jrc_manifest.json')
+        if scope_id!=LEGACY_SCOPE:
+            historical={'boundary_sha256':scope['boundary']['sha256'],'dataset':'JRC Global Surface Water MonthlyHistory v1.5',
+                'status':'DWH_SCOPED_HISTORY','limitations':['Historical optical classified water; not current flow, storage or head.']}
         if historical.get('boundary_sha256')==(scope.get('boundary') or {}).get('sha256'):
             result['jrc_history']={k:historical.get(k) for k in ('schema_version','status','requested_months',
                 'completed_months','missing_months','dataset','dataset_url','method','boundary_weighting',
@@ -149,8 +184,11 @@ def basin_coverage(engine=None,*,scope=None,precipitation=None):
             result['jrc_history']['basin_monthly']=reader.rows('jrc_basin_monthly','''SELECT month,
                 grid_area_km2,observed_area_km2,no_observation_area_km2,observed_water_area_km2,
                 observed_area_fraction FROM reviewed_basin_jrc_month
-                WHERE scope_id=:scope AND zone_id='ili-balkhash-full-basin'
-                ORDER BY month,dataset_version LIMIT :limit''',{'scope':'ili-balkhash-connected-v1','limit':LIMIT+1},optional=True)
+                WHERE scope_id=:scope AND zone_id=:basin_zone
+                ORDER BY month,dataset_version LIMIT :limit''',{'scope':scope_id,'basin_zone':selected.basin_zone_id,'limit':LIMIT+1},optional=True)
+            if scope_id!=LEGACY_SCOPE:
+                result['jrc_history']['storage_origin']='DWH'
+                result['jrc_history']['completed_months']=[r['month'] for r in result['jrc_history']['basin_monthly']]
         population=publication('ili_balkhash_population_manifest.json')
         if population.get('boundary_sha256')==(scope.get('boundary') or {}).get('sha256'):
             result['population_context']={k:population.get(k) for k in ('dataset','years','method','unit',
@@ -171,19 +209,21 @@ def basin_coverage(engine=None,*,scope=None,precipitation=None):
         if owned:engine.dispose()
 
 
-def full_basin_hpp_inventory(engine=None):
+def full_basin_hpp_inventory(engine=None,*,scope_id=DEFAULT_SCOPE):
     """Selector projection uses reviewed drainage membership, not legacy regions."""
-    result=basin_coverage(engine)
+    result=basin_coverage(engine,scope_id=scope_id)
     proof={m['entity_id']:m for m in result.get('membership_proof',[])}
     entities=[{**row,'membership_basis':proof[row['entity_id']].get('membership_basis'),
         'country_code':proof[row['entity_id']].get('country_code') or {'China':'CN','Kazakhstan':'KZ'}.get(proof[row['entity_id']].get('country')),
         'facility_scope':proof[row['entity_id']].get('facility_scope'),
         'lifecycle_status':proof[row['entity_id']].get('lifecycle_status')}
         for row in result.get('canonical_members',[]) if row['entity_type']=='hydropower_plant']
-    return {'status':result['status'],'scope':result['scope_name'],'scope_code':'ili-balkhash-full',
+    return {'status':result['status'],'scope':result['scope_name'],'scope_code':'ili-balkhash-full' if scope_id==LEGACY_SCOPE else scope_id,'scope_id':scope_id,
+        'membership_storage_origin':result.get('membership_storage_origin'),
         'entities':entities,'counts':{'hydropower_plants':len(entities),'canonical_hpp_records':len(entities),
             'distinct_physical_plants':None,
-            'planned_project_records':sum(str(e.get('lifecycle_status') or '').startswith('PLANNED') for e in entities)},
+            'planned_project_records':sum(str(e.get('lifecycle_status') or '').upper().startswith('PLANNED')
+                or str(e.get('lifecycle_status') or '').casefold() in {'announced','pending'} for e in entities)},
         'coverage':result.get('coverage',{}),
         'gaps':result['gaps'],'observational_coverage_complete':False,
         'limitations':['Only source-reviewed full drainage members are listed; unlocated legacy records remain in all-inventory.',

@@ -1,7 +1,7 @@
 import { blockerMessage, buildInspectorSections, type InspectorBundle } from "./inspector";
 import { ObservationChart } from "./ObservationChart";
 import { RiverProfile } from "./RiverProfile";
-import { TopologyPanel } from "./TopologyPanel";
+import { ObjectRelationsPanel } from "./ObjectRelationsPanel";
 import { AskAiSu } from "./AskAiSu";
 import type { WaterAgentContext } from "./agentContext";
 
@@ -21,7 +21,6 @@ export function ObjectInspector({ bundle, loading, error, unresolvedBlockers = [
   }
   const sections = buildInspectorSections(bundle);
   const overview = sections[0].items[0] ?? {};
-  const isWaterbody = overview.object_class === "Озеро" || overview.object_class === "Водохранилище";
   const measurements = sections.find((section) => section.id === "measurements")!;
   const topology = sections.find((section) => section.id === "topology")!;
   return (
@@ -30,8 +29,7 @@ export function ObjectInspector({ bundle, loading, error, unresolvedBlockers = [
       <RiverProfile profile={overview} />
       <section><h3>Последние измерения</h3><ObservationChart observations={measurements.items} />
         {measurements.blockers.map((item) => <small className="inspector-blocker" key={item}>{blockerMessage(item)}</small>)}</section>
-      <section><h3>{isWaterbody ? "Связи с реками и сооружениями" : "Куда течёт и с чем связано"}</h3><TopologyPanel relations={topology.items} />
-        {topology.blockers.map((item) => <small className="inspector-blocker" key={item}>{blockerMessage(item)}</small>)}</section>
+      <ObjectRelationsPanel key={bundle.profile.entity_id} identity={bundle.profile.entity_id} />
       <details><summary>Источники и ограничения</summary>
         <code>{bundle.profile.entity_id}</code>
         {typeof overview.name_source_url === "string" && <a href={overview.name_source_url} target="_blank" rel="noreferrer">Источник названия — OpenStreetMap</a>}

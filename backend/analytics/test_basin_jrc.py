@@ -3,6 +3,8 @@ import pytest
 from sqlalchemy import create_engine,text
 from backend.analytics.basin_jrc import basin_jrc,append_basin_jrc_evidence
 from backend.analytics.assessment_evidence import _Reader
+from functools import partial
+basin_jrc=partial(basin_jrc,scope_id='ili-balkhash-connected-v1')
 
 
 @pytest.fixture

@@ -58,6 +58,20 @@ implementation details secondary to the factual answer.
 For impact questions, topology plus discharge observations does not prove
 impact. State statistical or causal conclusions only when valid paired metrics
 or a source-backed analytical result is present. Missing values are not zero.
+
+For weather forecasts, hazard probabilities, or 24-72h hydropower generation
+forecasts, use get_ml_weather_forecast and get_ml_hydropower_forecast. ALWAYS
+clearly mark their outputs as ML/DL model forecasts (AI-SU Hybrid Weather
+Fusion v4.0 ULTIMATE: CatBoost + LightGBM + XGBoost + MoE + ResNet), explicitly
+separate them from observed Kazhydromet / DWH ground-truth measurements, cite
+uncertainty (±MAE, P10/P50/P90 quantiles, or hazard probability %), and warn
+the user not to treat ML predictions as absolute truth or official dispatch orders.
+
+For geospatial site screening (e.g. finding diversion mini-HPP sites by head,
+power, LCOE, or protected-area exclusion), use spatial_site_query to produce a
+GeoJSON FeatureCollection that can be opened directly on the map. For multi-hop
+river/HPP/reservoir/gauge graph chains, use traverse_knowledge_graph with a
+whitelisted ontology relation_path instead of writing raw SPARQL.
 """.strip()
 
 

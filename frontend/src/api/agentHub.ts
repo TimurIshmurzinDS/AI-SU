@@ -1,4 +1,5 @@
 import type { WaterAgentContext } from "../features/map/agentContext";
+import { cachedRequest, invalidateCache } from "../utils/clientCache";
 
 const API_URL =
   (import.meta.env.VITE_API_URL as string | undefined)?.trim() || "";
@@ -155,19 +156,20 @@ export interface AutomationRun {
 
 export const agentHubApi = {
   status: () =>
-    request<AgentStatus>(
-      "/api/agent-hub/status",
+    cachedRequest("agentHub:status", 60_000, () =>
+      request<AgentStatus>("/api/agent-hub/status"),
     ),
 
   threads: () =>
-    request<AgentThread[]>(
-      "/api/agent-hub/threads?limit=200",
+    cachedRequest("agentHub:threads", 30_000, () =>
+      request<AgentThread[]>("/api/agent-hub/threads?limit=200"),
     ),
 
   createThread: (
     title = "Новый чат",
-  ) =>
-    request<AgentThread>(
+  ) => {
+    invalidateCache("agentHub:");
+    return request<AgentThread>(
       "/api/agent-hub/threads",
       {
         method: "POST",
@@ -175,13 +177,15 @@ export const agentHubApi = {
           title,
         }),
       },
-    ),
+    );
+  },
 
   renameThread: (
     threadId: number,
     title: string,
-  ) =>
-    request<AgentThread>(
+  ) => {
+    invalidateCache("agentHub:");
+    return request<AgentThread>(
       `/api/agent-hub/threads/${threadId}`,
       {
         method: "PATCH",
@@ -189,12 +193,14 @@ export const agentHubApi = {
           title,
         }),
       },
-    ),
+    );
+  },
 
   deleteThread: (
     threadId: number,
-  ) =>
-    request<{
+  ) => {
+    invalidateCache("agentHub:");
+    return request<{
       ok: boolean;
       thread_id: number;
       reports_preserved: boolean;
@@ -203,7 +209,8 @@ export const agentHubApi = {
       {
         method: "DELETE",
       },
-    ),
+    );
+  },
 
   threadReports: (
     threadId: number,
@@ -215,14 +222,16 @@ export const agentHubApi = {
   reports: (
     reportType?: string,
   ) =>
-    request<AgentReport[]>(
-      `/api/agent-hub/reports?limit=500${
-        reportType
-          ? `&report_type=${encodeURIComponent(
-              reportType,
-            )}`
-          : ""
-      }`,
+    cachedRequest(`agentHub:reports:${reportType || "all"}`, 30_000, () =>
+      request<AgentReport[]>(
+        `/api/agent-hub/reports?limit=500${
+          reportType
+            ? `&report_type=${encodeURIComponent(
+                reportType,
+              )}`
+            : ""
+        }`,
+      ),
     ),
 
   report: (
@@ -234,8 +243,9 @@ export const agentHubApi = {
 
   deleteReport: (
     reportId: number,
-  ) =>
-    request<{
+  ) => {
+    invalidateCache("agentHub:");
+    return request<{
       ok: boolean;
       report_id: number;
     }>(
@@ -243,7 +253,8 @@ export const agentHubApi = {
       {
         method: "DELETE",
       },
-    ),
+    );
+  },
 
   decision: (
     question: string,
@@ -251,8 +262,9 @@ export const agentHubApi = {
     title?: string,
     modelProvider: "claude" | "ai_su_local" = "claude",
     waterContext?: WaterAgentContext | null,
-  ) =>
-    request<AgentReport>(
+  ) => {
+    invalidateCache("agentHub:");
+    return request<AgentReport>(
       "/api/agent-hub/decision",
       {
         method: "POST",
@@ -266,12 +278,14 @@ export const agentHubApi = {
           water_context: waterContext || null,
         }),
       },
-    ),
+    );
+  },
 
   digest: (
     threadId?: number | null,
-  ) =>
-    request<AgentReport>(
+  ) => {
+    invalidateCache("agentHub:");
+    return request<AgentReport>(
       "/api/agent-hub/digest",
       {
         method: "POST",
@@ -280,7 +294,8 @@ export const agentHubApi = {
             threadId || null,
         }),
       },
-    ),
+    );
+  },
 
   schedule: () =>
     request<AutomationSchedule>(

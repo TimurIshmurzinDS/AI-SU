@@ -1,3 +1,5 @@
+import { cachedRequest } from "../utils/clientCache";
+
 const configuredApiUrl =
   (import.meta.env.VITE_API_URL as string | undefined)?.trim();
 
@@ -410,6 +412,8 @@ export interface SatelliteComparison {
 export type { ForecastCapabilities, LayerDefinition, MapSelection } from "../features/map/types";
 
 export const mapApi = {
+  basinCatchments: (offset: number) => request<import("../features/map/catchments").CatchmentPage>(
+    `/api/analytics/assessment/basin-reference?feature_type=subbasin_l7&limit=100&offset=${offset}`),
   physicalGeometry: (entity_iri: string) => request<{spatial_id?: string; geometry_id?: string; geometry_role: string;
     geometry_type: string; geometry: GeoJSON.Geometry; validation_status: string; provenance?: string;
     source_asset_id?: string; source_dataset?: string; source_feature_id?: string}>(
@@ -446,17 +450,67 @@ export const mapApi = {
       `/api/weather/vectors/${encodeURIComponent(runId)}/${encodeURIComponent(variableId)}/${encodeURIComponent(validTime)}?bbox=${bbox.join(",")}&density=${density}`,
       signal,
     ),
+  weatherMlSummary: (_signal?: AbortSignal) =>
+    cachedRequest("map:weatherMlSummary", 120_000, () =>
+      request<Record<string, unknown>>("/api/weather/ml/summary"),
+    ),
+  weatherMlStationInsight: (stationId: string, _signal?: AbortSignal) =>
+    cachedRequest(`map:weatherMlInsight:${stationId}`, 120_000, () =>
+      request<Record<string, any>>(`/api/weather/ml/station-insight/${encodeURIComponent(stationId)}`),
+    ),
+  weatherMlStations: (
+    params: { region?: string; macro_region?: string; basin_only?: boolean; q?: string; limit?: number } = {},
+    _signal?: AbortSignal,
+  ) => {
+    const qs = new URLSearchParams();
+    if (params.region) qs.set("region", params.region);
+    if (params.macro_region) qs.set("macro_region", params.macro_region);
+    if (params.basin_only) qs.set("basin_only", "true");
+    if (params.q) qs.set("q", params.q);
+    if (params.limit) qs.set("limit", String(params.limit));
+    const suffix = qs.size ? `?${qs.toString()}` : "";
+    return cachedRequest(`map:weatherMlStations:${suffix}`, 120_000, () =>
+      request<{ total: number; items: Array<Record<string, unknown>> }>(
+        `/api/weather/ml/stations${suffix}`,
+      ),
+    );
+  },
+  weatherMlStationForecast: (stationId: string, signal?: AbortSignal) =>
+    request<Record<string, unknown>>(`/api/weather/ml/forecast/${encodeURIComponent(stationId)}`, signal),
+  weatherMlPointForecast: (lat: number, lon: number, _signal?: AbortSignal) =>
+    cachedRequest(`map:weatherMlPoint:${lat.toFixed(3)},${lon.toFixed(3)}`, 120_000, () =>
+      request<Record<string, unknown>>(
+        `/api/weather/ml/point?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`,
+      ),
+    ),
+  weatherMlAlerts: (
+    params: { min_prob?: number; hazard?: string; region?: string; limit?: number } = {},
+    _signal?: AbortSignal,
+  ) => {
+    const qs = new URLSearchParams();
+    if (params.min_prob !== undefined) qs.set("min_prob", String(params.min_prob));
+    if (params.hazard) qs.set("hazard", params.hazard);
+    if (params.region) qs.set("region", params.region);
+    if (params.limit) qs.set("limit", String(params.limit));
+    const suffix = qs.size ? `?${qs.toString()}` : "";
+    return cachedRequest(`map:weatherMlAlerts:${suffix}`, 90_000, () =>
+      request<{ total: number; items: Array<Record<string, unknown>> }>(
+        `/api/weather/ml/alerts${suffix}`,
+      ),
+    );
+  },
   eoPlan: (entity_iri: string, period: string) =>
     post<any>("/api/eo/plan", eoPlanPayload(entity_iri, period)),
-  features: (limit = 7000, signal?: AbortSignal) =>
-    request<any>(
-      `/api/analytics/map/features?limit=${limit}`,
-      signal,
+  features: (limit = 7000, _signal?: AbortSignal) =>
+    cachedRequest(`map:features:${limit}`, 180_000, () =>
+      request<any>(`/api/analytics/map/features?limit=${limit}`),
     ),
   referenceHydrography: () =>
     request<any>("/api/analytics/map/reference-hydrography"),
   hydroCatalog: () =>
-    request<{ ok: true; data: HydroMapCatalog }>("/api/analytics/map/catalog"),
+    cachedRequest("map:hydroCatalog", 180_000, () =>
+      request<{ ok: true; data: HydroMapCatalog }>("/api/analytics/map/catalog"),
+    ),
   hydroFeatures: (query: {
     bbox: [number, number, number, number];
     zoom: number;
@@ -496,6 +550,13 @@ export const mapApi = {
       `/api/analytics/map/hydro-search?${params.toString()}`,
       signal,
     );
+  },
+  objectRelations: (identity: {entity_id?: string; reference_feature_id?: string}, signal?: AbortSignal) => {
+    const params = new URLSearchParams({radius_m:'1500', limit:'20'});
+    if (identity.entity_id) params.set('entity_id', identity.entity_id);
+    if (identity.reference_feature_id) params.set('reference_feature_id', identity.reference_feature_id);
+    return request<{ok:true; data: import('../features/map/objectRelations').ObjectRelationsResponse}>(
+      `/api/analytics/map/object-relations?${params}`, signal);
   },
   riverAtPoint: (lat: number, lon: number, maxDistanceM = 1500, referenceFeatureId?: string) =>
     request<{ ok: true; data: RiverAtPointResponse }>(

@@ -1,5 +1,4 @@
 import {
-  ArrowRight,
   LockKeyhole,
   Mail,
   UserRound,
@@ -351,12 +350,6 @@ export default function Register() {
                 : t(
                     "auth.register.submit"
                   )}
-
-              {!loading && (
-                <ArrowRight
-                  size={17}
-                />
-              )}
             </button>
 
           </form>

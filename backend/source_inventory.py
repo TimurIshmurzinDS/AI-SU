@@ -2,12 +2,19 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 from pathlib import Path
 from typing import Any
 
 from sqlalchemy import text
 
 from backend.agent_hub.profiler import PARSER_ROOT
+
+_SOURCE_INVENTORY_LOCK = threading.Lock()
+_SOURCE_INVENTORY_CACHE: tuple[float, str, list[dict[str, Any]]] | None = None
+_SOURCE_INVENTORY_TTL_SECONDS = 600.0
+_DISK_CACHE_PATH = Path(__file__).resolve().parent / ".cache" / "source_inventory_cache.json"
 
 DEFINITIONS = PARSER_ROOT / "src" / "sources" / "registry.json"
 MANIFESTS = PARSER_ROOT / "storage" / "bronze" / "manifests"
@@ -462,7 +469,51 @@ def _geonames_canonical_metrics() -> dict[str, int]:
     }
 
 
-def source_inventory() -> list[dict[str, Any]]:
+def _current_snapshot_key() -> str:
+    try:
+        from backend.data_snapshot import read_snapshot
+        snap = read_snapshot() or {}
+        return str(snap.get("snapshot_id") or snap.get("updated_at") or "default")
+    except Exception:
+        return "default"
+
+
+def source_inventory(*, force_refresh: bool = False) -> list[dict[str, Any]]:
+    global _SOURCE_INVENTORY_CACHE
+    snap_key = _current_snapshot_key()
+    now = time.monotonic()
+
+    if not force_refresh:
+        with _SOURCE_INVENTORY_LOCK:
+            hit = _SOURCE_INVENTORY_CACHE
+        if hit and hit[1] == snap_key and (now - hit[0]) < _SOURCE_INVENTORY_TTL_SECONDS:
+            return hit[2]
+        # Persistent snapshot-keyed disk cache avoids 100s+ 20M-row DWH scans across restarts
+        if _DISK_CACHE_PATH.is_file():
+            try:
+                cached = json.loads(_DISK_CACHE_PATH.read_text(encoding="utf-8"))
+                if cached.get("snapshot_key") == snap_key and isinstance(cached.get("sources"), list):
+                    with _SOURCE_INVENTORY_LOCK:
+                        _SOURCE_INVENTORY_CACHE = (now, snap_key, cached["sources"])
+                    return cached["sources"]
+            except (OSError, ValueError):
+                pass
+
+    results = _compute_source_inventory()
+    with _SOURCE_INVENTORY_LOCK:
+        _SOURCE_INVENTORY_CACHE = (time.monotonic(), snap_key, results)
+    try:
+        _DISK_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        _DISK_CACHE_PATH.write_text(
+            json.dumps({"snapshot_key": snap_key, "sources": results}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    except OSError:
+        pass
+    return results
+
+
+def _compute_source_inventory() -> list[dict[str, Any]]:
     definitions = json.loads(DEFINITIONS.read_text(encoding="utf-8"))
     assets = []
     if MANIFESTS.exists():

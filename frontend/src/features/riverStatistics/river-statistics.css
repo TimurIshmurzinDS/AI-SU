@@ -1,0 +1,9 @@
+.river-statistics { margin-block: 1.25rem; border-top: 1px solid var(--hydro-border, #d4e1e8); padding-top: 1rem; }
+.river-statistics label { display: grid; gap: .4rem; }
+.river-statistics select { width: 100%; max-width: 100%; padding: .5rem; color: inherit; background: var(--hydro-surface, white); border: 1px solid var(--hydro-border, #d4e1e8); border-radius: .35rem; }
+.river-statistics p { font-size: .875rem; }
+.river-statistics-chart { width: 100%; min-width: 0; }
+.river-statistics-table { overflow: auto; max-height: 440px; margin-top: .75rem; }
+.river-statistics table { border-collapse: collapse; width: 100%; font-size: .8rem; }
+.river-statistics th, .river-statistics td { padding: .45rem; border-bottom: 1px solid var(--hydro-border, #d4e1e8); text-align: left; white-space: nowrap; }
+.river-statistics summary { cursor: pointer; }

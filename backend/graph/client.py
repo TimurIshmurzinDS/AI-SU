@@ -1,8 +1,12 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlparse
 
 import requests
+
+
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "host.docker.internal", "graphdb"}
 
 
 class GraphDBError(RuntimeError):
@@ -19,6 +23,10 @@ class GraphDBClient:
         self.base_url = base_url.rstrip("/")
         self.repository = repository
         self.timeout = timeout
+        self._session = requests.Session()
+        hostname = (urlparse(self.base_url).hostname or "").lower()
+        if hostname in _LOCAL_HOSTS:
+            self._session.trust_env = False
 
         self.query_endpoint = (
             f"{self.base_url}/repositories/"
@@ -34,12 +42,11 @@ class GraphDBClient:
         self,
         sparql: str,
     ) -> list[dict[str, Any]]:
-        response = requests.post(
+        response = self._session.post(
             self.query_endpoint,
             data={"query": sparql},
             headers={
-                "Accept":
-                    "application/sparql-results+json",
+                "Accept": "application/sparql-results+json",
             },
             timeout=self.timeout,
         )
@@ -65,12 +72,11 @@ class GraphDBClient:
         self,
         sparql: str,
     ) -> bool:
-        response = requests.post(
+        response = self._session.post(
             self.query_endpoint,
             data={"query": sparql},
             headers={
-                "Accept":
-                    "application/sparql-results+json",
+                "Accept": "application/sparql-results+json",
             },
             timeout=self.timeout,
         )
@@ -93,7 +99,7 @@ class GraphDBClient:
         self,
         sparql: str,
     ) -> None:
-        response = requests.post(
+        response = self._session.post(
             self.update_endpoint,
             data={
                 "update": sparql,

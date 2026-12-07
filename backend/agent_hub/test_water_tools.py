@@ -160,7 +160,9 @@ def test_registry_rejects_missing_auth_arbitrary_fields_and_unknown_tools(servic
         "get_basin_historical_water",
         "get_basin_population",
         "get_water_object_profile", "trace_water_flow", "get_water_observations",
-        "get_weather_forecast", "get_satellite_products", "compare_water_evidence",
+        "get_weather_forecast", "get_ml_weather_forecast", "get_ml_hydropower_forecast",
+        "spatial_site_query", "traverse_knowledge_graph",
+        "get_satellite_products", "compare_water_evidence",
     }
     with pytest.raises(PermissionError):
         execute_water_tool(
@@ -176,3 +178,103 @@ def test_registry_rejects_missing_auth_arbitrary_fields_and_unknown_tools(servic
         execute_water_tool(
             "run_readonly_sql", {"sql": "select *"}, context=context(), services=services,
         )
+
+
+def test_ml_weather_and_hydropower_tools_enforce_epistemic_forecast_contract(services):
+    from backend.agent_hub.evidence_contract import validate_water_evidence_bundle
+
+    w_res = execute_water_tool(
+        "get_ml_weather_forecast",
+        {"q": "Almaty", "include_alerts": True, "limit": 5},
+        context=context(),
+        services=services,
+    )
+    assert w_res["evidence_kind"] == "FORECAST"
+    assert w_res["data"]["is_ground_truth_observation"] is False
+    assert "ML_MODEL_FORECAST_NOT_OBSERVATION" in w_res["warnings"]
+    assert w_res["data"]["stations_returned"] >= 1
+    assert "epistemic_disclaimer" in w_res["data"]
+
+    h_res = execute_water_tool(
+        "get_ml_hydropower_forecast",
+        {"plant_id": "kapshagai"},
+        context=context(),
+        services=services,
+    )
+    assert h_res["evidence_kind"] == "FORECAST"
+    assert h_res["data"]["is_ground_truth_observation"] is False
+    assert "ML_MODEL_FORECAST_NOT_OBSERVATION" in h_res["warnings"]
+    assert "Капшаг" in h_res["data"]["plant_name"]
+
+    policy = validate_water_evidence_bundle([w_res, h_res])
+    assert policy["status"] == "OK"
+    assert "FORECAST_IS_NOT_OBSERVATION" in policy["rules"]
+
+
+def test_spatial_site_query_returns_geojson_feature_collection():
+    res = execute_water_tool(
+        "spatial_site_query",
+        {
+            "min_power_mw": 5.0,
+            "max_lcoe_usd_kwh": 0.08,
+            "intake_type": "diversion",
+            "exclude_protected_areas": True,
+            "limit": 10,
+        },
+        context=context(),
+    )
+    assert res["evidence_kind"] == "TOPOLOGY_COMPUTED"
+    assert res["data"]["matched_count"] >= 1
+    gj = res["data"]["geojson"]
+    assert gj["type"] == "FeatureCollection"
+    assert len(gj["features"]) == res["data"]["matched_count"]
+    for feat in gj["features"]:
+        assert feat["geometry"]["type"] == "Point"
+        assert feat["properties"]["installed_capacity_mw"] >= 5.0
+        assert feat["properties"]["lcoe_usd_kwh"] <= 0.08
+
+
+def test_traverse_knowledge_graph_rejects_unwhitelisted_predicate():
+    with pytest.raises(ValueError, match="ontology whitelist"):
+        execute_water_tool(
+            "traverse_knowledge_graph",
+            {"start_entity": "Капшагай", "relation_path": ["DROP TABLE;"]},
+            context=context(),
+        )
+
+
+def test_numeric_firewall_and_crag_routing():
+    from backend.agent_hub.evidence_validator import audit_numeric_claims, evaluate_crag_route
+
+    sample_env = {
+        "evidence_kind": "FORECAST",
+        "data": {"station_name": "Алматы", "tavg_24h_c": 4.2, "wspd_24h_ms": 3.1, "energy_mwh": 1114750.0},
+        "blockers": [],
+        "warnings": ["ML_MODEL_FORECAST_NOT_OBSERVATION"],
+    }
+    good = audit_numeric_claims(
+        "По ML-прогнозу для Алматы: 4.2 °C, ветер 3.1 м/с, выработка 1114.75 ГВт·ч.",
+        [sample_env],
+    )
+    assert good["passed"] is True
+    assert good["numeric_hallucination_rate"] == 0.0
+
+    bad = audit_numeric_claims(
+        "По прогнозу для Алматы: температура 38.7 °C, ветер 41.2 м/с.",
+        [sample_env],
+    )
+    assert bad["passed"] is False
+    assert bad["ungrounded_count"] == 2
+
+    assert evaluate_crag_route([sample_env])["route"] == "CORRECT"
+    empty_obs = {
+        "evidence_kind": "OBSERVATION",
+        "data": {"observations": []},
+        "blockers": ["OBSERVATION_EVIDENCE_EMPTY"],
+        "warnings": [],
+    }
+    crag_bad = evaluate_crag_route([empty_obs])
+    assert crag_bad["route"] in ("AMBIGUOUS", "INCORRECT")
+    assert crag_bad["fallback_recommended"] is True
+    assert "analyze_surface_water_area" in crag_bad["recommended_fallback_tools"]
+

@@ -48,9 +48,69 @@ export function ForecastControls({ state, dispatch }: {
   const language = i18n.resolvedLanguage === "kk" ? "kk" : i18n.resolvedLanguage === "en" ? "en" : "ru";
   const locale = language === "kk" ? "kk-KZ" : language === "en" ? "en-GB" : "ru-RU";
   const copy = {
-    ru: { unavailable: "Прогностические модели пока недоступны.", aria: "Модель прогноза", eyebrow: "ПРОГНОЗ", title: "Погодные модели", model: "Модель", run: "Запуск", runAria: "Запуск прогноза", sync: "Ожидается синхронизация", layer: "Слой", layerAria: "Слой прогноза", noRun: "Нет опубликованного запуска", horizon: "Горизонт", steps: "Сроков слоя", partial: "Неполный запуск: отсутствуют сроки", hour: "ч." },
-    kk: { unavailable: "Болжам модельдері әзірше қолжетімсіз.", aria: "Болжам моделі", eyebrow: "БОЛЖАМ", title: "Ауа райы модельдері", model: "Модель", run: "Іске қосылым", runAria: "Болжам іске қосылымы", sync: "Синхрондау күтілуде", layer: "Қабат", layerAria: "Болжам қабаты", noRun: "Жарияланған іске қосылым жоқ", horizon: "Көкжиек", steps: "Қабат мерзімдері", partial: "Толық емес іске қосылым: мерзімдер жоқ", hour: "сағ." },
-    en: { unavailable: "Forecast models are not available yet.", aria: "Forecast model", eyebrow: "FORECAST", title: "Weather models", model: "Model", run: "Run", runAria: "Forecast run", sync: "Waiting for synchronization", layer: "Layer", layerAria: "Forecast layer", noRun: "No published run", horizon: "Horizon", steps: "Layer steps", partial: "Partial run: missing lead times", hour: "h" },
+    ru: {
+      unavailable: "Прогностические модели пока недоступны.",
+      aria: "Модель прогноза",
+      eyebrow: "ПРОГНОЗ",
+      title: "Погодные модели",
+      model: "Модель",
+      run: "Запуск",
+      runAria: "Запуск прогноза",
+      sync: "Ожидается синхронизация",
+      layer: "Слой",
+      layerAria: "Слой прогноза",
+      noRun: "Нет опубликованного запуска",
+      horizon: "Горизонт",
+      steps: "Сроков слоя",
+      partial: "Неполный запуск: отсутствуют сроки",
+      hour: "ч.",
+      mlBadge: "Прогноз ML",
+      mlNote: "Вероятностный прогноз модели AI-SU v4.0 (MAE ±1,13 °C в бассейне). Не является официальными наблюдениями Казгидромета.",
+      nwpBadge: "Численный прогноз",
+      nwpNote: "Расчёт глобальной модели погоды — не фактические наблюдения.",
+    },
+    kk: {
+      unavailable: "Болжам модельдері әзірше қолжетімсіз.",
+      aria: "Болжам моделі",
+      eyebrow: "БОЛЖАМ",
+      title: "Ауа райы модельдері",
+      model: "Модель",
+      run: "Іске қосылым",
+      runAria: "Болжам іске қосылымы",
+      sync: "Синхрондау күтілуде",
+      layer: "Қабат",
+      layerAria: "Болжам қабаты",
+      noRun: "Жарияланған іске қосылым жоқ",
+      horizon: "Көкжиек",
+      steps: "Қабат мерзімдері",
+      partial: "Толық емес іске қосылым: мерзімдер жоқ",
+      hour: "сағ.",
+      mlBadge: "ML-болжам",
+      mlNote: "AI-SU v4.0 моделінің ықтималдық болжамы (бассейнде MAE ±1,13 °C). Қазгидрометтің ресми өлшеулері емес.",
+      nwpBadge: "Сандық болжам",
+      nwpNote: "Ауа райы моделінің есебі — нақты бақылау емес.",
+    },
+    en: {
+      unavailable: "Forecast models are not available yet.",
+      aria: "Forecast model",
+      eyebrow: "FORECAST",
+      title: "Weather models",
+      model: "Model",
+      run: "Run",
+      runAria: "Forecast run",
+      sync: "Waiting for synchronization",
+      layer: "Layer",
+      layerAria: "Forecast layer",
+      noRun: "No published run",
+      horizon: "Horizon",
+      steps: "Layer steps",
+      partial: "Partial run: missing lead times",
+      hour: "h",
+      mlBadge: "ML forecast",
+      mlNote: "Probabilistic forecast by AI-SU v4.0 (basin MAE ±1.13 °C). Not official Kazhydromet observations.",
+      nwpBadge: "NWP forecast",
+      nwpNote: "Numerical weather model output — not observed ground truth.",
+    },
   }[language];
   const model = state.capabilities?.models.find((item) => item.model_id === state.forecast.selectedModelId);
   const run = selectedRun(state);
@@ -59,12 +119,21 @@ export function ForecastControls({ state, dispatch }: {
   const configuredLead = model?.configured_max_lead_hours ?? 0;
   const availability = forecastAvailability(run, configuredLead, language);
   const variableLabels = language === "ru" ? VARIABLE_LABELS : LOCALIZED_VARIABLE_LABELS[language];
+  const isMlModel = model?.model_id === "ai_su_fusion_v4";
   return (
     <section className="forecast-controls" aria-label={copy.aria}>
       <div className="forecast-controls__head"><div><span>{copy.eyebrow}</span><strong>{copy.title}</strong></div><b>{availability.badge}</b></div>
       <label>{copy.model}<select aria-label={copy.aria} value={model?.model_id ?? ""} onChange={(event) => dispatch({ type: "SET_MODEL", modelId: event.target.value })}>
-        {state.capabilities.models.map((item) => <option key={item.model_id} value={item.model_id}>{item.label}</option>)}
+        {state.capabilities.models.map((item) => (
+          <option key={item.model_id} value={item.model_id}>
+            {item.model_id === "ai_su_fusion_v4" ? `[ML] ${item.label}` : item.label}
+          </option>
+        ))}
       </select></label>
+      <div className={`forecast-epistemic-banner ${isMlModel ? "is-ml" : "is-nwp"}`} role="note">
+        <span className="forecast-epistemic-badge">{isMlModel ? copy.mlBadge : copy.nwpBadge}</span>
+        <p>{isMlModel ? copy.mlNote : copy.nwpNote}</p>
+      </div>
       <label>{copy.run}<select aria-label={copy.runAria} value={run?.run_id ?? ""} disabled={!model?.runs.length} onChange={(event) => dispatch({ type: "SET_RUN", runId: event.target.value })}>
         {!run && <option value="">{copy.sync}</option>}
         {(model?.runs ?? []).map((item) => <option key={item.run_id} value={item.run_id}>{new Date(item.run_time).toLocaleString(locale, { timeZone: "UTC" })} UTC</option>)}

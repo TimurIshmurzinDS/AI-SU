@@ -2,6 +2,8 @@ import json
 import pytest
 from sqlalchemy import create_engine,text
 from backend.analytics.basin_linkage import basin_linkage
+from functools import partial
+basin_linkage=partial(basin_linkage,scope_id='ili-balkhash-connected-v1')
 
 
 def test_graph_stats_exact_incident_edges_and_optional_unavailability():

@@ -244,6 +244,10 @@ def create_decision_report(
     synthesis_provider: str = "claude",
     water_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    from .decision_routing import is_database_inventory
+    if is_database_inventory(question):
+        from .digest import create_data_digest_report
+        return create_data_digest_report(user_id=user_id, thread_id=thread_id)
     generated_at = datetime.now(
         ALMATY_TZ
     )
@@ -352,7 +356,8 @@ def create_decision_report(
                    else (metadata.get("synthesis") or {}).get("model")
                    or pipeline.runtime.model),
             trigger_type="manual",
-            status="completed",
+            status="failed" if result.get("decision_state") == "FAILED" or metadata.get("error_class") in {"PLANNER_FAILED", "PLANNER_TIMEOUT"} else "completed",
+            error=metadata.get("error_class") if result.get("decision_state") == "FAILED" or metadata.get("error_class") in {"PLANNER_FAILED", "PLANNER_TIMEOUT"} else None,
             source_refs=_source_refs(
                 evidence
             ),

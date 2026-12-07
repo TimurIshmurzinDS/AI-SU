@@ -59,7 +59,7 @@ def test_private_bundle_dry_run_has_source_data_model_env_and_checksums():
     source = (ROOT / "scripts" / "build_private_container_bundle.py").read_text(encoding="utf-8")
     assert "secret_values" not in source
     assert '".git"' in source
-    assert build_private_container_bundle.BUNDLE_FILES[ROOT / "FULL_REVIEW_20_10_2026.MD"] == "FULL_REVIEW_20_10_2026.MD"
+    assert build_private_container_bundle.BUNDLE_FILES[ROOT / "description.md"] == "description.md"
 
 
 def test_private_bundle_normalizes_custom_image_to_portable_local_tag(monkeypatch, tmp_path):

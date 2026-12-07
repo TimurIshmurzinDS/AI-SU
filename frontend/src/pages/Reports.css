@@ -197,3 +197,97 @@ html[data-theme="dark"] .reports-error { color: #fda29b; }
   .reports-item p { grid-column: 1; grid-row: 3; }
   .reports-item-footer { grid-column: 1; grid-row: 4; justify-self: start; min-height: 28px; align-items: center; }
 }
+
+
+/* === Anti-Slop Reports Library Enhancements === */
+.reports-hide-errors {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 7px !important;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  margin: 0 !important;
+}
+
+.reports-hide-errors input[type="checkbox"] {
+  width: 15px !important;
+  height: 15px !important;
+  min-width: 15px !important;
+  min-height: 15px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  flex: 0 0 15px !important;
+  accent-color: var(--accent);
+}
+
+.reports-item-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.reports-item-err-badge {
+  font-style: normal;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #b91c1c;
+  background: rgba(185, 28, 28, 0.08);
+  border: 1px solid rgba(185, 28, 28, 0.24);
+}
+
+.reports-item-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.reports-item-delete {
+  border: 0;
+  background: transparent;
+  padding: 2px 6px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.reports-item-delete:hover {
+  color: #b91c1c;
+}
+
+
+.reports-item-meta-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.reports-item-delete-icon {
+  border: 0;
+  background: transparent;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.reports-item:hover .reports-item-delete-icon,
+.reports-item:focus-within .reports-item-delete-icon {
+  opacity: 1;
+}
+
+.reports-item-delete-icon:hover {
+  color: #b91c1c;
+  background: rgba(185, 28, 28, 0.08);
+}

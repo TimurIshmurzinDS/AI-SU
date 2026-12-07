@@ -165,3 +165,20 @@ qgis/projects/energy_kz.qgz.*.bak
 /backend/resources/kazakhstan-osm-hydrorivers-name-links.json
 /backend/resources/open-water-aois/aoi-registry-v1.geojson
 /backend/resources/open-water-aois/aoi-registry-v1.json
+
+# Runtime Hugging Face dataset download directory and local ML caches
+/dataset/
+/.pytest_cache_*/
+/catboost_info/
+/backend/resources/kazakhstan-national-hydropower.geojson
+/backend/resources/kazakhstan-national-hydropower.manifest.json
+/AI-For-Energy-parser/*.xlsx
+/AI-For-Energy-parser/*.pdf
+/AI-For-Energy-parser/*.zip
+/AI-For-Energy-parser/gem*
+/AI-For-Energy-parser/source_metrics.csv
+/mapshape/
+/AI-For-Energy-parser/storage/
+/research/datasets/
+/research/snapshots/
+/research/training/

@@ -5,6 +5,8 @@ import json
 import math
 import os
 import re
+import threading
+import time
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
@@ -79,7 +81,19 @@ def _registered_forecast_models() -> tuple[dict[str, Any], ...]:
     return tuple(registered)
 
 
+_CAPABILITIES_LOCK = threading.Lock()
+_CAPABILITIES_CACHE: tuple[float, tuple[int, int], dict[str, Any]] | None = None
+_CAPABILITIES_TTL_SECONDS = 60.0
+
+
 def forecast_capabilities() -> dict[str, Any]:
+    global _CAPABILITIES_CACHE
+    cache_sig = (id(_query_all), id(_utcnow))
+    now_mono = time.monotonic()
+    with _CAPABILITIES_LOCK:
+        hit = _CAPABILITIES_CACHE
+        if hit and hit[1] == cache_sig and (now_mono - hit[0]) < _CAPABILITIES_TTL_SECONDS:
+            return hit[2]
     catalogue_error = None
     try:
         rows = _query_all(
@@ -217,12 +231,16 @@ def forecast_capabilities() -> dict[str, Any]:
         for model in models.values():
             if catalogue_error not in model["unavailable_reasons"]:
                 model["unavailable_reasons"].append(catalogue_error)
-    return {
+    payload = {
         "schema_version": 1,
         "generated_at": _iso(now),
         "models": list(models.values()),
         "timeline_contract": "EXACT_DISCOVERED_VALID_TIMES",
     }
+    if not catalogue_error:
+        with _CAPABILITIES_LOCK:
+            _CAPABILITIES_CACHE = (time.monotonic(), cache_sig, payload)
+    return payload
 
 
 def _validate_id(name: str, value: str) -> str:
@@ -245,21 +263,29 @@ def _artifact_row(run_id: str, variable_id: str, valid_time: str, artifact_forma
     _validate_id("run_id", run_id)
     _validate_id("variable_id", variable_id)
     timestamp = _valid_time(valid_time)
-    return _query_one(
-        """
-        SELECT artifact_uri, sha256, canonical_units, processing_profile
-        FROM fact_forecast_artifact
-        WHERE run_id = :run_id AND variable_id = :variable_id
-          AND valid_time = :valid_time AND artifact_format = :artifact_format
-        ORDER BY updated_at DESC LIMIT 1
-        """,
-        {
-            "run_id": run_id,
-            "variable_id": variable_id,
-            "valid_time": timestamp,
-            "artifact_format": artifact_format,
-        },
-    )
+    try:
+        row = _query_one(
+            """
+            SELECT artifact_uri, sha256, canonical_units, processing_profile
+            FROM fact_forecast_artifact
+            WHERE run_id = :run_id AND variable_id = :variable_id
+              AND valid_time = :valid_time AND artifact_format = :artifact_format
+            ORDER BY updated_at DESC LIMIT 1
+            """,
+            {
+                "run_id": run_id,
+                "variable_id": variable_id,
+                "valid_time": timestamp,
+                "artifact_format": artifact_format,
+            },
+        )
+    except Exception:
+        row = None
+    if row is None and run_id.startswith("ai_su_fusion_v4-"):
+        from . import ai_su_ml
+
+        return ai_su_ml.resolve_local_artifact(run_id, variable_id, _iso(timestamp), artifact_format)
+    return row
 
 
 def _artifact_path(uri: str) -> Path:
@@ -366,6 +392,9 @@ def _render_tile_cached(
 
 
 def clear_tile_cache() -> None:
+    global _CAPABILITIES_CACHE
+    with _CAPABILITIES_LOCK:
+        _CAPABILITIES_CACHE = None
     _render_tile_cached.cache_clear()
     _render_wind_tile_cached.cache_clear()
     _wind_speed_grid.cache_clear()

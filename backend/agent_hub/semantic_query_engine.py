@@ -28,6 +28,22 @@ DOMAIN_TERMS: dict[str, tuple[str, ...]] = {
     "GIS": ("карт", "координат", "геометри", "gis", "spatial"),
     "EO": ("спутник", "sentinel", "copernicus", "eo", "earth observation"),
     "PROVENANCE": ("источник", "происхожд", "provenance", "документ"),
+    "FORECAST": (
+        "прогноз", "погод", "температур", "осадк", "дожд", "снег",
+        "заморозк", "метел", "гололед", "шторм", "ветер", "давлени",
+        "облачност", "влажност", "ауа райы", "weather", "forecast",
+        "ai-su fusion", "ecmwf", "gfs", "ifs", "icon",
+    ),
+    "HYDROPOWER_POTENTIAL": (
+        "гидропотенциал", "гидроэнергетическ", "гидро энергетическ", "гирдо",
+        "водно-энергетическ", "водно энергетическ", "энергетический потенциал",
+        "энергетическом потенциале", "энергетического потенциала",
+        "потенциал гэс", "потенциал алматинск", "потенциал жетысу", "потенциал бассейн",
+        "расчет потенциал", "расчёт потенциал", "производство электроэнергии",
+        "hydropower potential", "hydro potential", "lcoe", "p90", "fdc",
+        "су энергетикалық әлеует", "оптимиз", "больше выработ", "максимиз", "увеличить выработ",
+        "увеличить генерац", "сохраняя вод", "сбереж", "парето",
+    ),
 }
 
 OPERATION_TERMS: dict[str, tuple[str, ...]] = {
@@ -159,6 +175,8 @@ def decompose(frame: QueryFrame) -> list[Subtask]:
     tasks: list[Subtask] = []
     if "DATASET_PROFILE" in operations or ("DATASET" in domains and operations & {"DESCRIBE", "COUNT", "COVERAGE"}):
         _add(tasks, "DATASET_PROFILE", "DATASET_PROFILE", "DATASET")
+    if "HYDROPOWER_POTENTIAL" in domains:
+        _add(tasks, "HYDROPOWER_POTENTIAL", "DESCRIBE", "HYDROPOWER_POTENTIAL")
     if "HPP" in domains:
         if (operations & {"LIST", "COUNT", "DESCRIBE"} or not operations) and "RELATION" not in operations:
             _add(tasks, "HPP_LIST", "LIST", "HPP")
@@ -365,42 +383,81 @@ def _stations(task: Subtask, frame: QueryFrame) -> TaskResult:
 
 
 def _hydrology(task: Subtask, frame: QueryFrame) -> TaskResult:
+    from datetime import date
+    from .entity_resolver import resolve_surface, normalize_surface
+
+    def blocked(reason):
+        return _result(task, [], sources=[], headline="Не удалось подтвердить объект или применить заданный фильтр; выборка не расширена.",
+                       bullets=[], coverage={"blocker":reason}, limitations=[reason])
+
+    # Resolve exact canonical names/aliases only: fuzzy candidates are useful
+    # suggestions, but never authority to substitute another observation series.
+    requested=[('river',str(value)) for value in frame.entities]
+    for item in task.filters:
+        field=item.get('field')
+        if field not in ('river','station','hydrological_station') or item.get('operator')!='=':
+            return blocked('UNSUPPORTED_HYDROLOGY_FILTER')
+        requested.append(('river' if field=='river' else 'hydrological_station',str(item.get('value') or '')))
+    identity_clauses=[]
+    for kind,surface in dict.fromkeys(requested):
+        candidates=resolve_surface(surface,kind,limit=20)
+        exact={str(r['entity_id']):r for r in candidates if normalize_surface(surface) in {
+            normalize_surface(n) for n in [r.get('canonical_name'),r.get('matched_alias'),*(r.get('aliases') or [])] if n}}
+        if len(exact)!=1:return blocked('ENTITY_IDENTITY_UNRESOLVED')
+        identity=next(iter(exact)).replace("'","''")
+        if kind=='river':
+            identity_clauses.append(f"""entity_id IN (SELECT subject_entity_id FROM bridge_energy_relation
+                WHERE object_entity_id='{identity}' AND predicate='LOCATED_ON' AND relation_status='ACTIVE'
+                  AND (metadata->>'source_backed'='true' OR
+                       (metadata->>'source_backed' IS DISTINCT FROM 'false' AND metadata->>'semantic_origin'='hydropost_registry_explicit')))""")
+        else:identity_clauses.append(f"entity_id='{identity}'")
     metric_map = {"discharge": "discharge", "water_level": "water_level", "inflow": "inflow",
                   "release": "release"}
+    if task.metric and task.metric not in (*metric_map,'observations','observation_count'):
+        return blocked('UNSUPPORTED_HYDROLOGY_METRIC')
     parameter = metric_map.get(task.metric or "")
     clauses = ["observation_date >= DATE '2024-01-01'"]
     if frame.years:
         clauses = [f"observation_date >= DATE '{min(frame.years)}-01-01'",
                    f"observation_date < DATE '{max(frame.years) + 1}-01-01'"]
+    if task.time_range:
+        clauses=[]
+        for key,operator in [('start','>='),('end','<=')]:
+            if task.time_range.get(key):
+                day=date.fromisoformat(str(task.time_range[key])).isoformat()
+                clauses.append(f"observation_date {operator} DATE '{day}'")
     if parameter: clauses.append(f"parameter_name = '{parameter}'")
-    if "Иле" in frame.entities: clauses.append("LOWER(water_object_name) IN ('иле','или','іле','ili')")
+    clauses.extend(identity_clauses)
+    if not clauses:clauses.append('TRUE')
     where = " AND ".join(clauses)
     if task.semantic_type == "HYDROLOGY_TEMPORAL":
         rows = _sql(f"""
-            SELECT DATE_TRUNC('month', observation_date)::date month_start, parameter_name, unit,
+            SELECT entity_id, station_name, DATE_TRUNC('month', observation_date)::date month_start, parameter_name, unit,
                    COUNT(*) FILTER (WHERE value_numeric IS NOT NULL) observation_count,
-                   COUNT(DISTINCT entity_id) station_count, AVG(value_numeric) average_value,
+                   1 AS station_count, AVG(value_numeric) average_value,
                    MIN(value_numeric) minimum_value, MAX(value_numeric) maximum_value
             FROM vw_hydropost_observations WHERE {where}
-            GROUP BY DATE_TRUNC('month', observation_date), parameter_name, unit
-            ORDER BY month_start, parameter_name
-        """, 120)
-        bullets = [f"**{r['month_start']} {r['parameter_name']}**: avg={round(float(r['average_value']), 2) if r.get('average_value') is not None else '—'} "
+            GROUP BY entity_id, station_name, DATE_TRUNC('month', observation_date), parameter_name, unit
+            ORDER BY month_start, entity_id, parameter_name, unit
+        """, task.limit or 120)
+        bullets = [f"**{r['station_name']} / {r['month_start']} {r['parameter_name']}**: avg={round(float(r['average_value']), 2) if r.get('average_value') is not None else '—'} "
                    f"{r.get('unit') or ''}; n={r['observation_count']}; постов={r['station_count']}" for r in rows]
     else:
         rows = _sql(f"""
-            SELECT parameter_name, unit, COUNT(*) observation_count,
-                   COUNT(DISTINCT entity_id) station_count, MIN(observation_date) period_start,
+            SELECT entity_id, station_name, parameter_name, unit, COUNT(*) observation_count,
+                   1 AS station_count, MIN(observation_date) period_start,
                    MAX(observation_date) period_end, AVG(value_numeric) average_value,
                    MIN(value_numeric) minimum_value, MAX(value_numeric) maximum_value
             FROM vw_hydropost_observations WHERE {where}
-            GROUP BY parameter_name, unit ORDER BY observation_count DESC
-        """, 80)
-        bullets = [f"**{r['parameter_name']}**: {r['observation_count']} записей, {r['station_count']} постов; "
+            GROUP BY entity_id, station_name, parameter_name, unit ORDER BY entity_id, parameter_name, unit
+        """, task.limit or 80)
+        bullets = [f"**{r['station_name']} / {r['parameter_name']}**: {r['observation_count']} записей, {r['station_count']} постов; "
                    f"{r['period_start']} — {r['period_end']}; unit={r.get('unit') or 'не задана'}" for r in rows]
     return _result(task, rows, sources=["vw_hydropost_observations"],
                    headline=f"Извлечено {sum(int(r.get('observation_count') or 0) for r in rows)} наблюдений в {len(rows)} агрегатах.",
-                   bullets=bullets, coverage={"aggregate_rows": len(rows)},
+                   bullets=bullets, coverage={"aggregate_rows": len(rows), "aggregation_grain":"station_parameter_unit",
+                                             "row_limit":task.limit or (120 if task.semantic_type=='HYDROLOGY_TEMPORAL' else 80)},
+                   limitations=["Значения разных постов не усредняются. Это средние исходных записей, не среднесуточные: повторные источники могут увеличивать вес значений, противоречия одной даты здесь не разрешены. Для проверенных суточных средних используется отдельный обработчик статистики реки."],
                    units=sorted({str(r.get("unit")) for r in rows if r.get("unit")}))
 
 
@@ -615,7 +672,55 @@ def _gaps(task: Subtask, frame: QueryFrame) -> TaskResult:
                    headline="Ключевые evidence gaps рассчитаны детерминированно.", bullets=bullets)
 
 
+def _fmt_prob_ru(p: float | None) -> str:
+    if p is None:
+        return "—"
+    pct = float(p) * 100.0
+    if pct >= 99.0:
+        return ">99%"
+    if pct <= 1.0:
+        return "<1%"
+    return f"{round(pct)}%"
+
+
+def _parse_target_date_iso(q_norm: str, base_date_iso: str | None) -> str | None:
+    m_dmy = re.search(r"\b(\d{1,2})\.(\d{1,2})\.(20\d{2})\b", q_norm)
+    if m_dmy:
+        dd, mm, yyyy = int(m_dmy.group(1)), int(m_dmy.group(2)), int(m_dmy.group(3))
+        try:
+            return date(yyyy, mm, dd).isoformat()
+        except ValueError:
+            pass
+    m_iso = re.search(r"\b(20\d{2})-(\d{2})-(\d{2})\b", q_norm)
+    if m_iso:
+        try:
+            return date(int(m_iso.group(1)), int(m_iso.group(2)), int(m_iso.group(3))).isoformat()
+        except ValueError:
+            pass
+    if base_date_iso:
+        try:
+            from datetime import timedelta
+            d0 = date.fromisoformat(base_date_iso[:10])
+            if "послезавтра" in q_norm:
+                return (d0 + timedelta(days=2)).isoformat()
+            if "завтра" in q_norm:
+                return (d0 + timedelta(days=1)).isoformat()
+            if "сегодня" in q_norm:
+                return d0.isoformat()
+        except ValueError:
+            pass
+    return None
+
+
+def _fmt_date_ru(iso_str: str | None) -> str:
+    if not iso_str or len(iso_str) < 10:
+        return str(iso_str or "—")
+    parts = iso_str[:10].split("-")
+    return f"{parts[2]}.{parts[1]}.{parts[0]}" if len(parts) == 3 else iso_str
+
+
 def _forecast(task: Subtask, frame: QueryFrame) -> TaskResult:
+    from backend.weather import ai_su_ml
     from backend.weather.service import forecast_capabilities
 
     capabilities = forecast_capabilities()
@@ -631,21 +736,405 @@ def _forecast(task: Subtask, frame: QueryFrame) -> TaskResult:
                 "variables": run.get("variables") or [],
                 "freshness": run.get("freshness") or {},
             })
-    bullets = [
-        f"{row['model_id']}: run {row['run_id']}, valid through {row['available_to']}"
-        for row in rows[:20]
+    sources = ["AI-SU Hybrid Weather Fusion v4.0 ULTIMATE", "vw_latest_weather_ml_forecasts", "forecast capability catalog", "fact_forecast_artifact"]
+    bullets: list[str] = []
+    limitations = [
+        "Данные являются вероятностным прогнозом ML/NWP-моделей (AI-SU Fusion v4.0 + IFS/GFS/ICON), а не официальными измерениями или штормовым предупреждением Казгидромета.",
+        "Учитывайте доверительный интервал P10–P90 и среднюю ошибку модели в регионе (±MAE).",
     ]
-    stale = sum(bool(row.get("freshness", {}).get("stale")) for row in rows)
+
+    ml_summary = ai_su_ml.model_summary()
+    ml_stations_payload = ai_su_ml.list_station_forecasts(limit=150)
+    ml_stations = ml_stations_payload.get("items") or []
+    headline = "ML/NWP-прогноз погоды (AI-SU Hybrid Weather Fusion v4.0 + IFS / GFS / ICON)."
+
+    if ml_stations:
+        q_norm = " ".join(str(frame.question or "").casefold().replace("ё", "е").split())
+        basin_query = any(tok in q_norm for tok in ("бассейн", "балхаш", "или", "алмат", "жетысу", "капшаг", "конаев", "мойнак"))
+        alert_query = any(tok in q_norm for tok in ("алерт", "угроз", "опасн", "предупрежд", "замороз", "метел", "гололед", "шторм", "мороз", "риск"))
+
+        base_date = str(ml_stations[0].get("base_date") or "")
+        target_date = _parse_target_date_iso(q_norm, base_date)
+
+        # Match by city alias, exact station name, or region — prioritizing direct station-name matches
+        alias_terms: set[str] = set()
+        for alias_key, stems in ai_su_ml._CITY_SEARCH_ALIASES.items():
+            if alias_key in q_norm:
+                alias_terms.update(stems)
+
+        scored: list[tuple[int, dict[str, Any]]] = []
+        for st in ml_stations:
+            s_name = str(st.get("station_name") or "").casefold().replace("ё", "е")
+            r_name = str(st.get("region_ru") or "").casefold().replace("ё", "е")
+            score = 0
+            if s_name and s_name in q_norm:
+                score += 100
+            if any(t in s_name for t in alias_terms):
+                score += 60
+                # Prefer urban/main station over mountain observatory if both match (e.g. Алматы vs Большое Алматинское озеро)
+                if "озеро" not in s_name and "пик" not in s_name and "перевал" not in s_name:
+                    score += 10
+            elif any(t in r_name for t in alias_terms):
+                score += 20
+            elif any(tok in q_norm for tok in r_name.replace("/", " ").split() if len(tok) >= 5):
+                score += 15
+            if score > 0:
+                scored.append((score, st))
+
+        scored.sort(key=lambda pair: (-pair[0], str(pair[1].get("station_name") or "")))
+        direct = [st for sc, st in scored if sc >= 60]
+        matched = direct if direct else [st for _, st in scored]
+        if not matched and basin_query:
+            matched = [st for st in ml_stations if st.get("in_balkhash_alakol_basin")]
+        selected = matched[:3] if matched else ml_stations[:5]
+
+        # Build clear human-readable forecast for the primary matched location(s)
+        primary = selected[0]
+        if matched:
+            target_label = f" на {_fmt_date_ru(target_date)}" if target_date else f" на {_fmt_date_ru(primary.get('valid_date_24h'))}"
+            headline = f"Прогноз погоды: {primary['station_name']} ({primary['region_ru']}){target_label} — ансамбль AI-SU Hybrid Weather Fusion v4.0 и NWP-модели."
+
+        region_rows = (ml_summary.get("benchmarks_test_2025_2026") or {}).get("per_region_temperature") or []
+
+        for idx, st in enumerate(selected):
+            daily_7d = st.get("daily_7d") or []
+            day_row = next((d for d in daily_7d if d.get("date") == target_date), None) if target_date else None
+            effective_date = target_date if day_row else str(st.get("valid_date_24h") or "")
+            is_next_day = (not target_date) or (target_date == str(st.get("valid_date_24h") or ""))
+
+            if target_date and not day_row and daily_7d:
+                avail_start = _fmt_date_ru(daily_7d[0].get("date"))
+                avail_end = _fmt_date_ru(daily_7d[-1].get("date"))
+                limitations.append(
+                    f"Запрошенная дата {_fmt_date_ru(target_date)} выходит за доступный горизонт 7-дневного прогноза ({avail_start}–{avail_end}); показан ближайший доступный прогноз."
+                )
+
+            tavg = day_row["tavg_c"] if day_row else st.get("tavg_24h_c")
+            tmin = day_row["tmin_c"] if day_row else st.get("tmin_24h_c")
+            tmax = day_row["tmax_c"] if day_row else st.get("tmax_24h_c")
+            prcp = day_row["prcp_mm"] if day_row else st.get("prcp_24h_mm")
+            wspd = day_row["wspd_ms"] if day_row else st.get("wspd_24h_ms")
+            rhum = day_row["rhum_pct"] if day_row else st.get("rhum_24h_pct")
+
+            # Quantile corridor for +24/+48/+72h
+            q10, q90 = st.get("tavg_24h_q10_c"), st.get("tavg_24h_q90_c")
+            if target_date and target_date == str(st.get("valid_date_48h") or ""):
+                q10, q90 = st.get("tavg_48h_q10_c"), st.get("tavg_48h_q90_c")
+            elif target_date and target_date == str(st.get("valid_date_72h") or ""):
+                q10, q90 = st.get("tavg_72h_q10_c"), st.get("tavg_72h_q90_c")
+            corridor_txt = f" (вероятный коридор P10–P90: от {q10:+.1f} до {q90:+.1f} °C)" if (q10 is not None and q90 is not None and (is_next_day or target_date in {st.get("valid_date_48h"), st.get("valid_date_72h")})) else ""
+
+            rows.append({
+                "model_id": ai_su_ml.MODEL_ID,
+                "model_nature": "ML_ENSEMBLE_PROBABILISTIC_FORECAST",
+                "is_ground_truth_observation": False,
+                "provider": ai_su_ml.MODEL_PROVIDER,
+                "run_id": st.get("run_id"),
+                "station_id": st.get("station_id"),
+                "station_name": st.get("station_name"),
+                "region_ru": st.get("region_ru"),
+                "valid_date": effective_date,
+                "valid_date_24h": st.get("valid_date_24h"),
+                "tavg_c": tavg,
+                "tmin_c": tmin,
+                "tmax_c": tmax,
+                "tavg_24h_c": st.get("tavg_24h_c"),
+                "tavg_48h_c": st.get("tavg_48h_c"),
+                "tavg_72h_c": st.get("tavg_72h_c"),
+                "tavg_24h_q10_c": st.get("tavg_24h_q10_c"),
+                "tavg_24h_q90_c": st.get("tavg_24h_q90_c"),
+                "precip_phase_24h": st.get("precip_phase_24h"),
+                "prcp_mm": prcp,
+                "wspd_ms": wspd,
+                "rhum_pct": rhum,
+                "pres_24h_hpa": st.get("pres_24h_hpa"),
+                "sky_state_24h": st.get("sky_state_24h"),
+                "p_frost": st.get("p_frost"),
+                "p_precip_01mm": st.get("p_precip_01mm"),
+                "active_alerts": st.get("active_alerts") or [],
+            })
+
+            bullets.append(
+                f"{st['station_name']} ({st['region_ru']}, на {_fmt_date_ru(effective_date)}): "
+                f"средняя температура {tavg:+.1f} °C (ночью {tmin:+.1f} °C, днём {tmax:+.1f} °C){corridor_txt}; "
+                f"осадки {prcp} мм ({st.get('precip_phase_24h', '—')}), ветер {wspd} м/с, "
+                f"влажность {rhum}%, давление {st.get('pres_24h_hpa')} гПа, небо: {st.get('sky_state_24h')}."
+            )
+
+            # For the top matched station, add 3-day/7-day trend, multi-model consensus, active risks & regional accuracy
+            if idx == 0:
+                if daily_7d:
+                    trend_parts = [
+                        f"{_fmt_date_ru(d['date'])}: {d['tavg_c']:+.1f} °C (мин {d['tmin_c']:+.1f} / макс {d['tmax_c']:+.1f}, осадки {d['prcp_mm']} мм)"
+                        for d in daily_7d[1:5]
+                    ]
+                    if trend_parts:
+                        bullets.append("Динамика на ближайшие дни: " + "; ".join(trend_parts) + ".")
+
+                # Multi-model comparison (AI-SU ML vs IFS vs GFS vs ICON)
+                try:
+                    mm = ai_su_ml.multi_model_daily_at_point(float(st["latitude"]), float(st["longitude"]))
+                    cons = next((c for c in mm.get("consensus_daily") or [] if c["date"] == effective_date), None)
+                    if cons and cons.get("models"):
+                        m_labels = {"ai_su_fusion_v4": "AI-SU Fusion v4.0 (ML)", "ifs": "ECMWF IFS", "gfs": "NOAA GFS", "icon": "DWD ICON"}
+                        parts = [f"{m_labels.get(k, k)} {v:+.1f} °C" for k, v in cons["models"].items()]
+                        bullets.append(
+                            f"Сравнение моделей на {_fmt_date_ru(effective_date)}: {', '.join(parts)} "
+                            f"(разброс {cons['spread_c']:.1f} °C — {cons['agreement'].lower()})."
+                        )
+                except Exception:
+                    pass
+
+                st_alerts = st.get("active_alerts") or []
+                if st_alerts:
+                    al_txt = "; ".join(f"{a['label_ru']} ({_fmt_prob_ru(a.get('probability'))})" for a in st_alerts[:4])
+                    bullets.append(f"Калиброванные риски на {_fmt_date_ru(st.get('valid_date_24h'))}: {al_txt}.")
+
+                reg_acc = next(
+                    (r for r in region_rows if str(r.get("region_ru") or "").casefold() == str(st.get("region_ru") or "").casefold()),
+                    None,
+                )
+                if reg_acc:
+                    bullets.append(
+                        f"Проверенная точность ML-модели в регионе «{reg_acc['region_ru']}» (Test 2025–2026): "
+                        f"средняя ошибка MAE ±{reg_acc['fusion_mae_degc']:.2f} °C, "
+                        f"попадание в ±2,5 °C в {reg_acc['hit_within_2_5c_pct']:.1f}% дней "
+                        f"(на {reg_acc['skill_vs_pers_pct']:.1f}% точнее инерционного прогноза)."
+                    )
+
+        if alert_query:
+            alerts = (ai_su_ml.active_alerts(min_prob=0.30, limit=8) or {}).get("items") or []
+            for al in alerts[:6]:
+                bullets.append(
+                    f"Риск {_fmt_prob_ru(al.get('probability'))} — {al['station_name']} ({al['region_ru']}): "
+                    f"{al['label_ru']} (на {_fmt_date_ru(al.get('valid_date_24h'))})."
+                )
+
+        alert_total = ml_summary.get("active_alert_summary", {}).get("stations_with_alerts", 0)
+        bullets.append(
+            f"Ансамбль AI-SU Hybrid Weather Fusion v4.0 (Tabular ResNet + XGBoost + LightGBM + CatBoost + MoE; {len(ml_stations)} активных станций РК, Test 2025–2026): "
+            f"MAE +24 ч = ±1,29 °C по РК / ±1,13 °C в Балхаш-Алакольском бассейне; активные сигналы на {alert_total} станциях."
+        )
+
+    stale = sum(bool(row.get("freshness", {}).get("stale")) for row in rows if "freshness" in row)
     return _result(
-        task, rows, sources=["forecast capability catalog", "fact_forecast_artifact"],
-        headline=f"Discovered {len(rows)} bounded forecast runs.", bullets=bullets,
-        coverage={"run_count": len(rows), "stale_run_count": stale},
-        limitations=["Forecasts are model outputs, not observations."],
+        task, rows, sources=sources,
+        headline=headline,
+        bullets=bullets,
+        coverage={
+            "run_count": len(rows),
+            "stale_run_count": stale,
+            "ai_su_ml_stations": len(ml_stations),
+            "is_ground_truth_observation": False,
+        },
+        limitations=limitations,
+    )
+
+
+def _hydropower_potential(task: Subtask, frame: QueryFrame) -> TaskResult:
+    from backend.analytics import hydropower_potential as hp
+    from backend.analytics import hydropower_optimizer as hopt
+
+    norm = frame.normalized
+    opt_triggers = ("оптимиз", "больше выработ", "максимиз", "увеличить выработ", "увеличить генерац", "парето", "milp", "портфел")
+    if any(tok in norm for tok in opt_triggers):
+        strict_evap = any(tok in norm for tok in ("сохраняя вод", "без потер", "сбереж", "не теряя вод", "0 испар"))
+        rep = hopt.full_basin_optimization_report(
+            water_priority=0.20 if strict_evap else 0.15,
+            strict_zero_extra_evap=strict_evap,
+            budget_mln_usd=200.0,
+        )
+        hs = rep["headline_summary"]
+        kap = rep["lever1_reservoir_slsqp"]["kapshagai"]
+        moi = rep["lever1_reservoir_slsqp"]["moinak"]
+        mp = rep["lever3_expansion_portfolio_milp"]["optimal_portfolio"]
+        bullets = [
+            f"Итоговый потенциал прироста генерации при сохранении воды: +{hs['total_additional_generation_gwh']} ГВт·ч/год "
+            f"(+{hs['total_additional_generation_pct']}%, с {hs['current_fleet_sustainable_gwh']} до {hs['optimized_basin_total_gwh']} ГВт·ч/год, "
+            f"доп. снижение CO₂ −{hs['extra_avoided_co2_kt_yr']} тыс. т/год).",
+            f"Рычаг 1 (SLSQP-оптимизация водохранилищ при S_13 ≥ S_1 и Q ≥ Q_env): "
+            f"Капшагай {kap['gains_summary']['energy_gain_gwh']:+.1f} ГВт·ч (удел. расход {kap['water_conservation_guarantees']['specific_water_baseline_m3_kwh']} → {kap['water_conservation_guarantees']['specific_water_optimized_m3_kwh']} м³/кВт·ч), "
+            f"Мойнак {moi['gains_summary']['energy_gain_gwh']:+.1f} ГВт·ч (+{moi['gains_summary']['head_gain_m']} м напора).",
+            f"Рычаг 2 (оптимальная агрегатная диспетчеризация BEP, 0 дополнительной воды): "
+            f"+{hs['bep_unit_commitment_already_captured_gwh']} ГВт·ч/год (+{rep['lever2_unit_commitment_bep']['fleet_zero_water_gain_pct']}%).",
+            f"Рычаг 3 (HiGHS MILP водосберегающий портфель в бюджете $200 млн, лимит испарения ≤ 20 млн м³): "
+            f"{mp['selected_count']} проектов, +{mp['added_annual_energy_gwh']} ГВт·ч/год, LCOE = ${mp['portfolio_weighted_lcoe_usd_kwh']}/кВт·ч.",
+        ]
+        return _result(
+            task,
+            mp["selected_projects"],
+            sources=["hydropower_optimizer_v1", "SciPy_SLSQP", "SciPy_HiGHS_MILP", "HydroRIVERS_DAG_19408"],
+            headline="Водосберегающая оптимизация выработки электроэнергии Или-Балхашского бассейна (SLSQP + BEP + MILP).",
+            bullets=bullets,
+            units=["GWh/yr", "MW", "MCM/yr", "USD/kWh", "m3/kWh"],
+            coverage={"scope": "basin_water_energy_optimization", "strict_zero_extra_evap": strict_evap},
+        )
+    plant_hit = None
+    stem_map = {
+        "kapshagai": ("капшагай", "қапшағай", "kapshag"),
+        "moinak": ("мойнак", "moynak", "moinak", "чарын", "шарын"),
+        "almaty_cascade": ("алматинский каскад", "алматинского каскад", "алматинскому каскад", "almaty cascade", "алэс", "большая алматинка", "большой алматинк"),
+        "korinskaya": ("коринск", "korinsk"),
+        "karatal_cascade": ("каратал", "karatal", "qaratal"),
+        "lepsy2": ("лепс", "lepsy"),
+        "upper_baskan1": ("баскан-1", "басканская гэс-1", "baskan 1", "upper_baskan1"),
+        "upper_baskan23": ("баскан-2", "baskanpower", "upper_baskan23"),
+        "aksu_hpp": ("аксу гэс", "aksu"),
+        "kerbulak": ("кербулак", "kerbulak"),
+    }
+    for slug, stems in stem_map.items():
+        if any(st in norm for st in stems):
+            plant_hit = hp.find_plant(slug)
+            if plant_hit is not None:
+                break
+    if plant_hit is None:
+        for ent in frame.entities:
+            found = hp.find_plant(ent)
+            if found is not None:
+                plant_hit = found
+                break
+
+    if plant_hit is not None:
+        res = hp.assess_plant_potential(plant_hit["plant_id"], include_live_weather=True)
+        t1 = res["tier1_theoretical_potential"]
+        t2 = res["tier2_technical_potential"]
+        t3 = res["tier3_economic_potential"]
+        t4 = res["tier4_ecological_sustainable_potential"]
+        lw = res["live_weather_forecast"]
+        h24 = lw["horizons"][0] if lw.get("horizons") else None
+        row = {
+            "plant_id": res["plant_id"],
+            "name_ru": res["name_ru"],
+            "river_name": res["river_name"],
+            "installed_capacity_mw": res["engineering_inputs"]["installed_capacity_mw"],
+            "gross_head_m": res["engineering_inputs"]["gross_head_m"],
+            "tier1_gross_gwh": t1["annual_gross_energy_gwh"],
+            "tier2_technical_gwh": t2["annual_technical_energy_gwh"],
+            "tier3_lcoe_usd_kwh": t3["lcoe_usd_kwh"],
+            "tier4_sustainable_gwh": t4["annual_sustainable_energy_gwh"],
+            "firm_power_p90_mw": t4["firm_power_p90_mw"],
+            "capacity_factor_pct": t4["capacity_factor_pct"],
+            "avoided_co2_kt_yr": t4["avoided_co2_kt_per_year"],
+            "live_24h_power_mw": h24["forecast_power_mw"] if h24 else None,
+            "live_dispatch_regime_ru": h24["dispatch_regime_ru"] if h24 else None,
+        }
+        bullets = [
+            f"Теоретический (валовой) потенциал: {t1['annual_gross_energy_gwh']} ГВт·ч/год (ср. {t1['mean_gross_power_mw']} МВт).",
+            f"Технический потенциал (Колбрук–Уайт + многоагрегатный КПД): {t2['annual_technical_energy_gwh']} ГВт·ч/год.",
+            f"Экономический потенциал: LCOE = {t3['lcoe_usd_kwh']} USD/кВт·ч ({t3['lcoe_kzt_kwh']} ₸/кВт·ч), CAPEX ≈ ${t3['capex_breakdown_mln_usd']['total_capex_mln_usd']} млн.",
+            f"Экологический (устойчивый) потенциал: {t4['annual_sustainable_energy_gwh']} ГВт·ч/год, P90 = {t4['firm_power_p90_mw']} МВт, КИУМ = {t4['capacity_factor_pct']}%, CO₂ = −{t4['avoided_co2_kt_per_year']} тыс. т/год.",
+        ]
+        if h24:
+            bullets.append(
+                f"[ML-прогноз · не факт SCADA] Hybrid Weather Fusion v4.0 (+24 ч): {h24['forecast_power_mw']} МВт "
+                f"[±1σ: {h24['power_ci_low_mw']}..{h24['power_ci_high_mw']} МВт], режим: {h24['dispatch_regime_ru']}."
+            )
+        val = t4.get("historical_validation") or {}
+        if val.get("observed_mean_annual_gwh") is not None:
+            bullets.append(
+                f"Верификация по фактической выработке ({val['observed_years'][0]}–{val['observed_years'][-1]}): "
+                f"наблюдение {val['observed_mean_annual_gwh']} ГВт·ч/год, расхождение {val['relative_error_pct']}%."
+            )
+        return _result(
+            task, [row],
+            sources=["hydropower_potential_engine_v3", "ili_balkhash_hpp_sources.json", "Hybrid_Weather_Fusion_v4 (ML)"],
+            headline=f"4-уровневый расчёт гидроэнергетического потенциала: {res['name_ru']} (р. {res['river_name']}).",
+            bullets=bullets,
+            units=["MW", "GWh/yr", "USD/kWh", "ktCO2/yr"],
+            coverage={"scope": "single_plant", "live_weather_status": lw.get("status")},
+            limitations=[
+                "Прогноз на +24/+48/+72 ч — это расчёт на базе ML-модели погоды (AI-SU Hybrid Weather Fusion v4.0), а не фактическая телеметрия ГЭС; ориентируйтесь на коридор ±1σ.",
+            ],
+        )
+
+    summary = hp.basin_hydropower_summary(include_live_weather=True)
+    fl = summary["fleet_summary_operational_kz"]
+    lv = summary["live_weather_driven_forecast"]
+    rn = summary["basin_river_network_potential"]
+    obs_plants = [p for p in summary["plants"] if p.get("observed_mean_generation_gwh") is not None]
+    obs_total_gwh = round(sum(float(p["observed_mean_generation_gwh"]) for p in obs_plants), 1)
+    q_low = (frame.question or "").casefold().replace("ё", "е")
+
+    bullets = [
+        f"Действующий флот РК в Алматинской области и области Жетісу ({fl['operational_plant_count']} ГЭС, {fl['installed_capacity_operational_mw']} МВт): "
+        f"валовой {fl['tier1_annual_gross_energy_gwh']} ГВт·ч → технический {fl['tier2_annual_technical_energy_gwh']} ГВт·ч → "
+        f"устойчивый потенциал Т4 = {fl['tier4_annual_sustainable_energy_gwh']} ГВт·ч/год (P90 = {fl['firm_power_p90_mw']} МВт, LCOE = ${fl['fleet_weighted_lcoe_usd_kwh']}/кВт·ч).",
+        f"Сравнение с реальным фактом DWH (2019–2025 гг., {len(obs_plants)} ключевых ГЭС): "
+        f"подтверждённая среднегодовая выработка = {obs_total_gwh} ГВт·ч/год "
+        f"(Капшагайская ГЭС: факт {obs_plants[0]['observed_mean_generation_gwh']} vs Т4 {obs_plants[0]['annual_sustainable_energy_gwh']} ГВт·ч)."
+        if obs_plants
+        else f"Ключевые станции: Капшагайская ГЭС (364 МВт), Мойнакская ГЭС (300 МВт), Алматинский каскад (43.7 МВт).",
+        f"Граф речной сети HydroRIVERS ({rn['total_reaches_scanned']} участков, Tree-DP неперекрывающийся выбор): "
+        f"валовой {rn['tier1_gross_theoretical_mw']} МВт ({rn['tier1_gross_theoretical_twh_yr']} ТВт·ч) → "
+        f"технический {rn['tier2_technical_non_overlapping_mw']} МВт → экономический {rn['tier3_economic_lcoe_le_010_mw']} МВт → "
+        f"устойчивый {rn['tier4_ecological_sustainable_mw']} МВт ({rn['tier4_ecological_sustainable_twh_yr']} ТВт·ч/год).",
+        f"[Прогноз ML/NWP · не факт SCADA] На {lv.get('valid_date_24h')}: "
+        f"+24 ч = {lv.get('fleet_power_24h_mw')} МВт (P10–P90: {lv.get('fleet_power_24h_p10_mw')}–{lv.get('fleet_power_24h_p90_mw')} МВт), "
+        f"+48 ч = {lv.get('fleet_power_48h_mw')} МВт, +72 ч = {lv.get('fleet_power_72h_mw')} МВт (P10–P90: {lv.get('fleet_power_72h_p10_mw')}–{lv.get('fleet_power_72h_p90_mw')} МВт).",
+        f"Климатический эффект: избегаемые выбросы {fl['avoided_co2_kt_per_year']} тыс. т CO₂/год, неиспользованный устойчивый потенциал ~{summary['untapped_sustainable_mean_power_mw']} МВт ср.",
+    ]
+
+    limitations = [
+        "Оперативный прогноз +24/+48/+72 ч рассчитан по актуальной погодной сетке и ансамблю AI-SU Hybrid Weather Fusion v4.0 (вероятностная оценка, не телеметрия SCADA).",
+    ]
+
+    if any(k in q_low for k in ("погод", "месяц", "недел", "температур", "осадк", "климат", "влия")):
+        try:
+            from backend.weather import ai_su_ml
+            bas_st = ai_su_ml.list_station_forecasts(basin_only=True, limit=60).get("items") or []
+            if bas_st:
+                t24s = [float(s["tavg_24h_c"]) for s in bas_st if s.get("tavg_24h_c") is not None]
+                tmins = [float(s["tmin_24h_c"]) for s in bas_st if s.get("tmin_24h_c") is not None]
+                prcps = [float(s["prcp_24h_mm"]) for s in bas_st if s.get("prcp_24h_mm") is not None]
+                d7_prcp = [
+                    sum(float(day.get("prcp_mm") or 0.0) for day in (s.get("daily_7d") or []))
+                    for s in bas_st if s.get("daily_7d")
+                ]
+                d7_span = (
+                    f"{bas_st[0]['daily_7d'][0]['date']}–{bas_st[0]['daily_7d'][-1]['date']}"
+                    if bas_st[0].get("daily_7d") else str(lv.get("valid_date_24h") or "")
+                )
+                bullets.append(
+                    f"Влияние погоды по бассейну ({len(bas_st)} станций, горизонт 7 суток {d7_span}): "
+                    f"Tavg(+24 ч) {round(min(t24s), 1)}…{round(max(t24s), 1)} °C (ср. {round(sum(t24s)/len(t24s), 1)} °C), "
+                    f"ночной минимум до {round(min(tmins), 1)} °C, осадки за 24 ч до {round(max(prcps), 1)} мм"
+                    + (f", за 7 дней в среднем {round(sum(d7_prcp)/len(d7_prcp), 1)} мм (макс. {round(max(d7_prcp), 1)} мм)." if d7_prcp else ".")
+                )
+        except Exception:
+            pass
+        if "месяц" in q_low:
+            # December seasonal winter profile from Kapshagai & Moinak
+            kap = hp.assess_plant_potential("kapshagai", include_live_weather=False)
+            dec_row = kap["monthly_profile"][11]
+            bullets.append(
+                f"Сезонный ориентир на декабрь (месячный горизонт): по р. Или (Капшагайская ГЭС) среднемноголетний расход "
+                f"{dec_row['inflow_m3_s']} м³/с, расчётная устойчивая мощность {dec_row['sustainable_power_mw']} МВт "
+                f"(с учётом зимнего коэффициента шуги/ледостава {dec_row['ice_availability']}). "
+                f"При отрицательных температурах снеготаяние остановлено, выработка определяется базисным стоком и сработкой водохранилищ."
+            )
+            limitations.append(
+                "Физический прогноз погоды (ECMWF IFS / GFS / AI-SU v4.0) достоверен на 72 ч – 7 суток; на горизонт ближайшего месяца используется сезонный гидрограф и 25-летний коридор водности P10/P50/P90, а не точечный прогноз погоды на 30 дней."
+            )
+
+    if any(k in q_low for k in ("потреблен", "спрос", "нагрузк")):
+        limitations.append(
+            "В текущем контуре DWH подтверждены установленная мощность и выработка ГЭС (генерация), тогда как ряды фактического электропотребления Алматинской области в DWH не загружены и не подставлялись."
+        )
+
+    return _result(
+        task, summary["plants"],
+        sources=["hydropower_potential_engine_v3", "HydroRIVERS_DAG_19408", "Hybrid_Weather_Fusion_v4 (ML)", "Open-Meteo_ECMWF_IFS_7d"],
+        headline="4-уровневый водно-энергетический потенциал Алматинской области и Или-Балхашского бассейна.",
+        bullets=bullets,
+        units=["MW", "GWh/yr", "TWh/yr", "USD/kWh", "ktCO2/yr", "m3/s"],
+        coverage={"scope": "basin_fleet_and_hydrorivers_dag", "plant_count": len(summary["plants"])},
+        limitations=limitations,
     )
 
 
 EXECUTORS: dict[str, Callable[[Subtask, QueryFrame], TaskResult]] = {
     "DATASET_PROFILE": _dataset,
+    "HYDROPOWER_POTENTIAL": _hydropower_potential,
     "HPP_LIST": _hpp_list,
     "HPP_CAPACITY_RANKING": _hpp_capacity,
     "QUARTERLY_GENERATION_COMPARISON": _quarterly_generation,
@@ -734,6 +1223,7 @@ ROUTE_RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str | None, str], ...
     (("generation", "hydrology_observation"), ("UNIT",), None, "UNIT_SUMMARY"),
     (("eo",), ("EO_LOOKUP", "LIST", "COUNT", "COVERAGE", "OVERVIEW"), None, "EO_COVERAGE"),
     (("forecast",), ("FORECAST", "LIST", "DESCRIBE", "COVERAGE", "OVERVIEW"), None, "FORECAST_CAPABILITIES"),
+    (("hydropower_potential",), ("DESCRIBE", "OVERVIEW", "LIST", "RANK", "COMPARE", "FORECAST", "IMPACT_ANALYSIS"), None, "HYDROPOWER_POTENTIAL"),
 )
 
 
@@ -858,17 +1348,109 @@ def answer(question: str) -> dict[str, Any] | None:
         synthesize_from_facts,
     )
 
+    # Deterministic fast-path for 4-tier Hydropower Potential, Optimization & Weather-Coupled
+    # Water-Energy queries BEFORE single-river statistics so regional questions like
+    # "водно-энергетический потенциал Алматинской области + расход воды + погода" are never
+    # hijacked into "Не удалось однозначно определить реку".
+    hp_frame = parse_query(question)
+    if "HYDROPOWER_POTENTIAL" in hp_frame.domains:
+        hp_task = Subtask("S1", "HYDROPOWER_POTENTIAL", "DESCRIBE", "HYDROPOWER_POTENTIAL")
+        hp_result = _hydropower_potential(hp_task, hp_frame)
+        return {
+            "report": _answer_body([hp_result], None),
+            "decision_state": "ANSWER" if hp_result.status == "SUCCESS" else "PARTIAL",
+            "demand": {"intent": "HYDROPOWER_POTENTIAL", "subtasks": [asdict(hp_task)]},
+            "evidence": {"semantic_tasks": [hp_result.to_dict()]},
+            "metadata": {
+                "retrieval": "deterministic_hydropower_potential_v3",
+                "selected_routes": [asdict(hp_task)],
+                "unresolved_routes": [],
+                "task_count": 1,
+                "successful_task_count": 1 if hp_result.status == "SUCCESS" else 0,
+            },
+        }
+
+    # Deterministic fast-path for ML + Multi-Model Weather Forecast queries
+    # (never fall through to legacy DWH SQL / SEMANTIC_EMPTY_OUTPUT on weather questions)
+    historical_hydro_markers = (
+        "температура воды", "воды в рек", "уровень воды", "расход воды",
+        "выработка гэс", "за 2020", "за 2021", "за 2022", "за 2023", "за 2024", "за 2025",
+    )
+    if "FORECAST" in hp_frame.domains and not any(m in hp_frame.normalized for m in historical_hydro_markers):
+        fc_task = Subtask("S1", "FORECAST", "FORECAST", "FORECAST")
+        fc_result = _forecast(fc_task, hp_frame)
+        return {
+            "report": _answer_body([fc_result], None),
+            "decision_state": "ANSWER" if fc_result.status == "SUCCESS" else "PARTIAL",
+            "demand": {"intent": "WEATHER_ML_FORECAST", "subtasks": [asdict(fc_task)]},
+            "evidence": {"semantic_tasks": [fc_result.to_dict()]},
+            "metadata": {
+                "retrieval": "deterministic_weather_ml_fusion_v4",
+                "selected_routes": [asdict(fc_task)],
+                "unresolved_routes": [],
+                "task_count": 1,
+                "successful_task_count": 1 if fc_result.status == "SUCCESS" else 0,
+            },
+        }
+
+    # A registered, canonical-entity-bound analytical executor must not be
+    # downgraded to a global inventory by a generative planner. The helper
+    # declines unrelated intents and resolves source-backed identities itself.
+    from .river_water_statistics import answer_river_water_statistics
+    try:
+        scoped_statistics = answer_river_water_statistics(question)
+    except Exception as exc:
+        return {
+            "report": "# Ошибка\n\nНе удалось получить проверенную статистику выбранной реки. Общие показатели платформы не подставлялись.",
+            "decision_state": "FAILED",
+            "demand": {"intent": "RIVER_WATER_STATISTICS"},
+            "evidence": {},
+            "metadata": {"error_class": "SCOPED_RETRIEVAL_FAILED", "error": type(exc).__name__},
+        }
+    if scoped_statistics is not None:
+        annual = (scoped_statistics.get("evidence") or {}).get("annual_statistics") or []
+        if annual:
+            evidence = scoped_statistics["evidence"]
+            from .river_findings import build_findings
+            from .semantic_planner import select_river_findings
+            findings = build_findings(evidence, scoped_statistics.get("metadata") or {})
+            lead, synthesis = select_river_findings(question, findings)
+            accepted = bool(lead and synthesis.get("validated") and synthesis.get("validated_refs"))
+            synthesis.update(provider_effective="ai_su_local", model=(synthesis.get("service") or {}).get("model"),
+                             presented=accepted, supplied_findings=len(findings))
+            scoped_statistics.setdefault("metadata", {})["synthesis"] = synthesis
+            if accepted:
+                scoped_statistics["report"] += "\n\n## Ключевые показатели\n\n" + lead
+            else:
+                scoped_statistics["report"] += "\n\nАналитический текст AI-Su недоступен или не прошёл проверку фактов. Приведённые численные результаты рассчитаны по наблюдениям; модельные выводы не подставлялись."
+        return scoped_statistics
+
     try:
         plan, planner_meta = plan_with_local_llm(question)
+    except PlanValidationError as exc:
+        return {
+            'report': 'Уточните, пожалуйста, объект и задачу анализа: какие показатели нужно показать или сравнить и за какой период? '
+                      'Например: «Расход и уровень Иле за 2024 год по гидропостам» или «Сравни выработку ГЭС за 2023–2024 годы». '
+                      'Проверяемый план для текущей формулировки не получен; данные ещё не извлекались.',
+            'decision_state':'CLARIFY',
+            'demand':{'intent':'SEMANTIC_RESEARCH','subtasks':[]},
+            'evidence':{},
+            'metadata':{'clarification_required':True,'retrieval_executed':False,
+                        'planner_validation_errors':exc.errors},
+        }
     except Exception as exc:
         # Planner failure is explicit and never grants execution rights.  The
         # legacy phrase router is intentionally not used as an answer gate.
+        import httpx
+        timed_out = isinstance(exc, httpx.TimeoutException)
         return {
-            "report": "# Ответ\n\nНе удалось построить безопасный план поиска данных. Повторите запрос.",
-            "decision_state": "PARTIAL",
+            "report": ("# Ошибка\n\nЛокальная модель не ответила за отведённое время. "
+                       "Поиск данных не выполнялся. Повторите запрос после загрузки модели."
+                       if timed_out else "# Ошибка\n\nНе удалось построить безопасный план поиска данных. Поиск данных не выполнялся."),
+            "decision_state": "FAILED",
             "demand": {"intent": "SEMANTIC_RESEARCH", "subtasks": []},
             "evidence": {"semantic_tasks": []},
-            "metadata": {"error_class": "PLANNER_FAILED", "error": type(exc).__name__},
+            "metadata": {"error_class": "PLANNER_TIMEOUT" if timed_out else "PLANNER_FAILED", "error": type(exc).__name__},
         }
     if not plan.in_domain:
         return None

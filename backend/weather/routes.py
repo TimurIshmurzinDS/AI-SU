@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
 from backend.auth.dependencies import get_current_user
 
-from . import service
+from . import ai_su_ml, service
 
 
 router = APIRouter(
@@ -77,3 +77,73 @@ def json_dumps(payload: dict) -> str:
     import json
 
     return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+
+
+@router.get("/ml/summary")
+def ml_summary():
+    """AI-SU Hybrid Weather Fusion v4.0 ULTIMATE passport, Test 2025-2026 benchmarks, and alert totals."""
+    return ai_su_ml.model_summary()
+
+
+@router.get("/ml/stations")
+def ml_stations(
+    region: str | None = Query(default=None),
+    macro_region: str | None = Query(default=None),
+    basin_only: bool = Query(default=False),
+    q: str | None = Query(default=None),
+    limit: int = Query(default=150, ge=1, le=500),
+):
+    """Station-level 24-component ML weather forecasts across all 139 Kazakhstan stations."""
+    return ai_su_ml.list_station_forecasts(
+        region=region,
+        macro_region=macro_region,
+        basin_only=basin_only,
+        q=q,
+        limit=limit,
+    )
+
+
+@router.get("/ml/forecast/{station_id}")
+def ml_station_forecast(station_id: str):
+    """Full 24-component ML weather forecast for a specific station_id."""
+    try:
+        return ai_su_ml.station_forecast(station_id)
+    except Exception as exc:
+        return _error(exc)
+
+
+@router.get("/ml/station-insight/{station_id}")
+def ml_station_insight(station_id: str):
+    """Full location-specific forecast, 7-day multi-model comparison, and regional accuracy."""
+    try:
+        return ai_su_ml.station_insight(station_id)
+    except Exception as exc:
+        return _error(exc)
+
+
+@router.get("/ml/point")
+def ml_point_forecast(
+    lat: float = Query(..., ge=-90.0, le=90.0),
+    lon: float = Query(..., ge=-180.0, le=180.0),
+):
+    """Nearest-station AI-SU ML weather forecast for any latitude/longitude coordinate."""
+    try:
+        return ai_su_ml.point_forecast(lat, lon)
+    except Exception as exc:
+        return _error(exc)
+
+
+@router.get("/ml/alerts")
+def ml_alerts(
+    min_prob: float = Query(default=0.25, ge=0.0, le=1.0),
+    hazard: str | None = Query(default=None),
+    region: str | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=500),
+):
+    """Active calibrated weather hazard alerts across Kazakhstan (frost, rain/snow, blizzard, icing, heat, gale)."""
+    return ai_su_ml.active_alerts(
+        min_prob=min_prob,
+        hazard=hazard,
+        region=region,
+        limit=limit,
+    )

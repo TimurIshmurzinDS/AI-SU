@@ -11,8 +11,18 @@ function boundedOpacity(value: number) {
   return Math.max(0, Math.min(1, Number.isFinite(value) ? value : 1));
 }
 
+function defaultForecastModel(capabilities: ForecastCapabilities | null) {
+  const models = capabilities?.models ?? [];
+  return (
+    models.find((model) => model.model_id === "ai_su_fusion_v4" && model.runs.length > 0)
+    ?? models.find((model) => model.runs.length > 0)
+    ?? models[0]
+    ?? null
+  );
+}
+
 function firstForecastSelection(capabilities: ForecastCapabilities | null) {
-  const model = capabilities?.models[0] ?? null;
+  const model = defaultForecastModel(capabilities);
   const run = model?.runs[0] ?? null;
   const selectedVariableId = run?.variables[0] ?? null;
   return {
@@ -133,7 +143,7 @@ export function mapWorkbenchReducer(
     );
     return selectModel(
       next,
-      sameModel ? state.forecast.selectedModelId as string : action.capabilities.models[0]?.model_id ?? "",
+      sameModel ? state.forecast.selectedModelId as string : defaultForecastModel(action.capabilities)?.model_id ?? "",
     );
   }
   if (action.type === "TOGGLE_LAYER") {

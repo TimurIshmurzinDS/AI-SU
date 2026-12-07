@@ -23,7 +23,7 @@ def finalize_scope(*, apply: bool = False) -> dict:
 
     prune = prune_dwh_to_scope(
         cleanup[
-            "visible_entity_ids"
+            "legacy_visible_entity_ids"
         ]
     )
 

@@ -48,14 +48,14 @@ EXCLUDED_RUNTIME_PREFIXES = (
     "research/releases/",
 )
 BUNDLE_FILES = {
-    ROOT / "FULL_REVIEW_20_10_2026.MD": "FULL_REVIEW_20_10_2026.MD",
-    ROOT / "docs" / "INSTALL_LINUX_RU.md": "INSTALL_LINUX_RU.md",
+    ROOT / "description.md": "description.md",
+    ROOT / "docs" / "container_deployment.md": "container_deployment.md",
     ROOT / "scripts" / "bundle_start.ps1": "start.ps1",
     ROOT / "scripts" / "bundle_start.sh": "start.sh",
     ROOT / "scripts" / "bundle_deploy_linux.sh": "deploy-linux.sh",
     ROOT / "scripts" / "install_private_zips.py": "install-ai-su.py",
     ROOT / "scripts" / "verify_private_bundle.py": "verify.py",
-    ROOT / "docs" / "private_bundle_README.md": "README.md",
+    ROOT / "README.md": "README.md",
 }
 PORTABLE_IMAGE_REFERENCE = "ai-su-app:local"
 OPEN_WATER_ARCHIVE_DIRECTORY = "AI-Su-open-water-archive"

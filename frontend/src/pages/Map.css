@@ -2727,3 +2727,298 @@
 :root[data-theme="dark"] .energy-map-page :is(.energy-map-gis-title strong, .energy-map-layer-panel-head strong, .operational-layer-rail__header strong, .operational-layer-rail__groups label strong, .energy-map-basemap-buttons > button.active, .energy-map-presets button[aria-pressed="true"], .energy-map-basin-option.active, .energy-map-basin-option.active label) { color: var(--text) !important; }
 :root[data-theme="dark"] .energy-map-page :is(.operational-layer-rail__groups label small, .energy-map-basemap-buttons small, .energy-map-basin-option small) { color: var(--text-muted) !important; opacity: 1 !important; }
 :root[data-theme="dark"] .energy-map-page :is(.energy-map-basemap-buttons > button.active, .energy-map-presets button[aria-pressed="true"], .energy-map-basin-option.active) { background: var(--accent-soft) !important; border-color: var(--action-border) !important; }
+
+
+/* === Calm Flat Institutional Forecast Notes & Map Surfaces (Zero Glassmorphism / Heavy Shadows) === */
+.energy-map-page .energy-map-gis-controls,
+.energy-map-page .forecast-legend,
+.energy-map-page .energy-map-search-results,
+.energy-map-page .energy-map-scale-chip {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08) !important;
+}
+
+.forecast-epistemic-banner {
+  border-radius: 4px;
+  padding: 7px 9px;
+  font-size: 11px;
+  line-height: 1.4;
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--text-muted);
+  background: var(--surface, #ffffff);
+  color: var(--text-muted);
+}
+
+.forecast-epistemic-banner.is-nwp {
+  border-color: var(--border);
+  border-left-color: var(--text-muted);
+  background: var(--surface, #ffffff);
+  color: var(--text-muted);
+}
+
+.forecast-epistemic-banner p {
+  margin: 3px 0 0;
+  font-size: 10.5px;
+  line-height: 1.38;
+  color: var(--text-muted);
+}
+
+.forecast-epistemic-badge {
+  display: inline-block;
+  padding: 0;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0;
+  background: transparent;
+  color: var(--text);
+}
+
+.forecast-epistemic-banner.is-nwp .forecast-epistemic-badge {
+  background: transparent;
+  color: var(--text);
+}
+
+.forecast-legend__epistemic {
+  display: block;
+  margin: 2px 0 4px;
+  padding: 0;
+  font-size: 10.5px;
+  font-weight: 500;
+  background: transparent;
+  color: var(--text-muted);
+  border: 0;
+}
+
+.forecast-legend__epistemic.is-ml {
+  background: transparent;
+  color: var(--text-muted);
+  border: 0;
+}
+
+.map-ml-alerts-card {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface, #ffffff);
+  color: var(--text);
+}
+
+.map-ml-alerts-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.map-ml-alerts-card__tag {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.map-ml-alerts-card__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+}
+
+.map-ml-alerts-card__list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 0;
+  border-top: 1px solid var(--border-soft, rgba(15, 23, 42, 0.08));
+}
+
+.map-ml-alerts-card__list strong {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.map-ml-alerts-card__list small {
+  display: block;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.map-ml-alerts-card__list em {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.map-ml-alerts-card__foot {
+  display: block;
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid var(--border-soft, rgba(15, 23, 42, 0.08));
+  font-size: 9.5px;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+
+/* === Anti-Slop Institutional Map Toolbar, Presets, Basin Checklist & Scale Clearance === */
+.energy-map-page .map-workbench__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.energy-map-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 560px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.energy-map-toolbar-group .energy-map-search {
+  flex: 1 1 280px;
+  min-width: 220px;
+  max-width: 520px;
+}
+
+.energy-map-type-filter__label {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-right: 6px;
+}
+
+/* Keep floating left control panel cleanly above Leaflet bottom-left 100 km scale bar */
+.energy-map-page .energy-map-gis-controls {
+  max-height: calc(100% - 64px);
+}
+
+/* Clean pill strip for map view modes (zero orphan 2x2+1 box) */
+.energy-map-presets--clean .energy-map-presets__title {
+  margin-bottom: 6px;
+}
+
+.energy-map-presets--clean .energy-map-presets__title strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.energy-map-presets__pills {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+  grid-template-columns: none !important;
+}
+
+.energy-map-presets__pills button {
+  flex: 0 1 auto !important;
+  padding: 5px 10px !important;
+  min-height: 28px !important;
+  font-size: 11.5px !important;
+  border-radius: 4px !important;
+}
+
+/* Clean single-column vertical checklist for 8 basins */
+.energy-map-basin-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.energy-map-basin-head strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.energy-map-basin-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.energy-map-basin-links button {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.energy-map-basin-links button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.energy-map-basin-checklist {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2px;
+}
+
+.energy-map-basin-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  transition: background 0.12s ease;
+}
+
+.energy-map-basin-row:hover {
+  background: rgba(15, 23, 42, 0.045);
+}
+
+.energy-map-basin-row label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.energy-map-basin-row label span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.energy-map-basin-only {
+  border: 0;
+  background: transparent;
+  padding: 2px 5px;
+  font-size: 11px;
+  color: var(--text-muted);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.12s ease, color 0.12s ease;
+}
+
+.energy-map-basin-row:hover .energy-map-basin-only,
+.energy-map-basin-only:focus-visible {
+  opacity: 1;
+  color: var(--accent);
+}

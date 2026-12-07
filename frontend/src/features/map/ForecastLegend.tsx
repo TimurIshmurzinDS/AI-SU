@@ -3,8 +3,9 @@ import { useTranslation } from "react-i18next";
 import { forecastLegendSpec, type ForecastLegendLanguage } from "./forecastLegendConfig";
 import type { ForecastRasterStatus } from "./ForecastRasterLayer";
 
-export function ForecastLegend({ variableId, status = "ready", windFieldEnabled, onWindFieldChange }: {
+export function ForecastLegend({ variableId, modelId, status = "ready", windFieldEnabled, onWindFieldChange }: {
   variableId: string | null;
+  modelId?: string | null;
   status?: ForecastRasterStatus;
   windFieldEnabled?: boolean;
   onWindFieldChange?: (enabled: boolean) => void;
@@ -15,6 +16,18 @@ export function ForecastLegend({ variableId, status = "ready", windFieldEnabled,
     ? "kk"
     : i18n.resolvedLanguage === "en" ? "en" : "ru";
   const legend = forecastLegendSpec(variableId, language);
+  const isMl = modelId === "ai_su_fusion_v4";
+  const epistemicTag = isMl
+    ? (language === "kk"
+      ? "ML-болжам (AI-SU v4.0) · факт емес"
+      : language === "en"
+        ? "ML Forecast (AI-SU v4.0) · Not observed truth"
+        : "ML-прогноз (AI-SU v4.0) · ориентир, не факт")
+    : (language === "kk"
+      ? "Модель болжамы · факт емес"
+      : language === "en"
+        ? "Model forecast · Not observed truth"
+        : "Модельный прогноз · не факт наблюдений");
   const statusLabel = status === "loading"
     ? language === "kk" ? "Жүктелуде" : language === "en" ? "Loading" : "Загрузка"
     : status === "error"
@@ -23,6 +36,7 @@ export function ForecastLegend({ variableId, status = "ready", windFieldEnabled,
   return (
     <div className="forecast-legend">
       <div><strong>{legend.label}</strong><span>{legend.units}</span></div>
+      <div className={`forecast-legend__epistemic ${isMl ? "is-ml" : ""}`}>{epistemicTag}</div>
       <b className={`forecast-legend__status is-${status}`}>{statusLabel}</b>
       <i style={{ background: legend.gradient }} />
       <div className="forecast-legend__ticks" aria-label={`${legend.minimum} – ${legend.maximum} ${legend.units}`}>

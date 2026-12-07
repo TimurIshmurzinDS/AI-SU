@@ -1,5 +1,4 @@
 import {
-  ArrowRight,
   BrainCircuit,
   Database,
   LockKeyhole,
@@ -455,12 +454,6 @@ export default function Login() {
                 : t(
                     "auth.login.submit"
                   )}
-
-              {!loading && (
-                <ArrowRight
-                  size={17}
-                />
-              )}
             </button>
 
           </form>

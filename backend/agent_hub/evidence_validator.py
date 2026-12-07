@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from .evidence_contract import validate_water_evidence_bundle
@@ -751,6 +752,7 @@ class EvidenceValidator:
         if water_envelopes:
             water_policy = validate_water_evidence_bundle(water_envelopes)
             validation["water_evidence"] = water_policy
+            validation["crag_route"] = evaluate_crag_route(water_envelopes)
             validation["rules"].extend(
                 {"code": code, "rule": code.replace("_", " ").title()}
                 for code in water_policy["rules"]
@@ -763,3 +765,169 @@ class EvidenceValidator:
                 validation["status"] = "blocked"
 
         return validation
+
+
+# =============================================================================
+# DETERMINISTIC NUMERIC FIREWALL & CRAG 3-WAY ROUTING (Yan et al., 2024)
+# =============================================================================
+_NUMERIC_CLAIM_RE = re.compile(
+    r"(?<![A-Za-zА-Яа-яЁё0-9_/-])"
+    r"([+-]?\d{1,3}(?:[\s\u00a0]\d{3})*(?:[.,]\d+)?|[+-]?\d+(?:[.,]\d+)?)"
+    r"\s*(%|°C|°С|м³/с|m3/s|МВт·ч|ГВт·ч|ТВт·ч|МВт|кВт·ч|млн\s*м³|млн|тыс\.\s*т|USD/кВт·ч|\$/кВт·ч|гПа|м/с|мм|км²|км|м\b|MW|GWh|TWh|MCM|hPa|m/s|mm|km2)",
+    re.UNICODE,
+)
+
+
+_EMBEDDED_NUM_RE = re.compile(r"(?<![A-Za-z0-9_])([+-]?\d+(?:[.,]\d+)?)(?![A-Za-z0-9_])")
+
+
+def _collect_numeric_values(obj: Any, out: set[float]) -> None:
+    if isinstance(obj, bool) or obj is None:
+        return
+    if isinstance(obj, (int, float)):
+        if not (obj != obj):  # skip NaN
+            v = float(obj)
+            out.add(v)
+            out.add(abs(v))
+            # Allow exact SI scaling (0..1 <-> 0..100%, MWh <-> GWh, m3 <-> MCM)
+            if -1.0 <= v <= 1.0:
+                out.add(abs(v) * 100.0)
+            if abs(v) >= 100.0:
+                out.add(abs(v) / 1000.0)
+            if abs(v) >= 1e5:
+                out.add(abs(v) / 1e6)
+        return
+    if isinstance(obj, str):
+        for m in _EMBEDDED_NUM_RE.finditer(obj):
+            try:
+                v = float(m.group(1).replace(",", "."))
+                out.add(v)
+                out.add(abs(v))
+            except ValueError:
+                pass
+        return
+    if isinstance(obj, dict):
+        for val in obj.values():
+            _collect_numeric_values(val, out)
+    elif isinstance(obj, (list, tuple)):
+        for item in obj:
+            _collect_numeric_values(item, out)
+
+
+def audit_numeric_claims(
+    response_text: str,
+    tool_outputs: list[Any],
+    *,
+    rel_tol: float = 0.025,
+    abs_tol: float = 0.15,
+) -> dict[str, Any]:
+    """Deterministic post-audit firewall verifying every quantitative claim with units
+    in synthesized LLM text against the exact numbers returned by tool JSON outputs."""
+    grounded_pool: set[float] = set()
+    _collect_numeric_values(tool_outputs, grounded_pool)
+
+    # Ignore well-known physical/horizon constants (24h, 48h, 72h, 90%, 20%, 30%, years)
+    benign_constants = {0.0, 1.0, 10.0, 20.0, 24.0, 30.0, 48.0, 50.0, 72.0, 80.0, 90.0, 100.0}
+
+    checked_claims: list[dict[str, Any]] = []
+    ungrounded: list[dict[str, Any]] = []
+    for match in _NUMERIC_CLAIM_RE.finditer(response_text or ""):
+        raw_num = match.group(1)
+        unit = match.group(2).strip()
+        try:
+            val = float(raw_num.replace("\u00a0", "").replace(" ", "").replace(",", "."))
+        except ValueError:
+            continue
+        if abs(val) in benign_constants and unit in {"%", "ч"}:
+            continue
+        matched = any(
+            abs(val - g) <= max(abs_tol, rel_tol * max(abs(val), abs(g)))
+            or abs(abs(val) - g) <= max(abs_tol, rel_tol * max(abs(val), abs(g)))
+            for g in grounded_pool
+        )
+        entry = {"raw": match.group(0).strip(), "value": val, "unit": unit, "grounded": matched}
+        checked_claims.append(entry)
+        if not matched:
+            ungrounded.append(entry)
+
+    total = len(checked_claims)
+    hallucination_rate = round(len(ungrounded) / total, 4) if total > 0 else 0.0
+    return {
+        "schema_version": "numeric-firewall/v1",
+        "total_numeric_claims": total,
+        "verified_count": total - len(ungrounded),
+        "ungrounded_count": len(ungrounded),
+        "numeric_hallucination_rate": hallucination_rate,
+        "passed": len(ungrounded) == 0,
+        "ungrounded_claims": ungrounded[:20],
+    }
+
+
+def evaluate_crag_route(tool_envelopes: list[dict[str, Any]]) -> dict[str, Any]:
+    """CRAG 3-way Corrective Retrieval Routing (Yan et al., 2024):
+      - CORRECT: sufficient grounded evidence without blocking gaps -> synthesize directly
+      - AMBIGUOUS: partial/stale/empty primary gauge observations -> recommend fallback tool
+        (satellite EO surface area or ML weather forecast) tagged with FALLBACK_SOURCE
+      - INCORRECT: all tools failed/blocked with zero grounded rows -> strict abstention.
+    """
+    if not tool_envelopes:
+        return {
+            "route": "INCORRECT",
+            "fallback_recommended": False,
+            "recommended_fallback_tools": [],
+            "reasons": ["NO_TOOL_EVIDENCE_RETRIEVED"],
+        }
+
+    blockers: list[str] = []
+    warnings: list[str] = []
+    empty_obs = False
+    stale_fcst = False
+    usable_count = 0
+
+    for env in tool_envelopes:
+        if not isinstance(env, dict):
+            continue
+        b = [str(x) for x in (env.get("blockers") or []) if x]
+        w = [str(x) for x in (env.get("warnings") or []) if x]
+        blockers.extend(b)
+        warnings.extend(w)
+        kind = str(env.get("evidence_kind") or "").upper()
+        data = env.get("data") if isinstance(env.get("data"), dict) else {}
+        if kind == "OBSERVATION" and not (data.get("observations") or []):
+            empty_obs = True
+        if "FORECAST_RUN_STALE" in w:
+            stale_fcst = True
+        if not b and data:
+            usable_count += 1
+
+    fallback_tools: list[str] = []
+    if empty_obs:
+        fallback_tools.extend(["analyze_surface_water_area", "get_ml_weather_forecast"])
+    if stale_fcst:
+        fallback_tools.append("get_ml_weather_forecast")
+    fallback_tools = list(dict.fromkeys(fallback_tools))
+
+    if usable_count == 0 and blockers:
+        return {
+            "route": "INCORRECT",
+            "fallback_recommended": bool(fallback_tools),
+            "recommended_fallback_tools": fallback_tools,
+            "reasons": list(dict.fromkeys(blockers)),
+            "action": "ABSTAIN_AND_REPORT_GAPS",
+        }
+    if empty_obs or stale_fcst or blockers:
+        return {
+            "route": "AMBIGUOUS",
+            "fallback_recommended": bool(fallback_tools),
+            "recommended_fallback_tools": fallback_tools,
+            "fallback_flag": "FALLBACK_SOURCE" if fallback_tools else None,
+            "reasons": list(dict.fromkeys(blockers + warnings)),
+            "action": "TRIGGER_FALLBACK_AND_DISCLOSE_UNCERTAINTY",
+        }
+    return {
+        "route": "CORRECT",
+        "fallback_recommended": False,
+        "recommended_fallback_tools": [],
+        "reasons": [],
+        "action": "SYNTHESIZE_WITH_NUMERIC_FIREWALL",
+    }

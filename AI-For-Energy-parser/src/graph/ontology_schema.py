@@ -16,6 +16,7 @@ HYDROLOGICAL_FEATURE = vocab.BASE + "HydrologicalFeature"
 WATER_BODY = vocab.BASE + "WaterBody"
 ENERGY_ASSET = vocab.BASE + "EnergyAsset"
 ADMINISTRATIVE_AREA = vocab.BASE + "AdministrativeArea"
+MONITORING_STATION = vocab.BASE + "MonitoringStation"
 HAS_ASSET = vocab.BASE + "hasAsset"
 HAS_TRIBUTARY = vocab.BASE + "hasTributary"
 
@@ -27,6 +28,7 @@ def ontology_triples() -> set[str]:
         WATER_BODY,
         ENERGY_ASSET,
         ADMINISTRATIVE_AREA,
+        MONITORING_STATION,
         *vocab.ENTITY_CLASS_BY_TYPE.values(),
     }
     for class_iri in classes:
@@ -41,6 +43,9 @@ def ontology_triples() -> set[str]:
         (vocab.WATER_MANAGEMENT_BASIN, HYDROLOGICAL_FEATURE),
         (WATER_BODY, HYDROLOGICAL_FEATURE),
         (vocab.BASE + "HydrologicalStation", vocab.BASE + "CanonicalEntity"),
+        (MONITORING_STATION, vocab.CANONICAL_ENTITY),
+        (vocab.BASE + "HydrologicalStation", MONITORING_STATION),
+        (vocab.BASE + "MeteorologicalStation", MONITORING_STATION),
         (vocab.BASE + "HydropowerPlant", ENERGY_ASSET),
         (vocab.BASE + "Country", ADMINISTRATIVE_AREA),
         (vocab.BASE + "Region", ADMINISTRATIVE_AREA),
@@ -78,7 +83,7 @@ def ontology_triples() -> set[str]:
         (vocab.BASE + "locatedIn", vocab.BASE + "CanonicalEntity", ADMINISTRATIVE_AREA),
         (vocab.BASE + "locatedOn", vocab.BASE + "CanonicalEntity", HYDROLOGICAL_FEATURE),
         (vocab.BASE + "registeredTo", vocab.BASE + "HydropowerPlant", vocab.BASE + "Organization"),
-        (vocab.BASE + "observes", vocab.BASE + "HydrologicalStation", vocab.BASE + "Parameter"),
+        (vocab.BASE + "observes", MONITORING_STATION, vocab.BASE + "Parameter"),
         (vocab.WITHIN_BASIN, HYDROLOGICAL_FEATURE, vocab.WATER_MANAGEMENT_BASIN),
         (vocab.UPSTREAM_OF, vocab.RIVER_REACH, vocab.RIVER_REACH),
         (vocab.DOWNSTREAM_OF, vocab.RIVER_REACH, vocab.RIVER_REACH),

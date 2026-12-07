@@ -28,11 +28,14 @@ python-multipart
 anthropic
 huggingface-hub>=0.27
 
-# EDA / analytics
+# EDA / analytics / ML
 pandas
 numpy
 scipy
 scikit-learn
+catboost
+lightgbm
+xgboost
 matplotlib
 openpyxl
 pyarrow

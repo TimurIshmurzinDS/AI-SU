@@ -479,6 +479,21 @@ def _backup_scope_state(
     return destination
 
 
+def reviewed_connected_entity_ids() -> set[str]:
+    """Read verified membership before changing registry visibility.
+
+    Failure to read the database is fatal: an outage must never hide reviewed
+    entities. The import is local because the legacy prune module uses this
+    cleanup module to compute its original Kazakhstan membership.
+    """
+    from src.dwh.db import connect
+    from src.scope.hydro_dwh_prune import protected_projection_ids
+
+    with connect() as connection, connection.cursor() as cursor:
+        cursor.execute("SET TRANSACTION READ ONLY")
+        return protected_projection_ids(cursor, set())
+
+
 def cleanup_scope(
     *,
     apply: bool = False,
@@ -495,10 +510,12 @@ def cleanup_scope(
     relations = store.load_relations()
     assertions = store.load_assertions()
 
-    visible = compute_visible_entity_ids(
+    legacy_visible = compute_visible_entity_ids(
         entities,
         relations,
     )
+    reviewed_visible = reviewed_connected_entity_ids() & set(entities)
+    visible = legacy_visible | reviewed_visible
 
     remove_ids = set()
 
@@ -548,6 +565,8 @@ def cleanup_scope(
     )
     removed_types = before_types - after_types
     result = {
+        "legacy_visible_entity_ids": sorted(legacy_visible),
+        "reviewed_connected_visible_entities": len(reviewed_visible),
         "visible_entity_ids":
             sorted(visible_after),
         "visible_entities":

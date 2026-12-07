@@ -1,4 +1,4 @@
-﻿import * as echarts from "echarts";
+import * as echarts from "echarts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -577,7 +577,7 @@ export default function EnergyDataLake() {
         } finally {
           if (!signal?.aborted) setStationObservationsLoading(false);
         }
-      } else setCatalogStatus("error");
+      }
     } catch (cause) {
       if ((cause as Error)?.name === "AbortError") return;
       setError(cause instanceof Error ? cause.message : copy.graphDbError);

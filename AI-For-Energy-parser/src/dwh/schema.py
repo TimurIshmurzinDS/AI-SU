@@ -754,3 +754,487 @@ LEFT JOIN dim_entity entity
 """
 
 MIGRATION_SQL = MIGRATION_SQL + SATELLITE_PRODUCT_SCHEMA_SQL
+
+
+WEATHER_ML_SCHEMA_SQL = r"""
+CREATE TABLE IF NOT EXISTS dim_weather_ml_station (
+    station_id TEXT PRIMARY KEY,
+    wmo_id TEXT,
+    station_name TEXT NOT NULL,
+    region_ru TEXT NOT NULL,
+    macro_region TEXT NOT NULL,
+    source_network TEXT NOT NULL,
+    in_balkhash_alakol_basin BOOLEAN NOT NULL DEFAULT FALSE,
+    latitude DOUBLE PRECISION NOT NULL,
+    longitude DOUBLE PRECISION NOT NULL,
+    elevation_m DOUBLE PRECISION,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_weather_ml_station_region
+    ON dim_weather_ml_station(region_ru, macro_region);
+
+CREATE TABLE IF NOT EXISTS fact_weather_ml_daily_observation (
+    station_id TEXT NOT NULL REFERENCES dim_weather_ml_station(station_id) ON DELETE CASCADE,
+    obs_date DATE NOT NULL,
+    tavg_c DOUBLE PRECISION,
+    tmin_c DOUBLE PRECISION,
+    tmax_c DOUBLE PRECISION,
+    prcp_mm DOUBLE PRECISION,
+    wspd_ms DOUBLE PRECISION,
+    pres_hpa DOUBLE PRECISION,
+    rhum_evening_pct DOUBLE PRECISION,
+    dwpt_evening_c DOUBLE PRECISION,
+    wmo_coco_evening INTEGER,
+    PRIMARY KEY (station_id, obs_date)
+);
+
+CREATE INDEX IF NOT EXISTS idx_weather_ml_obs_date
+    ON fact_weather_ml_daily_observation(obs_date DESC);
+
+CREATE TABLE IF NOT EXISTS fact_weather_ml_forecast_daily (
+    run_id TEXT NOT NULL,
+    model_version TEXT NOT NULL,
+    station_id TEXT NOT NULL REFERENCES dim_weather_ml_station(station_id) ON DELETE CASCADE,
+    base_date DATE NOT NULL,
+    valid_date_24h DATE NOT NULL,
+    tavg_24h_c DOUBLE PRECISION,
+    tavg_48h_c DOUBLE PRECISION,
+    tavg_72h_c DOUBLE PRECISION,
+    tmin_24h_c DOUBLE PRECISION,
+    tmax_24h_c DOUBLE PRECISION,
+    wspd_24h_ms DOUBLE PRECISION,
+    pres_24h_hpa DOUBLE PRECISION,
+    rhum_24h_pct DOUBLE PRECISION,
+    dwpt_24h_c DOUBLE PRECISION,
+    prcp_24h_mm DOUBLE PRECISION,
+    precip_phase_24h TEXT,
+    p_dry DOUBLE PRECISION,
+    p_rain DOUBLE PRECISION,
+    p_sleet DOUBLE PRECISION,
+    p_snow DOUBLE PRECISION,
+    sky_state_24h TEXT,
+    p_sky_clear DOUBLE PRECISION,
+    p_sky_cloudy DOUBLE PRECISION,
+    p_sky_wet_fog DOUBLE PRECISION,
+    p_frost DOUBLE PRECISION,
+    p_precip_01mm DOUBLE PRECISION,
+    p_heavy_precip_5mm DOUBLE PRECISION,
+    p_strong_wind_10ms DOUBLE PRECISION,
+    p_heat_30c DOUBLE PRECISION,
+    p_heat_35c DOUBLE PRECISION,
+    p_cold_m20c DOUBLE PRECISION,
+    p_cold_m25c DOUBLE PRECISION,
+    p_fog DOUBLE PRECISION,
+    p_icing DOUBLE PRECISION,
+    p_blizzard DOUBLE PRECISION,
+    p_gale_15ms DOUBLE PRECISION,
+    alert_count INTEGER NOT NULL DEFAULT 0,
+    active_alerts JSONB NOT NULL DEFAULT '[]'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (run_id, station_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_weather_ml_forecast_valid_date
+    ON fact_weather_ml_forecast_daily(valid_date_24h DESC, station_id);
+
+CREATE TABLE IF NOT EXISTS fact_weather_ml_benchmark_metric (
+    metric_key TEXT PRIMARY KEY,
+    model_version TEXT NOT NULL,
+    benchmark_suite TEXT NOT NULL,
+    payload JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE OR REPLACE VIEW vw_latest_weather_ml_forecasts AS
+WITH latest_run AS (
+    SELECT run_id
+    FROM fact_weather_ml_forecast_daily
+    ORDER BY valid_date_24h DESC, updated_at DESC
+    LIMIT 1
+)
+SELECT
+    f.run_id,
+    f.model_version,
+    s.station_id,
+    s.station_name,
+    s.region_ru,
+    s.macro_region,
+    s.source_network,
+    s.in_balkhash_alakol_basin,
+    s.latitude,
+    s.longitude,
+    s.elevation_m,
+    f.base_date,
+    f.valid_date_24h,
+    f.tavg_24h_c,
+    f.tavg_48h_c,
+    f.tavg_72h_c,
+    f.tmin_24h_c,
+    f.tmax_24h_c,
+    f.wspd_24h_ms,
+    f.pres_24h_hpa,
+    f.rhum_24h_pct,
+    f.dwpt_24h_c,
+    f.prcp_24h_mm,
+    f.precip_phase_24h,
+    f.p_rain,
+    f.p_sleet,
+    f.p_snow,
+    f.sky_state_24h,
+    f.p_frost,
+    f.p_precip_01mm,
+    f.p_heavy_precip_5mm,
+    f.p_strong_wind_10ms,
+    f.p_heat_30c,
+    f.p_cold_m20c,
+    f.p_fog,
+    f.p_icing,
+    f.p_blizzard,
+    f.p_gale_15ms,
+    f.alert_count,
+    f.active_alerts
+FROM fact_weather_ml_forecast_daily f
+JOIN latest_run lr ON lr.run_id = f.run_id
+JOIN dim_weather_ml_station s ON s.station_id = f.station_id;
+
+CREATE OR REPLACE VIEW vw_weather_ml_active_alerts AS
+SELECT
+    station_id,
+    station_name,
+    region_ru,
+    macro_region,
+    valid_date_24h,
+    tavg_24h_c,
+    precip_phase_24h,
+    alert_count,
+    active_alerts
+FROM vw_latest_weather_ml_forecasts
+WHERE alert_count > 0
+ORDER BY alert_count DESC, region_ru, station_name;
+"""
+
+SCHEMA_SQL = SCHEMA_SQL + WEATHER_ML_SCHEMA_SQL
+MIGRATION_SQL = MIGRATION_SQL + WEATHER_ML_SCHEMA_SQL
+
+
+# ==============================================================================
+# HYDROPOWER POTENTIAL ENGINE v3 (4-TIER NESTED ASSESSMENT & LIVE FORECAST)
+# ==============================================================================
+HYDROPOWER_POTENTIAL_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS fact_hydropower_potential_assessment (
+    assessment_id BIGSERIAL PRIMARY KEY,
+    run_timestamp_utc TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    plant_id VARCHAR(128) NOT NULL,
+    slug VARCHAR(64) NOT NULL,
+    name_ru TEXT NOT NULL,
+    river_name VARCHAR(128),
+    status VARCHAR(32) NOT NULL,
+    turbine_type VARCHAR(32) NOT NULL,
+    intake_type VARCHAR(32) NOT NULL,
+    installed_capacity_mw DOUBLE PRECISION NOT NULL,
+    gross_head_m DOUBLE PRECISION NOT NULL,
+    env_flow_fraction DOUBLE PRECISION NOT NULL DEFAULT 0.20,
+    climate_delta_t_c DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    climate_precip_pct DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    tier1_gross_gwh DOUBLE PRECISION NOT NULL,
+    tier2_technical_gwh DOUBLE PRECISION NOT NULL,
+    tier3_lcoe_usd_kwh DOUBLE PRECISION,
+    tier3_capex_mln_usd DOUBLE PRECISION,
+    tier3_economically_viable BOOLEAN,
+    tier4_sustainable_gwh DOUBLE PRECISION NOT NULL,
+    firm_power_p90_mw DOUBLE PRECISION NOT NULL,
+    capacity_factor_pct DOUBLE PRECISION NOT NULL,
+    avoided_co2_kt_yr DOUBLE PRECISION NOT NULL,
+    observed_mean_gwh DOUBLE PRECISION,
+    validation_error_pct DOUBLE PRECISION,
+    payload_json JSONB NOT NULL,
+    UNIQUE (plant_id, env_flow_fraction, climate_delta_t_c, climate_precip_pct)
+);
+
+CREATE TABLE IF NOT EXISTS fact_hydropower_forecast_daily (
+    forecast_id BIGSERIAL PRIMARY KEY,
+    weather_run_id VARCHAR(128) NOT NULL,
+    plant_id VARCHAR(128) NOT NULL,
+    valid_date_24h DATE NOT NULL,
+    lead_hours INTEGER NOT NULL,
+    station_tavg_c DOUBLE PRECISION,
+    catchment_tavg_c DOUBLE PRECISION,
+    snowmelt_mm_day DOUBLE PRECISION,
+    rain_runoff_mm_day DOUBLE PRECISION,
+    evaporation_mm_day DOUBLE PRECISION,
+    forecast_inflow_m3_s DOUBLE PRECISION NOT NULL,
+    turbine_flow_m3_s DOUBLE PRECISION NOT NULL,
+    active_units INTEGER,
+    forecast_power_mw DOUBLE PRECISION NOT NULL,
+    power_ci_low_mw DOUBLE PRECISION,
+    power_ci_high_mw DOUBLE PRECISION,
+    forecast_daily_energy_mwh DOUBLE PRECISION NOT NULL,
+    delta_vs_seasonal_pct DOUBLE PRECISION,
+    dispatch_regime_ru TEXT,
+    created_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (weather_run_id, plant_id, lead_hours)
+);
+
+CREATE OR REPLACE VIEW vw_latest_hydropower_potential AS
+SELECT DISTINCT ON (plant_id)
+    plant_id,
+    slug,
+    name_ru,
+    river_name,
+    status,
+    turbine_type,
+    intake_type,
+    installed_capacity_mw,
+    gross_head_m,
+    tier1_gross_gwh,
+    tier2_technical_gwh,
+    tier3_lcoe_usd_kwh,
+    tier3_economically_viable,
+    tier4_sustainable_gwh,
+    firm_power_p90_mw,
+    capacity_factor_pct,
+    avoided_co2_kt_yr,
+    observed_mean_gwh,
+    validation_error_pct,
+    run_timestamp_utc
+FROM fact_hydropower_potential_assessment
+WHERE climate_delta_t_c = 0.0 AND climate_precip_pct = 0.0
+ORDER BY plant_id, run_timestamp_utc DESC;
+"""
+
+SCHEMA_SQL = SCHEMA_SQL + HYDROPOWER_POTENTIAL_SCHEMA_SQL
+MIGRATION_SQL = MIGRATION_SQL + HYDROPOWER_POTENTIAL_SCHEMA_SQL
+
+
+# ==============================================================================
+# WATER-ENERGY OPTIMIZATION MARTS, DATA QUALITY AUDIT & COMPOSITE INDEXES
+# ==============================================================================
+HYDROPOWER_OPTIMIZATION_AND_DWH_UPGRADE_SQL = """
+CREATE TABLE IF NOT EXISTS fact_reservoir_optimization_run (
+    opt_run_id BIGSERIAL PRIMARY KEY,
+    run_timestamp_utc TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    plant_id VARCHAR(128) NOT NULL,
+    slug VARCHAR(64) NOT NULL,
+    water_priority_lambda DOUBLE PRECISION NOT NULL,
+    strict_zero_extra_evap BOOLEAN NOT NULL DEFAULT FALSE,
+    env_flow_fraction DOUBLE PRECISION NOT NULL DEFAULT 0.20,
+    climate_delta_t_c DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    climate_precip_pct DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    baseline_annual_gwh DOUBLE PRECISION NOT NULL,
+    optimized_annual_gwh DOUBLE PRECISION NOT NULL,
+    energy_gain_gwh DOUBLE PRECISION NOT NULL,
+    energy_gain_pct DOUBLE PRECISION NOT NULL,
+    head_gain_m DOUBLE PRECISION,
+    evap_saved_mcm_yr DOUBLE PRECISION NOT NULL,
+    storage_change_mcm DOUBLE PRECISION NOT NULL,
+    specific_water_baseline_m3_kwh DOUBLE PRECISION,
+    specific_water_optimized_m3_kwh DOUBLE PRECISION,
+    zero_net_storage_depletion BOOLEAN NOT NULL,
+    ecological_flow_satisfied BOOLEAN NOT NULL,
+    extra_avoided_co2_kt_yr DOUBLE PRECISION NOT NULL,
+    payload_json JSONB NOT NULL,
+    UNIQUE (plant_id, water_priority_lambda, strict_zero_extra_evap, env_flow_fraction, climate_delta_t_c, climate_precip_pct)
+);
+
+CREATE TABLE IF NOT EXISTS fact_reservoir_optimization_monthly (
+    opt_month_id BIGSERIAL PRIMARY KEY,
+    plant_id VARCHAR(128) NOT NULL,
+    water_priority_lambda DOUBLE PRECISION NOT NULL,
+    month_num INTEGER NOT NULL CHECK (month_num BETWEEN 1 AND 12),
+    inflow_m3_s DOUBLE PRECISION NOT NULL,
+    baseline_release_m3_s DOUBLE PRECISION NOT NULL,
+    optimized_release_m3_s DOUBLE PRECISION NOT NULL,
+    optimized_storage_end_mcm DOUBLE PRECISION NOT NULL,
+    optimized_water_level_m DOUBLE PRECISION NOT NULL,
+    optimized_evap_loss_mcm DOUBLE PRECISION NOT NULL,
+    baseline_power_mw DOUBLE PRECISION NOT NULL,
+    optimized_power_mw DOUBLE PRECISION NOT NULL,
+    active_units INTEGER NOT NULL,
+    updated_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (plant_id, water_priority_lambda, month_num)
+);
+
+CREATE TABLE IF NOT EXISTS fact_basin_milp_portfolio (
+    portfolio_id BIGSERIAL PRIMARY KEY,
+    run_timestamp_utc TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    budget_mln_usd DOUBLE PRECISION NOT NULL,
+    max_lcoe_usd_kwh DOUBLE PRECISION NOT NULL,
+    max_extra_evap_mcm_yr DOUBLE PRECISION NOT NULL,
+    selected_count INTEGER NOT NULL,
+    added_capacity_mw DOUBLE PRECISION NOT NULL,
+    added_annual_energy_gwh DOUBLE PRECISION NOT NULL,
+    total_capex_mln_usd DOUBLE PRECISION NOT NULL,
+    portfolio_weighted_lcoe_usd_kwh DOUBLE PRECISION,
+    extra_evap_mcm_yr DOUBLE PRECISION NOT NULL,
+    added_avoided_co2_kt_yr DOUBLE PRECISION NOT NULL,
+    selected_projects_json JSONB NOT NULL,
+    UNIQUE (budget_mln_usd, max_lcoe_usd_kwh, max_extra_evap_mcm_yr)
+);
+
+CREATE TABLE IF NOT EXISTS fact_dwh_data_quality_audit (
+    audit_id BIGSERIAL PRIMARY KEY,
+    audited_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    dataset_name VARCHAR(128) NOT NULL,
+    layer_name VARCHAR(64) NOT NULL,
+    record_count BIGINT NOT NULL,
+    null_value_cells BIGINT NOT NULL DEFAULT 0,
+    duplicate_key_count BIGINT NOT NULL DEFAULT 0,
+    outlier_count BIGINT NOT NULL DEFAULT 0,
+    completeness_pct DOUBLE PRECISION NOT NULL,
+    quality_status VARCHAR(32) NOT NULL,
+    issues_json JSONB NOT NULL DEFAULT '[]'::jsonb
+);
+
+CREATE OR REPLACE VIEW vw_water_energy_optimization_summary AS
+SELECT DISTINCT ON (r.plant_id)
+    r.plant_id,
+    r.slug,
+    r.water_priority_lambda,
+    r.strict_zero_extra_evap,
+    r.baseline_annual_gwh,
+    r.optimized_annual_gwh,
+    r.energy_gain_gwh,
+    r.energy_gain_pct,
+    r.evap_saved_mcm_yr,
+    r.storage_change_mcm,
+    r.specific_water_baseline_m3_kwh,
+    r.specific_water_optimized_m3_kwh,
+    r.zero_net_storage_depletion,
+    r.ecological_flow_satisfied,
+    r.extra_avoided_co2_kt_yr,
+    r.run_timestamp_utc
+FROM fact_reservoir_optimization_run r
+ORDER BY r.plant_id, r.run_timestamp_utc DESC;
+
+CREATE OR REPLACE VIEW vw_dwh_data_quality_latest AS
+SELECT DISTINCT ON (dataset_name)
+    dataset_name,
+    layer_name,
+    record_count,
+    null_value_cells,
+    duplicate_key_count,
+    outlier_count,
+    completeness_pct,
+    quality_status,
+    audited_at_utc
+FROM fact_dwh_data_quality_audit
+ORDER BY dataset_name, audited_at_utc DESC;
+
+CREATE INDEX IF NOT EXISTS idx_hp_assess_plant_ts
+    ON fact_hydropower_potential_assessment (plant_id, run_timestamp_utc DESC);
+CREATE INDEX IF NOT EXISTS idx_hp_fcst_plant_date
+    ON fact_hydropower_forecast_daily (plant_id, valid_date_24h DESC, lead_hours);
+CREATE INDEX IF NOT EXISTS idx_res_opt_plant_lambda
+    ON fact_reservoir_optimization_run (plant_id, water_priority_lambda, run_timestamp_utc DESC);
+CREATE INDEX IF NOT EXISTS idx_dwh_dq_dataset_ts
+    ON fact_dwh_data_quality_audit (dataset_name, audited_at_utc DESC);
+"""
+
+SCHEMA_SQL = SCHEMA_SQL + HYDROPOWER_OPTIMIZATION_AND_DWH_UPGRADE_SQL
+MIGRATION_SQL = MIGRATION_SQL + HYDROPOWER_OPTIMIZATION_AND_DWH_UPGRADE_SQL
+
+
+# ==============================================================================
+# DWH STAR-SCHEMA MODERNIZATION: HPP PASSPORTS, BATHYMETRY, 25YR NORMALS & TWIN
+# ==============================================================================
+DWH_HYDROPOWER_MODERNIZATION_SQL = """
+CREATE TABLE IF NOT EXISTS dim_hpp_engineering_passport (
+    plant_id VARCHAR(128) PRIMARY KEY,
+    slug VARCHAR(64) NOT NULL UNIQUE,
+    operator_name TEXT NOT NULL,
+    commissioning_year INTEGER,
+    last_modernization_year INTEGER,
+    turbine_model TEXT NOT NULL,
+    num_units INTEGER NOT NULL,
+    unit_rated_mw DOUBLE PRECISION NOT NULL,
+    kegoc_dispatch_role TEXT,
+    technical_availability DOUBLE PRECISION NOT NULL DEFAULT 0.95,
+    sediment_erosion_factor DOUBLE PRECISION NOT NULL DEFAULT 0.985,
+    hydropeaking_loss_factor DOUBLE PRECISION NOT NULL DEFAULT 0.99,
+    safe_max_level_m_baltic DOUBLE PRECISION,
+    min_operating_level_m_baltic DOUBLE PRECISION,
+    irrigation_downstream_note TEXT,
+    updated_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS dim_reservoir_bathymetry_curve (
+    curve_id BIGSERIAL PRIMARY KEY,
+    plant_id VARCHAR(128) NOT NULL REFERENCES dim_hpp_engineering_passport(plant_id) ON DELETE CASCADE,
+    level_m_baltic DOUBLE PRECISION NOT NULL,
+    storage_mcm DOUBLE PRECISION NOT NULL,
+    surface_area_km2 DOUBLE PRECISION NOT NULL,
+    UNIQUE (plant_id, level_m_baltic)
+);
+
+CREATE TABLE IF NOT EXISTS fact_basin_climate_hydrology_normals (
+    normal_id BIGSERIAL PRIMARY KEY,
+    basin_code VARCHAR(64) NOT NULL DEFAULT 'ili_balkhash',
+    elevation_belt VARCHAR(32) NOT NULL,
+    month_num INTEGER NOT NULL CHECK (month_num BETWEEN 1 AND 12),
+    period_label VARCHAR(32) NOT NULL DEFAULT '2000-2025',
+    stations_used INTEGER NOT NULL,
+    tavg_c DOUBLE PRECISION NOT NULL,
+    tmin_c DOUBLE PRECISION,
+    tmax_c DOUBLE PRECISION,
+    prcp_mm DOUBLE PRECISION NOT NULL,
+    wspd_ms DOUBLE PRECISION,
+    dry_p10_runoff_mult DOUBLE PRECISION,
+    median_p50_runoff_mult DOUBLE PRECISION,
+    wet_p90_runoff_mult DOUBLE PRECISION,
+    updated_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (basin_code, elevation_belt, month_num, period_label)
+);
+
+CREATE OR REPLACE VIEW vw_hpp_full_digital_twin AS
+SELECT
+    p.plant_id,
+    p.slug,
+    a.name_ru,
+    a.river_name,
+    a.status,
+    p.operator_name,
+    p.commissioning_year,
+    p.last_modernization_year,
+    p.turbine_model,
+    p.num_units,
+    p.unit_rated_mw,
+    a.installed_capacity_mw,
+    a.gross_head_m,
+    a.intake_type,
+    p.technical_availability,
+    p.sediment_erosion_factor,
+    p.hydropeaking_loss_factor,
+    p.safe_max_level_m_baltic,
+    a.tier1_gross_gwh,
+    a.tier2_technical_gwh,
+    a.tier3_lcoe_usd_kwh,
+    a.tier4_sustainable_gwh,
+    ROUND((a.tier4_sustainable_gwh * p.technical_availability * p.sediment_erosion_factor * p.hydropeaking_loss_factor)::numeric, 2) AS asset_adjusted_gwh,
+    a.firm_power_p90_mw,
+    a.capacity_factor_pct,
+    a.avoided_co2_kt_yr,
+    a.observed_mean_gwh,
+    a.validation_error_pct,
+    o.optimized_annual_gwh,
+    o.energy_gain_gwh AS slsqp_energy_gain_gwh,
+    o.evap_saved_mcm_yr,
+    o.zero_net_storage_depletion,
+    p.kegoc_dispatch_role,
+    a.run_timestamp_utc
+FROM dim_hpp_engineering_passport p
+LEFT JOIN vw_latest_hydropower_potential a ON a.plant_id = p.plant_id
+LEFT JOIN vw_water_energy_optimization_summary o ON o.plant_id = p.plant_id
+ORDER BY a.installed_capacity_mw DESC NULLS LAST;
+
+CREATE INDEX IF NOT EXISTS idx_bathymetry_plant_level
+    ON dim_reservoir_bathymetry_curve (plant_id, level_m_baltic);
+CREATE INDEX IF NOT EXISTS idx_climate_normals_belt_month
+    ON fact_basin_climate_hydrology_normals (basin_code, elevation_belt, month_num);
+"""
+
+SCHEMA_SQL = SCHEMA_SQL + DWH_HYDROPOWER_MODERNIZATION_SQL
+MIGRATION_SQL = MIGRATION_SQL + DWH_HYDROPOWER_MODERNIZATION_SQL

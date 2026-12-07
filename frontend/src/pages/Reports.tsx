@@ -2,7 +2,16 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { agentHubApi, type AgentReport, type AgentThread } from "../api/agentHub";
-import { ensureWorkspaceTranslations, formatDate, reportQuestion, ReportDrawer } from "./AgentWorkspace";
+import {
+  ensureWorkspaceTranslations,
+  formatDate,
+  formatReportDisplaySummary,
+  formatReportDisplayTitle,
+  isReportError,
+  reportQuestion,
+  ReportDrawer,
+} from "./AgentWorkspace";
+import { formatReportsCount, normalizeUiLang } from "../utils/formatters";
 import "./Reports.css";
 
 type Filter = "all" | AgentReport["report_type"];
@@ -32,6 +41,7 @@ export default function Reports() {
   const [threads, setThreads] = useState<AgentThread[]>([]);
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
+  const [hideErrors, setHideErrors] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [operationError, setOperationError] = useState("");
@@ -51,10 +61,20 @@ export default function Reports() {
     const query = search.trim().toLocaleLowerCase();
     return reports.filter((report) => {
       if (filter !== "all" && report.report_type !== filter) return false;
-      const text = [report.title, report.summary || "", reportQuestion(report, tr("digestRequest")) || "", report.report_type, report.agent_name, report.provider, report.model || ""].join(" ").toLocaleLowerCase();
+      if (hideErrors && isReportError(report)) return false;
+      const text = [
+        formatReportDisplayTitle(report, tr("digestRequest")),
+        report.title,
+        report.summary || "",
+        reportQuestion(report, tr("digestRequest")) || "",
+        report.report_type,
+        report.agent_name,
+        report.provider,
+        report.model || "",
+      ].join(" ").toLocaleLowerCase();
       return !query || text.includes(query);
     });
-  }, [reports, search, filter, language]);
+  }, [reports, search, filter, hideErrors, language]);
   const selectedId = Number(params.get("report"));
   const listedReport = selectedId > 0 ? reports.find((report) => report.id === selectedId) : undefined;
   useEffect(() => {
@@ -87,7 +107,11 @@ export default function Reports() {
       <div className="reports-controls">
         <label><span>{tr("searchReports")}</span><input type="search" aria-label={tr("searchReports").replace(/[….]+$/, "")} value={search} onChange={(event) => setSearch(event.target.value)} /></label>
         <div className="reports-filters" role="group" aria-label={copy.filters}>{filters.map(([key, label]) => <button type="button" key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}</button>)}</div>
-        {!loading && !error && <div className="reports-count" role="status">{t("agentWorkspace.reportsCount", { count: visible.length })}</div>}
+        <label className="reports-hide-errors">
+          <input type="checkbox" checked={hideErrors} onChange={(e) => setHideErrors(e.target.checked)} />
+          <span>{tr("hideErrors")}</span>
+        </label>
+        {!loading && !error && <div className="reports-count" role="status">{formatReportsCount(visible.length, normalizeUiLang(language))}</div>}
       </div>
       {error && <div className="reports-error" role="alert">{copy.error} {error}</div>}
       {operationError && <div className="reports-error" role="alert">{copy.deleteError} {operationError}</div>}
@@ -95,12 +119,40 @@ export default function Reports() {
       {loading ? <div className="reports-state" role="status">{copy.loading}</div> : !error && visible.length === 0 ? <div className="reports-empty">
           <strong>{reports.length === 0 ? emptyCopy.library : emptyCopy.filtered}</strong>
           {reports.length === 0 ? <><p>{emptyCopy.libraryHint}</p><Link to="/agents">{emptyCopy.agents}</Link></> :
-            <button type="button" onClick={() => { setSearch(""); setFilter("all"); }}>{emptyCopy.reset}</button>}
+            <button type="button" onClick={() => { setSearch(""); setFilter("all"); setHideErrors(false); }}>{emptyCopy.reset}</button>}
         </div> :
-        <div className="reports-list">{visible.map((report) => <button type="button" className="reports-item" key={report.id} onClick={() => selectReport(report.id)}>
-          <span className="reports-item-meta"><span>{typeLabel(report)}</span><time dateTime={report.generated_at}>{formatDate(report.generated_at, language, true)}</time></span>
-          <h2>{report.title}</h2><p>{report.summary || tr("noSummary")}</p><span className="reports-item-footer">{tr("open")}</span>
-        </button>)}</div>}
+        <div className="reports-list">{visible.map((report) => {
+          const failed = isReportError(report);
+          const cleanTitle = formatReportDisplayTitle(report, tr("digestRequest"));
+          const cleanSummary = formatReportDisplaySummary(report, tr("noSummary"));
+          return (
+            <div className={`reports-item${failed ? " is-error" : ""}`} key={report.id} role="button" tabIndex={0} onClick={() => selectReport(report.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectReport(report.id); } }}>
+              <span className="reports-item-meta">
+                <span className="reports-item-badges">
+                  <span>{typeLabel(report)}</span>
+                  {failed && <em className="reports-item-err-badge">{tr("errorBadge")}</em>}
+                </span>
+                <span className="reports-item-meta-right">
+                  <time dateTime={report.generated_at}>{formatDate(report.generated_at, language)}</time>
+                  <button
+                    type="button"
+                    className="reports-item-delete-icon"
+                    title={tr("delete")}
+                    aria-label={tr("deleteReport")}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void removeReport(report);
+                    }}
+                  >
+                    ×
+                  </button>
+                </span>
+              </span>
+              <h2>{cleanTitle}</h2>
+              <p>{cleanSummary}</p>
+            </div>
+          );
+        })}</div>}
       {selected && <ReportDrawer report={selected} threads={threads} onClose={() => selectReport(null)} onDelete={(report) => void removeReport(report)} onGoToThread={(id) => navigate(`/agents?thread=${id}`)} />}
     </div>
   );

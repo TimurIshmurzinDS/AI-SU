@@ -100,6 +100,15 @@ def _invoke(messages: list[dict[str, str]], *, timeout: float = 180.0,
     api_key = os.getenv("AI_SU_LOCAL_API_KEY", "").strip()
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
+    # The runtime loads model shards lazily (observed cold load:169s). Health
+    # is service liveness, not model readiness. Allow one bounded cold request,
+    # without retrying generation that may still be running after a timeout.
+    try:
+        health = httpx.get(f"{_endpoint()}/health", headers=headers, timeout=2.0)
+        if health.status_code == 200 and health.json().get("loaded") is False:
+            timeout = max(timeout, 360.0)
+    except (httpx.HTTPError, ValueError, AttributeError):
+        pass  # Normal generation remains authoritative when health is absent.
     response = httpx.post(
         f"{_endpoint()}/v1/generate",
         headers=headers,
@@ -252,13 +261,16 @@ def _semantic_sketch(question: str) -> tuple[dict[str, list[str]], dict[str, Any
             f"Question={question}\nAllowed operations={','.join(caps['operations'])}\n"
             f"Allowed subjects={','.join(caps['subjects'])}\nAllowed metrics={','.join(caps['metrics'])}\n"
             "Concept lexicon=" + json.dumps(CONCEPT_ALIASES, ensure_ascii=False, separators=(",", ":")) + "\n"
-            "Return {operations:[],subjects:[],metrics:[]}. Include every independently requested operation. "
+            "Return one compact JSON object {operations:[],subjects:[],metrics:[]}. Select ONLY explicitly requested items (typically 1-3, at most 6); never pad or copy the catalog. "
+            "Charts and tables are presentation formats, not database inventories. "
+            "DATASET_PROFILE/dataset only for database/dataset profiling; GROUP_BY only for hydrology_observation/generation; "
+            "spatial_coverage/gis/eo/water_quality/STATISTICAL_ASSOCIATION/pearson_correlation only when explicitly requested. "
             "Units => UNIT; correlation/association => STATISTICAL_ASSOCIATION; impact/effect => IMPACT_ANALYSIS. "
             "A basin scope alone is not a spatial request; use SPATIAL_LOOKUP only for map/coordinates/geometry/location. "
             "A plain inventory is LIST, without GROUP_BY."
         )},
     ]
-    raw, service = _invoke(messages, max_new_tokens=96)
+    raw, service = _invoke(messages, max_new_tokens=256)
     try:
         payload = _extract_json(raw)
     except (ValueError, json.JSONDecodeError):
@@ -290,15 +302,28 @@ def _semantic_sketch(question: str) -> tuple[dict[str, list[str]], dict[str, Any
             model_operations.append(best_operation.value)
     if "gis" not in grounded_subjects:
         model_operations = [item for item in model_operations if item not in {"SPATIAL_LOOKUP", "SPATIAL_RELATION"}]
+    if "dataset" not in grounded_subjects and "platform" not in grounded_subjects:
+        model_operations = [item for item in model_operations if item not in {"DATASET_PROFILE", "GAP_ANALYSIS"}]
+    raw_metrics = [str(item).casefold() for item in payload.get("metrics") or [] if str(item).casefold() in METRICS]
+    if "gis" not in grounded_subjects and "platform" not in grounded_subjects and "spatial_coverage" not in grounded_metrics:
+        raw_metrics = [item for item in raw_metrics if item != "spatial_coverage"]
+    if "hpp_hydrology" not in grounded_subjects and "pearson_correlation" not in grounded_metrics:
+        raw_metrics = [item for item in raw_metrics if item != "pearson_correlation"]
+        model_operations = [item for item in model_operations if item != "STATISTICAL_ASSOCIATION"]
+    if "water_quality" not in grounded_subjects and "water_quality" not in grounded_metrics:
+        raw_metrics = [item for item in raw_metrics if item != "water_quality"]
+    raw_subjects = [str(item).casefold() for item in payload.get("subjects") or [] if str(item).casefold() in CATALOG]
+    if "water_quality" not in grounded_subjects and "water_quality" not in grounded_metrics:
+        raw_subjects = [item for item in raw_subjects if item != "water_quality"]
     sketch = {
         "operations": list(dict.fromkeys(model_operations)),
         "subjects": list(dict.fromkeys([
             *grounded_subjects,
-            *(str(item).casefold() for item in payload.get("subjects") or [] if str(item).casefold() in CATALOG),
+            *raw_subjects,
         ])),
         "metrics": list(dict.fromkeys([
             *grounded_metrics,
-            *(str(item).casefold() for item in payload.get("metrics") or [] if str(item).casefold() in METRICS),
+            *raw_metrics,
         ])),
     }
     return sketch, {
@@ -315,6 +340,8 @@ def _prompt(question: str, sketch: dict[str, list[str]] | None = None) -> list[d
     compact = {
         "ops": caps["operations"], "subjects": caps["subjects"], "metrics": caps["metrics"],
         "relations": caps["relations"],
+        "subject_ops": caps["subject_operations"],
+        "metric_subjects": caps["metric_subjects"],
     }
     return [
         {
@@ -332,11 +359,16 @@ def _prompt(question: str, sketch: dict[str, list[str]] | None = None) -> list[d
                 f"Catalog={json.dumps(compact, ensure_ascii=False, separators=(',', ':'))}\n"
                 f"Question={question}\n"
                 f"SemanticSketch={json.dumps(sketch or {}, ensure_ascii=False, separators=(',', ':'))}\n"
-                "The final plan must cover all sketch operations and requested metrics; correct sketch subjects when needed. "
+                "Cover requested sketch operations and metrics where supported by Catalog.subject_ops and Catalog.metric_subjects; "
+                "omit or correct unsupported/unrequested sketch items. "
+                "Every task must satisfy operation in Catalog.subject_ops[subject] and (when metric is set) subject in Catalog.metric_subjects[metric]; "
+                "DATASET_PROFILE, GAP_ANALYSIS, PROVENANCE, EO_LOOKUP, FORECAST take no metric; GROUP_BY applies only to hydrology_observation or generation. "
                 "Return {in_domain,domain,entities,time_range,subtasks}. Entity={surface,type_hint}. "
                 "Task={id,operation,subject,metric,filters,group_by,order,limit,time_range,relation}. "
                 "filters MUST be an array of {field,operator,value}; time_range MUST be {start,end} ISO dates. "
-                "Omit null optional keys. Prefer 1-6 compositional tasks. "
+                "Omit null optional keys. Use compact JSON without indentation, at most six tasks. "
+                "Retain every named object in entities and applicable filters. Charts/tables are presentation, not separate inventories. "
+                "Never invent dates when the user gives no period. "
                 "Example: list plants, find largest, compare quarterly output => "
                 "{\"in_domain\":true,\"domain\":[\"hpp\",\"generation\"],\"entities\":[],"
                 "\"subtasks\":[{\"id\":\"S1\",\"operation\":\"LIST\",\"subject\":\"hpp\"},"
@@ -346,7 +378,10 @@ def _prompt(question: str, sketch: dict[str, list[str]] | None = None) -> list[d
                 "Patterns: measurement units => UNIT on each measured subject/metric. "
                 "Entity relationship => RELATION with subject and relation, no metric. "
                 "Generation/discharge association => STATISTICAL_ASSOCIATION on hpp_hydrology. "
-                "Hydropower impact => IMPACT_ANALYSIS on hpp_hydrology."
+                "Hydropower impact => IMPACT_ANALYSIS on hpp_hydrology. "
+                "Weather / temperature / precipitation / hazard forecast (ML ensemble AI-SU Fusion v4.0 + IFS/GFS/ICON) => "
+                "FORECAST on forecast (in_domain=true, no metric). "
+                "Hydropower potential / LCOE / optimization / 24-72h HPP generation => DESCRIBE on hydropower_potential."
             ),
         },
     ]
@@ -362,13 +397,42 @@ def _canonical_subject_for_operation(operation: str, subject: str) -> str:
         ("GAP_ANALYSIS", "hydrological_station"): "platform",
         ("UNIT", "hpp"): "generation",
         ("UNIT", "hydrological_station"): "hydrology_observation",
+        ("SPATIAL_RELATION", "hydrological_station"): "gis",
+        ("SPATIAL_RELATION", "river"): "gis",
+        ("SPATIAL_RELATION", "lake"): "gis",
+        ("SPATIAL_RELATION", "reservoir"): "gis",
+        ("SPATIAL_RELATION", "hpp"): "gis",
     }.get((operation, subject), subject)
 
 
 def _normalize_payload(payload: dict[str, Any]) -> dict[str, Any]:
     """Canonicalize planner semantics using the registry, never user phrases."""
     value = json.loads(json.dumps(payload, ensure_ascii=False, default=str))
-    metric_optional = {"LIST", "COUNT", "SEARCH", "FILTER", "DESCRIBE", "RELATION", "TOPOLOGY", "SPATIAL_LOOKUP", "OVERVIEW"}
+    raw_entities = value.get("entities")
+    if isinstance(raw_entities, list):
+        normalized_entities = []
+        for item in raw_entities:
+            if isinstance(item, dict) and "surface" not in item:
+                inner = item.get("Entity") or item.get("entity")
+                if isinstance(inner, dict):
+                    item = inner
+            normalized_entities.append(item)
+        value["entities"] = normalized_entities
+    raw_subtasks = value.get("subtasks")
+    if isinstance(raw_subtasks, list):
+        normalized_subtasks = []
+        for item in raw_subtasks:
+            if isinstance(item, dict) and "operation" not in item:
+                inner = item.get("Task") or item.get("task") or item.get("Subtask") or item.get("subtask")
+                if isinstance(inner, dict):
+                    item = inner
+            normalized_subtasks.append(item)
+        value["subtasks"] = normalized_subtasks
+    metric_optional = {
+        "LIST", "COUNT", "SEARCH", "FILTER", "DESCRIBE", "RELATION", "TOPOLOGY",
+        "SPATIAL_LOOKUP", "SPATIAL_RELATION", "OVERVIEW", "DATASET_PROFILE",
+        "GAP_ANALYSIS", "PROVENANCE", "EO_LOOKUP", "FORECAST", "COVERAGE",
+    }
     for task in value.get("subtasks") or []:
         if not isinstance(task, dict):
             continue
@@ -377,6 +441,17 @@ def _normalize_payload(payload: dict[str, Any]) -> dict[str, Any]:
         metric = str(task.get("metric") or "").casefold() or None
         subject = _canonical_subject_for_operation(operation, subject)
         task["subject"] = subject
+        if operation in {"RELATION", "TOPOLOGY"} and subject == "hydrological_station":
+            operation = "LIST"
+            task["operation"] = operation
+            task.pop("relation", None)
+        if operation == "GROUP_BY" and subject in {"hydrological_station", "river", "lake", "reservoir"}:
+            if metric in {None, "spatial_coverage", "observation_count"}:
+                operation = "COVERAGE"
+                task["operation"] = operation
+                if metric == "spatial_coverage":
+                    metric = None
+                    task.pop("metric", None)
         if operation in {"RANK", "MAX", "MIN", "COVERAGE"} and subject == "hydrological_station" and not metric:
             metric = "observation_count"
             task["metric"] = metric
@@ -410,6 +485,7 @@ def _normalize_payload(payload: dict[str, Any]) -> dict[str, Any]:
             normalized_filters = []
             for item in raw_filters:
                 if not isinstance(item, dict):
+                    normalized_filters.append(item)
                     continue
                 field_name = str(item.get("field") or "").casefold()
                 operator = str(item.get("operator") or "=").upper()
@@ -418,27 +494,42 @@ def _normalize_payload(payload: dict[str, Any]) -> dict[str, Any]:
                     "LIKE": "CONTAINS", "ILIKE": "CONTAINS", "GT": ">", "GTE": ">=",
                     "LT": "<", "LTE": "<=",
                 }.get(operator, operator)
-                if field_name in ALLOWED_FILTER_FIELDS and operator in ALLOWED_FILTER_OPERATORS:
-                    normalized_filters.append({"field": field_name, "operator": operator, "value": item.get("value")})
+                normalized_filters.append({"field": field_name, "operator": operator, "value": item.get("value")})
             task["filters"] = normalized_filters
-        elif raw_filters is not None:
-            task["filters"] = []
+        # Unknown filters must reach validation. Dropping them could silently
+        # expand a named-object request to the whole database.
     return value
 
 
 def _ground_user_constraints(question: str, plan: SemanticPlan) -> SemanticPlan:
     """Remove planner-created filters that are not grounded in the raw query."""
-    years = sorted({int(value) for value in re.findall(r"\b20\d{2}\b", question)})
+    years = sorted({int(value) for value in re.findall(r"\b(?:19|20)\d{2}\b", question)})
+    explicit_dates = sorted(re.findall(r"\b(?:19|20)\d{2}-\d{2}-\d{2}\b",question))
     grounded_range = None
     if years:
         grounded_range = {
             "start": f"{min(years)}-01-01",
             "end": f"{max(years)}-12-31",
         }
+    if explicit_dates:
+        grounded_range = {'start':date.fromisoformat(explicit_dates[0]).isoformat(),
+                          'end':date.fromisoformat(explicit_dates[-1]).isoformat()}
     generic_surfaces = set(CATALOG) | {"river", "station", "generation", "hydrological_station"}
-    entities = tuple(entity for entity in plan.entities if entity.surface.casefold() not in generic_surfaces)
+    entities = list(entity for entity in plan.entities if entity.surface.casefold() not in generic_surfaces)
+    # A filter may carry the requested name even when the model leaves the
+    # entities array empty. Carry that exact surface across executor tasks;
+    # otherwise a following aggregation could lose the river restriction.
+    for task in plan.subtasks:
+        for item in task.filters:
+            if item.get('field') not in {'name','river','lake','reservoir','entity'}:
+                continue
+            values=item.get('value') if isinstance(item.get('value'),list) else [item.get('value')]
+            for value in values:
+                if isinstance(value,str) and value.strip() and value.casefold() in question.casefold() and not any(e.surface.casefold()==value.casefold() for e in entities):
+                    hint=item['field'] if item['field'] in {'river','lake','reservoir'} else task.subject if task.subject in CATALOG else None
+                    entities.append(EntitySurface(value,hint))
     tasks = tuple(replace(task, time_range=grounded_range if years else None) for task in plan.subtasks)
-    return replace(plan, entities=entities, time_range=grounded_range, subtasks=tasks)
+    return replace(plan, entities=tuple(entities), time_range=grounded_range, subtasks=tasks)
 
 
 def _plan_from_validated_sketch(sketch: dict[str, list[str]], *, raw_output: str,
@@ -525,6 +616,18 @@ def _enforce_sketch_coverage(plan: SemanticPlan, sketch: dict[str, list[str]]) -
         required_metrics = sketch.get("metrics") or [] if operation == "UNIT" else [None]
         if operation == "UNIT" and not required_metrics:
             required_metrics = [None]
+        if operation == "GROUP_BY" and any(
+            task.operation in {"GROUP_BY", "TIME_SERIES", "COMPARE", "TREND", "AGGREGATE", "COVERAGE"}
+            for task in tasks
+        ):
+            continue
+        if operation == "OVERVIEW" and tasks:
+            continue
+        common_filters: tuple[dict[str, Any], ...] = ()
+        if tasks and all(task.filters for task in tasks):
+            first_filters = tasks[0].filters
+            if all(task.filters == first_filters for task in tasks[1:]):
+                common_filters = first_filters
         for metric in required_metrics:
             if any(task.operation == operation and (metric is None or task.metric == metric) for task in tasks):
                 continue
@@ -551,6 +654,7 @@ def _enforce_sketch_coverage(plan: SemanticPlan, sketch: dict[str, list[str]]) -
                 metric = "observation_count"
             tasks.append(PlanSubtask(
                 id=f"S{len(tasks) + 1}", operation=operation, subject=subject, metric=metric,
+                filters=common_filters,
                 relation=("LOCATED_ON" if operation in {"RELATION", "TOPOLOGY"}
                           and subject == "hpp" and "river" in sketch.get("subjects", []) else None),
             ))
@@ -562,13 +666,20 @@ def _enforce_sketch_coverage(plan: SemanticPlan, sketch: dict[str, list[str]]) -
     return replace(plan, subtasks=tuple(tasks))
 
 
+def _has_object_constraints(payload: dict[str, Any]) -> bool:
+    tasks=payload.get('subtasks')
+    return bool(payload.get('entities') or (isinstance(tasks,list) and any(isinstance(t,dict) and t.get('filters') for t in tasks)))
+
+
 def plan_with_local_llm(question: str) -> tuple[SemanticPlan, dict[str, Any]]:
     sketch, sketch_meta = _semantic_sketch(question)
     messages = _prompt(question, sketch)
-    raw, service = _invoke(messages)
+    raw, service = _invoke(messages, max_new_tokens=1024)
     repair_used = False
+    constrained_payload = False
     try:
         payload = _normalize_payload(_extract_json(raw))
+        constrained_payload = _has_object_constraints(payload)
         plan = validate_plan(payload, raw_output=raw, provider="ai_su_local")
     except (ValueError, json.JSONDecodeError, PlanValidationError) as exc:
         repair_used = True
@@ -577,16 +688,22 @@ def plan_with_local_llm(question: str) -> tuple[SemanticPlan, dict[str, Any]]:
         messages.append({
             "role": "user",
             "content": (
-                "Repair once. JSON only. Errors=" + json.dumps(errors, ensure_ascii=False) +
-                ". Valid operations/subjects/metrics are exactly those in Catalog."
+                "Return the complete corrected compact JSON object, no indentation or explanation. Errors=" + json.dumps(errors, ensure_ascii=False) +
+                ". The earlier output may have been truncated; finish every array/object. At most six tasks. "
+                "Preserve named objects and requested dates. Valid operations/subjects/metrics are exactly those in Catalog."
             ),
         })
         try:
-            raw, service = _invoke(messages)
+            raw, service = _invoke(messages, max_new_tokens=2048)
             payload = _normalize_payload(_extract_json(raw))
             plan = validate_plan(payload, raw_output=raw, provider="ai_su_local", repair_used=True)
         except Exception as repair_exc:
             repair_errors = repair_exc.errors if isinstance(repair_exc, PlanValidationError) else [type(repair_exc).__name__]
+            if 'payload' in locals():
+                constrained_payload = constrained_payload or _has_object_constraints(payload)
+            named_object = bool(re.search(r'(?i:рек[аеиу]|озер[аоуе]|водохранилищ[аеу]|гэс|river|lake|reservoir)\s+[А-ЯA-ZІҚ][\w-]+',question))
+            if constrained_payload or named_object:
+                raise PlanValidationError([*errors,*repair_errors,'CANNOT_RECOVER_WITHOUT_DROPPING_OBJECT_CONSTRAINTS']) from repair_exc
             plan = _plan_from_validated_sketch(
                 sketch, raw_output=locals().get("raw", ""), errors=[*errors, *repair_errors],
             )
@@ -637,6 +754,31 @@ def request_followup(question: str, plan: SemanticPlan, observations: list[dict[
     return done, tasks, {"raw_output": raw, "service": service}
 
 
+def select_river_findings(question: str, findings: list[dict[str, Any]]) -> tuple[str | None, dict[str, Any]]:
+    """Local model chooses relevance/order; only exact proven statements render."""
+    by_id = {item["id"]: item for item in findings}
+    if len(by_id) != len(findings):
+        raise ValueError("Duplicate canonical finding IDs")
+    meta = {"synthesis_mode": "validated_finding_selection", "validated": False}
+    messages = [
+        {"role": "system", "content": "You are AI-Su analyst. Select and order the most relevant supplied findings for the question. Return JSON only with decision,answer,evidence_refs,unsupported_claims. evidence_refs must be 1 to 5 unique exact finding IDs. Include a comparison and a quality limitation when relevant. Do not rewrite facts; answer must be an empty string."},
+        {"role": "user", "content": json.dumps({"question": question, "findings": findings}, ensure_ascii=False, separators=(",", ":"))},
+    ]
+    try:
+        raw, service = _invoke(messages, adapter_mode="synthesis", max_new_tokens=192)
+        payload = _extract_json(raw)
+        refs = payload.get("evidence_refs")
+        valid = (isinstance(refs, list) and 1 <= len(refs) <= 5
+                 and all(isinstance(item, str) and item in by_id for item in refs)
+                 and len(set(refs)) == len(refs))
+        meta.update(raw_output=raw, service=service, validated=valid,
+                    validated_refs=refs if valid else [], selected_findings=[by_id[item] for item in refs] if valid else [])
+        return ("\n".join("- " + by_id[item]["statement"] for item in refs) if valid else None), meta
+    except Exception as exc:
+        meta["error"] = type(exc).__name__
+        return None, meta
+
+
 def synthesize_from_facts(question: str, task_results: list[dict[str, Any]],
                           decision: str) -> tuple[str | None, dict[str, Any]]:
     """Ask AI-Su for a concise answer lead; deterministic facts remain canonical.
@@ -678,8 +820,17 @@ def synthesize_from_facts(question: str, task_results: list[dict[str, Any]],
             ),
         },
     ]
+    river_statistics = any(item.get("semantic_type") == "RIVER_WATER_STATISTICS" for item in task_results)
+    if river_statistics:
+        messages[0]["content"] += (
+            " Write at most three concise sentences in Russian, then close the JSON object. "
+            "Do not enumerate every station. Discuss only supplied observations and complete-year comparisons. "
+            "The average_value is a mean of available daily observations, not a full-year mean when calendar_coverage_fraction<1. "
+            "State partial periods explicitly; never extrapolate an annual mean or volume. "
+            "Do not infer trends from different stations or incomplete years. Include evidence_refs."
+        )
     try:
-        raw, service = _invoke(messages, adapter_mode="synthesis", max_new_tokens=192)
+        raw, service = _invoke(messages, adapter_mode="synthesis", max_new_tokens=512 if river_statistics else 192)
         payload = _extract_json(raw)
         answer = str(payload.get("answer") or "").strip()
         refs = [str(item) for item in (payload.get("evidence_refs") or [])]
@@ -693,6 +844,11 @@ def synthesize_from_facts(question: str, task_results: list[dict[str, Any]],
         semantic_types = {str(item.get("semantic_type") or "") for item in task_results}
         asks_impact = bool(re.search(r"влиян|импакт|воздейств|caus|impact|effect", question, re.I))
         analytical_alignment = True
+        if river_statistics:
+            incomplete = any(float(f.get("calendar_coverage_fraction", 1) or 0) < 1
+                             for task in task_results for f in task.get("facts", []))
+            if incomplete and re.search(r"среднегод|annual average|annual mean", answer, re.I):
+                analytical_alignment = False
         if "HPP_HYDROLOGY_ANALYTICS" in semantic_types and not asks_impact:
             analytical_alignment = bool(re.search(r"корреляц|pearson|сопостав|association", answer, re.I))
         if "UNIT_SUMMARY" in semantic_types:

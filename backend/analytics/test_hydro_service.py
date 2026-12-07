@@ -656,6 +656,24 @@ def test_indirect_gauge_observation_is_not_presented_as_river_wide(monkeypatch):
     assert result["metadata"]["association"] == "INDIRECT_GAUGE_RELATION"
 
 
+def test_overlapping_sources_remain_distinct_but_bridge_repeats_do_not(monkeypatch):
+    base = dict(station_entity_id="station-1", station_name="Gauge", parameter_name="discharge",
+                observation_date="2025-01-01", value_numeric=10, unit="m3/s", association_mode="LINKED_STATION")
+    def query(sql, params):
+        assert "source_provenance" in sql
+        assert "canonical_metadata" in sql
+        return [dict(base, canonical_fact_id="history", source_name="archive", source_provenance=[{"asset_id":"a"}], relation="MONITORS"),
+                dict(base, canonical_fact_id="history", source_name="archive", source_provenance=[{"asset_id":"a"}], relation="NEAR_REACH"),
+                dict(base, canonical_fact_id="legacy", source_name="legacy", source_provenance=[{"asset_id":"b"}], relation="MONITORS", value_numeric=12)]
+    monkeypatch.setattr(hydro_service, "_query_all", query)
+    result = hydro_service.hydro_entity_observations("river-1")
+    rows = result["observations"]
+    assert len(rows) == 2
+    assert [r["value"] for r in rows] == [10, 12]
+    assert rows[0]["source_provenance"] == [{"asset_id":"a"}]
+    assert len(rows[0]["station_relations"]) == 2
+
+
 def test_station_entity_observations_are_returned_without_a_river_bridge(monkeypatch):
     def query(sql, _params):
         assert "DIRECT_ENTITY" in sql
@@ -685,6 +703,20 @@ def test_station_entity_observations_are_returned_without_a_river_bridge(monkeyp
     assert result["status"] == "OK"
     assert result["observations"][0]["station_relation"] == "DIRECT_ENTITY_OBSERVATION"
     assert result["metadata"]["association"] == "DIRECT_ENTITY_OBSERVATION"
+
+
+def test_climate_statistics_preserve_period_without_daily_date(monkeypatch):
+    def query(sql, _params):
+        assert "parameter.domain" in sql
+        assert "'statistical_period'" in sql
+        return [{"canonical_fact_id": "normal-1", "domain": "meteorology_climatology",
+                 "statistical_period": "station opening through 2020", "aggregation_period": "January",
+                 "observation_date": None, "value_numeric": -5, "association_mode": "DIRECT_ENTITY"}]
+    monkeypatch.setattr(hydro_service, "_query_all", query)
+    item = hydro_service.hydro_entity_observations("meteo-1")["observations"][0]
+    assert item["observed_at"] is None
+    assert item["measurement_scope"] == "HISTORICAL_CLIMATE_STATISTICS"
+    assert item["statistical_period"] == "station opening through 2020"
 
 
 def test_profile_returns_degraded_metadata_when_dwh_is_unavailable(monkeypatch):
@@ -739,3 +771,16 @@ def test_routes_and_frontend_contract_expose_new_hydro_services():
         "hydroEntityObservations",
     ):
         assert contract in frontend
+
+@pytest.mark.parametrize('name',[None,'','   ','Название в источниках не установлено','Unnamed watercourse','Unknown','HydroRIVERS:123','123'])
+def test_unnamed_water_features_are_not_map_renderables(monkeypatch,name):
+    unnamed=feature('123',[[70,50],[71,50]])
+    unnamed['feature_name']=name
+    named=feature('456',[[70,50],[71,50]])
+    named.update(feature_name='Есіл',name_status='SOURCE_LINKED',name_source_url='https://example.org/source')
+    monkeypatch.setattr(hydro_service,'_reference_feature_rows',lambda:[unnamed,named])
+    monkeypatch.setattr(hydro_service,'_spatial_candidates',lambda viewport:[unnamed,named])
+    result=hydro_service.map_features(bbox=(69,49,72,51),zoom=10,categories=None,basin_id=None,region_id=None,limit=100)
+    assert [f['properties']['feature_name'] for f in result['features']]==['Есіл']
+    assert hydro_service.map_catalog()['total_features']==1
+    assert unnamed['feature_name']==name

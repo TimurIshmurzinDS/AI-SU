@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, KeyRound, Mail } from "lucide-react";
+import { KeyRound, Mail } from "lucide-react";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -55,7 +55,6 @@ export default function ForgotPassword() {
           {developmentUrl && (
             <a className="login-submit" href={developmentUrl}>
               {t("auth.recovery.openDevelopmentLink")}
-              <ArrowRight size={17} />
             </a>
           )}
           {developmentUrl && (
@@ -84,13 +83,12 @@ export default function ForgotPassword() {
           {error && <div className="login-error">{error}</div>}
           <button type="submit" className="login-submit" disabled={loading}>
             {loading ? t("auth.recovery.sending") : t("auth.recovery.send")}
-            {!loading && <ArrowRight size={17} />}
           </button>
         </form>
       )}
 
       <div className="register-login-link auth-recovery-back">
-        <Link to="/login"><ArrowLeft size={14} />{t("auth.recovery.backToLogin")}</Link>
+        <Link to="/login">{t("auth.recovery.backToLogin")}</Link>
       </div>
     </AuthRecoveryLayout>
   );

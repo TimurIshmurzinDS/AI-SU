@@ -1,0 +1,69 @@
+// New immutable namespace; old acquisition receipts are never overwritten.
+import {chromium} from '../frontend/node_modules/@playwright/test/index.mjs';
+import {readFile,writeFile,mkdir,link,unlink,appendFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import path from 'node:path';
+import {validateDrawProof} from './persona_draw_proof.mjs';
+const ROOT=path.resolve(import.meta.dirname,'..');
+const arg=k=>{const i=process.argv.indexOf(k);return i<0?null:process.argv[i+1]};
+const planPath=path.resolve(ROOT,arg('--plan')||'output/ecodata-kazhydromet-closure-20261118/climate/persona-freshness-probe/request-plan.json');
+const OUT=path.dirname(planPath),URL='http://ecodata.kz:3838/app_persona/';
+const planBytes=await readFile(planPath),plan=JSON.parse(planBytes);
+const sha=b=>createHash('sha256').update(b).digest('hex');
+async function immutable(p,b){b=Buffer.from(b);try{if(!(await readFile(p)).equals(b))throw Error('Immutable conflict');return}catch(e){if(e.code!=='ENOENT')throw e}
+ const t=p+'.'+process.pid+'.partial';await writeFile(t,b,{flag:'wx'});try{await link(t,p)}finally{await unlink(t)}}
+await mkdir(path.join(OUT,'raw'),{recursive:true});
+const browser=await chromium.launch({headless:true,executablePath:process.env.CLIMATE_BROWSER_EXECUTABLE||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'});
+try{
+ const page=await browser.newPage();page.setDefaultTimeout(90000);
+ await page.goto(URL,{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>window.Shiny?.shinyapp?.$socket?.readyState===1);
+ await page.evaluate(()=>{window.__personaGeneration={};jQuery(document).on('shiny:value.personaAudit',e=>{if(e.name?.startsWith('table_'))window.__personaGeneration[e.name]=(window.__personaGeneration[e.name]||0)+1})});
+ async function freshDraw(request,beforeGeneration){
+  return page.evaluate(async({request,beforeGeneration})=>{
+   const wrapper=document.getElementById('table_'+request.table);
+   const s=Array.from(jQuery.fn.dataTable.settings).find(s=>wrapper?.contains(s.nTable));
+   if(!s)throw Error('No live DataTable');
+   const el=s.nTable,dt=jQuery(el).DataTable(),beforeDraw=s.iDraw;
+   const proof=await new Promise((resolve,reject)=>{
+    let sent=null,response=null;const timer=setTimeout(()=>{jQuery(el).off('.personaFresh');reject(Error('Fresh draw deadline'))},60000);
+    jQuery(el).on('preXhr.dt.personaFresh',(_e,settings,data)=>{if(settings===s)sent=structuredClone(data)});
+    jQuery(el).on('xhr.dt.personaFresh',(_e,settings,json)=>{if(settings===s)response=json&&{draw:json.draw,recordsTotal:json.recordsTotal,recordsFiltered:json.recordsFiltered}});
+    jQuery(el).on('draw.dt.personaFresh',()=>{if(sent&&response&&Number(sent.draw)===Number(response.draw)&&Number(sent.draw)>beforeDraw){clearTimeout(timer);jQuery(el).off('.personaFresh');resolve({request:sent,response,before_draw:beforeDraw})}});
+    dt.page.len(-1).draw();
+   });
+   return {caption:wrapper.querySelector('caption')?.textContent,header_html:(el.querySelector('thead')||wrapper.querySelector('thead'))?.outerHTML,
+    rows:dt.data().toArray(),info:dt.page.info(),source_inputs:Object.fromEntries(Object.keys(request.inputs).map(k=>[k,Shiny.shinyapp.$inputValues[k]])),
+    transport:{...proof,output_generation_before:beforeGeneration,output_generation_after:window.__personaGeneration['table_'+request.table]||0},
+    controls:[...document.querySelectorAll('#shiny-tab-'+request.tab+' select')].map(e=>({id:e.id,value:e.value,options:e.selectize?.options||[...e.options].map(x=>({value:x.value,label:x.textContent}))}))};
+  },{request,beforeGeneration});
+ }
+ for(const request of plan.requests){
+  const target=path.join(OUT,'raw',request.id+'.json'),proofPath=target+'.proof.json';
+  try{const proof=JSON.parse(await readFile(proofPath));if(sha(await readFile(target))!==proof.sha256)throw Error('Cache SHA mismatch');console.log(JSON.stringify({cached:request.id}));continue}catch(e){if(e.code!=='ENOENT')throw e}
+  try{
+   const generation=await page.evaluate(k=>window.__personaGeneration['table_'+k]||0,request.table);
+   await page.locator('a[data-value="'+request.tab+'"]').evaluate(e=>e.click());
+   // Set regions first; dependent station options are server-generated.
+   const regionInputs=Object.fromEntries(Object.entries(request.inputs).filter(([k])=>k.startsWith('region_')));
+   if(Object.keys(regionInputs).length){await page.evaluate(inputs=>{for(const[k,v]of Object.entries(inputs)){const e=document.getElementById(k);if(e?.selectize)e.selectize.setValue(v);Shiny.setInputValue(k,v,{priority:'event'})}},regionInputs);await page.waitForTimeout(1500)}
+   await page.waitForFunction(inputs=>Object.entries(inputs).every(([k,v])=>{const e=document.getElementById(k);return e&&(!e.selectize||Object.hasOwn(e.selectize.options,v))}),request.inputs);
+   await page.evaluate(inputs=>{for(const[k,v]of Object.entries(inputs)){const e=document.getElementById(k);if(e?.selectize)e.selectize.setValue(v);Shiny.setInputValue(k,v,{priority:'event'})}},request.inputs);
+   await page.waitForFunction(({table,generation})=>(window.__personaGeneration['table_'+table]||0)>generation&&!document.documentElement.classList.contains('shiny-busy'),{table:request.table,generation});
+   await page.waitForFunction(table=>Array.from(jQuery.fn.dataTable.settings).some(s=>document.getElementById('table_'+table)?.contains(s.nTable)),request.table);
+   await page.waitForTimeout(1500);
+   let first=await freshDraw(request,generation);validateDrawProof(first,request.inputs);
+   await page.waitForTimeout(1500);
+   const result=await freshDraw(request,generation);validateDrawProof(result,request.inputs);
+   if(JSON.stringify(first.rows)!==JSON.stringify(result.rows))throw Error('Consecutive fresh responses differ; retry after source settles');
+   result.freshness_pair={first_transport:first.transport,first_rows_sha256:sha(JSON.stringify(first.rows)),second_rows_sha256:sha(JSON.stringify(result.rows))};
+   const bytes=Buffer.from(JSON.stringify(result,null,2));await immutable(target,bytes);
+   await immutable(proofPath,JSON.stringify({source_url:URL,request,requested_inputs:result.source_inputs,plan_sha256:sha(planBytes),sha256:sha(bytes),bytes:bytes.length,rows:result.rows.length,retrieved_at:new Date().toISOString(),fresh_draw_verified:true,status:result.rows.length?'RAW_ACQUIRED_NOT_NORMALIZED':'FRESH_EMPTY_RESPONSE_NOT_ABSENCE_PROOF'},null,2));
+   console.log(JSON.stringify({downloaded:request.id,rows:result.rows.length}));
+  }catch(e){const debug=await page.evaluate(request=>({pane_text:document.getElementById('shiny-tab-'+request.tab)?.textContent,
+    table_html:document.getElementById('table_'+request.table)?.outerHTML,
+    source_inputs:Object.fromEntries(Object.keys(request.inputs).map(k=>[k,Shiny.shinyapp.$inputValues[k]])),
+    tables:Array.from(jQuery.fn.dataTable.settings).map(s=>({id:s.nTable.id,connected:s.nTable.isConnected}))}),request).catch(()=>null);
+   await appendFile(path.join(OUT,'failures.jsonl'),JSON.stringify({request_id:request.id,error_type:e.name,error_message:e.message,at:new Date().toISOString(),debug})+'\n');console.log(JSON.stringify({failed:request.id,error:e.message}))}
+ }
+}finally{await browser.close()}

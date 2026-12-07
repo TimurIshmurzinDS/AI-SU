@@ -45,3 +45,14 @@ def test_non_native_resampled_grid_rejected():
     src=SimpleNamespace(crs=CRS.from_epsg(4326),count=1,dtypes=['uint8'],width=20000,height=20000,
         transform=from_origin(70,50,.0005,.0005),bounds=(70,40,80,50))
     with pytest.raises(ValueError,match='grid'):validate_grid(src,'70E_50N')
+
+
+def test_month_loader_keeps_requested_scope_separate():
+    from sqlalchemy import create_engine,text
+    db=create_engine('sqlite://')
+    row={'zone_id':'4070000000','month':'2024-01','grid_area_km2':1.,'observed_area_km2':0.,
+         'no_observation_area_km2':1.,'observed_water_area_km2':None,'observed_dry_area_km2':None,'observed_area_fraction':0.}
+    apply_month({'scope_id':'ili-balkhash-connected-v1','records':[row]},db)
+    apply_month({'scope_id':'balkhash-alakol-kz-v1','records':[row]},db)
+    with db.connect() as c:
+        assert set(c.execute(text('SELECT scope_id FROM reviewed_basin_jrc_month')).scalars())=={'ili-balkhash-connected-v1','balkhash-alakol-kz-v1'}

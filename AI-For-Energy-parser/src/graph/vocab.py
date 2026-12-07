@@ -70,6 +70,8 @@ WAS_DERIVED_FROM = PROV + "wasDerivedFrom"
 ENTITY_CLASS_BY_TYPE = {
     "hydrological_station":
         BASE + "HydrologicalStation",
+    "meteorological_station":
+        BASE + "MeteorologicalStation",
     "river":
         BASE + "River",
     "lake":

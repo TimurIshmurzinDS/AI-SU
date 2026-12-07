@@ -25,6 +25,8 @@ import { mapApi } from "../api/map";
 
 import "./AgentWorkspace.css";
 import { SurfaceAreaAttachments } from "../features/surfaceArea/SurfaceAreaAttachment";
+import { RiverStatisticsAttachment } from "../features/riverStatistics/RiverStatisticsAttachment";
+import { AgentGeoJsonAttachment } from "../features/map/AgentGeoJsonAttachment";
 import {
   suggestedWaterQuestion,
   takeWaterAgentContext,
@@ -34,6 +36,11 @@ import {
   getAgentPromptExamples,
   getAgentPromptExamplesLabel,
 } from "../features/agent/promptExamples";
+import {
+  formatDateTime,
+  formatReportsCount,
+  normalizeUiLang,
+} from "../utils/formatters";
 
 
 type AgentMode =
@@ -61,9 +68,9 @@ const AGENT_WORKSPACE_I18N = {
     eyebrowAgents: "AI Agents",
     chats: "Чаты",
     newChat: "+ Новый",
-    reportsCount: "{{count}} отчет(ов)",
-    deleteChatTitle: "Удалить чат, сохранив отчеты",
-    chatDeleteHint: "Удаление чата не удаляет сохраненные отчеты.",
+    reportsCount: "{{count}} отчётов",
+    deleteChatTitle: "Удалить чат, сохранив отчёты",
+    chatDeleteHint: "Удаление чата не удаляет сохранённые отчёты.",
     currentChat: "Текущий чат",
     newChatTitle: "Новый чат",
     decisionAgent: "Decision Agent",
@@ -71,19 +78,19 @@ const AGENT_WORKSPACE_I18N = {
     close: "Закрыть",
     copyMarkdown: "Копировать Markdown",
     openChat: "Открыть чат",
-    deleteReport: "Удалить отчет",
+    deleteReport: "Удалить отчёт",
     request: "Запрос",
     technicalSources: "Технические источники",
-    startAnalysis: "Начните новый анализ",
+    startAnalysis: "Задайте вопрос по данным бассейна",
     startAnalysisDescription:
-      "Decision Agent использует DWH RAG + GraphRAG и детерминированную валидацию evidence. Сводки Data Digest сохраняются в эту же историю.",
+      "Анализ гидропостов, ГЭС, спутниковых данных и прогнозов погоды с указанием источников.",
     openSeparately: "Открыть отдельно",
     collapse: "Свернуть",
     expand: "Развернуть",
-    reportReady: "Отчет сформирован.",
+    reportReady: "Отчёт сформирован.",
     digestRequest: "Сформировать сводку по данным",
     decisionThinking:
-      "Собираю evidence из DWH и GraphDB и формирую отчет…",
+      "Собираю evidence из DWH и GraphDB и формирую отчёт…",
     digestThinking:
       "Считаю состояние данных и формирую сводку…",
     decisionPlaceholder:
@@ -92,30 +99,34 @@ const AGENT_WORKSPACE_I18N = {
     send: "Отправить",
     analyzing: "Анализ…",
     digestDescription:
-      "Backend сначала считает DWH/GraphDB статистику; Claude только оформляет текстовую выжимку.",
+      "Backend сначала считает DWH/GraphDB статистику; модель только оформляет текстовую выжимку.",
     createDigest: "Создать сводку",
     digestCreating: "Формирование…",
-    independentHistory: "Независимая история",
-    reports: "Отчеты",
+    independentHistory: "История отчётов",
+    reports: "Отчёты",
     openLibrary: "Открыть в отчётах",
     ingestion: "Загрузка данных",
     refresh: "Обновить",
-    searchReports: "Поиск отчетов…",
+    searchReports: "Поиск отчётов…",
     filterAll: "Все",
     filterDecision: "Решения",
     filterData: "Данные",
-    decisionShort: "Decision",
-    digestShort: "Digest",
+    decisionShort: "Решение",
+    digestShort: "Данные",
+    modelLabel: "Модель",
+    examplesToggle: "Примеры",
+    hideErrors: "Скрыть ошибки",
+    errorBadge: "Ошибка",
     open: "Открыть",
     delete: "Удалить",
     noSummary: "Без краткой сводки",
     nothingFound: "Ничего не найдено.",
     confirmDeleteChat:
-      "Удалить этот чат? Отчеты из него останутся в библиотеке отчетов.",
+      "Удалить этот чат? Отчёты из него останутся в библиотеке отчётов.",
     confirmDeleteReport:
-      "Удалить этот отчет? Он исчезнет и из чата, и из библиотеки отчетов.",
+      "Удалить этот отчёт? Он исчезнет и из чата, и из библиотеки отчётов.",
     dataSummaryChat: "Сводка данных",
-    copyFailed: "Не удалось скопировать отчет.",
+    copyFailed: "Не удалось скопировать отчёт.",
     renameChat: "Переименовать чат",
     renameChatPrompt: "Новое название чата",
     evidenceAnalysis: "Как получен ответ",
@@ -125,7 +136,7 @@ const AGENT_WORKSPACE_I18N = {
     evidenceItems: "элементов evidence",
     evidence: "Доказательства",
     conflict: "Конфликт",
-    scientificTrace: "Утверждения → доказательства → вычисления → источники",
+    scientificTrace: "Утверждения, доказательства, вычисления и источники",
     supportNotice: "PARTIALLY_SUPPORTED подтверждает корректность ссылок на доказательства, но не проверяет смысл утверждения автоматически.",
     computation: "Вычисление",
     source: "источник",
@@ -149,9 +160,9 @@ const AGENT_WORKSPACE_I18N = {
     deleteReport: "Есепті жою",
     request: "Сұрау",
     technicalSources: "Техникалық дереккөздер",
-    startAnalysis: "Жаңа талдауды бастаңыз",
+    startAnalysis: "Бассейн деректері бойынша сұрақ қойыңыз",
     startAnalysisDescription:
-      "Decision Agent DWH RAG + GraphRAG және evidence-ті детерминирленген тексеруді қолданады. Data Digest қорытындылары осы тарихта сақталады.",
+      "Гидробекеттерді, СЭС-терді, спутниктік деректер мен ауа райы болжамдарын дереккөздерімен талдау.",
     openSeparately: "Бөлек ашу",
     collapse: "Жию",
     expand: "Ашу",
@@ -179,8 +190,12 @@ const AGENT_WORKSPACE_I18N = {
     filterAll: "Барлығы",
     filterDecision: "Шешімдер",
     filterData: "Деректер",
-    decisionShort: "Decision",
-    digestShort: "Digest",
+    decisionShort: "Шешім",
+    digestShort: "Деректер",
+    modelLabel: "Модель",
+    examplesToggle: "Үлгілер",
+    hideErrors: "Қателерді жасыру",
+    errorBadge: "Қате",
     open: "Ашу",
     delete: "Жою",
     noSummary: "Қысқаша мазмұн жоқ",
@@ -200,7 +215,7 @@ const AGENT_WORKSPACE_I18N = {
     evidenceItems: "evidence элементі",
     evidence: "Дәлелдер",
     conflict: "Қайшылық",
-    scientificTrace: "Тұжырымдар → дәлелдер → есептеулер → дереккөздер",
+    scientificTrace: "Тұжырымдар, дәлелдер, есептеулер және дереккөздер",
     supportNotice: "PARTIALLY_SUPPORTED дәлелдерге сілтемелердің дұрыстығын растайды, бірақ тұжырым мағынасын автоматты түрде тексермейді.",
     computation: "Есептеу",
     source: "дереккөз",
@@ -224,9 +239,9 @@ const AGENT_WORKSPACE_I18N = {
     deleteReport: "Delete report",
     request: "Request",
     technicalSources: "Technical sources",
-    startAnalysis: "Start a new analysis",
+    startAnalysis: "Ask a question about basin data",
     startAnalysisDescription:
-      "Decision Agent uses DWH RAG + GraphRAG with deterministic evidence validation. Data Digest summaries are stored in the same history.",
+      "Analyse hydrological stations, hydropower plants, satellite observations, and weather forecasts with source citations.",
     openSeparately: "Open separately",
     collapse: "Collapse",
     expand: "Expand",
@@ -255,7 +270,11 @@ const AGENT_WORKSPACE_I18N = {
     filterDecision: "Decisions",
     filterData: "Data",
     decisionShort: "Decision",
-    digestShort: "Digest",
+    digestShort: "Data",
+    modelLabel: "Model",
+    examplesToggle: "Examples",
+    hideErrors: "Hide errors",
+    errorBadge: "Error",
     open: "Open",
     delete: "Delete",
     noSummary: "No summary",
@@ -275,7 +294,7 @@ const AGENT_WORKSPACE_I18N = {
     evidenceItems: "evidence items",
     evidence: "Evidence",
     conflict: "Conflict",
-    scientificTrace: "Claims → evidence → computations → sources",
+    scientificTrace: "Claims, evidence, computations, and sources",
     supportNotice: "PARTIALLY_SUPPORTED validates evidence references but does not automatically verify the meaning of a claim.",
     computation: "Computation",
     source: "source",
@@ -342,47 +361,65 @@ export function formatDate(
     | null
     | undefined,
   language: string,
-  short = false,
+  _short = false,
 ) {
-  if (!value) {
-    return "—";
+  return formatDateTime(value, normalizeUiLang(language));
+}
+
+export function isReportError(report: AgentReport): boolean {
+  const status = String((report as unknown as { status?: string }).status || "").toLowerCase();
+  if (status === "error" || status === "failed") return true;
+  const rawTitle = String(report.title || "").trim().toLowerCase();
+  const rawSummary = String(report.summary || "").trim().toLowerCase();
+  return rawTitle === "ошибка" || rawTitle === "error" || rawSummary === "ошибка" || rawSummary.startsWith("ошибка:");
+}
+
+export function formatReportDisplayTitle(
+  report: AgentReport,
+  digestFallback: string,
+): string {
+  const cleanedRaw = String(report.title || "")
+    .replace(/\s*[—–-]\s*\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?\s*$/u, "")
+    .trim();
+  const stubTitles = new Set([
+    "",
+    "аналитическое решение",
+    "ответ",
+    "ошибка",
+    "error",
+    "decision report",
+    "сводка данных",
+    "data digest",
+  ]);
+  if (!stubTitles.has(cleanedRaw.toLowerCase())) {
+    return cleanedRaw.length > 84 ? `${cleanedRaw.slice(0, 81).trimEnd()}…` : cleanedRaw;
   }
-
-  const date =
-    new Date(value);
-
-  if (
-    Number.isNaN(
-      date.getTime(),
-    )
-  ) {
-    return value;
+  const q = (reportQuestion(report, digestFallback) || "").replace(/\s+/g, " ").trim();
+  if (q && q.toLowerCase() !== digestFallback.toLowerCase()) {
+    return q.length > 76 ? `${q.slice(0, 73).trimEnd()}…` : q;
   }
+  const summaryLine = String(report.summary || report.content_markdown || "")
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^[#>*\-\s]+/, "").trim())
+    .find((line) => line.length >= 6 && !stubTitles.has(line.toLowerCase()));
+  if (summaryLine) {
+    return summaryLine.length > 76 ? `${summaryLine.slice(0, 73).trimEnd()}…` : summaryLine;
+  }
+  return cleanedRaw || digestFallback;
+}
 
-  const locale =
-    language.startsWith("kk")
-      ? "kk-KZ"
-      : language.startsWith("en")
-        ? "en-US"
-        : "ru-RU";
-
-  return date.toLocaleString(
-    locale,
-    short
-      ? {
-          day: "2-digit",
-          month: "2-digit",
-          hour: "2-digit",
-          minute: "2-digit",
-        }
-      : {
-          day: "2-digit",
-          month: "2-digit",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-        },
-  );
+export function formatReportDisplaySummary(
+  report: AgentReport,
+  noSummary: string,
+): string {
+  const raw = String(report.summary || "")
+    .replace(/^[#>*\-\s]+/gm, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!raw || raw.toLowerCase() === "ответ" || raw.toLowerCase() === "ошибка") {
+    return noSummary;
+  }
+  return raw.length > 140 ? `${raw.slice(0, 137).trimEnd()}…` : raw;
 }
 
 
@@ -1045,7 +1082,7 @@ function EvidenceTrace({
       <div className="aw-evidence-overview">
         <div>
           <span>{tr("storesUsed")}</span>
-          <strong>{stores.join(" → ") || "—"}</strong>
+          <strong>{stores.join(" · ") || "—"}</strong>
         </div>
         <div>
           <span>{tr("sufficiency")}</span>
@@ -1234,7 +1271,7 @@ export function ReportDrawer({
             </div>
 
             <h2 id="agent-report-dialog-title">
-              {report.title}
+              {formatReportDisplayTitle(report, tr("digestRequest"))}
             </h2>
 
             <div className="aw-meta">
@@ -1328,6 +1365,8 @@ export function ReportDrawer({
           />
 
           <SurfaceAreaAttachments content={report.content_json} />
+          <RiverStatisticsAttachment content={report.content_json} />
+          <AgentGeoJsonAttachment content={report.content_json} title={report.title} />
           <EvidenceTrace report={report} />
 
           {report.source_refs_json
@@ -1424,7 +1463,7 @@ export default function AgentWorkspace() {
   >([]);
   const [reportRefreshing, setReportRefreshing] = useState(false);
   const [reportRefreshError, setReportRefreshError] = useState("");
-  const [dataSnapshotId, setDataSnapshotId] = useState<string | null>(null);
+  const [, setDataSnapshotId] = useState<string | null>(null);
 
   async function refreshReportLibrary() {
     if (reportRefreshing) return;
@@ -1481,6 +1520,10 @@ export default function AgentWorkspace() {
     reportSearch,
     setReportSearch,
   ] = useState("");
+
+  const [hideReportErrors, setHideReportErrors] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(true);
+  const [examplesOpen, setExamplesOpen] = useState(false);
 
   const [
     question,
@@ -1853,6 +1896,10 @@ export default function AgentWorkspace() {
               return false;
             }
 
+            if (hideReportErrors && isReportError(item)) {
+              return false;
+            }
+
             if (!query) {
               return true;
             }
@@ -1887,6 +1934,7 @@ export default function AgentWorkspace() {
         allReports,
         reportFilter,
         reportSearch,
+        hideReportErrors,
         language,
       ],
     );
@@ -2387,7 +2435,7 @@ export default function AgentWorkspace() {
       className="aw-page"
       ref={awViewportRefV23}
     >
-      <div className="aw-shell">
+      <div className={`aw-shell${libraryOpen ? "" : " is-library-collapsed"}`}>
         <aside className="aw-threads">
           <div className="aw-sidebar-header">
             <div>
@@ -2431,6 +2479,7 @@ export default function AgentWorkspace() {
                 >
                   <button
                     className="aw-thread-select"
+                    title={thread.title}
                     onClick={() =>
                       void selectThread(
                         thread.id,
@@ -2444,13 +2493,9 @@ export default function AgentWorkspace() {
                       </span>
 
                       <span className="aw-thread-meta">
-                        {tr(
-                          "reportsCount",
-                          {
-                            count:
-                              thread.report_count
-                              || 0,
-                          },
+                        {formatReportsCount(
+                          thread.report_count || 0,
+                          normalizeUiLang(language),
                         )}
                         {" · "}
                         {formatDate(
@@ -2618,6 +2663,15 @@ export default function AgentWorkspace() {
                   }
                 />
               </button>
+
+              <button
+                type="button"
+                className={`aw-agent-tab aw-library-toggle${libraryOpen ? " active" : ""}`}
+                aria-expanded={libraryOpen}
+                onClick={() => setLibraryOpen((open) => !open)}
+              >
+                {tr("reports")} ({allReports.length})
+              </button>
             </div>
           </header>
 
@@ -2699,7 +2753,7 @@ export default function AgentWorkspace() {
                             </div>
 
                             <div className="aw-report-message-title">
-                              {report.title}
+                              {formatReportDisplayTitle(report, tr("digestRequest"))}
                             </div>
 
                             <div className="aw-meta">
@@ -2756,6 +2810,8 @@ export default function AgentWorkspace() {
                               }
                             />
                             <SurfaceAreaAttachments content={report.content_json} />
+                            <RiverStatisticsAttachment content={report.content_json} />
+                            <AgentGeoJsonAttachment content={report.content_json} title={report.title} />
                             <EvidenceTrace report={report} />
                           </>
                         ) : (
@@ -2826,28 +2882,33 @@ export default function AgentWorkspace() {
               === "decision"
               ? (
                 <>
-                  <div
-                    className="aw-prompt-examples"
-                    aria-label={promptExamplesLabel}
-                  >
-                    <span className="aw-prompt-examples-label">
-                      {promptExamplesLabel}
-                    </span>
-                    <div className="aw-prompt-examples-list">
-                      {promptExamples.map((example) => (
-                        <button
-                          key={example.id}
-                          type="button"
-                          className="aw-prompt-example"
-                          disabled={loading}
-                          title={example.prompt}
-                          onClick={() => setQuestion(example.prompt)}
-                        >
-                          {example.title}
-                        </button>
-                      ))}
+                  {(!messages.length || examplesOpen) && (
+                    <div
+                      className="aw-prompt-examples"
+                      aria-label={promptExamplesLabel}
+                    >
+                      <span className="aw-prompt-examples-label">
+                        {promptExamplesLabel}
+                      </span>
+                      <div className="aw-prompt-examples-list">
+                        {promptExamples.map((example) => (
+                          <button
+                            key={example.id}
+                            type="button"
+                            className="aw-prompt-example"
+                            disabled={loading}
+                            title={example.prompt}
+                            onClick={() => {
+                              setQuestion(example.prompt);
+                              setExamplesOpen(false);
+                            }}
+                          >
+                            {example.title}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   <textarea
                     value={
@@ -2877,7 +2938,7 @@ export default function AgentWorkspace() {
 
                   <div className="aw-composer-footer">
                     <div className="aw-model-controls">
-                      <label htmlFor="aw-decision-model">Model</label>
+                      <label htmlFor="aw-decision-model">{tr("modelLabel")}</label>
                       <select
                         id="aw-decision-model"
                         value={decisionModel}
@@ -2897,6 +2958,16 @@ export default function AgentWorkspace() {
                           </option>
                         ))}
                       </select>
+                      {messages.length > 0 && (
+                        <button
+                          type="button"
+                          className="aw-examples-toggle"
+                          aria-expanded={examplesOpen}
+                          onClick={() => setExamplesOpen((open) => !open)}
+                        >
+                          {tr("examplesToggle")}
+                        </button>
+                      )}
                       <span>{tr("sendHint")}</span>
                     </div>
 
@@ -2964,40 +3035,49 @@ export default function AgentWorkspace() {
         </main>
 
 
+        {libraryOpen && (
         <aside className="aw-library">
           <div className="aw-sidebar-header aw-library-header">
             <div>
-              <div className="aw-eyebrow">
-                {tr(
-                  "independentHistory",
-                )}
-              </div>
               <strong>
                 {tr(
                   "reports",
                 )}
               </strong>
+              <span className="aw-library-count">
+                {formatReportsCount(visibleReports.length, normalizeUiLang(language))}
+              </span>
             </div>
 
-            <button
-              className="aw-icon-button"
-              onClick={() =>
-                void refreshReportLibrary()
-              }
-              type="button"
-              disabled={reportRefreshing}
-              title={
-                tr(
-                  "refresh",
-                )
-              }
-            >
-              ↻
-            </button>
+            <div className="aw-library-head-actions">
+              <button
+                className="aw-icon-button"
+                onClick={() =>
+                  void refreshReportLibrary()
+                }
+                type="button"
+                disabled={reportRefreshing}
+                title={
+                  tr(
+                    "refresh",
+                  )
+                }
+              >
+                ↻
+              </button>
+              <button
+                className="aw-icon-button"
+                onClick={() => setLibraryOpen(false)}
+                type="button"
+                title={tr("collapse")}
+                aria-label={tr("collapse")}
+              >
+                ×
+              </button>
+            </div>
           </div>
 
           {reportRefreshError && <div className="aw-error" role="alert">{reportRefreshError}</div>}
-          {dataSnapshotId && <small>Snapshot: {dataSnapshotId}</small>}
 
           <div className="aw-library-controls">
             <input
@@ -3038,7 +3118,7 @@ export default function AgentWorkspace() {
                       "filterData",
                     ),
                   ],
-                  ["ingestion", "Ingestion"],
+                  ["ingestion", tr("ingestion")],
                 ] as [
                   ReportFilter,
                   string,
@@ -3068,16 +3148,29 @@ export default function AgentWorkspace() {
                 ),
               )}
             </div>
+
+            <label className="aw-hide-errors-toggle">
+              <input
+                type="checkbox"
+                checked={hideReportErrors}
+                onChange={(e) => setHideReportErrors(e.target.checked)}
+              />
+              <span>{tr("hideErrors")}</span>
+            </label>
           </div>
 
           <div className="aw-report-list">
             {visibleReports.map(
-              (report) => (
+              (report) => {
+                const failed = isReportError(report);
+                const cleanTitle = formatReportDisplayTitle(report, tr("digestRequest"));
+                const cleanSummary = formatReportDisplaySummary(report, tr("noSummary"));
+                return (
                 <button
                   key={
                     report.id
                   }
-                  className="aw-report-list-item"
+                  className={`aw-report-list-item${failed ? " is-error" : ""}`}
                   onClick={() =>
                     setSelectedReport(
                       report,
@@ -3086,68 +3179,66 @@ export default function AgentWorkspace() {
                   type="button"
                 >
                   <span className="aw-report-list-top">
-                    <span className="aw-report-kind">
-                      {report.report_type
-                        === "decision"
-                        ? tr(
-                            "decisionShort",
-                          )
-                        : report.report_type === "ingestion"
-                        ? "Ingestion"
-                        : tr(
-                            "digestShort",
-                          )}
+                    <span className="aw-report-badges">
+                      <span className="aw-report-kind">
+                        {report.report_type
+                          === "decision"
+                          ? tr(
+                              "decisionShort",
+                            )
+                          : report.report_type === "ingestion"
+                          ? tr("ingestion")
+                          : tr(
+                              "digestShort",
+                            )}
+                      </span>
+                      {failed && <span className="aw-report-status-err">{tr("errorBadge")}</span>}
                     </span>
 
-                    <span className="aw-report-list-date">
-                      {formatDate(
-                        report.generated_at,
-                        language,
-                        true,
-                      )}
+                    <span className="aw-report-list-right">
+                      <span className="aw-report-list-date">
+                        {formatDate(
+                          report.generated_at,
+                          language,
+                        )}
+                      </span>
+                      <span
+                        className="aw-report-delete-icon"
+                        role="button"
+                        tabIndex={0}
+                        title={tr("delete")}
+                        aria-label={tr("deleteReport")}
+                        onClick={
+                          (event) => {
+                            event.stopPropagation();
+                            void removeReport(report);
+                          }
+                        }
+                        onKeyDown={
+                          (event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              event.stopPropagation();
+                              void removeReport(report);
+                            }
+                          }
+                        }
+                      >
+                        ×
+                      </span>
                     </span>
                   </span>
 
-                  <span className="aw-report-list-title">
-                    {report.title}
+                  <span className="aw-report-list-title" title={cleanTitle}>
+                    {cleanTitle}
                   </span>
 
                   <span className="aw-report-list-summary">
-                    {report.summary
-                      || tr(
-                        "noSummary",
-                      )}
-                  </span>
-
-                  <span className="aw-report-list-actions">
-                    <span>
-                      {tr(
-                        "open",
-                      )}
-                    </span>
-
-                    <span
-                      className="aw-report-delete"
-                      role="button"
-                      tabIndex={0}
-                      onClick={
-                        (event) => {
-                          event
-                            .stopPropagation();
-
-                          void removeReport(
-                            report,
-                          );
-                        }
-                      }
-                    >
-                      {tr(
-                        "delete",
-                      )}
-                    </span>
+                    {cleanSummary}
                   </span>
                 </button>
-              ),
+                );
+              },
             )}
 
             {!visibleReports.length && (
@@ -3159,6 +3250,7 @@ export default function AgentWorkspace() {
             )}
           </div>
         </aside>
+        )}
       </div>
 
 

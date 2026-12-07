@@ -1,0 +1,8 @@
+﻿task_id,slice,n_samples,pos_rate_pct,accuracy_pct,f1_pct,precision_pct,recall_pct,roc_auc,pr_auc,brier,ece,threshold
+frost_0c_24h,All_KZ_Full_Test,62139,42.46,96.37,95.74,95.43,96.06,0.9958,0.9944,0.0257,0.007,0.54
+frost_0c_24h,All_KZ_Transition_MAM_SON,28080,31.11,93.85,90.09,90.34,89.85,0.9861,0.9715,0.0435,0.0122,0.54
+frost_0c_24h,All_KZ_Hard_Boundary_-5_to_+5C,16239,57.29,87.51,89.21,88.28,90.17,0.9524,0.9655,0.0878,0.0242,0.54
+frost_0c_24h,Basin_Only_Hard_Boundary_-5_to_+5C,6338,52.34,88.43,88.8,90.05,87.58,0.9603,0.9663,0.0802,0.0146,0.54
+precip_01mm_24h,All_KZ_Full_Test,36687,33.12,77.34,68.8,63.24,75.43,0.854,0.759,0.1431,0.0297,0.39
+heavy_precip_5mm_24h,All_KZ_Full_Test,36687,5.73,91.9,37.16,33.43,41.82,0.8672,0.3346,0.0449,0.0042,0.2
+strong_wind_10ms_24h,All_KZ_Full_Test,57439,6.32,92.12,43.83,39.91,48.6,0.8866,0.4384,0.0458,0.0187,0.26

@@ -2622,5 +2622,10 @@ from src.cli_satellite import register_satellite_commands
 register_satellite_commands(app)
 
 
+from src.cli_basin import register_basin_commands
+
+register_basin_commands(app)
+
+
 if __name__ == "__main__":
     app()

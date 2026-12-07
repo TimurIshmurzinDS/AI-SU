@@ -66,6 +66,25 @@ TABLE_LABELS = {
     "vw_hpp_hydrology_quarterly": "HPP hydrology and generation by exact quarter",
     "vw_hpp_hydrology_quarterly_features": "Resolution-safe quarterly lag features",
     "vw_hpp_hydrology_quarterly_association": "Non-causal quarterly associations",
+    "dim_weather_ml_station": "Метеостанции РК — AI-SU Weather ML (139 ст.)",
+    "fact_weather_ml_daily_observation": "Очищенные суточные метеонаблюдения РК (2000–2026)",
+    "fact_weather_ml_forecast_daily": "Прогнозы AI-SU Hybrid Weather Fusion v4.0 (24 параметра)",
+    "fact_weather_ml_benchmark_metric": "Метрики верификации AI-SU Weather ML (Test 2025–2026)",
+    "vw_latest_weather_ml_forecasts": "Актуальные прогнозы погоды AI-SU v4.0 по Казахстану",
+    "vw_weather_ml_active_alerts": "Активные штормовые и погодные предупреждения AI-SU v4.0",
+    "fact_hydropower_potential_assessment": "4-уровневая оценка гидроэнергетического потенциала ГЭС",
+    "fact_hydropower_forecast_daily": "Оперативный метео-гидроэнергетический прогноз ГЭС (+24/+48/+72 ч)",
+    "vw_latest_hydropower_potential": "Актуальный гидроэнергетический потенциал ГЭС бассейна",
+    "fact_reservoir_optimization_run": "Оптимизация режимов водохранилищ (SLSQP: энергия + сохранение воды)",
+    "fact_reservoir_optimization_monthly": "Помесячный оптимальный график сработки и уровней водохранилищ",
+    "fact_basin_milp_portfolio": "Водосберегающий инвестиционный портфель расширения ГЭС (HiGHS MILP)",
+    "fact_dwh_data_quality_audit": "Аудит качества и полноты данных DWH (DQ-мониторинг)",
+    "vw_water_energy_optimization_summary": "Сводная витрина водо-энергетической оптимизации ГЭС",
+    "vw_dwh_data_quality_latest": "Актуальный статус качества наборов данных DWH",
+    "dim_hpp_engineering_passport": "Инженерные паспорта и характеристики турбин ГЭС РК",
+    "dim_reservoir_bathymetry_curve": "Батиметрические кривые водохранилищ (уровень–объём–площадь)",
+    "fact_basin_climate_hydrology_normals": "25-летние климатические нормы и водность Или-Балхаша (2000–2025)",
+    "vw_hpp_full_digital_twin": "Цифровой двойник ГЭС (паспорт + 4-уровневый потенциал + оптимизация)",
 }
 COLUMN_LABELS = {
     "relation_id": "ID связи", "subject_entity_id": "Исходная сущность",
@@ -123,7 +142,8 @@ def engine() -> Engine:
     url = os.getenv("DWH_DATABASE_URL", "postgresql+psycopg://hydro:hydro@localhost:5433/hydro_dwh").strip()
     if url.startswith("postgresql://"):
         url = "postgresql+psycopg://" + url[len("postgresql://"):]
-    return create_engine(url, pool_pre_ping=True, future=True)
+    options = {'connect_timeout': 5} if url.startswith('postgresql') else {}
+    return create_engine(url, pool_pre_ping=True, future=True, connect_args=options)
 
 
 def kind(type_name: str) -> str:
@@ -143,52 +163,130 @@ def q(engine_: Engine, name: str) -> str:
     return engine_.dialect.identifier_preparer.quote(name)
 
 
+import time
+import threading
+
+_CACHE_LOCK = threading.Lock()
+_CATALOG_CACHE: dict[bool, tuple[float, dict[str, Any]]] = {}
+_GRAPH_SUMMARY_CACHE: tuple[float, dict[str, Any]] | None = None
+_CACHE_TTL_SECONDS = 300.0
+
+
 def catalog(include_counts: bool = True) -> dict[str, Any]:
+    now = time.monotonic()
+    with _CACHE_LOCK:
+        hit = _CATALOG_CACHE.get(include_counts)
+        if hit and (now - hit[0]) < _CACHE_TTL_SECONDS:
+            return hit[1]
     eng = engine()
     try:
-        ins = inspect(eng)
-        tables = sorted(ins.get_table_names(schema="public"))
-        views = sorted(ins.get_view_names(schema="public"))
         datasets = []
         with eng.connect() as conn:
+            # 1. Single fast query for all public tables & views (instead of 130 inspector calls)
+            rel_rows = conn.execute(
+                text(
+                    """
+                    SELECT table_name, table_type
+                    FROM information_schema.tables
+                    WHERE table_schema = 'public'
+                      AND table_type IN ('BASE TABLE', 'VIEW')
+                    ORDER BY table_type, table_name
+                    """
+                )
+            ).fetchall()
+            tables = sorted(r[0] for r in rel_rows if r[1] == "BASE TABLE")
+            views = sorted(r[0] for r in rel_rows if r[1] == "VIEW")
+            view_set = set(views)
+
+            # 2. Single fast query for all columns across all 130 tables & views
+            col_rows = conn.execute(
+                text(
+                    """
+                    SELECT table_name, column_name, data_type, udt_name, is_nullable
+                    FROM information_schema.columns
+                    WHERE table_schema = 'public'
+                    ORDER BY table_name, ordinal_position
+                    """
+                )
+            ).fetchall()
+            cols_by_table: dict[str, list[dict[str, Any]]] = {}
+            for tname, cname, dtype, udt, is_null in col_rows:
+                type_name = (dtype or udt or "text").upper()
+                cols_by_table.setdefault(tname, []).append({
+                    "name": cname,
+                    "label": humanize(cname),
+                    "type": type_name,
+                    "kind": kind(type_name),
+                    "nullable": is_null != "NO",
+                })
+
+            # 3. Single fast query for all foreign keys across all base tables
+            fk_rows = conn.execute(
+                text(
+                    """
+                    SELECT
+                        con.conrelid::regclass::text AS src_table,
+                        att.attname AS src_col,
+                        con.confrelid::regclass::text AS dst_table,
+                        fatt.attname AS dst_col,
+                        con.conname
+                    FROM pg_constraint con
+                    JOIN pg_namespace nsp ON nsp.oid = con.connamespace
+                    JOIN LATERAL unnest(con.conkey, con.confkey) AS cols(src_attnum, dst_attnum) ON TRUE
+                    JOIN pg_attribute att ON att.attrelid = con.conrelid AND att.attnum = cols.src_attnum
+                    JOIN pg_attribute fatt ON fatt.attrelid = con.confrelid AND fatt.attnum = cols.dst_attnum
+                    WHERE con.contype = 'f' AND nsp.nspname = 'public'
+                    ORDER BY src_table, con.conname
+                    """
+                )
+            ).fetchall()
+            fks_grouped: dict[tuple[str, str], dict[str, Any]] = {}
+            for src_t, src_c, dst_t, dst_c, conname in fk_rows:
+                src_clean = src_t.split(".")[-1].strip('"')
+                dst_clean = dst_t.split(".")[-1].strip('"')
+                key = (src_clean, conname)
+                entry = fks_grouped.setdefault(
+                    key,
+                    {"columns": [], "referred_table": dst_clean, "referred_columns": []},
+                )
+                entry["columns"].append(src_c)
+                entry["referred_columns"].append(dst_c)
+            fks_by_table: dict[str, list[dict[str, Any]]] = {}
+            for (src_clean, _), fk_obj in fks_grouped.items():
+                fks_by_table.setdefault(src_clean, []).append(fk_obj)
+
+            # 4. Fast table row counts from pg_stat_user_tables / pg_class (1 query instead of 130 COUNT(*))
+            counts_by_table: dict[str, int] = {}
+            if include_counts:
+                stat_rows = conn.execute(
+                    text(
+                        """
+                        SELECT c.relname,
+                               GREATEST(COALESCE(s.n_live_tup, 0), COALESCE(c.reltuples::bigint, 0), 0) AS est_rows
+                        FROM pg_class c
+                        JOIN pg_namespace n ON n.oid = c.relnamespace
+                        LEFT JOIN pg_stat_user_tables s ON s.relid = c.oid
+                        WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'm')
+                        """
+                    )
+                ).fetchall()
+                for rname, est in stat_rows:
+                    counts_by_table[rname] = int(est or 0)
+
             for name in tables + views:
-                is_view = name in views
-                columns = []
-                for col in ins.get_columns(name, schema="public"):
-                    type_name = str(col["type"])
-                    columns.append({
-                        "name": col["name"],
-                        "label": humanize(col["name"]),
-                        "type": type_name,
-                        "kind": kind(type_name),
-                        "nullable": bool(col.get("nullable", True)),
-                    })
-                foreign_keys = []
-                if not is_view:
-                    try:
-                        for fk in ins.get_foreign_keys(name, schema="public"):
-                            foreign_keys.append({
-                                "columns": fk.get("constrained_columns") or [],
-                                "referred_table": fk.get("referred_table"),
-                                "referred_columns": fk.get("referred_columns") or [],
-                            })
-                    except Exception:
-                        pass
+                is_view = name in view_set
                 row_count = None
                 if include_counts:
-                    try:
-                        row_count = int(conn.execute(text(f"SELECT COUNT(*) FROM {q(eng, name)}")).scalar() or 0)
-                    except Exception:
-                        row_count = 0
+                    row_count = None if is_view else counts_by_table.get(name, 0)
                 datasets.append({
                     "name": name,
                     "label": table_label(name),
                     "kind": "view" if is_view else "table",
-                    "columns": columns,
-                    "foreign_keys": foreign_keys,
+                    "columns": cols_by_table.get(name, []),
+                    "foreign_keys": [] if is_view else fks_by_table.get(name, []),
                     "row_count": row_count,
                 })
-        return {
+        result = {
             "database": "hydro_dwh",
             "label": "Energy Data Warehouse",
             "table_count": len(tables),
@@ -196,6 +294,9 @@ def catalog(include_counts: bool = True) -> dict[str, Any]:
             "total_rows": sum((d.get("row_count") or 0) for d in datasets if d["kind"] == "table"),
             "datasets": datasets,
         }
+        with _CACHE_LOCK:
+            _CATALOG_CACHE[include_counts] = (time.monotonic(), result)
+        return result
     finally:
         eng.dispose()
 
@@ -392,11 +493,18 @@ def execute_query(payload: dict[str, Any]) -> dict[str, Any]:
         eng.dispose()
 
 
+_GRAPHDB_SESSION = requests.Session()
+_GRAPH_ENTITY_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+
+
 def graph_endpoint() -> str:
     base = os.getenv(
         "GRAPHDB_URL",
-        "http://localhost:7201",
+        "http://127.0.0.1:7201",
     ).rstrip("/")
+    # On Windows, 'localhost' triggers a 2000ms IPv6 (::1) connect timeout before IPv4 fallback.
+    if base.startswith("http://localhost:"):
+        base = base.replace("http://localhost:", "http://127.0.0.1:", 1)
 
     repo = os.getenv(
         "GRAPHDB_REPOSITORY",
@@ -408,20 +516,31 @@ def graph_endpoint() -> str:
 
 def sparql(query: str) -> list[dict[str, Any]]:
     endpoint = graph_endpoint()
-    response = requests.post(
+    response = _GRAPHDB_SESSION.post(
         endpoint,
         data={"query": query},
         headers={"Accept": "application/sparql-results+json"},
         timeout=20,
     )
     if response.status_code in (404, 405):
-        response = requests.get(endpoint, params={"query": query}, headers={"Accept": "application/sparql-results+json"}, timeout=20)
+        response = _GRAPHDB_SESSION.get(
+            endpoint,
+            params={"query": query},
+            headers={"Accept": "application/sparql-results+json"},
+            timeout=20,
+        )
     response.raise_for_status()
     bindings = response.json().get("results", {}).get("bindings", [])
     return [{k: v.get("value") for k, v in row.items()} for row in bindings]
 
 
 def graph_summary() -> dict[str, Any]:
+    global _GRAPH_SUMMARY_CACHE
+    now = time.monotonic()
+    with _CACHE_LOCK:
+        g_hit = _GRAPH_SUMMARY_CACHE
+    if g_hit and (now - g_hit[0]) < _CACHE_TTL_SECONDS:
+        return g_hit[1]
     repo = os.getenv("GRAPHDB_REPOSITORY", "hydro-kg")
 
     try:
@@ -487,7 +606,7 @@ def graph_summary() -> dict[str, Any]:
         domain_relation_count = int(structure.get("domainRelations") or 0)
         subclass_of_count = int(structure.get("subclasses") or 0)
 
-        return {
+        result = {
             "available": True,
             "status": "READY",
             "repository": repo,
@@ -515,6 +634,9 @@ def graph_summary() -> dict[str, Any]:
             "subclass_of_count": subclass_of_count,
             "graphs": graphs,
         }
+        with _CACHE_LOCK:
+            _GRAPH_SUMMARY_CACHE = (time.monotonic(), result)
+        return result
 
     except Exception as exc:
         return {
@@ -969,6 +1091,11 @@ def graph_entity(iri: str) -> dict[str, Any]:
     is_class = bool(ONTOLOGY_CLASS_IRI.fullmatch(iri))
     if not is_class and not re.fullmatch(r"https://aiforenergy\.kz/id/entity/[A-Za-z0-9_-]+", iri):
         raise ValueError("Invalid IRI")
+    now = time.monotonic()
+    with _CACHE_LOCK:
+        hit = _GRAPH_ENTITY_CACHE.get(iri)
+    if hit and (now - hit[0]) < _CACHE_TTL_SECONDS:
+        return hit[1]
     class_label = _ontology_class_label(iri) if is_class else None
     rows = sparql(f"""
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
@@ -999,7 +1126,7 @@ SELECT ?s ?sLabel ?p WHERE {{
             label = str(display)
         if p.endswith("#type") and not is_class:
             entity_type = short_iri(str(o))
-    return {
+    payload = {
         "iri": iri, "label": label, "type": entity_type,
         "kind": "ONTOLOGY_CLASS" if is_class else "INSTANCE", "properties": props,
         "incoming": [{
@@ -1008,6 +1135,11 @@ SELECT ?s ?sLabel ?p WHERE {{
             "predicate_label": humanize(short_iri(r.get("p"))),
         } for r in incoming],
     }
+    with _CACHE_LOCK:
+        if len(_GRAPH_ENTITY_CACHE) > 512:
+            _GRAPH_ENTITY_CACHE.clear()
+        _GRAPH_ENTITY_CACHE[iri] = (time.monotonic(), payload)
+    return payload
 
 
 def overview() -> dict[str, Any]:

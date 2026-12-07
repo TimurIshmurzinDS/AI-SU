@@ -9,6 +9,8 @@ from pathlib import Path
 @pytest.fixture(autouse=True)
 def _empty_national_publication(monkeypatch):
     """Keep merge-contract fixtures isolated from the checked-in catalog."""
+    map_service._MAP_FEATURES_CACHE.clear()
+    monkeypatch.setattr(map_service, "meteorology_map_features", lambda *args: [])
     monkeypatch.setattr(
         map_service,
         "NATIONAL_HYDROPOWER_PUBLICATION",
@@ -19,6 +21,8 @@ def _empty_national_publication(monkeypatch):
         "NATIONAL_HYDROPOST_PUBLICATION",
         Path(".test-tmp/missing-national-hydroposts.geojson"),
     )
+    yield
+    map_service._MAP_FEATURES_CACHE.clear()
 
 
 def test_station_type_wins_when_label_mentions_hpp():

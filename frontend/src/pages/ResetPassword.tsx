@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, LockKeyhole } from "lucide-react";
+import { LockKeyhole } from "lucide-react";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -61,7 +61,7 @@ export default function ResetPassword() {
         <div className="auth-recovery-result">
           <div className="login-success">{t("auth.recovery.resetSuccess")}</div>
           <Link className="login-submit" to="/login">
-            {t("auth.recovery.signIn")}<ArrowRight size={17} />
+            {t("auth.recovery.signIn")}
           </Link>
         </div>
       ) : (
@@ -98,14 +98,13 @@ export default function ResetPassword() {
           {error && <div className="login-error">{error}</div>}
           <button type="submit" className="login-submit" disabled={loading}>
             {loading ? t("auth.recovery.saving") : t("auth.recovery.save")}
-            {!loading && <ArrowRight size={17} />}
           </button>
         </form>
       )}
 
       {!complete && (
         <div className="register-login-link auth-recovery-back">
-          <Link to="/login"><ArrowLeft size={14} />{t("auth.recovery.backToLogin")}</Link>
+          <Link to="/login">{t("auth.recovery.backToLogin")}</Link>
         </div>
       )}
     </AuthRecoveryLayout>
