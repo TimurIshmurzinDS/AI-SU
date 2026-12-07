@@ -6,7 +6,7 @@ The project is split cleanly into two repositories:
 
 - **Code (GitHub)**: [TimurIshmurzinDS/AI-SU](https://github.com/TimurIshmurzinDS/AI-SU) — Backend (FastAPI), Frontend (React 19 + TypeScript + Vite), ETL Parser (`AI-For-Energy-parser`), Dockerfiles, Compose stack, tests, and current documentation.
 - **Data, ML Models, Snapshots & Containers (Hugging Face)**: [TimurIshmurzinDS/AI-Su-dataset](https://huggingface.co/datasets/TimurIshmurzinDS/AI-Su-dataset) — PostgreSQL DWH dump (`hydro_dwh`, 84 tables / 46 views), Ontotext GraphDB N-Quads (`hydro-kg`, 554,249 triples), AI-SU Hybrid Weather Fusion v4.0 models (67 models + CQR quantiles), live 7-day COG forecast store, Gold Parquet DWH marts, GeoJSON basin/hydrography layers, QGIS project, and prebuilt Docker container image archive (`containers/ai-su-app-latest.tar.gz`).
-- **Optional local LLM adapter (Hugging Face, private)**: [TimurIshmurzinDS/AI-Su-model-8b](https://huggingface.co/TimurIshmurzinDS/AI-Su-model-8b)
+- **Optional local LLM adapter (Hugging Face)**: [TimurIshmurzinDS/AI-Su-model-8b](https://huggingface.co/TimurIshmurzinDS/AI-Su-model-8b)
 
 For a complete technical and scientific overview of the platform, see [description.md](description.md) and [docs/HYDROPOWER_POTENTIAL_CALCULATION_GUIDE.md](docs/HYDROPOWER_POTENTIAL_CALCULATION_GUIDE.md).
 
@@ -31,40 +31,41 @@ For a complete technical and scientific overview of the platform, see [descripti
 
 ---
 
-## Quick Deployment (Docker Compose)
+## One-Command Deployment (Docker)
 
 ### Prerequisites
-- Docker Desktop (Windows 10/11) or Docker Engine + Compose v2 (Ubuntu 22.04/24.04)
-- Git and Python 3.11+ (with `huggingface_hub` for downloading the dataset)
+- Docker Desktop (Windows 10/11) or Docker Engine + Compose v2 (Ubuntu 22.04/24.04 / macOS)
+- Git and Python 3.11+
 
-### 1. Clone the code repository
+### Linux / macOS (single command)
+```bash
+curl -fsSL https://raw.githubusercontent.com/TimurIshmurzinDS/AI-SU/main/scripts/quick_deploy.sh | bash
+```
+
+### Windows PowerShell (single command)
+```powershell
+irm https://raw.githubusercontent.com/TimurIshmurzinDS/AI-SU/main/scripts/quick_deploy.ps1 | iex
+```
+
+What this single command does automatically:
+1. Clones `https://github.com/TimurIshmurzinDS/AI-SU.git`
+2. Downloads all data, DWH/GraphDB snapshots, 67 Weather ML v4.0 models, forecast COG rasters, and loads the prebuilt `ai-su-app:latest` container image from Hugging Face (`TimurIshmurzinDS/AI-Su-dataset`)
+3. Generates `.env` with cryptographically random secrets (`APP_DB_PASSWORD`, `DWH_DB_PASSWORD`, `JWT_SECRET_KEY`, `CREDENTIAL_ENCRYPTION_KEY`)
+4. Restores the full PostgreSQL DWH (`84` tables, `46` views, `20.2M` rows), runs app migrations, and waits for `http://127.0.0.1:8000/api/ready`
+
+Open **`http://127.0.0.1:8000/register`** — the very first registered user automatically becomes `admin`. For real SMTP password-reset emails, set `SMTP_HOST`, `SMTP_FROM`, `SMTP_USERNAME`, and `SMTP_PASSWORD` in `.env` (on `localhost`, password recovery works immediately via in-browser reset link).
+
+### Step-by-step / Custom Profiles
 ```bash
 git clone https://github.com/TimurIshmurzinDS/AI-SU.git
 cd AI-SU
-```
-
-### 2. Download data, snapshots & prebuilt container from Hugging Face
-```bash
 pip install huggingface_hub
 python scripts/download_hf_dataset.py --dest ./dataset --load-containers
-```
-*(Omit `--load-containers` if you prefer to build the `ai-su-app` image locally from source.)*
-
-### 3. Configure environment
-Copy `.env.container.example` to `.env` and replace all `CHANGE_ME` values (database passwords, JWT secret, Fernet encryption key, and optional `ANTHROPIC_API_KEY`):
-```bash
 cp .env.container.example .env
+# Edit .env, then run:
+./scripts/up.sh --profile core --no-build      # Core (App + DWH + Weather ML + Hydropower)
+./scripts/up.sh --profile full --no-build      # Full (+ GraphDB + QGIS Server)
 ```
-
-### 4. Start the platform
-- **Core stack** (App + App DB + DWH + Weather ML + Hydropower + Frontend):
-  - Windows PowerShell: `.\scripts\up.ps1 -Profile core -NoBuild` *(remove `-NoBuild` to build locally)*
-  - Linux / macOS: `./scripts/up.sh --profile core --no-build`
-- **Full stack** (adds Ontotext GraphDB + QGIS Server; requires `GRAPHDB_LICENSE_PATH`):
-  - Windows PowerShell: `.\scripts\up.ps1 -Profile full -NoBuild`
-  - Linux / macOS: `./scripts/up.sh --profile full --no-build`
-
-Wait for readiness at `http://127.0.0.1:8000/api/ready` and open `http://127.0.0.1:8000`.
 
 For detailed deployment, Cloudflare Tunnel publishing, and upgrade/recovery procedures, see:
 - [docs/container_deployment.md](docs/container_deployment.md)
